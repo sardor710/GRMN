@@ -199,7 +199,7 @@ test("v2 pages: landing pages with single-page share and most viewed pages with 
   await visit({ at: "2026-11-10T07:00:00Z", paths: ["/en", "/en/p/1"], productIds: [null, productId] });
   await visit({ at: "2026-11-10T08:00:00Z", paths: ["/en/p/1"], productIds: [productId] });
   const p = await reports.pages(f.admin, RANGE);
-  assert.deepEqual(p.landing.map(r => [r.path, r.visits, r.singlePageRate]), [["/en", 2, 0.5], ["/en/p/1", 1, 1]]);
+  assert.deepEqual(p.landing.map(r => [r.path, r.visits, r.singlePageRate, r.productName]), [["/en", 2, 0.5, null], ["/en/p/1", 1, 1, "Landing Watch"]]);
   assert.deepEqual(p.pages.map(r => [r.path, r.views, r.visitors]), [["/en", 2, 2], ["/en/p/1", 2, 2]]);
   assert.equal(p.pages.find(r => r.path === "/en/p/1").productName, "Landing Watch");
   assert.equal(p.pages.find(r => r.path === "/en").productName, null);

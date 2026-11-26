@@ -45,7 +45,7 @@ export interface TotalsDTO {
 }
 export interface SummaryDTO extends TotalsDTO { previous: TotalsDTO | null; previousRange: Range; trackingSince: string | null }
 export interface DayDTO { date: string; clicks: number; pageViews: number; visitors: number }
-export interface PagesDTO { landing: { path: string; visits: number; singlePageRate: number }[]; pages: { path: string; views: number; visitors: number; productName: string | null }[] }
+export interface PagesDTO { landing: { path: string; visits: number; singlePageRate: number; productName: string | null }[]; pages: { path: string; views: number; visitors: number; productName: string | null }[] }
 export interface AudienceDTO { languages: { locale: string | null; clicks: number }[]; browsers: { browser: string | null; clicks: number }[]; referrers: { host: string; clicks: number }[] }
 export interface CampaignDTO { campaign: string | null; clicks: number }
 export interface MediumDTO { medium: string | null; clicks: number; campaigns: CampaignDTO[] }
@@ -165,14 +165,15 @@ export function createTrafficReports({ pool, authorize, now = () => new Date() }
 
   async function pages(headers: Headers, input: unknown): Promise<PagesDTO> {
     const args = await prepare(headers, input);
-    const landing = (await pool.query<{ path: string; visits: number; single_rate: number }>(
-      `SELECT landing_path AS path, count(*)::int AS visits, avg((views = 1)::int)::float8 AS single_rate
-         FROM traffic_sessions WHERE ${WINDOW("started_at")} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`, args)).rows;
+    const landing = (await pool.query<{ path: string; visits: number; single_rate: number; product_name: string | null }>(
+      `SELECT s.landing_path AS path, count(*)::int AS visits, avg((s.views = 1)::int)::float8 AS single_rate,
+              max((SELECT p.name FROM traffic_views v JOIN products p ON p.id = v.product_id WHERE v.session_id = s.id AND v.path = s.landing_path LIMIT 1)) AS product_name
+         FROM traffic_sessions s WHERE ${WINDOW("s.started_at")} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`, args)).rows;
     const viewed = (await pool.query<{ path: string; views: number; visitors: number; product_name: string | null }>(
       `SELECT v.path, count(*)::int AS views, count(DISTINCT s.visitor_id)::int AS visitors, max(p.name) AS product_name
          FROM traffic_views v JOIN traffic_sessions s ON s.id = v.session_id LEFT JOIN products p ON p.id = v.product_id
         WHERE ${WINDOW("v.occurred_at")} GROUP BY v.path ORDER BY 2 DESC, 1 LIMIT 10`, args)).rows;
-    return { landing: landing.map(r => ({ path: r.path, visits: r.visits, singlePageRate: r.single_rate })), pages: viewed.map(r => ({ path: r.path, views: r.views, visitors: r.visitors, productName: r.product_name })) };
+    return { landing: landing.map(r => ({ path: r.path, visits: r.visits, singlePageRate: r.single_rate, productName: r.product_name })), pages: viewed.map(r => ({ path: r.path, views: r.views, visitors: r.visitors, productName: r.product_name })) };
   }
 
   async function audience(headers: Headers, input: unknown): Promise<AudienceDTO> {
