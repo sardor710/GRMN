@@ -33,20 +33,64 @@ export function parseRange(input: unknown): Range {
 }
 // $1 = from date, $2 = to date (inclusive), local days in the store time zone.
 const WINDOW = (column: string) => `${column} >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}' AND ${column} < ($2::date + 1)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}'`;
+// v2 (owner 2026-11-26): the same window with an upper cutoff $3 (timestamptz). The previous period of a range
+// that ends today is cut at the same time of day, so "Today" compares with "yesterday until now".
+const CUT = (column: string) => `${WINDOW(column)} AND ${column} < $3::timestamptz`;
+const addDays = (date: string, n: number) => new Date(Date.parse(date + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 
-export interface SummaryDTO { clicks: number; visitors: number; pageViews: number }
+export interface TotalsDTO {
+  clicks: number; visitors: number; pageViews: number; newVisitors: number; returningVisitors: number;
+  /** Average length of visits with two or more pages (a one-page visit has no measurable length). */
+  avgVisitSeconds: number | null; pagesPerVisit: number | null; /** 0..1 */ singlePageRate: number | null;
+}
+export interface SummaryDTO extends TotalsDTO { previous: TotalsDTO | null; previousRange: Range; trackingSince: string | null }
+export interface DayDTO { date: string; clicks: number; pageViews: number; visitors: number }
+export interface PagesDTO { landing: { path: string; visits: number; singlePageRate: number }[]; pages: { path: string; views: number; visitors: number; productName: string | null }[] }
+export interface AudienceDTO { languages: { locale: string | null; clicks: number }[]; browsers: { browser: string | null; clicks: number }[]; referrers: { host: string; clicks: number }[] }
 export interface CampaignDTO { campaign: string | null; clicks: number }
 export interface MediumDTO { medium: string | null; clicks: number; campaigns: CampaignDTO[] }
-export interface PlatformDTO { platform: string; clicks: number; visitors: number; mediums: MediumDTO[] }
+export interface PlatformDTO { platform: string; clicks: number; visitors: number; previousClicks: number | null; mediums: MediumDTO[] }
 export interface SourcesDTO { platforms: PlatformDTO[] }
-export interface TimelineDTO { days: { date: string; clicks: number; pageViews: number }[] }
+export interface TimelineDTO { days: DayDTO[]; /** The previous period, aligned by index; null when it predates tracking. */ previous: DayDTO[] | null }
 export interface HeatmapDTO { cells: { weekday: number; hour: number; pageViews: number }[] }
-export interface ProductViewsDTO { products: { productId: string; name: string | null; views: number; visitors: number }[] }
+export interface ProductViewsDTO { products: { productId: string; name: string | null; views: number; visitors: number; previousViews: number | null }[] }
 export interface DevicesDTO { os: { os: string; clicks: number }[]; deviceTypes: { deviceType: string; clicks: number }[] }
 
 const byClicks = <T extends { clicks: number }>(a: T, b: T) => b.clicks - a.clicks;
 
-export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "query">; authorize: Authorize }) {
+export function createTrafficReports({ pool, authorize, now = () => new Date() }: { pool: Pick<Pool, "query">; authorize: Authorize; now?: () => Date }) {
+  const FAR = "infinity";
+  /** The previous window (same length, right before) as query args with its cutoff, or null before tracking began. */
+  async function previousOf(from: string, to: string): Promise<{ args: string[]; range: Range; trackingSince: string | null; comparable: boolean }> {
+    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+    const range = { from: addDays(from, -days), to: addDays(to, -days) };
+    const since = (await pool.query<{ since: string | null }>(`SELECT to_char(min(started_at AT TIME ZONE '${STORE_TIME_ZONE}'), 'YYYY-MM-DD') AS since FROM traffic_sessions`)).rows[0]?.since ?? null;
+    const cutoff = new Date(now().getTime() - days * 86_400_000).toISOString();
+    return { args: [range.from, range.to, cutoff], range, trackingSince: since, comparable: since !== null && since <= range.from };
+  }
+  async function totals(args: string[]): Promise<TotalsDTO> {
+    const row = (await pool.query<{ clicks: number; visitors: number; page_views: number; new_visitors: number; avg_seconds: number | null; pages_per_visit: number | null; single_rate: number | null }>(
+      `WITH s AS (SELECT * FROM traffic_sessions WHERE ${CUT("started_at")}),
+            firsts AS (SELECT visitor_id, min(started_at) AS first_at FROM traffic_sessions WHERE visitor_id IN (SELECT visitor_id FROM s) GROUP BY 1)
+       SELECT (SELECT count(*)::int FROM s) AS clicks,
+              (SELECT count(DISTINCT visitor_id)::int FROM s) AS visitors,
+              (SELECT count(*)::int FROM traffic_views WHERE ${CUT("occurred_at")}) AS page_views,
+              (SELECT count(*)::int FROM firsts WHERE first_at >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}') AS new_visitors,
+              (SELECT avg(extract(epoch FROM last_seen_at - started_at))::float8 FROM s WHERE views >= 2) AS avg_seconds,
+              (SELECT avg(views)::float8 FROM s) AS pages_per_visit,
+              (SELECT avg((views = 1)::int)::float8 FROM s) AS single_rate`, args)).rows[0];
+    return { clicks: row.clicks, visitors: row.visitors, pageViews: row.page_views, newVisitors: row.new_visitors, returningVisitors: row.visitors - row.new_visitors,
+      avgVisitSeconds: row.avg_seconds === null ? null : Math.round(row.avg_seconds), pagesPerVisit: row.pages_per_visit, singlePageRate: row.single_rate };
+  }
+  async function days(args: string[]): Promise<DayDTO[]> {
+    const rows = (await pool.query<{ date: string; clicks: number; page_views: number; visitors: number }>(
+      `WITH days AS (SELECT generate_series($1::date, $2::date, interval '1 day')::date AS d),
+            c AS (SELECT (started_at AT TIME ZONE '${STORE_TIME_ZONE}')::date AS d, count(*)::int AS n, count(DISTINCT visitor_id)::int AS u FROM traffic_sessions WHERE ${CUT("started_at")} GROUP BY 1),
+            v AS (SELECT (occurred_at AT TIME ZONE '${STORE_TIME_ZONE}')::date AS d, count(*)::int AS n FROM traffic_views WHERE ${CUT("occurred_at")} GROUP BY 1)
+       SELECT to_char(days.d, 'YYYY-MM-DD') AS date, coalesce(c.n, 0) AS clicks, coalesce(v.n, 0) AS page_views, coalesce(c.u, 0) AS visitors
+         FROM days LEFT JOIN c ON c.d = days.d LEFT JOIN v ON v.d = days.d ORDER BY days.d`, args)).rows;
+    return rows.map(r => ({ date: r.date, clicks: r.clicks, pageViews: r.page_views, visitors: r.visitors }));
+  }
   async function prepare(headers: Headers, input: unknown) {
     await authorize(headers, "orders:read");
     const range = parseRange(input);
@@ -54,12 +98,10 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
   }
 
   async function summary(headers: Headers, input: unknown): Promise<SummaryDTO> {
-    const args = await prepare(headers, input);
-    const row = (await pool.query<{ clicks: number; visitors: number; page_views: number }>(
-      `SELECT (SELECT count(*)::int FROM traffic_sessions WHERE ${WINDOW("started_at")}) AS clicks,
-              (SELECT count(DISTINCT visitor_id)::int FROM traffic_sessions WHERE ${WINDOW("started_at")}) AS visitors,
-              (SELECT count(*)::int FROM traffic_views WHERE ${WINDOW("occurred_at")}) AS page_views`, args)).rows[0];
-    return { clicks: row.clicks, visitors: row.visitors, pageViews: row.page_views };
+    const [from, to] = await prepare(headers, input);
+    const prev = await previousOf(from, to);
+    const current = await totals([from, to, FAR]);
+    return { ...current, previous: prev.comparable ? await totals(prev.args) : null, previousRange: prev.range, trackingSince: prev.trackingSince };
   }
 
   async function sources(headers: Headers, input: unknown): Promise<SourcesDTO> {
@@ -68,9 +110,12 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
       `SELECT platform, medium, campaign, count(*)::int AS clicks FROM traffic_sessions WHERE ${WINDOW("started_at")} GROUP BY 1,2,3`, args)).rows;
     const visitors = new Map((await pool.query<{ platform: string; visitors: number }>(
       `SELECT platform, count(DISTINCT visitor_id)::int AS visitors FROM traffic_sessions WHERE ${WINDOW("started_at")} GROUP BY 1`, args)).rows.map(r => [r.platform, r.visitors]));
+    const prev = await previousOf(args[0], args[1]);
+    const before = prev.comparable ? new Map((await pool.query<{ platform: string; clicks: number }>(
+      `SELECT platform, count(*)::int AS clicks FROM traffic_sessions WHERE ${CUT("started_at")} GROUP BY 1`, prev.args)).rows.map(r => [r.platform, r.clicks])) : null;
     const platforms = new Map<string, PlatformDTO>();
     for (const row of rows) {
-      const platform = platforms.get(row.platform) ?? { platform: row.platform, clicks: 0, visitors: visitors.get(row.platform) ?? 0, mediums: [] };
+      const platform = platforms.get(row.platform) ?? { platform: row.platform, clicks: 0, visitors: visitors.get(row.platform) ?? 0, previousClicks: before ? before.get(row.platform) ?? 0 : null, mediums: [] };
       platforms.set(row.platform, platform);
       let medium = platform.mediums.find(m => m.medium === row.medium);
       if (!medium) { medium = { medium: row.medium, clicks: 0, campaigns: [] }; platform.mediums.push(medium); }
@@ -84,14 +129,9 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
   }
 
   async function timeline(headers: Headers, input: unknown): Promise<TimelineDTO> {
-    const args = await prepare(headers, input);
-    const rows = (await pool.query<{ date: string; clicks: number; page_views: number }>(
-      `WITH days AS (SELECT generate_series($1::date, $2::date, interval '1 day')::date AS d),
-            c AS (SELECT (started_at AT TIME ZONE '${STORE_TIME_ZONE}')::date AS d, count(*)::int AS n FROM traffic_sessions WHERE ${WINDOW("started_at")} GROUP BY 1),
-            v AS (SELECT (occurred_at AT TIME ZONE '${STORE_TIME_ZONE}')::date AS d, count(*)::int AS n FROM traffic_views WHERE ${WINDOW("occurred_at")} GROUP BY 1)
-       SELECT to_char(days.d, 'YYYY-MM-DD') AS date, coalesce(c.n, 0) AS clicks, coalesce(v.n, 0) AS page_views
-         FROM days LEFT JOIN c ON c.d = days.d LEFT JOIN v ON v.d = days.d ORDER BY days.d`, args)).rows;
-    return { days: rows.map(r => ({ date: r.date, clicks: r.clicks, pageViews: r.page_views })) };
+    const [from, to] = await prepare(headers, input);
+    const prev = await previousOf(from, to);
+    return { days: await days([from, to, FAR]), previous: prev.comparable ? await days(prev.args) : null };
   }
 
   async function heatmap(headers: Headers, input: unknown): Promise<HeatmapDTO> {
@@ -110,7 +150,10 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
          FROM traffic_views v JOIN traffic_sessions s ON s.id = v.session_id LEFT JOIN products p ON p.id = v.product_id
         WHERE v.product_id IS NOT NULL AND ${WINDOW("v.occurred_at")}
         GROUP BY v.product_id, p.name ORDER BY views DESC, v.product_id LIMIT 20`, args)).rows;
-    return { products: rows.map(r => ({ productId: r.product_id, name: r.name, views: r.views, visitors: r.visitors })) };
+    const prev = await previousOf(args[0], args[1]);
+    const before = prev.comparable ? new Map((await pool.query<{ product_id: string; views: number }>(
+      `SELECT product_id, count(*)::int AS views FROM traffic_views WHERE product_id = ANY($4::uuid[]) AND ${CUT("occurred_at")} GROUP BY 1`, [...prev.args, rows.map(r => r.product_id)])).rows.map(r => [r.product_id, r.views])) : null;
+    return { products: rows.map(r => ({ productId: r.product_id, name: r.name, views: r.views, visitors: r.visitors, previousViews: before ? before.get(r.product_id) ?? 0 : null })) };
   }
 
   async function devices(headers: Headers, input: unknown): Promise<DevicesDTO> {
@@ -120,5 +163,28 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
     return { os, deviceTypes: types.map(r => ({ deviceType: r.device_type, clicks: r.clicks })) };
   }
 
-  return { summary, sources, timeline, heatmap, products, devices };
+  async function pages(headers: Headers, input: unknown): Promise<PagesDTO> {
+    const args = await prepare(headers, input);
+    const landing = (await pool.query<{ path: string; visits: number; single_rate: number }>(
+      `SELECT landing_path AS path, count(*)::int AS visits, avg((views = 1)::int)::float8 AS single_rate
+         FROM traffic_sessions WHERE ${WINDOW("started_at")} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`, args)).rows;
+    const viewed = (await pool.query<{ path: string; views: number; visitors: number; product_name: string | null }>(
+      `SELECT v.path, count(*)::int AS views, count(DISTINCT s.visitor_id)::int AS visitors, max(p.name) AS product_name
+         FROM traffic_views v JOIN traffic_sessions s ON s.id = v.session_id LEFT JOIN products p ON p.id = v.product_id
+        WHERE ${WINDOW("v.occurred_at")} GROUP BY v.path ORDER BY 2 DESC, 1 LIMIT 10`, args)).rows;
+    return { landing: landing.map(r => ({ path: r.path, visits: r.visits, singlePageRate: r.single_rate })), pages: viewed.map(r => ({ path: r.path, views: r.views, visitors: r.visitors, productName: r.product_name })) };
+  }
+
+  async function audience(headers: Headers, input: unknown): Promise<AudienceDTO> {
+    const args = await prepare(headers, input);
+    const group = async (column: string, extra = "") => (await pool.query<{ key: string | null; clicks: number }>(
+      `SELECT ${column} AS key, count(*)::int AS clicks FROM traffic_sessions WHERE ${WINDOW("started_at")} ${extra} GROUP BY 1 ORDER BY 2 DESC, 1 NULLS LAST LIMIT 10`, args)).rows;
+    return {
+      languages: (await group("locale")).map(r => ({ locale: r.key, clicks: r.clicks })),
+      browsers: (await group("browser")).map(r => ({ browser: r.key, clicks: r.clicks })),
+      referrers: (await group("referrer_host", "AND referrer_host IS NOT NULL")).map(r => ({ host: r.key as string, clicks: r.clicks })),
+    };
+  }
+
+  return { summary, sources, timeline, heatmap, products, devices, pages, audience };
 }
