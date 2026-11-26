@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done (deployed) | – | 11/11 | 2026-11-26 | – |
+| Rolled back | – | 11/11 | 2026-11-26 | Owner asked to go back to the previous version; ask what to change |
 
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
 
@@ -132,3 +132,6 @@ Live is grmn:97e0d4e / grmn-ops:97e0d4e (built from a clean git archive; `next b
 - the 1234 mode is still on.
 
 The admin UI was not opened live (no staff session). Rollback: `switch-version.sh 1d5e957`.
+
+## Rollback (2026-11-26, owner: "just back to previous version")
+Live is back on grmn:1d5e957 (the compact Traffic page from round 1, plus signup and code 1234). Site 200, mode endpoint OK. v2 stays on branch `traffic-dashboard-v2` and as image grmn:97e0d4e; no DB change to undo.
