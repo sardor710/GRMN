@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 1 | 0/11 | 2026-11-26 | W1: M1 backend reports (lead, TDD) ‖ M2 design contract (ui-designer) |
+| Executing | 2 | 5/11 | 2026-11-26 | M3 frontend agent implementing in worktree (branch traffic-v2-ui) |
 
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
 
@@ -83,13 +83,13 @@ interface AudienceDTO { languages: { locale: string | null; clicks: number }[]; 
 
 ## 5. Tasks
 ### M1 — Report API v2 (W1, lead)
-- [ ] 1.1 Failing integration tests for A1–A4 in `tests/integration/traffic-reports.test.mjs`.
-- [ ] 1.2 `reports.ts`: windows with an end-bound cutoff (`least(end, now() - shift)`), totals helper, summary/timeline/sources/products previous, `pages`, `audience`; register the views in `runtime.ts`.
-- [ ] 1.3 Green: the traffic-reports integration suite, `tsc`, `eslint src/server/traffic`.
+- [x] 1.1 Failing integration tests for A1–A4 in `tests/integration/traffic-reports.test.mjs`.
+- [x] 1.2 `reports.ts`: windows with an end-bound cutoff (`least(end, now() - shift)`), totals helper, summary/timeline/sources/products previous, `pages`, `audience`; register the views in `runtime.ts`.
+- [x] 1.3 Green: traffic-reports + traffic-collect 28/28, tsc 0, eslint clean. Old summary/timeline/products tests were updated for the additive fields.
 
 ### M2 — Design contract (W1, ui-designer)
-- [ ] 2.1 Before screenshots of the sparse prod shape (3 visits, 1 day) and of the busy shape.
-- [ ] 2.2 Contract: grid, block hierarchy and size rules, KPI tile anatomy (value, delta, sparkline), comparison states, compact strips, empty/sparse rules, 1440/1024/390.
+- [x] 2.1 Before screenshots (used the round-1 busy/empty/390 shots; the sparse shape was described from the prod query) of the sparse prod shape (3 visits, 1 day) and of the busy shape.
+- [x] 2.2 Contract: docs/design-references/2026-11-26-traffic-v2-design-contract.md (322 lines; sparse → one "Overview of N visits" panel). Gaps answered; landing productName added (ee597c8). Contract: grid, block hierarchy and size rules, KPI tile anatomy (value, delta, sparkline), comparison states, compact strips, empty/sparse rules, 1440/1024/390.
 
 ### M3 — Implementation (W2, frontend-developer)
 - [ ] 3.1 Implement against the contract and the DTOs; keep the selectors; Campaign links untouched.
