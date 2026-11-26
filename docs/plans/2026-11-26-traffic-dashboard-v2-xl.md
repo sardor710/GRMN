@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2 | 5/11 | 2026-11-26 | M3 frontend agent implementing in worktree (branch traffic-v2-ui) |
+| Done – partial | 4 | 10/11 | 2026-11-26 | Owner reviews docs/design-references/2026-11-26-traffic-v2/*.png → deploy on their word |
 
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
 
@@ -92,12 +92,12 @@ interface AudienceDTO { languages: { locale: string | null; clicks: number }[]; 
 - [x] 2.2 Contract: docs/design-references/2026-11-26-traffic-v2-design-contract.md (322 lines; sparse → one "Overview of N visits" panel). Gaps answered; landing productName added (ee597c8). Contract: grid, block hierarchy and size rules, KPI tile anatomy (value, delta, sparkline), comparison states, compact strips, empty/sparse rules, 1440/1024/390.
 
 ### M3 — Implementation (W2, frontend-developer)
-- [ ] 3.1 Implement against the contract and the DTOs; keep the selectors; Campaign links untouched.
-- [ ] 3.2 Screenshots of sparse and busy at 1440/1024/390, plus empty; tsc and eslint clean.
+- [x] 3.1 Implement against the contract and the DTOs; keep the selectors; Campaign links untouched. — d990ba5 (agent), merged 15bcd41. Deviations: visit quality is a full-width strip (as a 4th column it stretched the tiles); the sparse merge triggers on clicks < 20 only; the Sources tree stays in sparse when expandable (the smoke test runs sparse).
+- [x] 3.2 Screenshots of sparse and busy at 1440/1024/390, plus empty; tsc and eslint clean. — scratchpad/traffic-v2/*.png; selectors counted in busy, smoke and sparse shapes; 0 console errors; no `$`.
 
 ### M4 — QA (W3)
-- [ ] 4.1 Finish-gate review using the sparse shots and the owner's words; at most one fix round.
-- [ ] 4.2 Full `npm test`; image build (`next build`).
+- [x] 4.1 Finish-gate review using the sparse shots and the owner's words; at most one fix round. — NEEDS WORK (1 high: "0% returning" was false when tracking began inside the range). Fixed in c298ed0: returning now means the visitor came back (a non-first visit), l./www. referrers fold together, the empty range shows no tiles, the hour strip names the day, tile notes wrap. Re-shot sparse, busy 30d/90d and empty (90d: 93 returning, 58%); selectors intact; 0 console errors.
+- [x] 4.2 `npm test` on c298ed0 (exit 0): legacy 335/335, unit 724/0, integration 679/679, boundaries ok. The image build (`next build`) runs at deploy.
 
 ### M5 — Ship (W4)
 - [ ] 5.1 Share the screenshots with the owner, and deploy on their word (dump, env backup, switch-version), then verify live.
@@ -116,7 +116,10 @@ Additive API, no migration. Code: revert on branch `traffic-dashboard-v2`. Prod:
 - 2026-11-26: owner chose option A (traffic only) and said "go ahead". The look-approval gate moves to before deploy (A9).
 
 ## Result
-Delivered: · Checks run: · Gaps: · Follow-ups:
+Delivered on branch `traffic-dashboard-v2` (local; tip after this commit): report API v2 (4212964, ee597c8, c298ed0); UI v2 (d990ba5, merged 15bcd41); review fixes c298ed0.
+Checks: npm test all green (see 4.2); Playwright selector counts in busy, smoke and sparse; 0 console errors; no `$`.
+Gaps: cms-smoke not run itself (its selectors were checked on the equivalent smoke-shape seed); `next build` happens at the image build; not deployed.
+Follow-ups (optional): show category names instead of `/c/...` paths; a later project for sales by source (option B).
 
 ## Handoff
-Branch `traffic-dashboard-v2` from `signup-traffic-ui` e153164 (= live 1d5e957 code). Start at W1.
+Branch `traffic-dashboard-v2` (from signup-traffic-ui e153164 = live 1d5e957) is complete and tested, but not pushed or deployed. Deploy on the owner's word, using the same steps as 1d5e957 (git archive build, dump, env backup, migrate = no-op, switch-version). Rollback: `switch-version.sh 1d5e957`. Screenshots are in docs/design-references/2026-11-26-traffic-v2/.
