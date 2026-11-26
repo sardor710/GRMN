@@ -82,3 +82,117 @@ export function Bar({ value, max, label }: { value: number; max: number; label: 
     </div>
   );
 }
+
+// ── v2 (owner 2026-11-26: "trends and comparison… much better"). Traffic-only additions; Campaign links does not use them.
+
+export type DeltaUnit = "count" | "seconds" | "points" | "decimal";
+const MINUS = "−";
+/** "1m 42s" / "48s"; null → "—". */
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "—";
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), rest = s % 60;
+  if (m < 60) return rest ? `${m}m ${rest}s` : `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+const LOCALE_PREFIX = /^\/(en|ru|kz|kk)(?=\/|$)/;
+/** The page's locale prefix ("en", "ru"…) or null. */
+export const pageLocale = (path: string) => LOCALE_PREFIX.exec(path)?.[1] ?? null;
+/** "Home page" for / and /en|/ru|/kz, the product name when known, otherwise the path without its locale prefix. */
+export function pageLabel(path: string, productName: string | null): string {
+  if (productName) return productName;
+  const bare = path.replace(LOCALE_PREFIX, "") || "/";
+  return bare === "/" ? "Home page" : bare;
+}
+
+/** The change between two values by the comparison rules; null when there is nothing to compare. */
+export function deltaOf(current: number, previous: number | null, unit: DeltaUnit = "count"): { sign: -1 | 0 | 1; text: string } | null {
+  if (previous === null) return null;
+  const diff = current - previous;
+  const round = unit === "decimal" ? Math.round(diff * 10) / 10 : unit === "points" ? Math.round(diff * 100) : Math.round(diff);
+  if (round === 0) return { sign: 0, text: "same" };
+  const sign = round > 0 ? 1 : -1, abs = Math.abs(round);
+  if (unit === "seconds") return { sign, text: formatDuration(abs) };
+  if (unit === "points") return { sign, text: `${abs} pts` };
+  if (unit === "decimal") return { sign, text: abs.toFixed(1) };
+  if (previous < 20) return { sign, text: `${sign > 0 ? "+" : MINUS}${count(abs)}` };
+  const percent = (abs / previous) * 100;
+  return { sign, text: percent < 1 ? "<1%" : `${Math.round(percent)}%` };
+}
+const GOOD = "text-[#006c10]", BAD = "text-garmin-error";
+/** ▲ 12% / ▼ −2 / = same, coloured by whether the change is good (up; `invert`: down), with an optional period. */
+export function Delta({ current, previous, invert = false, unit = "count", period, title, className }: { current: number; previous: number | null; invert?: boolean; unit?: DeltaUnit; period?: string; title?: string; className?: string }) {
+  const delta = deltaOf(current, previous, unit);
+  if (!delta) return null;
+  const tone = delta.sign === 0 ? "text-[#666]" : (delta.sign > 0) !== invert ? GOOD : BAD;
+  return (
+    <span title={title} className={cn("whitespace-nowrap text-xs tabular-nums", className)}>
+      <span className={cn("font-bold", tone)}>{delta.sign === 0 ? "=" : delta.sign > 0 ? "▲" : "▼"} {delta.text}</span>
+      {period && <span className="text-[#666]"> {period}</span>}
+    </span>
+  );
+}
+/** A table's Change cell: "New" when the row had nothing last period, "=" when equal, otherwise a Delta. */
+export function Change({ current, previous }: { current: number; previous: number | null }) {
+  if (previous === null) return null;
+  if (previous === 0 && current > 0) return <span className="text-xs font-semibold text-[#006c10]">New</span>;
+  if (previous === current) return <span className="text-xs text-[#666]">=</span>;
+  return <Delta current={current} previous={previous} />;
+}
+
+/** A 96×28 trend line without axes: grey line, the last point a blue dot. Needs ≥3 values. */
+export function Sparkline({ values, label, className }: { values: number[]; label: string; className?: string }) {
+  if (values.length < 3) return null;
+  const W = 96, H = 28, pad = 3, max = Math.max(1, ...values);
+  const x = (i: number) => pad + (i * (W - 2 * pad)) / (values.length - 1);
+  const y = (v: number) => H - pad - (v / max) * (H - 2 * pad);
+  const d = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const last = values.length - 1;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className={cn("shrink-0 overflow-visible", className)}>
+      <path d={d} fill="none" stroke="#8f8f8f" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(last)} cy={y(values[last])} r={3} fill="#2a78d6" stroke="#fff" strokeWidth={1.5} />
+    </svg>
+  );
+}
+
+/** A thin (4px) segmented bar with 2px gaps, e.g. new vs returning visitors. */
+export function SegmentBar({ parts, className }: { parts: { value: number; label: string }[]; className?: string }) {
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
+  const shades = ["bg-[#2a78d6]", "bg-[#0f4a96]", "bg-[#9ec5f4]"];
+  if (total === 0) return <div className={cn("h-1 rounded-full bg-[#f0f0f0]", className)} />;
+  return (
+    <div role="img" aria-label={parts.map(part => `${part.label} ${count(part.value)}`).join(", ")} className={cn("flex h-1 gap-0.5", className)}>
+      {parts.map((part, index) => part.value > 0 && (
+        <div key={part.label} title={`${part.label}: ${count(part.value)}`} className={cn("h-full rounded-full", shades[index % shades.length])} style={{ flexGrow: part.value, flexBasis: 0 }} />
+      ))}
+    </div>
+  );
+}
+
+/** A slim (8px) magnitude bar without a minimum width, for small multiples. */
+export function MiniBar({ value, max }: { value: number; max: number }) {
+  const width = max > 0 ? Math.max(value > 0 ? 3 : 0, (value / max) * 100) : 0;
+  return (
+    <div aria-hidden className="h-2 w-full">
+      <div className="h-full rounded-r-[4px] bg-[#2a78d6]" style={{ width: `${width}%` }} />
+    </div>
+  );
+}
+
+/** Shows the first `limit` items, then a "Show all n" / "Show fewer" text button. */
+export function ShowMore<T>({ items, limit = 5, children }: { items: T[]; limit?: number; children: (visible: T[]) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  const visible = all ? items : items.slice(0, limit);
+  return (
+    <>
+      {children(visible)}
+      {items.length > limit && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="mt-2 text-xs text-black underline underline-offset-2 hover:no-underline">
+          {all ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      )}
+    </>
+  );
+}
