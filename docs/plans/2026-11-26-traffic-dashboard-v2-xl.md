@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done – partial | 4 | 10/11 | 2026-11-26 | Owner reviews docs/design-references/2026-11-26-traffic-v2/*.png → deploy on their word |
+| Done (deployed) | – | 11/11 | 2026-11-26 | – |
 
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
 
@@ -100,7 +100,7 @@ interface AudienceDTO { languages: { locale: string | null; clicks: number }[]; 
 - [x] 4.2 `npm test` on c298ed0 (exit 0): legacy 335/335, unit 724/0, integration 679/679, boundaries ok. The image build (`next build`) runs at deploy.
 
 ### M5 — Ship (W4)
-- [ ] 5.1 Share the screenshots with the owner, and deploy on their word (dump, env backup, switch-version), then verify live.
+- [x] 5.1 Share the screenshots with the owner, and deploy on their word (dump, env backup, switch-version), then verify live.
 
 ## 6. Verification
 `npx tsc --noEmit` · `npx eslint src/server/traffic src/app/admin/traffic` · `node --conditions=react-server --test tests/integration/traffic-reports.test.mjs` · `npm test` · docker image build.
@@ -123,3 +123,12 @@ Follow-ups (optional): show category names instead of `/c/...` paths; a later pr
 
 ## Handoff
 Branch `traffic-dashboard-v2` (from signup-traffic-ui e153164 = live 1d5e957) is complete and tested, but not pushed or deployed. Deploy on the owner's word, using the same steps as 1d5e957 (git archive build, dump, env backup, migrate = no-op, switch-version). Rollback: `switch-version.sh 1d5e957`. Screenshots are in docs/design-references/2026-11-26-traffic-v2/.
+
+## Deploy (2026-11-26, owner "deploy")
+Live is grmn:97e0d4e / grmn-ops:97e0d4e (built from a clean git archive; `next build` passed). Migrate was a no-op (35). Dump: predeploy-traffic-v2-1d5e957.dump. Env backup: production.env.bak-1d5e957-pre-traffic-v2. Live checks:
+- the new reports run on prod data (3 visits, previous null, trackingSince 2026-11-26, landing 2, pages 6, languages en/ru);
+- /api/admin/traffic without a cookie → 401;
+- a beacon from an anonymous product view → 204 (the test row was deleted);
+- the 1234 mode is still on.
+
+The admin UI was not opened live (no staff session). Rollback: `switch-version.sh 1d5e957`.
