@@ -184,7 +184,7 @@ export function HourWeekdayGrid({ cells }: { cells: Cell[] }) {
 }
 
 /** The one-row form of the heatmap for thin data: page views per hour, all weekdays summed, same ramp. */
-export function HourStrip({ cells }: { cells: Cell[] }) {
+export function HourStrip({ cells, label = "All days" }: { cells: Cell[]; label?: string }) {
   const [active, setActive] = useState<number | null>(null);
   const hours = Array.from({ length: 24 }, (_, h) => cells.filter(cell => cell.hour === h).reduce((sum, cell) => sum + cell.pageViews, 0));
   const max = Math.max(0, ...hours);
@@ -200,7 +200,7 @@ export function HourStrip({ cells }: { cells: Cell[] }) {
         </thead>
         <tbody>
           <tr>
-            <th scope="row" className="pr-1 text-left font-normal leading-none text-neutral-500">All days</th>
+            <th scope="row" className="pr-1 text-left font-normal leading-none text-neutral-500">{label}</th>
             {hours.map((value, h) => (
               <td key={h} tabIndex={0} aria-label={`${hour(h)}: ${count(value)} page views`} onMouseEnter={() => setActive(h)} onFocus={() => setActive(h)} onBlur={() => setActive(null)}
                 className={cn("h-4 rounded-[2px] p-0 outline-none focus-visible:ring-2 focus-visible:ring-black", step(value))} />

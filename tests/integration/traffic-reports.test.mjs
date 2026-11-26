@@ -157,6 +157,9 @@ test("v2 summary: previous period, new vs returning, visit length, pages per vis
   const later = await reports.summary(f.admin, { from: "2026-11-09", to: "2026-11-11" });
   assert.deepEqual(later.previousRange, { from: "2026-11-06", to: "2026-11-08" });
   assert.equal(later.previous.clicks, 0, "a fully tracked previous window with no visits is a real zero");
+  // Returning = came back: a visit that is not the visitor's first, even when both visits fall inside the range.
+  const both = await reports.summary(f.admin, { from: "2026-11-01", to: "2026-11-30" });
+  assert.equal(both.visitors, 4); assert.equal(both.returningVisitors, 1); assert.equal(both.newVisitors, 3);
   const empty = await reports.summary(f.admin, { from: "2026-10-01", to: "2026-10-07" });
   assert.equal(empty.clicks, 0); assert.equal(empty.avgVisitSeconds, null); assert.equal(empty.pagesPerVisit, null); assert.equal(empty.singlePageRate, null);
 });
@@ -209,10 +212,12 @@ test("v2 audience: languages, browsers and referring sites", async () => {
   await visit({ at: "2026-11-10T06:00:00Z", locale: "ru", browser: "Safari", referrer: "instagram.com" });
   await visit({ at: "2026-11-10T07:00:00Z", locale: "ru", browser: "Chrome", referrer: "instagram.com" });
   await visit({ at: "2026-11-10T08:00:00Z", locale: "en", browser: "Chrome" });
+  await visit({ at: "2026-11-10T09:00:00Z", locale: "en", browser: "Chrome", referrer: "l.instagram.com" });
+  await visit({ at: "2026-11-10T10:00:00Z", locale: "en", browser: "Chrome", referrer: "www.google.com" });
   const a = await reports.audience(f.admin, RANGE);
-  assert.deepEqual(a.languages, [{ locale: "ru", clicks: 2 }, { locale: "en", clicks: 1 }]);
-  assert.deepEqual(a.browsers, [{ browser: "Chrome", clicks: 2 }, { browser: "Safari", clicks: 1 }]);
-  assert.deepEqual(a.referrers, [{ host: "instagram.com", clicks: 2 }]);
+  assert.deepEqual(a.languages, [{ locale: "en", clicks: 3 }, { locale: "ru", clicks: 2 }]);
+  assert.deepEqual(a.browsers, [{ browser: "Chrome", clicks: 4 }, { browser: "Safari", clicks: 1 }]);
+  assert.deepEqual(a.referrers, [{ host: "instagram.com", clicks: 3 }, { host: "google.com", clicks: 1 }], "l./www./m. prefixes fold into one site");
   await assert.rejects(reports.audience(new Headers(), RANGE));
   await assert.rejects(reports.pages(new Headers(), RANGE));
 });

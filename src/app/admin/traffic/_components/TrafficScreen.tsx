@@ -80,7 +80,7 @@ function Tile({ title, value, previous, trend, period, previousTitle, note }: { 
       </div>
       <div className="pt-1 leading-4">
         {value !== null && previous !== null ? <Delta current={value} previous={previous} period={period} title={`${previousTitle}: ${count(previous)} ${title.toLowerCase()}`} /> : null}
-        <p className="truncate text-xs text-[#666]">{note}</p>
+        <p className="text-xs text-[#666]">{note}</p>
       </div>
     </div>
   );
@@ -121,7 +121,7 @@ function VisitQuality({ summary, period }: { summary: SummaryDTO | null; period?
         <QualityRow label="Left after one page" hint="Visits that opened one page and left"
           value={s?.singlePageRate != null ? `${Math.round(s.singlePageRate * 100)}%` : dash}
           delta={compare && s && previous && s.singlePageRate !== null && previous.singlePageRate !== null ? <Delta current={s.singlePageRate} previous={previous.singlePageRate} unit="points" invert /> : null} />
-        <QualityRow label="New / returning" hint="Returning = first visited before this range"
+        <QualityRow label="New / returning" hint="Returning = came back for another visit; new = first visit so far"
           value={s ? <>{count(s.newVisitors)} <span className="font-normal text-[#666]">/</span> {count(s.returningVisitors)}</> : dash}
           delta={s && s.visitors > 0 ? <span className="text-xs text-[#666]">{Math.round((s.returningVisitors / s.visitors) * 100)}% returning</span> : null}>
           {s && s.visitors > 0 && <SegmentBar className="mt-1 max-w-48" parts={[{ value: s.newVisitors, label: "New" }, { value: s.returningVisitors, label: "Returning" }]} />}
@@ -256,7 +256,7 @@ export function TrafficScreen() {
       const top = sourceRows[0];
       return top ? (sourceRows.length === 1 ? `All from ${top.platform}` : `Most from ${top.platform} (${Math.round((top.clicks / Math.max(1, summary.clicks)) * 100)}%)`) : "\u00a0";
     }
-    if (key === "visitors") return summary.visitors > 0 ? `${(summary.clicks / summary.visitors).toFixed(1)} visits per visitor` : "\u00a0";
+    if (key === "visitors") return summary.visitors > 0 ? (summary.returningVisitors > 0 ? `${count(summary.returningVisitors)} came back` : "All first-time visitors") : "\u00a0";
     const onProducts = productRows.reduce((sum, row) => sum + row.views, 0);
     return summary.pageViews > 0 ? `${count(onProducts)} on product pages` : "\u00a0";
   };
@@ -278,7 +278,7 @@ export function TrafficScreen() {
   const heatState = heatmapLoad.state === "error" ? <div className="mt-3"><Failure message={heatmapLoad.message} /></div>
     : heatmapLoad.state === "loading" ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : null;
   const strip = heatState ?? (heat && heat.cells.length > 0 && !fullHeat
-    ? <section aria-label="Busiest hours and weekdays" className="mt-3 border-t border-garmin-rule pt-3"><HourStrip cells={heat.cells} /></section> : null);
+    ? <section aria-label="Busiest hours and weekdays" className="mt-3 border-t border-garmin-rule pt-3"><HourStrip cells={heat.cells} label={range.from === range.to ? shortDate(range.from) : "All days"} /></section> : null);
 
   const audienceData = ready(audienceLoad), devicesData = ready(devicesLoad);
   const referrers = audienceData?.referrers ?? [];
@@ -393,12 +393,12 @@ export function TrafficScreen() {
         <p className="text-xs text-muted-foreground">Times in {ZONE} · Staff browsing is not counted · {context}</p>
       </div>
 
-      <section aria-label="Totals" className="grid grid-cols-2 items-start gap-2 sm:grid-cols-3 sm:gap-3">
+      {!nothing && <section aria-label="Totals" className="grid grid-cols-2 items-start gap-2 sm:grid-cols-3 sm:gap-3">
         <Tile title="Clicks" value={summary?.clicks ?? null} previous={summary?.previous?.clicks ?? null} trend={trend("clicks")} period={period?.vs ?? ""} previousTitle={previousTitle} note={note("clicks")} />
         <Tile title="Visitors" value={summary?.visitors ?? null} previous={summary?.previous?.visitors ?? null} trend={trend("visitors")} period={period?.vs ?? ""} previousTitle={previousTitle} note={note("visitors")} />
         <Tile title="Page views" value={summary?.pageViews ?? null} previous={summary?.previous?.pageViews ?? null} trend={trend("pageViews")} period={period?.vs ?? ""} previousTitle={previousTitle} note={note("pageViews")} />
-        {!nothing && <VisitQuality summary={summary} period={period?.vs} />}
-      </section>
+        <VisitQuality summary={summary} period={period?.vs} />
+      </section>}
 
       {body}
     </div>

@@ -69,17 +69,17 @@ export function createTrafficReports({ pool, authorize, now = () => new Date() }
     return { args: [range.from, range.to, cutoff], range, trackingSince: since, comparable: since !== null && since <= range.from };
   }
   async function totals(args: string[]): Promise<TotalsDTO> {
-    const row = (await pool.query<{ clicks: number; visitors: number; page_views: number; new_visitors: number; avg_seconds: number | null; pages_per_visit: number | null; single_rate: number | null }>(
-      `WITH s AS (SELECT * FROM traffic_sessions WHERE ${CUT("started_at")}),
-            firsts AS (SELECT visitor_id, min(started_at) AS first_at FROM traffic_sessions WHERE visitor_id IN (SELECT visitor_id FROM s) GROUP BY 1)
+    const row = (await pool.query<{ clicks: number; visitors: number; page_views: number; returning_visitors: number; avg_seconds: number | null; pages_per_visit: number | null; single_rate: number | null }>(
+      `WITH s AS (SELECT * FROM traffic_sessions WHERE ${CUT("started_at")})
        SELECT (SELECT count(*)::int FROM s) AS clicks,
               (SELECT count(DISTINCT visitor_id)::int FROM s) AS visitors,
               (SELECT count(*)::int FROM traffic_views WHERE ${CUT("occurred_at")}) AS page_views,
-              (SELECT count(*)::int FROM firsts WHERE first_at >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}') AS new_visitors,
+              -- Returning = came back: at least one visit in the window is not the visitor's first ever.
+              (SELECT count(DISTINCT visitor_id)::int FROM s WHERE EXISTS (SELECT 1 FROM traffic_sessions e WHERE e.visitor_id = s.visitor_id AND e.started_at < s.started_at)) AS returning_visitors,
               (SELECT avg(extract(epoch FROM last_seen_at - started_at))::float8 FROM s WHERE views >= 2) AS avg_seconds,
               (SELECT avg(views)::float8 FROM s) AS pages_per_visit,
               (SELECT avg((views = 1)::int)::float8 FROM s) AS single_rate`, args)).rows[0];
-    return { clicks: row.clicks, visitors: row.visitors, pageViews: row.page_views, newVisitors: row.new_visitors, returningVisitors: row.visitors - row.new_visitors,
+    return { clicks: row.clicks, visitors: row.visitors, pageViews: row.page_views, newVisitors: row.visitors - row.returning_visitors, returningVisitors: row.returning_visitors,
       avgVisitSeconds: row.avg_seconds === null ? null : Math.round(row.avg_seconds), pagesPerVisit: row.pages_per_visit, singlePageRate: row.single_rate };
   }
   async function days(args: string[]): Promise<DayDTO[]> {
@@ -183,7 +183,8 @@ export function createTrafficReports({ pool, authorize, now = () => new Date() }
     return {
       languages: (await group("locale")).map(r => ({ locale: r.key, clicks: r.clicks })),
       browsers: (await group("browser")).map(r => ({ browser: r.key, clicks: r.clicks })),
-      referrers: (await group("referrer_host", "AND referrer_host IS NOT NULL")).map(r => ({ host: r.key as string, clicks: r.clicks })),
+      // l.instagram.com, www.google.com and m.facebook.com are the same sites as their bare names.
+      referrers: (await group("regexp_replace(lower(referrer_host), '^(l|lm|m|mobile|www)\\.', '')", "AND referrer_host IS NOT NULL")).map(r => ({ host: r.key as string, clicks: r.clicks })),
     };
   }
 
