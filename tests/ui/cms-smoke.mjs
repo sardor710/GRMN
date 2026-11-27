@@ -814,6 +814,144 @@ async function variantPhotosScenario({cms,headers,send,evaluate,navigate,text,cl
   fs.rmSync(path.join("storage","uploads",...uploaded.src.split("/").slice(2)),{force:true});
 }
 
+// Owner 2026-11-27 (CMS_SMOKE_ONLY=discounts-admin, plan docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md
+// T7.6, admin half): Admin ▸ Discounts. An automatic discount SPRING5 (5%) on a whole product picked in the target
+// picker; a promo code CODE20 (fixed 20 000 ₸, not combinable) on one SKU of a 2-SKU product, only for a customer found
+// by search; both reload with the right targets. Report renders; Clients ▸ Groups makes a manual group VIP with that
+// customer. Screenshots at 1440 go to the receipt folder.
+async function discountsAdminScenario({cms,pool,origin,send,evaluate,navigate,text,headers,staffCookieValue,receipt}){
+  const q=JSON.stringify;
+  const shot=async name=>{const image=await send("Page.captureScreenshot",{format:"png"});await saveShot(name,image.data);};
+  const dump=name=>async error=>{await writeFile(path.join(receipt,name),await text());throw error;};
+  const setValue=(selector,value)=>evaluate(`(()=>{const el=document.querySelector(${q(selector)});if(!el)throw Error('Missing '+${q(selector)});const proto=el.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${q(value)});el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));return true;})()`);
+  const press=selector=>evaluate(`(()=>{const el=document.querySelector(${q(selector)});if(!el||el.disabled)throw Error('Missing '+${q(selector)});el.click();return true;})()`);
+  const pressText=(selector,label)=>evaluate(`(()=>{const el=[...document.querySelectorAll(${q(selector)})].find(b=>b.textContent.trim()===${q(label)});if(!el||el.disabled)throw Error('Missing '+${q(label)});el.click();return true;})()`);
+  const retry=(action,message)=>until(async()=>{try{await action();return true;}catch{return false;}},message);
+  const checked=selector=>evaluate(`document.querySelector(${q(selector)})?.checked===true`);
+  // Tabs are server-rendered, so a click before hydration is lost: click until the tab reports itself selected.
+  const tab=label=>until(async()=>{try{await pressText("[role=tab]",label);}catch{return false;}return evaluate(`[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim()===${q(label)})?.getAttribute('aria-selected')==='true'`);},`Tab ${label} did not open`);
+
+  // Fixtures: a one-SKU product, a two-SKU product and a customer (no staff role, so search finds them).
+  await cms.save("products",headers,variantProduct("UI-SPRING","UI SPRING WATCH",{}));
+  await cms.save("products",headers,variantProduct("UI-CODE","UI CODE WATCH",{options:[SIZE_OPTION(42,46)],variants:[sizeVariant("UI-CODE",42,true),sizeVariant("UI-CODE",46,false)]}));
+  const variantOf=async sku=>(await pool.query("SELECT id::text,product_id::text FROM product_variants WHERE sku=$1",[sku])).rows[0];
+  const spring=await variantOf("UI-SPRING"),a42=await variantOf("UI-CODE-42"),b46=await variantOf("UI-CODE-46");
+  assert.ok(spring&&a42&&b46,"discount fixtures saved");
+  const springProduct=spring.product_id,codeProduct=a42.product_id,codeA=a42.id,codeB=b46.id,customer=randomUUID();
+  await pool.query("INSERT INTO users(id,name,email,phone_number,phone_number_verified) VALUES($1,'UI Promo Customer','ui-promo@example.invalid','+77000000099',true)",[customer]);
+
+  await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
+  await send("Network.setCookie",{name:"grmn-auth.session_token",value:staffCookieValue,url:origin,httpOnly:true,sameSite:"Lax"});
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  try{
+    await navigate("/admin/discounts");
+    await until(()=>evaluate("document.querySelectorAll('[role=tab]').length>=3"),"The Discounts tabs did not render").catch(dump("discounts-admin-tabs.txt"));
+
+    // 1. Automatic discount: Spring / SPRING5 / 5% on the whole UI SPRING WATCH.
+    await tab("Automatic discounts");
+    await retry(()=>pressText("button","New automatic discount"),"New automatic discount missing");
+    await until(()=>evaluate("!!document.querySelector('#campaign-name')"),"The campaign form did not open");
+    await setValue("#campaign-name","Spring");await setValue("#campaign-code","SPRING5");
+    await setValue("#campaign-type","percentage");await setValue("#campaign-value","5");
+    // Categories: the three trees; a ticked parent shows its subcategories as included (checked and disabled).
+    const parentCategory=(await pool.query("SELECT p.id::text AS id,(SELECT c.id::text FROM categories c WHERE c.parent_id=p.id AND NOT c.archived ORDER BY c.position LIMIT 1) AS child FROM categories p WHERE p.kind='catalog' AND p.parent_id IS NULL AND NOT p.archived AND EXISTS(SELECT 1 FROM categories c WHERE c.parent_id=p.id AND NOT c.archived) ORDER BY p.position LIMIT 1")).rows[0];
+    assert.ok(parentCategory?.child,"the loaded taxonomy has a catalogue category with subcategories");
+    await press("#campaign-form [data-target-picker] input[type=radio][value=categories]");
+    await until(()=>evaluate(`['Catalogue','Accessories & sensors','Series & groups'].every(t=>[...document.querySelectorAll('#campaign-form [data-target-picker] button[aria-expanded]')].some(b=>b.textContent.includes(t)))`),"The three category trees did not render").catch(dump("discounts-admin-categories.txt"));
+    await until(()=>evaluate(`!!document.querySelector('#campaign-form input[data-category-id="${parentCategory.id}"]')`),"The catalogue tree did not list the parent category");
+    await press(`#campaign-form input[data-category-id="${parentCategory.id}"]`);
+    await until(()=>evaluate(`(()=>{const c=document.querySelector('#campaign-form input[data-category-id="${parentCategory.child}"]');return !!c&&c.checked&&c.disabled;})()`),"A ticked parent did not show its subcategory as included");
+    await evaluate(`document.querySelector('#campaign-form [data-target-picker]').scrollIntoView({block:'start'});true`);
+    await shot("discounts-target-categories-1440.png");
+    await press("#campaign-form [data-target-picker] input[type=radio][value=products]");
+    await until(()=>evaluate("!!document.querySelector('#campaign-form [data-target-picker] input[aria-label=\"Search products or SKUs\"]')"),"The products picker did not open");
+    await setValue("#campaign-form [data-target-picker] input[aria-label=\"Search products or SKUs\"]","UI SPRING");
+    await until(()=>evaluate(`!!document.querySelector('#campaign-form [data-product-id=${q(springProduct)}]')&&!document.querySelector('#campaign-form [data-product-id=${q(codeProduct)}]')`),"Product search did not narrow the list").catch(dump("discounts-admin-search.txt"));
+    await press(`#campaign-form [data-product-id="${springProduct}"] input[data-whole-product]`);
+    await until(()=>evaluate(`document.querySelector('#campaign-form [data-product-id="${springProduct}"]').innerText.includes('1 of 1 SKUs')`),"The whole-product tick did not count its SKUs");
+    await pressText("#campaign-form button","Save discount");
+    await until(async()=>(await pool.query("SELECT 1 FROM price_adjustment_rules WHERE code='spring5'")).rowCount===1,"SPRING5 was not saved").catch(dump("discounts-admin-campaign.txt"));
+    await until(async()=>(await text()).includes("SPRING5")&&!(await evaluate("!!document.querySelector('#campaign-name')")),"The campaign list did not show SPRING5");
+
+    // 2. Promo code CODE20: fixed 20 000 ₸, not combinable, one SKU of UI CODE WATCH, only for UI Promo Customer.
+    await tab("Promo codes");
+    await retry(()=>pressText("button","Create Promotion"),"Create Promotion missing");
+    await until(()=>evaluate("!!document.querySelector('#promo-code')"),"The promo form did not open");
+    await setValue("#promo-code","CODE20");await setValue("#promo-type","fixed");
+    await setValue("#promo-value","20000");await setValue("#promo-min-spend","0");
+    await press("#promo-form [data-target-picker] input[type=radio][value=products]");
+    await until(()=>evaluate("!!document.querySelector('#promo-form [data-target-picker] input[aria-label=\"Search products or SKUs\"]')"),"The promo products picker did not open");
+    await setValue("#promo-form [data-target-picker] input[aria-label=\"Search products or SKUs\"]","UI-CODE-4");
+    await until(()=>evaluate(`!!document.querySelector('#promo-form [data-product-id="${codeProduct}"]')`),"SKU search did not find the 2-SKU product");
+    await press(`#promo-form [data-product-id="${codeProduct}"] button[aria-expanded]`);
+    await until(()=>evaluate(`!!document.querySelector('#promo-form input[data-variant-id="${codeA}"]')&&!!document.querySelector('#promo-form input[data-variant-id="${codeB}"]')`),"The product did not expand to its SKUs");
+    await press(`#promo-form input[data-variant-id="${codeA}"]`);
+    await until(()=>evaluate(`document.querySelector('#promo-form [data-product-id="${codeProduct}"]').innerText.includes('1 of 2 SKUs')`),"The SKU tick was not counted");
+    assert.equal(await checked(`#promo-form [data-product-id="${codeProduct}"] input[data-whole-product]`),false,"one SKU ticked, not the whole product");
+    await evaluate(`document.querySelector('#promo-form [data-target-picker]').scrollIntoView({block:'start'});true`);
+    await shot("discounts-target-picker-1440.png");
+    assert.equal(await checked("#promo-stackable"),false,"a new code is not combinable by default");
+    assert.ok((await text()).includes("Off: the customer gets whichever is larger in tenge"),"the combine hint is shown");
+    await press("#promo-restricted");
+    await until(()=>evaluate("!!document.querySelector('#promo-form input[aria-label=\"Search customers by name or phone\"]')"),"The customer picker did not open");
+    await setValue("#promo-form input[aria-label=\"Search customers by name or phone\"]","UI Promo");
+    await until(()=>evaluate(`!!document.querySelector('#promo-form input[data-customer-id="${customer}"]')`),"Customer search found nothing").catch(dump("discounts-admin-customers.txt"));
+    await press(`#promo-form input[data-customer-id="${customer}"]`);
+    await until(()=>evaluate("!!document.querySelector('#promo-form button[aria-label=\"Remove UI Promo Customer\"]')"),"The chosen customer chip did not show");
+    await shot("discounts-promo-form-1440.png");
+    await pressText("#promo-form button","Deploy Promotion");
+    await until(async()=>(await pool.query("SELECT 1 FROM promotions WHERE code='code20'")).rowCount===1,"CODE20 was not saved").catch(dump("discounts-admin-promo.txt"));
+
+    // 3. Reload: both saved with the right targets (API and DB).
+    await navigate("/admin/discounts");
+    await until(async()=>(await text()).includes("CODE20"),"CODE20 is not listed after reload").catch(dump("discounts-admin-reload.txt"));
+    const promos=(await(await fetch(origin+"/api/admin/discounts",{headers})).json()).discounts;
+    // Saved as "products"; the server lists a code with single SKUs only and no whole product as "skus" (same rows).
+    const code20=promos.find(d=>d.code==="CODE20");assert.ok(code20,"CODE20 from the API");
+    assert.deepEqual({type:code20.type,value:code20.value,applyType:code20.applyType,productIds:code20.productIds,variantIds:code20.variantIds,isStackable:code20.isStackable,customerIds:code20.customerIds,groupIds:code20.groupIds},
+      {type:"fixed",value:20000,applyType:"skus",productIds:[],variantIds:[codeA],isStackable:false,customerIds:[customer],groupIds:[]});
+    const promoRow=(await pool.query("SELECT fixed_minor::text AS fixed,stackable,customer_restricted,(SELECT count(*)::int FROM promotion_variants x WHERE x.promotion_id=p.id) AS variants,(SELECT count(*)::int FROM promotion_products x WHERE x.promotion_id=p.id) AS products,(SELECT count(*)::int FROM promotion_customers x WHERE x.promotion_id=p.id) AS customers FROM promotions p WHERE code='code20'")).rows[0];
+    assert.deepEqual(promoRow,{fixed:"2000000",stackable:false,customer_restricted:true,variants:1,products:0,customers:1});
+    const campaigns=(await(await fetch(origin+"/api/admin/discounts/campaigns",{headers})).json()).campaigns;
+    const springRule=campaigns.find(c=>c.code==="SPRING5");assert.ok(springRule,"SPRING5 from the API");
+    assert.deepEqual({name:springRule.name,type:springRule.type,value:springRule.value,scope:springRule.scope,productIds:springRule.productIds,variantIds:springRule.variantIds,categoryIds:springRule.categoryIds},
+      {name:"Spring",type:"percentage",value:5,scope:"products",productIds:[springProduct],variantIds:[],categoryIds:[]});
+    // Reopened, the form shows the same targets and customer.
+    await until(async()=>{try{await evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('CODE20'));row.querySelector('button[title="Edit Promotion"]').click();return true;})()`);}catch{return false;}await delay(300);return evaluate("!!document.querySelector('#promo-form')");},"CODE20 did not open for editing");
+    await until(()=>evaluate(`document.querySelector('#promo-form input[type=radio][value=products]')?.checked===true&&!!document.querySelector('#promo-form [data-product-id="${codeProduct}"]')`),"The saved code did not reopen with Products & SKUs").catch(dump("discounts-admin-reopen.txt"));
+    await until(()=>evaluate(`document.querySelector('#promo-form [data-product-id="${codeProduct}"]').innerText.includes('1 of 2 SKUs')`),"The reopened code lost its SKU");
+    assert.ok(await checked("#promo-restricted"),"the reopened code is restricted");
+    assert.ok(await evaluate("!!document.querySelector('#promo-form button[aria-label=\"Remove UI Promo Customer\"]')"),"the reopened code keeps its customer");
+    await pressText("#promo-form button","Cancel");
+
+    // 4. Report tab renders (rows may be empty: no orders here).
+    await tab("Report");
+    await until(()=>evaluate("!!document.querySelector('[data-discount-report]')&&!document.querySelector('[data-discount-report] [aria-busy=true]')"),"The report did not render").catch(dump("discounts-admin-report.txt"));
+    await press("#report-real-only");
+    await until(()=>evaluate("!!document.querySelector('[data-discount-report]')&&!document.querySelector('[data-discount-report] [aria-busy=true]')"),"The report did not re-render with Real payments only");
+    assert.ok(!(await text()).includes("$"),"no dollar sign on the discounts screen");
+    await shot("discounts-report-1440.png");
+
+    // 5. Clients ▸ Groups: manual group VIP with UI Promo Customer added by hand.
+    await navigate("/admin/clients");
+    await tab("Groups");
+    await retry(()=>pressText("button","New group"),"New group missing");
+    await until(()=>evaluate("!!document.querySelector('#group-name')"),"The group form did not open");
+    await setValue("#group-name","VIP");
+    await press("input[name=group-kind][value=auto]");
+    await until(async()=>(await text()).includes("Counts paid orders with real payments; demo orders don't count"),"The automatic rules note did not show");
+    await press("input[name=group-kind][value=manual]");
+    await pressText("button","Save group");
+    await until(async()=>(await pool.query("SELECT 1 FROM customer_groups WHERE name='VIP' AND kind='manual'")).rowCount===1,"VIP was not saved").catch(dump("discounts-admin-group.txt"));
+    await until(()=>evaluate("!!document.querySelector('input[aria-label=\"Search customers to add\"]')"),"The group members panel did not open");
+    await setValue("input[aria-label=\"Search customers to add\"]","+7700000009");
+    await retry(()=>press(`button[data-add-customer="${customer}"]`),"Phone search did not offer the customer").catch(dump("discounts-admin-members.txt"));
+    await until(async()=>(await pool.query("SELECT 1 FROM customer_group_members m JOIN customer_groups g ON g.id=m.group_id WHERE g.name='VIP' AND m.user_id=$1",[customer])).rowCount===1,"The customer was not added to VIP");
+    await until(()=>evaluate(`(()=>{const li=document.querySelector('[data-member-id="${customer}"]');return !!li&&li.innerText.includes('Added by hand')&&!!li.querySelector('button[aria-label^="Remove"]');})()`),"The member list did not show the hand-added customer");
+    await until(()=>evaluate("[...document.querySelectorAll('[data-group-row]')].some(r=>r.innerText.includes('VIP')&&r.innerText.includes('Manual')&&/\\b1\\b/.test(r.innerText))"),"The groups list did not show VIP with one member");
+    await shot("clients-groups-1440.png");
+  }finally{await send("Emulation.clearDeviceMetricsOverride");}
+}
 // Owner 2026-11-25 (CMS_SMOKE_ONLY=orders, plan docs/plans/2026-11-25-order-board-serials-xl.md T6.1): Admin ▸ Orders
 // board. Three demo orders (watch + band, band, watch) placed through the real checkout service land in New with a
 // green Paid pill; the watch + band order is packed from its card (serial for the watch, a tick for the band),
@@ -1645,6 +1783,12 @@ try{
   const onlyVariantPhotos=process.env.CMS_SMOKE_ONLY==="variant-photos";
   const onlyTraffic=process.env.CMS_SMOKE_ONLY==="traffic";
   const onlyOrders=process.env.CMS_SMOKE_ONLY==="orders";
+  const onlyDiscountsAdmin=process.env.CMS_SMOKE_ONLY==="discounts-admin";
+  if(onlyDiscountsAdmin){
+    await discountsAdminScenario({cms,pool:database.pool,origin,send,evaluate,navigate,text,headers,staffCookieValue:cookie,receipt});
+    console.log("PASS discounts-admin: SPRING5 5% on a whole product and CODE20 fixed 20 000 KZT on one of two SKUs, not combinable, only for a customer found by search; both reload with their targets; Report renders; manual group VIP with the customer added by hand; screenshots saved");
+    console.log("Browser smoke passed (CMS_SMOKE_ONLY=discounts-admin): only the discounts admin block ran.");
+  }
   if(onlyOrders){
     await ordersBoardScenario({database,runtime,secret,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS orders: three demo orders under New with Paid pills; packed from the card with a watch serial and a band tick, shipped and delivered on the board; serial stored and found by search; List, Archive and mobile board render");
@@ -1672,9 +1816,9 @@ try{
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=categories): only the categories block ran.");
   }
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
 
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
   // Task 2.3: per-variant content in the product editor (independent blocks; staff session).
   await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
   await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -1689,36 +1833,36 @@ try{
   }
 
   // Task 2.4: the storefront variant switch (independent block: its own published product).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
     await variantSwitchScenario({cms,headers,origin,send,evaluate,navigate,text,receipt});
     console.log("PASS Task2.4 variant switch: 47 -> 51 mm swaps Specs, In the box and Overview with no document navigation, address moves to /p/{code}/{sku}, reload and server render show 51 mm, own canonical, unknown SKU 404");
   }
 
   // Task C-e: the compare flow (an independent block: its own published products; CMS_SMOKE_ONLY=compare runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
     await compareScenario({cms,headers,send,evaluate,navigate,text,receipt});
     console.log("PASS C-e compare: catalogue compare mode, 2 cards added (aria-pressed, 2 slots, Compare disabled at 1), kept on reload; comparison with grouped specs and an empty cell; 47 -> 51 mm changes specs, price and URL item with no document load; only differences with diff=1 across a reload; group collapse; compact bar on scroll; column removal; PDP adds the 51 mm SKU; /ru/compare Russian headings with no hydration warning; Z to A sort");
   }
 
   // Task 4.2: the PostgreSQL dashboard (an independent block; CMS_SMOKE_ONLY=dashboard runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
   console.log("PASS Task4.2 dashboard: one demo order via checkout; Demo revenue > 0 and Revenue only real money, the order in Recent orders linking to its detail, its product under Best-sellers > Demo only, empty range says so; screenshot saved");}
   // Owner 2026-11-22: Admin ▸ Categories (also CMS_SMOKE_ONLY=categories, above).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await categoriesScenario({pool:database.pool,send,evaluate,navigate,text,click,receipt});
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-23: homepage archive / delete / PC upload / merged card (also CMS_SMOKE_ONLY=homepage-archive).
-  if(!onlyTraffic&&!onlyOrders&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
+  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await homepageArchiveScenario({cms,headers,origin,send,evaluate,navigate,text,click,receipt});
     console.log("PASS homepage-archive: banner and category tile archived, card deleted, banner image uploaded from the PC (non-image refused with an error), storefront hides archived entries and shows the merged card price and button, Restore brings the banner back; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-25: traffic analytics (also CMS_SMOKE_ONLY=traffic, above).
-  if(!onlyTraffic&&!onlyOrders&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
+  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
   }
@@ -1727,7 +1871,7 @@ try{
   assert.equal(hash(),before,"Task08 must not write the JSON source");
   if(onlyHomepageArchive)console.log("Browser smoke passed (CMS_SMOKE_ONLY=homepage-archive): only the homepage archive block ran.");
   else if(onlyVariantDelete||onlyVariantPhotos){}
-  else if(!onlyCategories&&!onlyTraffic&&!onlyOrders)console.log(onlyCompare
+  else if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin)console.log(onlyCompare
     ?"Browser smoke passed (CMS_SMOKE_ONLY=compare): only the C-e compare block ran; the rest of the suite was skipped."
     :onlyDashboard
     ?"Browser smoke passed (CMS_SMOKE_ONLY=dashboard): only the Task 4.2 dashboard block ran; the rest of the suite was skipped."
