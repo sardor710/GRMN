@@ -7,7 +7,7 @@ Branch `discounts-photos-groups` (worktree `/home/nick/worktrees/grmn-discounts-
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 1 | 0/31 | 2026-11-27 | Wave 1: M1 (frontend-developer agent, worktree) ‖ M2 (lead) |
+| Executing | 4 | 15/31 | 2026-11-27 | Wave 4: M5 storefront prices ‖ M6 admin server |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -155,12 +155,12 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 5. A product page price must equal the checkout unit price for the same variant at the same moment (T5.1 test compares `catalog.product()` selling price with `priceCart` unit).
 
 ### M1 — Variant photos (wave 1, owner `frontend-developer`)
-- [ ] **T1.1 Upload in the variant panel.** In `VariantsTable.tsx` `MorePanel`, add an "Upload from PC" button (multiple, `accept` = `ACCEPTED_IMAGE_TYPES`) that uses `uploadImageFile(file, "products")` from `upload.ts`. Each result becomes `ProductImage {id:newId("img"), src, alt: file name without extension, source:"upload"}`. It is added to the product images through a new `onAddImages(images: ProductImage[], assignToVariantId: string)` prop that `VariantsStep`/the editor state passes down, and appended to that variant's `imageIds` in one state update. Show per-file progress/errors inline; the list of all photos stays.
-- [ ] **T1.2 Groups view.** New `VariantPhotoGroups.tsx` (props `{images, variants, options}`): one block per variant (heading = variant display name as in `VariantsTable`, its photos in `imageIds` order), then a block "Shared / no variant" (images in no variant's `imageIds`). A variant with empty `imageIds` shows "Uses the whole gallery". In `ProductImagesEditor.tsx`, a "Groups" toggle button switches between today's grid and this view. The view is read-only; editing stays in the grid and the variant panel. Pass variants in from `ProductEditor.tsx`.
-- [ ] **T1.3 Smoke block `variant-photos`** in `tests/ui/cms-smoke.mjs` (pattern of `variant-delete`): open a product with 2 variants, upload `tests/fixtures/<existing png>` from the panel of variant 2, save, reload. Assert: the photo is in the gallery, variant 2's thumbnail count goes up by 1, the Groups view shows it under variant 2's heading and not under "Shared". Verify: `CMS_TEST_CHROME=… CMS_TEST_CHROME_NO_SANDBOX=1 CMS_TEST_BUNDLER=webpack CMS_SMOKE_ONLY=variant-photos npm run test:cms-ui` → "Browser smoke passed".
+- [x] **T1.1 Upload in the variant panel.** In `VariantsTable.tsx` `MorePanel`, add an "Upload from PC" button (multiple, `accept` = `ACCEPTED_IMAGE_TYPES`) that uses `uploadImageFile(file, "products")` from `upload.ts`. Each result becomes `ProductImage {id:newId("img"), src, alt: file name without extension, source:"upload"}`. It is added to the product images through a new `onAddImages(images: ProductImage[], assignToVariantId: string)` prop that `VariantsStep`/the editor state passes down, and appended to that variant's `imageIds` in one state update. Show per-file progress/errors inline; the list of all photos stays.
+- [x] **T1.2 Groups view.** New `VariantPhotoGroups.tsx` (props `{images, variants, options}`): one block per variant (heading = variant display name as in `VariantsTable`, its photos in `imageIds` order), then a block "Shared / no variant" (images in no variant's `imageIds`). A variant with empty `imageIds` shows "Uses the whole gallery". In `ProductImagesEditor.tsx`, a "Groups" toggle button switches between today's grid and this view. The view is read-only; editing stays in the grid and the variant panel. Pass variants in from `ProductEditor.tsx`.
+- [x] **T1.3 Smoke block `variant-photos`** in `tests/ui/cms-smoke.mjs` (pattern of `variant-delete`): open a product with 2 variants, upload `tests/fixtures/<existing png>` from the panel of variant 2, save, reload. Assert: the photo is in the gallery, variant 2's thumbnail count goes up by 1, the Groups view shows it under variant 2's heading and not under "Shared". Verify: `CMS_TEST_CHROME=… CMS_TEST_CHROME_NO_SANDBOX=1 CMS_TEST_BUNDLER=webpack CMS_SMOKE_ONLY=variant-photos npm run test:cms-ui` → "Browser smoke passed".
 
 ### M2 — Migration 0034 (wave 1)
-- [ ] **T2.1 Failing test** `tests/integration/schema-0034.test.mjs` (pattern of schema-0033): runs the SQL file twice. It asserts:
+- [x] **T2.1 Failing test** `tests/integration/schema-0034.test.mjs` (pattern of schema-0033): runs the SQL file twice. It asserts:
   - the tables exist: `price_adjustment_products`, `promotion_products`, `promotion_customers`, `promotion_customer_groups`, `customer_groups`, `customer_group_members`
   - the columns exist: `price_adjustment_rules.code`, `price_adjustment_rules.name` (already present), `promotions.customer_restricted`
   - a duplicate campaign code (case-insensitive) is refused
@@ -168,7 +168,7 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
   - re-running changes nothing
 
   Run: `npm run test:integration -- tests/integration/schema-0034.test.mjs` (or `node --conditions=react-server --test tests/integration/schema-0034.test.mjs`). Expected: FAIL (file missing).
-- [ ] **T2.2 Write `drizzle/0034_discounts-groups.sql` + journal entry + drizzle schema.**
+- [x] **T2.2 Write `drizzle/0034_discounts-groups.sql` + journal entry + drizzle schema.**
   - `price_adjustment_rules`: ADD `code text` with check `code IS NULL OR (code=lower(btrim(code)) AND length(code) BETWEEN 2 AND 64)`, plus a unique index on `code` WHERE `code IS NOT NULL`.
   - `price_adjustment_products(rule_id → price_adjustment_rules RESTRICT, product_id → products RESTRICT, PK both)`.
   - `promotion_products(promotion_id, product_id)`, same shape.
@@ -179,22 +179,22 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
   - Grants follow the 0033 pattern (default privileges cover `grmn_app`; check `deploy/db/10-roles.sh`).
 
   Drizzle table definitions go in `src/server/db/schema/promotions.ts` (links) and `src/server/db/schema/customers.ts` (groups). Verify: the T2.1 test passes; `npx tsc --noEmit` reports 0 errors.
-- [ ] **T2.3 Commit** `feat(db): 0034 discount campaigns, promo targeting, customer groups`.
+- [x] **T2.3 Commit** `feat(db): 0034 discount campaigns, promo targeting, customer groups`.
 
 ### M4 — Customer groups server (wave 2)
-- [ ] **T4.1 Failing tests** `tests/integration/customer-groups.test.mjs`:
+- [x] **T4.1 Failing tests** `tests/integration/customer-groups.test.mjs`:
   - `auto group by spent`: user A has a paid live order of 600 000 ₸ and user B one of 100 000 ₸; rule minSpent 500 000 → members = [A].
   - `demo, cancelled and refunded orders do not count`.
   - `items and product rules`: minItems 3 and productIds [fēnix fixture]; a buyer of 1 fēnix is out, a buyer of 3 is in.
   - `period`: periodDays 30 with an order placed 40 days ago → out.
   - `manual member stays in an auto group without matching`.
   - `isPromotionCustomer`: true via a direct customer link, true via a group, false otherwise.
-- [ ] **T4.2 Implement `src/server/customers/groups.ts`:**
+- [x] **T4.2 Implement `src/server/customers/groups.ts`:**
   - `groupMembersSQL` (CTE): counted orders are `payment_mode IN ('live','sandbox')`, `payment_status IN ('paid','partially_refunded')`, `order_status <> 'cancelled'`. Spent = sum(order_items.total_minor) and items = sum(quantity) over counted orders. The product rule matches `order_items.product_id = ANY(productIds) OR variant_id = ANY(variantIds)`. The period filters on `placed_at >= now() - periodDays`.
   - `listGroupMembers(db, groupId): Promise<{userId, name, phone, source:"rule"|"manual"}[]>`
   - `isPromotionCustomer(db, promotionId, userId): Promise<boolean>`
   - `parseGroupRules(raw): GroupRules` (zod)
-- [ ] **T4.3 Implement `groups-admin.ts` + route `src/app/api/admin/customer-groups/route.ts`.** Permission is the clients permission used by `handleAdminRequest("clients")`; check `admin-runtime.ts` for its name.
+- [x] **T4.3 Implement `groups-admin.ts` + route `src/app/api/admin/customer-groups/route.ts`.** Permission is the clients permission used by `handleAdminRequest("clients")`; check `admin-runtime.ts` for its name.
   - `GET` → `{groups:[{id,name,kind,rules,memberCount,version}]}`
   - `GET ?id=` → `{group, members}`
   - `GET ?search=` → customers by name/phone (ILIKE, limit 20)
@@ -203,14 +203,14 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
   - `DELETE ?id=` archives the group (refused while an active code uses it; the message names the codes)
 
   Tests in the same file cover save, the version conflict and add/remove. Verify: `node --conditions=react-server --test tests/integration/customer-groups.test.mjs` PASS.
-- [ ] **T4.4 Commit.**
+- [x] **T4.4 Commit.**
 
 ### M3 — Pricing engine (wave 3)
-- [ ] **T3.1 `src/server/pricing/campaigns.ts` + unit/integration tests.**
+- [x] **T3.1 `src/server/pricing/campaigns.ts` + unit/integration tests.**
   - `loadActiveCampaigns(db): Promise<Campaign[]>` reads active, in-window, KZT rules. Category ids are expanded to all descendants (recursive CTE over `categories.parent_id`, archived included), along with linked variant ids and product ids.
   - `bestCampaign(campaigns, line:{variantId,productId,categories:string[]}, baseUnit:bigint): {campaign:Campaign; offMinor:bigint} | null` picks the largest off. Ties go to the lowest id. `stackable` is ignored: campaigns never stack.
   - Tests (`tests/unit/campaigns.test.mjs` on plain objects; `tests/integration/campaigns-quote.test.mjs` for SQL expansion): a parent category tick reaches a product filed in its child; a whole-product link reaches a SKU created after the link; percent vs fixed picks the larger ₸ amount.
-- [ ] **T3.2 The quote uses campaigns; the order records them.**
+- [x] **T3.2 The quote uses campaigns; the order records them.**
   - In `quote.ts`, replace the inline RULES_SQL loop with `loadActiveCampaigns` + `bestCampaign`. `PricedLine` gains `campaign: {id,version,code,name}|null`, and `markdownRules` stays for the policy hash. `PricedCart` gains `campaigns: {code,name,amountMinor}[]` (summed per code), and `PricedQuoteDTO`/`lines_snapshot` carry them (`src/contracts/commerce.ts`).
   - In `checkout/service.ts`, each line with `campaign` gets one `order_adjustments` row: kind `discount`, code = campaign code uppercased, label `Campaign <name>`, amount (baseUnit−unit)×qty, `source_snapshot {type:"campaign",ruleId,version,code}`. Coupon rows get `source_snapshot.type="code"`.
   - Tests in `campaigns-quote.test.mjs`:
@@ -218,7 +218,7 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
     - `two campaigns do not stack, larger wins`
     - `campaign ended after quote → QUOTE_STALE at checkout`
     - every existing `quotes-promotions` test still passes, except "nonstackable coupon skips marked-down lines", which is rewritten per T3.3
-- [ ] **T3.3 Code rules: combine tick box and the tenge comparison.**
+- [x] **T3.3 Code rules: combine tick box and the tenge comparison.**
   - **Ticked** (stackable): the code applies to covered lines at the campaign price, and minimum spend and % use that price.
   - **Unticked:** covered lines are repriced at base. `codeDiscount` = % or fixed of the covered base subtotal (capped), and minimum spend uses the covered base subtotal. `campaignOnCovered` = sum of markdown×qty on covered lines.
     - If `codeDiscount <= campaignOnCovered`, fail with `COUPON_NOT_BETTER` 409 and details `{currentDiscountMinor: campaignOnCovered, codeDiscountMinor: codeDiscount}`.
@@ -229,12 +229,12 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
     - `5% campaign 10 000 ₸ vs 8 000 ₸ code → COUPON_NOT_BETTER with details 10000/8000`
     - `partial coverage`: line X (campaign, covered), line Y (campaign, not covered) → Y keeps its campaign, totals reconcile
     - `ticked code stacks on campaign price`
-- [ ] **T3.4 Restricted codes.** A `customer_restricted` code checks membership:
+- [x] **T3.4 Restricted codes.** A `customer_restricted` code checks membership:
   - no `cart.userId` → `COUPON_SIGN_IN_REQUIRED`
   - `!isPromotionCustomer` → `COUPON_NOT_FOR_ACCOUNT` 409 "This promo code is not available for your account"
 
   Product links: promotion `scope='variants'` matches `promotion_variants` OR `promotion_products`. `scope='categories'` uses the expanded descendants (reuse the expansion helper from campaigns.ts). Tests in `tests/integration/promo-targeting.test.mjs`: guest refused; non-member refused; member via customer accepted; member via group accepted; the restriction is re-checked on revalidation (membership removed between quote and checkout → refused); category and whole-product scope.
-- [ ] **T3.5 Run** `npm run test:unit && npm run test:integration` → all pass, then commit.
+- [x] **T3.5 Run** `npm run test:unit && npm run test:integration` → all pass, then commit.
 
 ### M5 — Storefront prices (wave 4, parallel with M6)
 - [ ] **T5.1 Catalog read service.** In `src/server/catalog/service.ts`, load campaigns once per request (`loadActiveCampaigns`) and, in `price()`, apply `bestCampaign` to each variant's offer:
