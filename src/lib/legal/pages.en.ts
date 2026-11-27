@@ -276,7 +276,7 @@ export const LEGAL_EN: LegalCatalog = {
       {
         heading: "5. Storage and protection",
         blocks: [
-          { kind: "p", text: "Data is stored in the Republic of Kazakhstan for no longer than needed for its purposes or required by law. We use organisational and technical safeguards: encrypted connections, restricted staff access and activity logging." },
+          { kind: "p", text: "Data is kept on protected servers for no longer than needed for its purposes or required by law. We use organisational and technical safeguards: encrypted connections, restricted staff access and activity logging." },
         ],
       },
       {
