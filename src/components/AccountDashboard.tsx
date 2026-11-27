@@ -912,7 +912,7 @@ export function AccountDashboard() {
                           {/* Plan 2026-11-27 T5.3: one line per discount code. Campaign savings are inside the unit prices, so the
                               subtotal shown before them adds them back; orders without coded discounts keep the single line. */}
                           <dt>{t("order.subtotal")}</dt><dd className="text-right tabular-nums">{money(detail.subtotal && { ...detail.subtotal, amountMinor: (detail.discounts ?? []).filter(d => d.kind === "campaign").reduce((sum, d) => sum + BigInt(d.amount.amountMinor), BigInt(detail.subtotal.amountMinor)).toString() })}</dd>
-                          {(detail.discounts ?? []).map(d => <Fragment key={d.code}><dt>{t("order.discountCode", { code: d.code })}</dt><dd className="text-right tabular-nums">−{formatKztLocal(d.amount)}</dd></Fragment>)}
+                          {(detail.discounts ?? []).map(d => <Fragment key={`${d.kind}:${d.code}`}><dt>{t("order.discountCode", { code: d.code })}</dt><dd className="text-right tabular-nums">−{formatKztLocal(d.amount)}</dd></Fragment>)}
                           {!detail.discounts?.length && detail.discount && detail.discount.amountMinor !== "0" && <><dt>{t("order.discount")}</dt><dd className="text-right tabular-nums">−{money(detail.discount)}</dd></>}
                           <dt>{t("order.shipping")}</dt><dd className="text-right tabular-nums">{detail.shipping && detail.shipping.amountMinor === "0" ? t("order.free") : money(detail.shipping)}</dd>
                           {(!detail.tax || detail.tax.amountMinor !== "0") && <><dt>{t("order.tax")}</dt><dd className="text-right tabular-nums">{money(detail.tax)}</dd></>}

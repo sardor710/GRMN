@@ -191,11 +191,13 @@ test("owned order detail sums discount adjustments per code, campaigns marked, c
     ["discount","BLACKFRIDAY","Campaign Black Friday","50000","campaign"],
     ["discount","spring10","Promo code spring10","20000","code"],
     ["discount","old","Promo code old","3000",null],
+    ["discount","blackfriday","Promo code blackfriday","1000","code"],
     ["tax",null,"Tax","7000",null],
   ]});
   const detail=await api.getOwnOrder(a.headers,id);
   assert.deepEqual(detail.discounts,[
     {code:"BLACKFRIDAY",kind:"campaign",amount:{amountMinor:"150000",currency:"KZT"}},
+    {code:"BLACKFRIDAY",kind:"code",amount:{amountMinor:"1000",currency:"KZT"}},
     {code:"OLD",kind:"code",amount:{amountMinor:"3000",currency:"KZT"}},
     {code:"SPRING10",kind:"code",amount:{amountMinor:"20000",currency:"KZT"}},
   ]);

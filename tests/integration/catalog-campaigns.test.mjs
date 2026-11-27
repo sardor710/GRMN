@@ -100,6 +100,19 @@ test("a whole-catalogue percentage campaign: page price = checkout unit, struck 
   assert.equal((await checkoutUnit(p.variants[0])).unit,"2000000");
 });
 
+test("the quote's subtotal is at campaign prices: subtotal + campaign savings = base goods (what the summary's add-back shows)",async()=>{
+  const p=await product({prices:["2000000"]});
+  await campaign({name:"Reconcile",code:"reconcile",value:1000});
+  const {priceCart}=await import("../../src/server/pricing/quote.ts"),cart=randomUUID();
+  await q("INSERT INTO carts(id,guest_token_hash,expires_at) VALUES($1,$2,now()+interval '1 day')",[cart,createHash("sha256").update(cart).digest("hex")]);
+  await q("INSERT INTO cart_items(cart_id,variant_id,quantity) VALUES($1,$2,2)",[cart,p.variants[0]]);
+  const priced=await priceCart(database.pool,{cartId:cart,cartVersion:0,userId:null},{market:"default",displayCurrency:"KZT",couponCode:null,delivery:KZ});
+  const saved=priced.campaigns.reduce((sum,c)=>sum+BigInt(c.amountMinor),0n);
+  assert.deepEqual(priced.campaigns.map(c=>c.code),["RECONCILE"]);
+  assert.equal(priced.subtotal+saved,4000000n);
+  assert.equal(priced.subtotal-priced.discount+priced.shipping+priced.tax,priced.total);
+});
+
 test("a campaign without a code is named by its name; a fixed saving is capped at the price; struck price = max(base, stored compare-at)",async()=>{
   const cheap=await product({prices:["500000"]}),sale=await product({prices:["2000000"],compareAt:"2500000"});
   await campaign({name:"Spring sale",kind:"fixed",value:1000000,scope:"variants",variants:[cheap.variants[0],sale.variants[0]]});

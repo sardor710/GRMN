@@ -291,8 +291,9 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
           FROM shipments WHERE order_id=$1`, [orderId]),
         // 0034: discounts per code (promo codes are stored lowercase, campaign codes uppercase); a row without a
         // snapshot type predates campaigns and is a promo code.
-        database.pool.query<{ code: string; campaign: boolean; amount: string }>(`SELECT upper(code) AS code,bool_or(source_snapshot->>'type'='campaign') AS campaign,sum(amount_minor)::text AS amount
-          FROM order_adjustments WHERE order_id=$1 AND kind='discount' AND code IS NOT NULL GROUP BY upper(code) ORDER BY upper(code)`, [orderId]),
+        // A promo code and a campaign that happen to share a code stay separate lines (only campaigns are in the subtotal).
+        database.pool.query<{ code: string; campaign: boolean; amount: string }>(`SELECT upper(code) AS code,COALESCE(source_snapshot->>'type'='campaign',false) AS campaign,sum(amount_minor)::text AS amount
+          FROM order_adjustments WHERE order_id=$1 AND kind='discount' AND code IS NOT NULL GROUP BY 1,2 ORDER BY 1,2 DESC`, [orderId]),
       ]);
       const serialsByItem = new Map(serialRows.rows.map(row => [row.order_item_id, row.serials]));
       const stage = customerStage(order.order_status, order.fulfillment_status), dates = milestones.rows[0];
