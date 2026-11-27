@@ -200,3 +200,19 @@ test("the cart HTTP handler persists a guest cart across a reload through an Htt
   const stale=await reloaded(new Request(baseURL+"/api/cart/lines/"+p.variant,{method:"PUT",headers:{origin:baseURL,cookie,"content-type":"application/json"},body:JSON.stringify({quantity:1,expectedCartVersion:0})}));
   assert.equal(stale.status,409);
 });
+
+// Owner 2026-11-27 (plan 2026-11-27-variant-photos-discounts-groups-xl, D2): while an automatic campaign is active, the cart
+// and the wishlist show the same campaign price as the product page and checkout (not the base price).
+test("D2: an active campaign prices cart lines, the cart subtotal and the wishlist; ending it restores the base price",async()=>{
+  const api=await cartService(),wish=await wishlistService(),p=await product({price:20000000}),buyer=await owner(),rule=randomUUID();
+  await q("INSERT INTO price_adjustment_rules(id,name,code,kind,percentage_bps,scope,status) VALUES($1,'Spring','cw-spring5','percentage',500,'variants','active')",[rule]);
+  await q("INSERT INTO price_adjustment_products(rule_id,product_id) VALUES($1,$2)",[rule,p.id]);
+  const added=await api.addLine(headers(buyer.session),{variantId:p.variant,quantity:2,expectedCartVersion:0});
+  assert.deepEqual([added.cart.lines[0].unitPrice.amountMinor,added.cart.lines[0].lineTotal.amountMinor,added.cart.subtotal.amountMinor],["19000000","38000000","38000000"]);
+  await wish.add(headers(buyer.session),{productKey:p.key});
+  assert.equal((await wish.list(headers(buyer.session))).items.find(i=>i.productKey===p.key).price.amountMinor,"19000000");
+  await q("UPDATE price_adjustment_rules SET status='archived',version=version+1 WHERE id=$1",[rule]);
+  const after=await api.getCart(headers(buyer.session));
+  assert.equal(after.cart.lines[0].unitPrice.amountMinor,"20000000");
+  assert.equal((await wish.list(headers(buyer.session))).items.find(i=>i.productKey===p.key).price.amountMinor,"20000000");
+});

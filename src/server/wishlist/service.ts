@@ -7,6 +7,7 @@ import type { Availability, WishlistItemDTO } from "../../contracts/commerce.ts"
 import { AuthFailure } from "../auth/config.ts";
 import { publicImage } from "../catalog/service.ts";
 import { PRODUCT_KEY } from "../cart/service.ts";
+import { bestCampaign, loadActiveCampaigns } from "../pricing/campaigns.ts";
 
 // Persistent wishlist (Task 13A, decision D08). Membership is unique per (owner, product) and the owner
 // is always the session principal: no input names a user or a wishlist. Adds and removes are idempotent.
@@ -18,6 +19,9 @@ const addInput = z.strictObject({ productKey: z.string().regex(PRODUCT_KEY) });
 
 const LIST_SQL = `SELECT p.public_key,p.product_code,p.name,p.status,to_char(wi.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS added_at,
  offer.amount,offer.known,offer.free,
+ COALESCE((SELECT array_agg(pc.category_id::text) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS categories,p.id AS product_id,
+ (SELECT jsonb_agg(jsonb_build_object('id',v.id,'amount',pr.amount_minor::text)) FROM product_variants v JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2
+   WHERE v.product_id=p.id AND v.status='active') AS variant_prices,
  COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.legacy_content->>'image') AS image
  FROM wishlists w JOIN wishlist_items wi ON wi.wishlist_id=w.id JOIN products p ON p.id=wi.product_id
  LEFT JOIN LATERAL (SELECT min(pr.amount_minor)::text AS amount,count(ib.variant_id)::int AS known,COALESCE(sum(GREATEST(ib.on_hand-ib.reserved,0)),0)::int AS free
@@ -28,8 +32,20 @@ const LIST_SQL = `SELECT p.public_key,p.product_code,p.name,p.status,to_char(wi.
 
 export function createWishlistService({ database, authorize, market = "default" }: { database: Pick<DatabaseHandle, "pool">; authorize: (headers: Headers) => Promise<Principal>; market?: string }) {
   async function list(userId: string): Promise<{ items: WishlistItemDTO[] }> {
-    const rows = (await database.pool.query<{ public_key: string; product_code: string; name: string; status: string; added_at: string; amount: string | null; known: number | null; free: number | null; image: string | null }>(LIST_SQL, [userId, market])).rows;
+    const rows = (await database.pool.query<{ public_key: string; product_code: string; name: string; status: string; added_at: string; amount: string | null; known: number | null; free: number | null; image: string | null; product_id: string; categories: string[]; variant_prices: { id: string; amount: string }[] | null }>(LIST_SQL, [userId, market])).rows;
+    // 0034 (owner 2026-11-27): the lowest automatic-campaign price of the product's SKUs, as on its product card.
+    const campaigns = rows.some(row => row.amount !== null) ? await loadActiveCampaigns(database.pool as unknown as PoolClient) : [];
+    const lowest = (row: (typeof rows)[number]): string | null => {
+      if (row.amount === null || !campaigns.length) return row.amount;
+      let min: bigint | null = null;
+      for (const v of row.variant_prices ?? []) {
+        const base = BigInt(v.amount), best = bestCampaign(campaigns, { variantId: v.id, productId: row.product_id, categories: row.categories }, base), price = best ? base - best.offMinor : base;
+        if (min === null || price < min) min = price;
+      }
+      return min === null ? row.amount : min.toString();
+    };
     return { items: rows.map(row => {
+      row = { ...row, amount: lowest(row) };
       const archived = row.status !== "published", sold = !archived && row.amount !== null;
       const availability: Availability = !sold || !row.known ? "unavailable" : (row.free ?? 0) > 0 ? "available" : "out_of_stock";
       return { productKey: row.public_key, productCode: row.product_code, name: row.name, image: publicImage(row.image), price: sold ? { amountMinor: row.amount as string, currency: "KZT" } : null, availability, archived, addedAt: row.added_at };

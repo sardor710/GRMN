@@ -8,6 +8,7 @@ import type { Availability, CartDTO, CheckoutQuoteDTO, CheckoutResultDTO, Checko
 import { AuthFailure } from "../auth/config.ts";
 import { publicImage } from "../catalog/service.ts";
 import { createQuote, QUOTE_TTL_SECONDS, type DeliverySnapshot } from "../pricing/quote.ts";
+import { bestCampaign, loadActiveCampaigns } from "../pricing/campaigns.ts";
 import { placeOrder, readCheckoutStatus } from "../checkout/service.ts";
 import { availablePaymentMethods } from "../payments/demo-mode.ts";
 import { captureSandboxOrder } from "../payments/service.ts";
@@ -83,7 +84,8 @@ const money = (amountMinor: string | bigint): Money => ({ amountMinor: String(am
 
 // One bounded read for every variant a cart touches: offer eligibility (published product, active
 // complete variant, active KZT price in the market) and free stock across live locations.
-const OFFER_SQL = `SELECT v.id,v.sku,v.name AS variant_name,p.public_key,p.product_code,p.name,
+const OFFER_SQL = `SELECT v.id,v.sku,v.name AS variant_name,p.public_key,p.product_code,p.name,p.id AS product_id,
+ COALESCE((SELECT array_agg(pc.category_id::text) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS categories,
  CASE WHEN p.status='published' AND v.status='active' AND NOT EXISTS(SELECT 1 FROM product_options po WHERE po.product_id=p.id AND NOT EXISTS(SELECT 1 FROM variant_option_values vo WHERE vo.variant_id=v.id AND vo.option_id=po.id)) THEN pr.amount_minor::text END AS amount,
  balance.known,balance.free,
  COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.legacy_content->>'image') AS image
@@ -167,9 +169,16 @@ export function createCartService({ database, secret, identify, market = "defaul
 
   async function offers(db: Queryable, variantIds: readonly string[]): Promise<Map<string, Offer>> {
     if (!variantIds.length) return new Map();
-    const rows = (await db.query<{ id: string; sku: string; variant_name: string; public_key: string; product_code: string; name: string; amount: string | null; known: number; free: number; image: string | null }>(OFFER_SQL, [variantIds, market])).rows;
+    const rows = (await db.query<{ id: string; sku: string; variant_name: string; public_key: string; product_code: string; name: string; product_id: string; categories: string[]; amount: string | null; known: number; free: number; image: string | null }>(OFFER_SQL, [variantIds, market])).rows;
+    // 0034 (owner 2026-11-27): the cart shows the same automatic-campaign price as the product page and checkout.
+    const campaigns = rows.some(row => row.amount !== null) ? await loadActiveCampaigns(db as PoolClient) : [];
+    const priced = (row: (typeof rows)[number]) => {
+      if (row.amount === null) return null;
+      const base = BigInt(row.amount), best = bestCampaign(campaigns, { variantId: row.id, productId: row.product_id, categories: row.categories }, base);
+      return best ? (base - best.offMinor).toString() : row.amount;
+    };
     return new Map(rows.map(row => [row.id, {
-      variantId: row.id, productKey: row.public_key, productCode: row.product_code, sku: row.sku, name: row.name, variantName: row.variant_name, image: publicImage(row.image), amount: row.amount, free: row.free,
+      variantId: row.id, productKey: row.public_key, productCode: row.product_code, sku: row.sku, name: row.name, variantName: row.variant_name, image: publicImage(row.image), amount: priced(row), free: row.free,
       availability: row.amount === null || row.known === 0 ? "unavailable" : row.free > 0 ? "available" : "out_of_stock",
     } satisfies Offer]));
   }
