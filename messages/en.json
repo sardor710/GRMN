@@ -1181,7 +1181,18 @@
       "map": "Open in maps",
       "note": "Pay now; we'll show “Ready for pickup” in your order when it's waiting for you. Bring your order number.",
       "unavailable": "Store pickup is not available right now. Choose delivery to an address."
-    }
+    },
+    "couponErrors": {
+      "COUPON_INVALID": "This promo code is not valid.",
+      "COUPON_NOT_APPLICABLE": "This promo code does not apply to the items in your cart.",
+      "COUPON_MINIMUM_NOT_MET": "Your order does not reach this promo code's minimum amount.",
+      "COUPON_EXHAUSTED": "This promo code has been fully used.",
+      "COUPON_LIMIT_REACHED": "You have already used this promo code.",
+      "COUPON_SIGN_IN_REQUIRED": "Sign in to use this promo code.",
+      "COUPON_NOT_FOR_ACCOUNT": "This promo code is not available for your account.",
+      "COUPON_NOT_BETTER": "Your current discount ({current}) is already better than this promo code ({offered})."
+    },
+    "codeNotBetter": "{code} saves {offered}; your current discount saves {current}, so we kept it."
   },
   "Locations": {
     "metaTitle": "Select a Location | Garmin Kazakhstan",

@@ -10,7 +10,7 @@ import { gaPriceFromMinor, toGaItem, track, trackPurchaseOnce, type GaItem } fro
 import { countryName, createAccountClient, formatKzt } from "@/lib/account-client";
 import {
   beginCheckout, checkoutRecovery, createCheckoutClient, createCheckoutStorage, forgetCheckoutKey, pollOrderStatus, rememberOrder, resumePendingCheckout,
-  retryOrderPayment, settleCheckoutKey,
+  retryOrderPayment, settleCheckoutKey, couponErrorKey, pickBetterQuote, quoteSavingsMinor,
   type PlacedOrder,
 } from "@/lib/checkout-client";
 import { CartRequestError } from "@/lib/cart-client";
@@ -66,6 +66,11 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
   const t = useTranslations("Checkout");
   const locale = useAppLocale();
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
+  // COUPON_NOT_BETTER carries both savings (tiyn); other promo-code refusals have no values.
+  const couponErrorValues = (failure: CartRequestError) => ({
+    current: kzt({ amountMinor: failure.details?.currentDiscountMinor ?? "0", currency: "KZT" }),
+    offered: kzt({ amountMinor: failure.details?.codeDiscountMinor ?? "0", currency: "KZT" }),
+  });
   const client = useClient();
   const account = useMemo(() => createAccountClient(sameOrigin), []);
   // Hook order matters to the component tests: contact form, quote, busy, error, retry, then the delivery step.
@@ -125,6 +130,9 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
   // Task 5.2: GA4 begin_checkout, once per visit, when the shopper first works in the checkout form (the panel
   // sits beside the cart, so showing it is not yet a checkout): the sold cart lines and the cart subtotal.
   const checkoutStarted = useRef(false);
+  // 0034 (owner 2026-11-27): the promo code last applied to a quote. A new code replaces it only when the order gets
+  // cheaper; a refused code falls back to it.
+  const appliedCoupon = useRef<string | null>(null);
   const startCheckout = () => {
     if (checkoutStarted.current) return;
     checkoutStarted.current = true;
@@ -148,8 +156,29 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
         setChoice(saved.id); setSaveNew(false);
         delivery = { kind: "saved", addressId: saved.id, version: saved.version };
       }
-      const coupon = form.coupon.trim();
-      setQuote(await client.quote({ cartVersion: cart.version, displayCurrency: "KZT", delivery, ...(coupon ? { couponCode: coupon } : {}) }));
+      const coupon = form.coupon.trim(), previousCoupon = appliedCoupon.current;
+      const ask = (code: string | null) => client.quote({ cartVersion: cart.version, displayCurrency: "KZT", delivery, ...(code ? { couponCode: code } : {}) });
+      const switching = Boolean(coupon && previousCoupon && previousCoupon.toLowerCase() !== coupon.toLowerCase());
+      let next: CheckoutQuoteDTO;
+      try { next = await ask(coupon || null); }
+      catch (failure) {
+        const key = couponErrorKey(failure);
+        if (!key) throw failure;
+        const reason = t(key, couponErrorValues(failure as CartRequestError));
+        // A refused code never costs the customer the code they already had.
+        if (switching) { setQuote(await ask(previousCoupon)); setForm(f => ({ ...f, coupon: previousCoupon as string })); setError(reason); return; }
+        appliedCoupon.current = null; setQuote(null); setError(reason); return;
+      }
+      if (switching) {
+        const previous = await ask(previousCoupon).catch(() => null);
+        if (previous && pickBetterQuote(previous, next) === "current") {
+          setQuote(previous); setForm(f => ({ ...f, coupon: previousCoupon as string }));
+          setError(t("codeNotBetter", { code: coupon.toUpperCase(), current: kzt({ amountMinor: quoteSavingsMinor(previous), currency: "KZT" }), offered: kzt({ amountMinor: quoteSavingsMinor(next), currency: "KZT" }) }));
+          return;
+        }
+      }
+      appliedCoupon.current = coupon || null;
+      setQuote(next);
     } catch (failure) {
       setQuote(null);
       // Pickup was switched off meanwhile: drop the option and fall back to an address.
