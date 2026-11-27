@@ -239,6 +239,13 @@
       "when": 1795727864501,
       "tag": "0033_account-pickup-devices",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795800000000,
+      "tag": "0034_discounts-groups",
+      "breakpoints": true
     }
   ]
 }

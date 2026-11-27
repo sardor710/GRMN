@@ -2,7 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { categories, productVariants } from "./catalog.ts";
+import { categories, products, productVariants } from "./catalog.ts";
+import { customerGroups } from "./customers.ts";
 import { checkoutAttempts, orders } from "./commerce.ts";
 import { user } from "./identity.ts";
 
@@ -18,6 +19,8 @@ export const promotions = pgTable("promotions", {
   startsAt: time("starts_at"), endsAt: time("ends_at"), usageLimit: integer("usage_limit"), perCustomerLimit: integer("per_customer_limit"),
   legacyUsedCount: integer("legacy_used_count").notNull().default(0), usageEpoch: money("usage_epoch").notNull().default(sql`0`),
   version: integer("version").notNull().default(1), createdAt: time("created_at").notNull().defaultNow(),
+  /** 0034: only the customers in promotion_customers / promotion_customer_groups may use the code. */
+  customerRestricted: boolean("customer_restricted").notNull().default(false),
 }, t => [
   index("promotions_schedule_idx").on(t.status, t.startsAt, t.endsAt),
   check("promotions_fields_valid", sql`length(btrim(${t.code}))>0 AND ${t.code}=lower(btrim(${t.code})) AND length(btrim(${t.name}))>0 AND ${t.currency}='KZT' AND ${t.minimumSpendMinor}>=0 AND ${t.status} IN ('draft','active','archived') AND ${t.scope} IN ('all','categories','variants') AND ${t.version}>0 AND ${t.usageEpoch}>=0`),
@@ -50,6 +53,8 @@ export const promotionRedemptions = pgTable("promotion_redemptions", {
 export const priceAdjustmentRules = pgTable("price_adjustment_rules", {
   id: id(), name: text("name").notNull(), kind: text("kind").notNull(), fixedMinor: money("fixed_minor"), percentageBps: integer("percentage_bps"),
   currency: text("currency").notNull().default("KZT"), scope: text("scope").notNull().default("all"), status: text("status").notNull().default("draft"),
+  /** 0034: campaign code recorded on orders (lowercase, unique when set). */
+  code: text("code"),
   stackable: boolean("stackable").notNull().default(false), startsAt: time("starts_at"), endsAt: time("ends_at"),
   version: integer("version").notNull().default(1), createdAt: time("created_at").notNull().defaultNow(),
 }, t => [
@@ -63,3 +68,17 @@ export const priceAdjustmentCategories = pgTable("price_adjustment_categories", 
 export const priceAdjustmentVariants = pgTable("price_adjustment_variants", {
   ruleId: uuid("rule_id").notNull().references(() => priceAdjustmentRules.id, { onDelete: "restrict" }), variantId: uuid("variant_id").notNull().references(() => productVariants.id, { onDelete: "restrict" }),
 }, t => [primaryKey({ columns: [t.ruleId, t.variantId] }), index("price_adjustment_variants_variant_idx").on(t.variantId)]);
+
+// 0034: whole-product links (SKUs added later are included), promo-code customer restriction.
+export const priceAdjustmentProducts = pgTable("price_adjustment_products", {
+  ruleId: uuid("rule_id").notNull().references(() => priceAdjustmentRules.id, { onDelete: "restrict" }), productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+}, t => [primaryKey({ columns: [t.ruleId, t.productId] }), index("price_adjustment_products_product_idx").on(t.productId)]);
+export const promotionProducts = pgTable("promotion_products", {
+  promotionId: uuid("promotion_id").notNull().references(() => promotions.id, { onDelete: "restrict" }), productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+}, t => [primaryKey({ columns: [t.promotionId, t.productId] }), index("promotion_products_product_idx").on(t.productId)]);
+export const promotionCustomers = pgTable("promotion_customers", {
+  promotionId: uuid("promotion_id").notNull().references(() => promotions.id, { onDelete: "restrict" }), userId: uuid("user_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, t => [primaryKey({ columns: [t.promotionId, t.userId] }), index("promotion_customers_user_idx").on(t.userId)]);
+export const promotionCustomerGroups = pgTable("promotion_customer_groups", {
+  promotionId: uuid("promotion_id").notNull().references(() => promotions.id, { onDelete: "restrict" }), groupId: uuid("group_id").notNull().references(() => customerGroups.id, { onDelete: "restrict" }),
+}, t => [primaryKey({ columns: [t.promotionId, t.groupId] }), index("promotion_customer_groups_group_idx").on(t.groupId)]);

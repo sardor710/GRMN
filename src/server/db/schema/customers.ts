@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { user } from "./identity.ts";
 
 const id = () => uuid("id").primaryKey().$defaultFn(randomUUID);
@@ -134,3 +134,14 @@ export const customerCompletionSessions = pgTable("customer_completion_sessions"
   check("customer_completion_sessions_scope", sql`${table.purpose} = 'complete_profile'`),
   check("customer_completion_sessions_expiry_valid", sql`${table.expiresAt}>${table.createdAt} AND ${table.phoneVerifiedAt}<=${table.expiresAt}`),
 ]);
+
+// 0034 (owner 2026-11-27): customer groups for promo codes. kind "auto" = membership from paid orders by `rules`
+// ({minSpentMinor?, minItems?, productIds?, variantIds?, periodDays?}, checked in the app); any group also takes manual members.
+export const customerGroups = pgTable("customer_groups", {
+  id: id(), name: text("name").notNull(), kind: text("kind").notNull(), rules: jsonb("rules").$type<Record<string, unknown>>().notNull().default({}),
+  archived: boolean("archived").notNull().default(false), version: integer("version").notNull().default(1), createdAt: createdAt(),
+}, t => [check("customer_groups_fields_valid", sql`length(btrim(${t.name}))>0 AND ${t.kind} IN ('manual','auto') AND jsonb_typeof(${t.rules})='object' AND ${t.version}>0`)]);
+export const customerGroupMembers = pgTable("customer_group_members", {
+  groupId: uuid("group_id").notNull().references(() => customerGroups.id, { onDelete: "restrict" }), userId: uuid("user_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  addedBy: uuid("added_by"), createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.groupId, t.userId] }), index("customer_group_members_user_idx").on(t.userId)]);
