@@ -1,0 +1,104 @@
+// Client-side shapes and loaders for Admin ▸ Discounts (owner 2026-11-27, plan
+// docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md M7). The server DTOs live in src/server/pricing/*-admin.ts
+// and src/server/customers/groups-admin.ts; they are mirrored here so no server module reaches the browser bundle.
+
+export type TargetScope = "all" | "categories" | "products";
+export type CategoryKind = "catalog" | "accessory" | "group";
+
+/** What a discount (or a group rule) applies to. Whole products include SKUs added later; single SKUs only themselves. */
+export interface TargetValue {
+  scope: TargetScope;
+  categoryIds: string[];
+  productIds: string[];
+  variantIds: string[];
+}
+
+export interface TargetCategory { id: string; name: string; parentId: string | null; kind: CategoryKind }
+export interface TargetVariant { id: string; sku: string; name: string }
+export interface TargetProduct { id: string; name: string; productCode: string | null; variants: TargetVariant[] }
+export interface DiscountTargets { categories: TargetCategory[]; products: TargetProduct[] }
+
+export interface CustomerOption { userId: string; name: string; phone: string | null }
+export interface GroupOption { id: string; name: string }
+
+export const EMPTY_TARGET: TargetValue = { scope: "all", categoryIds: [], productIds: [], variantIds: [] };
+
+/** The server's `{ error: { message } }` (or a plain string) as one readable line. */
+export async function responseError(response: Response, fallback: string): Promise<string> {
+  const data = (await response.json().catch(() => null)) as { error?: { message?: string } | string } | null;
+  const message = typeof data?.error === "string" ? data.error : data?.error?.message;
+  return message || (response.status === 409 ? "This record changed. Reload before saving." : fallback);
+}
+
+let targetsRequest: Promise<DiscountTargets> | null = null;
+
+/** The picker data, fetched once per page and shared by every picker and scope summary. */
+export function loadDiscountTargets(): Promise<DiscountTargets> {
+  if (!targetsRequest) {
+    targetsRequest = fetch("/api/admin/discounts/targets")
+      .then(async response => {
+        if (!response.ok) throw new Error(await responseError(response, "Products and categories are unavailable."));
+        const data = (await response.json()) as Partial<DiscountTargets>;
+        if (!Array.isArray(data.categories) || !Array.isArray(data.products)) throw new Error("Products and categories are unavailable.");
+        return { categories: data.categories, products: data.products };
+      })
+      .catch(error => {
+        targetsRequest = null;
+        throw error;
+      });
+  }
+  return targetsRequest;
+}
+
+/** Drops ids that are no longer offered (archived products, SKUs or categories), so a save is not refused for them. */
+export function pruneTarget(value: TargetValue, targets: DiscountTargets): TargetValue {
+  const categories = new Set(targets.categories.map(c => c.id));
+  const products = new Set(targets.products.map(p => p.id));
+  const variants = new Set(targets.products.flatMap(p => p.variants.map(v => v.id)));
+  return {
+    scope: value.scope,
+    categoryIds: value.categoryIds.filter(id => categories.has(id)),
+    productIds: value.productIds.filter(id => products.has(id)),
+    variantIds: value.variantIds.filter(id => variants.has(id)),
+  };
+}
+
+export function sameTarget(a: TargetValue, b: TargetValue): boolean {
+  const same = (x: string[], y: string[]) => x.length === y.length && x.every((id, i) => id === y[i]);
+  return a.scope === b.scope && same(a.categoryIds, b.categoryIds) && same(a.productIds, b.productIds) && same(a.variantIds, b.variantIds);
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** A one-line description of a target for lists, e.g. "fēnix 9 (whole) · 2 SKUs". */
+export function describeTarget(value: TargetValue, targets: DiscountTargets | null): string {
+  if (value.scope === "all") return "Entire catalogue";
+  if (value.scope === "categories") {
+    if (!value.categoryIds.length) return "No categories chosen";
+    const names = targets ? value.categoryIds.map(id => targets.categories.find(c => c.id === id)?.name).filter(Boolean) : [];
+    return names.length ? `Categories: ${names.join(", ")}` : plural(value.categoryIds.length, "category", "categories");
+  }
+  if (!value.productIds.length && !value.variantIds.length) return "No products chosen";
+  if (!targets) return [value.productIds.length ? plural(value.productIds.length, "product", "products") : "", value.variantIds.length ? plural(value.variantIds.length, "SKU", "SKUs") : ""].filter(Boolean).join(" · ");
+  const parts: string[] = [];
+  for (const id of value.productIds) {
+    const product = targets.products.find(p => p.id === id);
+    if (product) parts.push(`${product.name} (whole)`);
+  }
+  const skus = value.variantIds.map(id => targets.products.flatMap(p => p.variants).find(v => v.id === id)?.sku).filter(Boolean);
+  if (skus.length) parts.push(skus.length <= 3 ? skus.join(", ") : plural(skus.length, "SKU", "SKUs"));
+  return parts.join(" · ") || "No products chosen";
+}
+
+/** "2026-11-27" for a date input, from an ISO timestamp (local date). */
+export function dateInput(iso: string | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function todayInput(): string {
+  return dateInput(new Date().toISOString());
+}

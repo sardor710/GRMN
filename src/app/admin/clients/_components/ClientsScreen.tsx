@@ -17,6 +17,7 @@ import { AdminPageControls } from "@/components/admin/AdminPageControls";
 import { writeAdminRecord, archiveAdminRecord } from "@/lib/admin-collection";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button, Select } from "@/components/admin/ui";
+import { GroupsPanel } from "./GroupsPanel";
 
 export default function AdminClientsPage() {
   const [search, setSearch] = useState("");
@@ -26,6 +27,8 @@ export default function AdminClientsPage() {
   const fetchClients = collection.reload;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
+  // Owner 2026-11-27 (plan T7.4): Clients | Groups.
+  const [tab, setTab] = useState<"clients" | "groups">("clients");
 
   // Form State
   const [formData, setFormData] = useState({
@@ -93,7 +96,7 @@ export default function AdminClientsPage() {
 
   return (
     <div className="space-y-6">
-      <AdminPageControls page={collection} />
+      {tab === "clients" && <AdminPageControls page={collection} />}
       <p role="status" className="border border-border bg-white p-4 text-sm text-neutral-700">{collection.backend==="postgres"?"Profile contact details are unverified. Account contacts and consent use their own workflows.":"Customer changes are unavailable. This directory is read-only."}</p>
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
@@ -106,6 +109,7 @@ export default function AdminClientsPage() {
           </p>
         </div>
 
+        {tab === "clients" && (
         <div className="flex items-center gap-2.5">
           <Button variant="primary" size="md"
             type="button"
@@ -114,7 +118,34 @@ export default function AdminClientsPage() {
             <span>Add New Client</span>
           </Button>
         </div>
+        )}
       </div>
+
+      <div role="tablist" aria-label="Client sections" className="flex flex-wrap border-b border-[#d9d9d9]">
+        {([["clients", "Clients"], ["groups", "Groups"]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`clients-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`clients-panel-${id}`}
+            onClick={() => setTab(id)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black ${tab === id ? "border-black text-black" : "border-transparent text-neutral-600 hover:text-black"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "groups" && (
+        <div role="tabpanel" id="clients-panel-groups" aria-labelledby="clients-tab-groups">
+          {collection.backend === "postgres" ? <GroupsPanel /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">Customer groups need the PostgreSQL store.</p>}
+        </div>
+      )}
+
+      {tab === "clients" && (
+      <div role="tabpanel" id="clients-panel-clients" aria-labelledby="clients-tab-clients" className="space-y-6">
 
       {/* Filter & Search Bar */}
       <div className="flex flex-col gap-3 border border-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between rounded-none">
@@ -260,6 +291,8 @@ export default function AdminClientsPage() {
           </table>
         </div>
       </div>
+      </div>
+      )}
 
       {/* Add / Edit Client Modal */}
       <AdminModal

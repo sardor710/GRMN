@@ -13,35 +13,49 @@ import type {
   Discount,
   DiscountType,
   DiscountStatus,
-  DiscountApplyType,
-  CMSProduct,
 } from "@/lib/cms/types";
-import {useAdminCollection} from "@/hooks/useAdminCollection";
-import {AdminPageControls} from "@/components/admin/AdminPageControls";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button, Select } from "@/components/admin/ui";
+import { TargetPicker } from "@/components/admin/discounts/TargetPicker";
+import { TargetSummary } from "@/components/admin/discounts/TargetSummary";
+import { CustomerPicker, type CustomerPickerValue } from "@/components/admin/discounts/CustomerPicker";
+import type { CustomerOption, TargetValue } from "@/components/admin/discounts/targets-client";
+import { CampaignsPanel } from "./CampaignsPanel";
+import { CampaignReport } from "./CampaignReport";
 
-const AVAILABLE_CATEGORIES = [
-  "Smartwatches & Wearables",
-  "Sports & Fitness",
-  "Outdoor Recreation",
-  "Marine & Sailing",
-  "Aviation",
-  "Luxury Tool Watches (MARQ)",
+// Owner 2026-11-27 (plan docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md T7.3): three tabs. Promo codes
+// (checkout only) target the catalogue, categories or products/SKUs, may be limited to chosen customers or groups,
+// and "Can be combined with other discounts" is the stackable flag. Automatic discounts and the Report have their own
+// panels. On PostgreSQL the list rows carry the 0034 fields; legacy rows do not, so every new field is optional.
+type PromoRecord = Omit<Discount, "applyType"> & {
+  applyType: "all" | "categories" | "products" | "skus";
+  version?: number;
+  productIds?: string[];
+  variantIds?: string[];
+  customerIds?: string[];
+  groupIds?: string[];
+  customers?: CustomerOption[];
+  groups?: { id: string; name: string }[];
+};
+type Tab = "codes" | "campaigns" | "report";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "codes", label: "Promo codes" },
+  { id: "campaigns", label: "Automatic discounts" },
+  { id: "report", label: "Report" },
 ];
 
 export default function AdminDiscountsPage() {
   const [actionError,setActionError]=useState<string|null>(null);
-  const [discounts, setDiscounts] = useState<Discount[]>([]);
+  const [discounts, setDiscounts] = useState<PromoRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingDiscount, setEditingDiscount] = useState<Discount | null>(null);
-  const [productSearch, setProductSearch] = useState("");
-
-  const productPage=useAdminCollection<CMSProduct>("products",{search:productSearch});
-  const products=productPage.items;
+  const [editingDiscount, setEditingDiscount] = useState<PromoRecord | null>(null);
+  const [backend, setBackend] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("codes");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -52,9 +66,11 @@ export default function AdminDiscountsPage() {
     minSpend: 150,
     usageLimit: 500,
     perCustomerLimit: 1,
-    applyType: "all" as DiscountApplyType,
-    targetCategories: [] as string[],
-    targetSkus: [] as string[],
+    target: { scope: "all", categoryIds: [], productIds: [], variantIds: [] } as TargetValue,
+    restricted: false,
+    customerIds: [] as string[],
+    customers: [] as CustomerOption[],
+    groupIds: [] as string[],
     startDate: new Date().toISOString().split("T")[0],
     expiresAt: "2026-12-31",
     isStackable: false,
@@ -62,7 +78,7 @@ export default function AdminDiscountsPage() {
   });
 
   // Task 5b.1 fix 1: tenge only when known; unmarked legacy discounts are plain numbers.
-  const discountCurrency = (disc: Discount) => (productPage.backend === "postgres" ? "KZT" : disc.currency);
+  const discountCurrency = (disc: PromoRecord) => (backend === "postgres" ? "KZT" : disc.currency);
 
   const fetchData = async () => {
     try {
@@ -72,6 +88,7 @@ export default function AdminDiscountsPage() {
       const discData = await discRes.json();
 
       if (discData.discounts) setDiscounts(discData.discounts);
+      setBackend(typeof discData.backend === "string" ? discData.backend : "legacy");
     } catch (err) {
       setActionError(err instanceof Error?err.message:"Discounts are unavailable.");
     } finally {
@@ -99,20 +116,23 @@ export default function AdminDiscountsPage() {
       minSpend: 100,
       usageLimit: 250,
       perCustomerLimit: 1,
-      applyType: "all",
-      targetCategories: ["Smartwatches & Wearables"],
-      targetSkus: [],
+      target: { scope: "all", categoryIds: [], productIds: [], variantIds: [] },
+      restricted: false,
+      customerIds: [],
+      customers: [],
+      groupIds: [],
       startDate: new Date().toISOString().split("T")[0],
       expiresAt: "2026-12-31",
       isStackable: false,
       status: "active",
     });
-    setProductSearch("");
+    setFormError(null);
     setIsModalOpen(true);
   };
 
-  const handleOpenEdit = (d: Discount) => {
+  const handleOpenEdit = (d: PromoRecord) => {
     setEditingDiscount(d);
+    const customerIds = d.customerIds ?? [], groupIds = d.groupIds ?? [];
     setFormData({
       code: d.code,
       description: d.description,
@@ -121,15 +141,22 @@ export default function AdminDiscountsPage() {
       minSpend: d.minSpend || 0,
       usageLimit: d.usageLimit || 1000,
       perCustomerLimit: d.perCustomerLimit || 1,
-      applyType: d.applyType || "all",
-      targetCategories: d.targetCategories || [],
-      targetSkus: d.targetSkus || [],
+      // Codes saved with SKUs only (before 0034) open as Products & SKUs and are saved as such.
+      target: d.applyType === "categories"
+        ? { scope: "categories", categoryIds: d.targetCategories ?? [], productIds: [], variantIds: [] }
+        : d.applyType === "products" || d.applyType === "skus"
+          ? { scope: "products", categoryIds: [], productIds: d.productIds ?? [], variantIds: d.variantIds ?? [] }
+          : { scope: "all", categoryIds: [], productIds: [], variantIds: [] },
+      restricted: customerIds.length + groupIds.length > 0,
+      customerIds,
+      customers: d.customers ?? [],
+      groupIds,
       startDate: d.startDate ? d.startDate.split("T")[0] : new Date().toISOString().split("T")[0],
       expiresAt: d.expiresAt ? d.expiresAt.split("T")[0] : "2026-12-31",
       isStackable: d.isStackable ?? false,
       status: d.status,
     });
-    setProductSearch("");
+    setFormError(null);
     setIsModalOpen(true);
   };
 
@@ -144,38 +171,39 @@ export default function AdminDiscountsPage() {
     }
   };
 
-  const toggleCategory = (cat: string) => {
-    setFormData((prev) => {
-      const exists = prev.targetCategories.includes(cat);
-      return {
-        ...prev,
-        targetCategories: exists
-          ? prev.targetCategories.filter((c) => c !== cat)
-          : [...prev.targetCategories, cat],
-      };
-    });
-  };
-
-  const toggleSku = (sku: string) => {
-    setFormData((prev) => {
-      const exists = prev.targetSkus.includes(sku);
-      return {
-        ...prev,
-        targetSkus: exists
-          ? prev.targetSkus.filter((s) => s !== sku)
-          : [...prev.targetSkus, sku],
-      };
-    });
-  };
+  const setTarget = (target: TargetValue) => setFormData((prev) => ({ ...prev, target }));
+  const setAudience = (next: CustomerPickerValue) => setFormData((prev) => ({ ...prev, ...next }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const { target, restricted } = formData;
+    if (restricted && formData.customerIds.length + formData.groupIds.length === 0) {
+      setFormError("Choose at least one customer or group, or untick \u201cOnly for chosen customers\u201d.");
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
     try {
-      // PostgreSQL saves are versioned (the legacy store has no version field).
-      const version = (editingDiscount as (Discount & { version?: number }) | null)?.version;
+      // PostgreSQL saves are versioned (the legacy store has no version field). The body lists only fields the
+      // server accepts (its schema is strict).
+      const version = editingDiscount?.version;
       const payload = {
         ...(editingDiscount ? { id: editingDiscount.id, ...(version ? { version } : {}) } : {}),
-        ...formData,
+        code: formData.code,
+        description: formData.description,
+        type: formData.type,
+        value: formData.value,
+        minSpend: formData.minSpend,
+        usageLimit: formData.usageLimit,
+        perCustomerLimit: formData.perCustomerLimit,
+        applyType: target.scope,
+        targetCategories: target.scope === "categories" ? target.categoryIds : [],
+        productIds: target.scope === "products" ? target.productIds : [],
+        variantIds: target.scope === "products" ? target.variantIds : [],
+        customerIds: restricted ? formData.customerIds : [],
+        groupIds: restricted ? formData.groupIds : [],
+        isStackable: formData.isStackable,
+        status: formData.status,
         startDate: new Date(formData.startDate).toISOString(),
         expiresAt: new Date(formData.expiresAt + "T23:59:59").toISOString(),
       };
@@ -187,12 +215,12 @@ export default function AdminDiscountsPage() {
       });
 
       if (!res.ok){const data=await res.json().catch(()=>null) as {error?:{message?:string}|string}|null;const message=typeof data?.error==="string"?data.error:data?.error?.message;throw new Error(message||(res.status===409?"Record changed. Reload before saving.":"Discount changes are unavailable."));}
-      if (res.ok) {
-        setIsModalOpen(false);
-        fetchData();
-      }
+      setIsModalOpen(false);
+      fetchData();
     } catch (err) {
-      setActionError(err instanceof Error?err.message:"Discount changes are unavailable.");
+      setFormError(err instanceof Error?err.message:"Discount changes are unavailable.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -200,13 +228,6 @@ export default function AdminDiscountsPage() {
     (d) =>
       d.code.toLowerCase().includes(search.toLowerCase()) ||
       d.description.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const filteredModalProducts = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
-      p.sku.toLowerCase().includes(productSearch.toLowerCase()) ||
-      p.family.toLowerCase().includes(productSearch.toLowerCase())
   );
 
   if(actionError)return <div role="alert" className="border border-garmin-error bg-white p-4 text-garmin-error">{actionError}<button type="button" className="ml-3 underline" onClick={()=>{setActionError(null);fetchData();}}>Reload</button></div>;
@@ -219,18 +240,50 @@ export default function AdminDiscountsPage() {
             <h1 className="g-heading g-h2 text-black">Discounts</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Discount codes, their dates and the products they apply to.
+            Promo codes for checkout, automatic discounts on prices, and which of them sold the most.
           </p>
         </div>
 
-        <Button variant="primary" size="md"
-          type="button"
-          onClick={handleOpenAdd}
-        >
-          <span>Create Promotion</span>
-        </Button>
+        {tab === "codes" && (
+          <Button variant="primary" size="md"
+            type="button"
+            onClick={handleOpenAdd}
+          >
+            <span>Create Promotion</span>
+          </Button>
+        )}
       </div>
 
+      <div role="tablist" aria-label="Discount sections" className="flex flex-wrap gap-0 border-b border-[#d9d9d9]">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`discounts-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`discounts-panel-${item.id}`}
+            onClick={() => setTab(item.id)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black ${tab === item.id ? "border-black text-black" : "border-transparent text-neutral-600 hover:text-black"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "campaigns" && (
+        <div role="tabpanel" id="discounts-panel-campaigns" aria-labelledby="discounts-tab-campaigns">
+          {backend === "postgres" ? <CampaignsPanel /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">Automatic discounts need the PostgreSQL store.</p>}
+        </div>
+      )}
+      {tab === "report" && (
+        <div role="tabpanel" id="discounts-panel-report" aria-labelledby="discounts-tab-report">
+          {backend === "postgres" ? <CampaignReport /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">The report needs the PostgreSQL store.</p>}
+        </div>
+      )}
+
+      {tab === "codes" && (
+      <div role="tabpanel" id="discounts-panel-codes" aria-labelledby="discounts-tab-codes">
       {/* Discounts Table */}
       <div className="border border-border bg-white rounded-none overflow-hidden">
         <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -307,29 +360,31 @@ export default function AdminDiscountsPage() {
                       ) : null}
                     </td>
                     <td className="py-3.5 px-4">
+                      <div className="space-y-1">
                       {disc.applyType === "all" ? (
-                        <span className="text-xs font-semibold capitalize px-2 py-0.5 bg-neutral-100 text-neutral-700 border border-border rounded-none">
-                          Sitewide
+                        <span className="text-xs font-semibold px-2 py-0.5 bg-neutral-100 text-neutral-700 border border-border rounded-none">
+                          Entire catalogue
                         </span>
+                      ) : backend === "postgres" ? (
+                        <TargetSummary value={disc.applyType === "categories"
+                          ? { scope: "categories", categoryIds: disc.targetCategories ?? [], productIds: [], variantIds: [] }
+                          : { scope: "products", categoryIds: [], productIds: disc.productIds ?? [], variantIds: disc.variantIds ?? [] }} />
                       ) : disc.applyType === "categories" ? (
-                        <div className="space-y-1">
-                          <span className="text-xs font-semibold capitalize px-2 py-0.5 bg-neutral-100 text-black border border-border rounded-none">
-                            {disc.targetCategories?.length || 0} Categories
-                          </span>
-                          <p className="text-xs text-muted-foreground line-clamp-1">
-                            {disc.targetCategories?.join(", ")}
-                          </p>
-                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-1">
+                          {disc.targetCategories?.length || 0} categories: {disc.targetCategories?.join(", ")}
+                        </p>
                       ) : (
-                        <div className="space-y-1">
-                          <span className="text-xs font-semibold capitalize px-2 py-0.5 bg-muted text-garmin-blue border border-garmin-control rounded-none">
-                            {disc.targetSkus?.length || 0} Specific Models
-                          </span>
-                          <p className="text-xs tabular-nums text-muted-foreground line-clamp-1">
-                            {disc.targetSkus?.join(", ")}
-                          </p>
-                        </div>
+                        <p className="text-xs tabular-nums text-muted-foreground line-clamp-1">
+                          {disc.targetSkus?.length || 0} SKUs: {disc.targetSkus?.join(", ")}
+                        </p>
                       )}
+                      {(disc.customers?.length ?? 0) + (disc.groups?.length ?? 0) > 0 && (
+                        <p className="text-xs text-black line-clamp-2">
+                          Only for: {[...(disc.customers ?? []).map((c) => c.name || c.phone || "customer"), ...(disc.groups ?? []).map((g) => `group ${g.name}`)].join(", ")}
+                        </p>
+                      )}
+                      {disc.isStackable && <p className="text-xs text-muted-foreground">Combinable with automatic discounts</p>}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-xs text-neutral-600">
                       <div className="space-y-0.5">
@@ -405,6 +460,9 @@ export default function AdminDiscountsPage() {
         </div>
       </div>
 
+      </div>
+      )}
+
       {/* Advanced Add / Edit Promo Modal */}
       <AdminModal
         isOpen={isModalOpen}
@@ -412,15 +470,15 @@ export default function AdminDiscountsPage() {
         maxWidth="3xl"
         title={editingDiscount ? "Edit Promotion Campaign" : "Create Promotion Voucher"}
       >
-        <AdminPageControls page={productPage} />
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form id="promo-form" onSubmit={handleSubmit} className="space-y-5">
           {/* Row 1: Code & Type */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              <label htmlFor="promo-code" className="block text-xs font-semibold text-neutral-700 mb-1">
                 Coupon Code *
               </label>
               <input
+                id="promo-code"
                 type="text"
                 required
                 value={formData.code}
@@ -430,15 +488,16 @@ export default function AdminDiscountsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              <label htmlFor="promo-type" className="block text-xs font-semibold text-neutral-700 mb-1">
                 Discount Rule
               </label>
               <Select
+                id="promo-type"
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as DiscountType })}
               >
                 <option value="percentage">Percentage Discount (% Off)</option>
-                <option value="fixed">Fixed amount off</option>
+                <option value="fixed">Fixed amount off (₸)</option>
               </Select>
             </div>
           </div>
@@ -446,10 +505,11 @@ export default function AdminDiscountsPage() {
           {/* Row 2: Value, Min Spend, Total Limit, Per-Customer Limit */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                {formData.type === "percentage" ? "Percentage off (%)" : "Amount off"} *
+              <label htmlFor="promo-value" className="block text-xs font-semibold text-neutral-700 mb-1">
+                {formData.type === "percentage" ? "Percentage off (%)" : "Amount off (₸)"} *
               </label>
               <input
+                id="promo-value"
                 type="number"
                 required
                 value={formData.value}
@@ -458,10 +518,11 @@ export default function AdminDiscountsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Minimum order
+              <label htmlFor="promo-min-spend" className="block text-xs font-semibold text-neutral-700 mb-1">
+                Minimum order (₸)
               </label>
               <input
+                id="promo-min-spend"
                 type="number"
                 value={formData.minSpend}
                 onChange={(e) => setFormData({ ...formData, minSpend: Number(e.target.value) })}
@@ -470,10 +531,11 @@ export default function AdminDiscountsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              <label htmlFor="promo-usage-limit" className="block text-xs font-semibold text-neutral-700 mb-1">
                 Total Limit
               </label>
               <input
+                id="promo-usage-limit"
                 type="number"
                 value={formData.usageLimit}
                 onChange={(e) => setFormData({ ...formData, usageLimit: Number(e.target.value) })}
@@ -481,10 +543,11 @@ export default function AdminDiscountsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              <label htmlFor="promo-customer-limit" className="block text-xs font-semibold text-neutral-700 mb-1">
                 Per-Client Limit
               </label>
               <input
+                id="promo-customer-limit"
                 type="number"
                 value={formData.perCustomerLimit}
                 onChange={(e) => setFormData({ ...formData, perCustomerLimit: Number(e.target.value) })}
@@ -500,10 +563,11 @@ export default function AdminDiscountsPage() {
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-neutral-600 mb-1">
+                <label htmlFor="promo-start" className="block text-xs font-semibold text-neutral-600 mb-1">
                   Start Date
                 </label>
                 <input
+                  id="promo-start"
                   type="date"
                   value={formData.startDate}
                   onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
@@ -511,10 +575,11 @@ export default function AdminDiscountsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-neutral-600 mb-1">
+                <label htmlFor="promo-end" className="block text-xs font-semibold text-neutral-600 mb-1">
                   End / Expiry Date
                 </label>
                 <input
+                  id="promo-end"
                   type="date"
                   value={formData.expiresAt}
                   onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
@@ -524,132 +589,71 @@ export default function AdminDiscountsPage() {
             </div>
           </div>
 
-          {/* Row 4: Target Scope */}
-          <div className="border border-border bg-neutral-50/50 p-4 space-y-3 rounded-none">
-            <h4 className="font-sans text-xs font-semibold text-black flex items-center gap-1.5">
-              <span>Target Scope & Product Filter</span>
-            </h4>
+          {/* Row 4: what the code applies to (owner 2026-11-27: catalogue, categories, or products/SKUs) */}
+          <TargetPicker value={formData.target} onChange={setTarget} label="Applies to" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {[
-                { id: "all", label: "Entire Catalog", desc: "Applies to all products" },
-                { id: "categories", label: "Specific Categories", desc: "Select watch series" },
-                { id: "skus", label: "Specific SKUs", desc: "Select individual models" },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, applyType: opt.id as DiscountApplyType })}
-                  className={`p-3 text-left border rounded-none transition-colors ${
-                    formData.applyType === opt.id
-                      ? "bg-white border-black text-black ring-1 ring-black"
-                      : "bg-white border-border text-neutral-600 hover:border-neutral-300"
-                  }`}
-                >
-                  <p className="text-xs font-semibold">{opt.label}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{opt.desc}</p>
-                </button>
-              ))}
-            </div>
-
-            {/* Categories */}
-            {formData.applyType === "categories" && (
-              <div className="pt-2">
-                <p className="text-xs text-neutral-600 mb-2 font-medium">Select categories:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {AVAILABLE_CATEGORIES.map((cat) => {
-                    const isSelected = formData.targetCategories.includes(cat);
-                    return (
-                      <label
-                        key={cat}
-                        className={`flex items-center gap-2 p-2.5 text-xs border rounded-none cursor-pointer transition-colors ${
-                          isSelected
-                            ? "bg-neutral-100 border-neutral-400 text-black font-semibold"
-                            : "bg-white border-border text-neutral-600 hover:border-neutral-300"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleCategory(cat)}
-                          className="h-4 w-4 accent-black rounded-none"
-                        />
-                        <span className="truncate">{cat}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* SKUs */}
-            {formData.applyType === "skus" && (
-              <div className="pt-2 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-neutral-600">
-                    Selected: <span className="text-black font-semibold">{formData.targetSkus.length} models</span>
-                  </p>
-                  <input
-                    type="text"
-                    aria-label="Search product pages" value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Filter models to include..."
-                    className="h-8 w-52 border border-border bg-white px-2.5 text-xs text-black focus:border-black focus:outline-none rounded-none"
-                  />
-                </div>
-
-                <div className="max-h-48 overflow-y-auto space-y-1 border border-border bg-white p-2 rounded-none">
-                  {filteredModalProducts.map((p) => {
-                    const isSelected = formData.targetSkus.includes(p.sku);
-                    return (
-                      <label
-                        key={p.id}
-                        className={`flex items-center justify-between p-2 text-xs cursor-pointer transition-colors border rounded-none ${
-                          isSelected
-                            ? "bg-neutral-50 border-neutral-400 text-black font-medium"
-                            : "border-transparent hover:bg-neutral-50 text-neutral-700"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 truncate">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSku(p.sku)}
-                            className="h-4 w-4 accent-black rounded-none"
-                          />
-                          <span className="tabular-nums text-muted-foreground text-xs">{p.sku}</span>
-                          <span className="truncate">{p.name}</span>
-                        </div>
-                        <span className="ml-2 whitespace-nowrap font-bold tabular-nums text-black">{formatRecordAmount(p.price, productPage.backend === "postgres" ? "KZT" : p.currency)}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Description & Rules */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Promotion Description
+          {/* Row 5: combining with automatic discounts */}
+          <div className="border border-border bg-white p-4 space-y-1 rounded-none">
+            <label className="flex items-center gap-2 cursor-pointer text-sm text-black">
+              <input
+                id="promo-stackable"
+                type="checkbox"
+                checked={formData.isStackable}
+                onChange={(e) => setFormData({ ...formData, isStackable: e.target.checked })}
+                aria-describedby="promo-stackable-hint"
+                className="h-4 w-4 accent-black rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              />
+              <span className="font-semibold">Can be combined with other discounts</span>
             </label>
-            <input
-              type="text"
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="e.g. 10% off watches"
-              className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
-            />
+            <p id="promo-stackable-hint" className="pl-6 text-xs text-muted-foreground">
+              Off: the customer gets whichever is larger in tenge — this code or the automatic discount. On: the code applies on top of the automatic discount price.
+            </p>
           </div>
 
-          {/* Status & Stackable */}
+          {/* Row 6: only for chosen customers or groups */}
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 cursor-pointer text-sm text-black">
+              <input
+                id="promo-restricted"
+                type="checkbox"
+                checked={formData.restricted}
+                onChange={(e) => setFormData({ ...formData, restricted: e.target.checked })}
+                className="h-4 w-4 accent-black rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              />
+              <span className="font-semibold">Only for chosen customers</span>
+              <span className="text-xs text-muted-foreground">(customers must sign in to use the code)</span>
+            </label>
+            {formData.restricted && (
+              <CustomerPicker
+                customerIds={formData.customerIds}
+                customers={formData.customers}
+                groupIds={formData.groupIds}
+                onChange={setAudience}
+              />
+            )}
+          </div>
+
+          {/* Description & Status */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              <label htmlFor="promo-description" className="block text-xs font-semibold text-neutral-700 mb-1">
+                Promotion Description
+              </label>
+              <input
+                id="promo-description"
+                type="text"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="e.g. 10% off watches"
+                className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="promo-status" className="block text-xs font-semibold text-neutral-700 mb-1">
                 Status
               </label>
               <Select
+                id="promo-status"
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as DiscountStatus })}
               >
@@ -658,18 +662,9 @@ export default function AdminDiscountsPage() {
                 <option value="expired">Expired</option>
               </Select>
             </div>
-            <div className="flex items-center pt-5">
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-neutral-700">
-                <input
-                  type="checkbox"
-                  checked={formData.isStackable}
-                  onChange={(e) => setFormData({ ...formData, isStackable: e.target.checked })}
-                  className="h-4 w-4 accent-black rounded-none"
-                />
-                <span>Allow stacking with other discount vouchers</span>
-              </label>
-            </div>
           </div>
+
+          {formError && <p role="alert" className="border border-garmin-error p-3 text-sm text-garmin-error">{formError}</p>}
 
           {/* Submit Actions */}
           <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
@@ -681,6 +676,7 @@ export default function AdminDiscountsPage() {
             </Button>
             <Button variant="primary" size="md"
               type="submit"
+              loading={saving}
             >
               {editingDiscount ? "Save Promotion" : "Deploy Promotion"}
             </Button>
