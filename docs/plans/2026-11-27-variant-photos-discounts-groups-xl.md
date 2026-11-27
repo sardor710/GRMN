@@ -7,7 +7,7 @@ Branch `discounts-photos-groups` (worktree `/home/nick/worktrees/grmn-discounts-
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 6 | 31/31 tasks; M8 verification | 2026-11-27 | M8: full suites, build, review, staging rehearsal, deploy |
+| Done | – | 31/31 | 2026-11-27 | Live on prod as 90fe784; owner tries a campaign, a code and a group |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -322,7 +322,21 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 - 2026-11-27: approach A chosen (build on existing promotions + price_adjustment_rules engine).
 
 ## Result
-Delivered: · Checks run: · Gaps: · Follow-ups:
+**Delivered (live 2026-11-27 09:39 CET as grmn:90fe784 / grmn-ops:90fe784, branch `discounts-photos-groups`, not pushed):**
+- D1 variant photos: Upload from PC in the variant photo panel; Photos ▸ Groups view.
+- D2 automatic discounts (Admin ▸ Discounts ▸ Automatic discounts): campaign price + struck base + cyan badge on product page, cards, compare, accessories, cart, wishlist, checkout, JSON-LD, Google feed sale_price; orders record the campaign code.
+- D3 promo codes: categories (subcategories included), whole products / single SKUs, chosen customers and groups, "Can be combined" tick box with the tenge comparison; the better code is kept at checkout; EN/RU/KK messages.
+- D4 grouped target picker (Catalogue / Accessories & sensors / Series & groups; products with SKUs).
+- D5 Admin ▸ Clients ▸ Groups: automatic (spent, items, products, last N days; real `live` payments only) + manual members.
+- D6 Admin ▸ Discounts ▸ Report: orders, items, revenue, discount per code; "Real payments only".
+
+**Checks run (final commit 90fe784):** tsc 0 errors; unit 753/753; legacy 337/337; integration 725/725; check:boundaries pass; `next build --webpack` pass (on 300b985, + one-line SQL change after); browser smoke CMS_SMOKE_ONLY=variant-photos, discounts-admin, discounts → passed; final code review (fable) → 4 Important fixed with RED→GREEN tests, 8 minors deferred (ledger). Staging rehearsal on a fresh prod copy: migrate 36→37 twice (no-op), grants ok, campaign shows −5% on a real product page and goes away when archived; old image d5f53e6 on the migrated DB: home/product/category/cart 200, admin 307, no errors. Prod after deploy: /ru 200, product 200, category 200, feed 200, cart 200, /admin 307, new admin API 401 unauthenticated, health check ok (invariants 12/12).
+
+**Found in rehearsal and fixed:** `sandbox` (public demo purchase) was counted as a real payment in groups and the report filter.
+
+**Gaps / deferred:** listing sort/filter use base price; Google feed cached up to 1 h; cart/checkout item rows show campaign unit price while Subtotal shows base goods; minors in the ledger (100 % campaigns allowed, archived campaign revivable through the API, empty rule arrays via API, etc.). Category discounts reach only products filed in categories (owner Q2).
+
+**Rollback:** `UPDATE promotions SET status='draft',version=version+1 WHERE status='active' AND (customer_restricted OR scope='categories' OR EXISTS(SELECT 1 FROM promotion_products x WHERE x.promotion_id=promotions.id));` then `/home/nick/grmn-production/switch-version.sh d5f53e6`. Dump `/home/nick/grmn-production/predeploy-discounts-d5f53e6.dump` (09:38), env backup `production.env.bak-d5f53e6-pre-discounts`.
 
 ## Handoff
-Requirement drafted 2026-11-27 in worktree /home/nick/worktrees/grmn-discounts-photos (branch discounts-photos-groups off beta5 d5cf2f7). Requirement approved 2026-11-27 (Q1/Q2 answered). Plan (sections 4–7) written; waiting for owner approval, then wave 1 (M1 ‖ M2).
+Live on prod as 90fe784 (branch discounts-photos-groups in /home/nick/worktrees/grmn-discounts-photos, local only — not pushed, not merged into beta5; fast-forward beta5 when the owner OKs a push). Migration 0034 applied (37). Staging (grmn-staging) holds a 2026-11-27 prod copy migrated to 0034, env on 90fe784, stopped. Rollback steps in Result. Deferred minors and all rulings are in .superpowers/sdd/2026-11-27-variant-photos-discounts-groups-xl/progress.md (git-ignored) and summarised above.
