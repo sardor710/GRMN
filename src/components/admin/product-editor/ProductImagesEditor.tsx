@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ImagePlus, Link2, Loader2, Star, Trash2, UploadCloud, X } from "lucide-react";
-import type { ProductImage } from "@/lib/cms/types";
+import { ArrowLeft, ArrowRight, ImagePlus, Layers, Link2, Loader2, Star, Trash2, UploadCloud, X } from "lucide-react";
+import type { ProductImage, ProductOption, ProductVariant } from "@/lib/cms/types";
+import { cn } from "@/lib/utils";
 import { inputClass, labelClass, linkButtonClass, newId, secondaryButtonClass } from "./shared";
+import { VariantPhotoGroups } from "./VariantPhotoGroups";
 
 interface ProductImagesEditorProps {
   images: ProductImage[];
   defaultImageId: string;
   onChange: (images: ProductImage[], defaultImageId: string) => void;
+  /** With variants, a "Groups" toggle shows the photos grouped by variant (read-only). */
+  variants?: ProductVariant[];
+  options?: ProductOption[];
 }
 
 interface PendingUpload {
@@ -23,7 +28,8 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const UPLOAD_CONCURRENCY = 3;
 const COLLAPSED_COUNT = 30;
 
-const altFromFileName = (name: string) =>
+/** Default alt text for an uploaded photo: the file name without extension, separators as spaces. */
+export const altFromFileName = (name: string) =>
   name
     .replace(/\.[a-z0-9]+$/i, "")
     .replace(/[-_]+/g, " ")
@@ -51,12 +57,13 @@ function uploadFile(file: File, onProgress: (pct: number) => void): Promise<stri
   });
 }
 
-export function ProductImagesEditor({ images, defaultImageId, onChange }: ProductImagesEditorProps) {
+export function ProductImagesEditor({ images, defaultImageId, onChange, variants = [], options = [] }: ProductImagesEditorProps) {
   const [pending, setPending] = useState<PendingUpload[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [urlDraft, setUrlDraft] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [grouped, setGrouped] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Uploads finish asynchronously; keep the latest props so concurrent completions never overwrite each other.
@@ -126,13 +133,34 @@ export function ProductImagesEditor({ images, defaultImageId, onChange }: Produc
   const setAlt = (id: string, alt: string) => commit(images.map((i) => (i.id === id ? { ...i, alt } : i)));
 
   const visible = showAll ? images : images.slice(0, COLLAPSED_COUNT);
+  const showGroups = variants.length > 0;
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className={labelClass}>Product Photos ({images.length})</span>
-        <span className="text-xs text-muted-foreground">
-          Drag to reorder · <Star className="inline h-3 w-3 fill-garmin-badge-gold text-black" /> marks the default photo
+        <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          {!(grouped && showGroups) && (
+            <span className="text-xs text-muted-foreground">
+              Drag to reorder · <Star className="inline h-3 w-3 fill-garmin-badge-gold text-black" /> marks the default photo
+            </span>
+          )}
+          {variants.length > 0 && (
+            <button
+              type="button"
+              data-photo-groups-toggle
+              aria-pressed={grouped}
+              onClick={() => setGrouped((value) => !value)}
+              title="Show the photos grouped by variant"
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 border px-2 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black",
+                grouped ? "border-black bg-black text-white" : "border-[#d9d9d9] bg-white text-black hover:border-black",
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              Groups
+            </button>
+          )}
         </span>
       </div>
 
@@ -237,7 +265,9 @@ export function ProductImagesEditor({ images, defaultImageId, onChange }: Produc
       </div>
 
       {/* Gallery */}
-      {images.length === 0 ? (
+      {grouped && showGroups ? (
+        <VariantPhotoGroups images={images} variants={variants} options={options} />
+      ) : images.length === 0 ? (
         <p className="border border-border bg-white p-4 text-center text-xs text-muted-foreground">
           No photos yet. The first photo you add becomes the default.
         </p>
@@ -329,7 +359,7 @@ export function ProductImagesEditor({ images, defaultImageId, onChange }: Produc
           })}
         </ul>
       )}
-      {images.length > COLLAPSED_COUNT && (
+      {!(grouped && showGroups) && images.length > COLLAPSED_COUNT && (
         <button type="button" onClick={() => setShowAll((s) => !s)} className={linkButtonClass}>
           {showAll ? "Show fewer photos" : `Show all ${images.length} photos`}
         </button>

@@ -728,6 +728,92 @@ async function variantDeleteScenario({cms,headers,send,evaluate,navigate,text,cl
   assert.ok(after.variants.some(x=>x.isDefault&&x.sku==="UI-VD-47-black"),"the default is unchanged");
 }
 
+// Owner 2026-11-27 (CMS_SMOKE_ONLY=variant-photos, plan docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md
+// T1.3): Products ▸ edit ▸ Variants ▸ a variant's photo panel ▸ "Upload from PC". The photo joins the product gallery
+// and that variant's photos; after a save and reopen, the Photos tab "Groups" view shows it under the variant.
+async function variantPhotosScenario({cms,headers,send,evaluate,navigate,text,click,receipt}){
+  const q=JSON.stringify;
+  const FRONT="/images/products/1228429.jpg",SPARE="/images/products/1196650.jpg";
+  const product=await cms.save("products",headers,variantProduct("UI-VP","UI VARIANT PHOTOS",{
+    images:[{id:"img-front",src:FRONT,alt:"Front"},{id:"img-spare",src:SPARE,alt:"Spare"}],defaultImageId:"img-front",
+    options:[SIZE_OPTION(47,51)],variants:[sizeVariant("UI-VP",47,true,{imageIds:["img-front"]}),sizeVariant("UI-VP",51,false)]}));
+  const stored=async()=>{const p=await cms.get("products",headers,product.id);const v51=p.variants.find(v=>v.sku==="UI-VP-51");return {p,v51};};
+  const start=await stored();
+  assert.equal(start.p.images.length,2,"fixture has two gallery photos");
+  const startCount=start.v51.imageIds.length;
+  const dump=name=>async error=>{await writeFile(path.join(receipt,name),await text());throw error;};
+  const openEditor=async()=>{
+    await navigate("/admin/products");
+    await until(async()=>(await evaluate("location.pathname"))==="/admin/products"&&await evaluate("!!document.querySelector(\"input[aria-label='Search products']\")"),"Products list did not load");
+    await until(()=>evaluate(`(()=>{const input=document.querySelector("input[aria-label='Search products']");if(input.value!=="UI-VP"){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"UI-VP");input.dispatchEvent(new Event('input',{bubbles:true}));}return document.body.innerText.includes('UI VARIANT PHOTOS')&&document.querySelectorAll('tbody tr').length<=4;})()`),"Search did not find the fixture");
+    await click("Edit");await until(()=>evaluate("!!document.querySelector('#product-editor-main')"),"Editor did not open");
+  };
+  const openTab=async label=>{await evaluate(`[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim().startsWith(${q(label)})).click();true`);};
+  const photoButton=mm=>`document.querySelector('ul[aria-label=Variants] button[aria-label^="Photos of ${mm} mm:"]')`;
+  const photoCount=mm=>evaluate(`${photoButton(mm)}?.getAttribute('aria-label')??''`);
+
+  const group=label=>`[...document.querySelectorAll('[data-photo-group]')].find(s=>s.querySelector('h4')?.textContent.trim()===${q(label)})`;
+  const srcsIn=label=>evaluate(`(()=>{const s=${group(label)};return s?[...s.querySelectorAll('img')].map(img=>img.getAttribute('src')):null})()`);
+  const toggleGroups=()=>evaluate("document.querySelector('#product-editor-main button[data-photo-groups-toggle]').click();true");
+
+  await openEditor();
+  // Before the upload, 51 mm has no photos of its own: Groups says it uses the whole gallery.
+  await openTab("Photos");
+  await until(()=>evaluate("!!document.querySelector('#product-editor-main button[data-photo-groups-toggle]')"),"Photos tab has no Groups toggle");
+  await toggleGroups();
+  await until(()=>evaluate(`${group("51 mm")}?.textContent.includes("Uses the whole gallery")??false`),"51 mm without photos does not say it uses the whole gallery").catch(dump("variant-photos-groups-before.txt"));
+  await toggleGroups();
+  await openTab("Variants");
+  await until(()=>evaluate("document.querySelectorAll('ul[aria-label=Variants] > li').length===2"),"Variants list did not render");
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await evaluate(`${photoButton(51)}.click();true`);
+  await until(()=>evaluate("!!document.querySelector('input[type=file][aria-label=\"Upload photos for 51 mm\"]')"),"upload input missing in the 51 mm photo panel").catch(dump("variant-photos-panel.txt"));
+  {
+    const {root}=await send("DOM.getDocument",{depth:-1});
+    const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"input[type=file][aria-label=\"Upload photos for 51 mm\"]"});
+    assert.ok(nodeId,"upload input missing");
+    await send("DOM.setFileInputFiles",{nodeId,files:[path.resolve("public/seo/favicon-32x32.png")]});
+  }
+  await until(async()=>(await photoCount(51))===`Photos of 51 mm: ${startCount+1}`,"The upload did not assign the photo to 51 mm").catch(dump("variant-photos-upload.txt"));
+  assert.equal(await photoCount(47),"Photos of 47 mm: 1","the other variant is unchanged");
+  await evaluate("document.querySelector('input[type=file][aria-label=\"Upload photos for 51 mm\"]').parentElement.scrollIntoView({block:'center'});true");
+  await until(()=>evaluate(`[...${photoButton(51)}.closest('li').querySelectorAll('img')].every(img=>img.complete&&img.naturalWidth>0)`),"51 mm thumbnails did not load");
+  {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("variant-photos-panel.png",image.data);}
+  await send("Emulation.clearDeviceMetricsOverride");
+  await click("Save changes");await until(async()=>/Saved · version \d/.test(await text()),"Product save failed").catch(dump("variant-photos-save.txt"));
+
+  const after=await stored();
+  const uploaded=after.p.images.find(i=>i.src.startsWith("/uploads/products/"));
+  assert.ok(uploaded,"the uploaded photo is in the product gallery");
+  assert.equal(after.p.images.length,3,"one photo added to the gallery");
+  assert.equal(uploaded.alt,"favicon 32x32","alt comes from the file name");
+  assert.equal(after.v51.imageIds.length,startCount+1,"51 mm has one more photo");
+  assert.ok(after.v51.imageIds.includes(uploaded.id),"51 mm uses the uploaded photo");
+  assert.ok(!after.p.variants.find(v=>v.sku==="UI-VP-47").imageIds.includes(uploaded.id),"47 mm does not");
+
+  // Reopen (a fresh load from the server).
+  await evaluate("window.confirm=()=>true;true");
+  await openEditor();
+  await openTab("Variants");
+  await until(async()=>(await photoCount(51))===`Photos of 51 mm: ${startCount+1}`,"51 mm photo count not kept after reopening");
+  await openTab("Photos");
+  await until(()=>evaluate(`[...document.querySelectorAll('#product-editor-main img')].some(img=>img.getAttribute('src')===${q(uploaded.src)})`),"The uploaded photo is not in the Photos grid");
+  await toggleGroups();
+  await until(async()=>Array.isArray(await srcsIn("51 mm")),"Groups view has no 51 mm block").catch(dump("variant-photos-groups.txt"));
+  assert.deepEqual(await srcsIn("51 mm"),[...after.v51.imageIds.map(id=>after.p.images.find(i=>i.id===id).src)],"51 mm block lists its photos in order");
+  assert.ok((await srcsIn("51 mm")).includes(uploaded.src),"the upload is under 51 mm");
+  assert.deepEqual(await srcsIn("47 mm"),[FRONT],"47 mm block lists its photo");
+  const shared=await srcsIn("Shared / no variant");
+  assert.ok(Array.isArray(shared),"Shared block present");
+  assert.deepEqual(shared,[SPARE],"Shared lists only the unassigned photo, not the upload");
+  await evaluate("document.querySelector('[data-photo-group]').scrollIntoView({block:'start'});true");await delay(300);
+  {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("variant-photos-groups.png",image.data);}
+  await toggleGroups();
+  await until(()=>evaluate("!document.querySelector('[data-photo-group]')&&!!document.querySelector('#product-editor-main input[aria-label^=\"Alt text for photo\"]')"),"Groups toggle off did not restore the grid");
+  // Remove only the file this block uploaded.
+  fs.rmSync(path.join("storage","uploads",...uploaded.src.split("/").slice(2)),{force:true});
+}
+
 // Owner 2026-11-25 (CMS_SMOKE_ONLY=orders, plan docs/plans/2026-11-25-order-board-serials-xl.md T6.1): Admin ▸ Orders
 // board. Three demo orders (watch + band, band, watch) placed through the real checkout service land in New with a
 // green Paid pill; the watch + band order is packed from its card (serial for the watch, a tick for the band),
@@ -1556,6 +1642,7 @@ try{
   const onlyAdminShots=process.env.CMS_SMOKE_ONLY==="admin-shots",onlyVariantContent=process.env.CMS_SMOKE_ONLY==="variant-content",onlyVariantSwitch=process.env.CMS_SMOKE_ONLY==="variant-switch",onlyDashboard=process.env.CMS_SMOKE_ONLY==="dashboard"||onlyAdminShots,onlyCompare=process.env.CMS_SMOKE_ONLY==="compare",onlyCategories=process.env.CMS_SMOKE_ONLY==="categories";
   const onlyHomepageArchive=process.env.CMS_SMOKE_ONLY==="homepage-archive";
   const onlyVariantDelete=process.env.CMS_SMOKE_ONLY==="variant-delete";
+  const onlyVariantPhotos=process.env.CMS_SMOKE_ONLY==="variant-photos";
   const onlyTraffic=process.env.CMS_SMOKE_ONLY==="traffic";
   const onlyOrders=process.env.CMS_SMOKE_ONLY==="orders";
   if(onlyOrders){
@@ -1573,6 +1660,11 @@ try{
     console.log("PASS variant-delete: bin on every variant row, the Gray variant removed and saved, its colour pruned, default kept");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=variant-delete): only the variant delete block ran.");
   }
+  if(onlyVariantPhotos){
+    await variantPhotosScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
+    console.log("PASS variant-photos: Upload from PC in the 51 mm photo panel adds the photo to the gallery and to 51 mm only; kept after save and reopen; Photos ▸ Groups lists it under 51 mm, not under Shared / no variant; toggle off restores the grid");
+    console.log("Browser smoke passed (CMS_SMOKE_ONLY=variant-photos): only the variant photos block ran.");
+  }
   if(onlyCategories){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -1580,9 +1672,9 @@ try{
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=categories): only the categories block ran.");
   }
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
 
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
   // Task 2.3: per-variant content in the product editor (independent blocks; staff session).
   await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
   await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -1597,36 +1689,36 @@ try{
   }
 
   // Task 2.4: the storefront variant switch (independent block: its own published product).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
     await variantSwitchScenario({cms,headers,origin,send,evaluate,navigate,text,receipt});
     console.log("PASS Task2.4 variant switch: 47 -> 51 mm swaps Specs, In the box and Overview with no document navigation, address moves to /p/{code}/{sku}, reload and server render show 51 mm, own canonical, unknown SKU 404");
   }
 
   // Task C-e: the compare flow (an independent block: its own published products; CMS_SMOKE_ONLY=compare runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
     await compareScenario({cms,headers,send,evaluate,navigate,text,receipt});
     console.log("PASS C-e compare: catalogue compare mode, 2 cards added (aria-pressed, 2 slots, Compare disabled at 1), kept on reload; comparison with grouped specs and an empty cell; 47 -> 51 mm changes specs, price and URL item with no document load; only differences with diff=1 across a reload; group collapse; compact bar on scroll; column removal; PDP adds the 51 mm SKU; /ru/compare Russian headings with no hydration warning; Z to A sort");
   }
 
   // Task 4.2: the PostgreSQL dashboard (an independent block; CMS_SMOKE_ONLY=dashboard runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
   console.log("PASS Task4.2 dashboard: one demo order via checkout; Demo revenue > 0 and Revenue only real money, the order in Recent orders linking to its detail, its product under Best-sellers > Demo only, empty range says so; screenshot saved");}
   // Owner 2026-11-22: Admin ▸ Categories (also CMS_SMOKE_ONLY=categories, above).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await categoriesScenario({pool:database.pool,send,evaluate,navigate,text,click,receipt});
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-23: homepage archive / delete / PC upload / merged card (also CMS_SMOKE_ONLY=homepage-archive).
-  if(!onlyTraffic&&!onlyOrders&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
+  if(!onlyTraffic&&!onlyOrders&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await homepageArchiveScenario({cms,headers,origin,send,evaluate,navigate,text,click,receipt});
     console.log("PASS homepage-archive: banner and category tile archived, card deleted, banner image uploaded from the PC (non-image refused with an error), storefront hides archived entries and shows the merged card price and button, Restore brings the banner back; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-25: traffic analytics (also CMS_SMOKE_ONLY=traffic, above).
-  if(!onlyTraffic&&!onlyOrders&&!onlyVariantDelete&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
+  if(!onlyTraffic&&!onlyOrders&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
   }
@@ -1634,7 +1726,7 @@ try{
 
   assert.equal(hash(),before,"Task08 must not write the JSON source");
   if(onlyHomepageArchive)console.log("Browser smoke passed (CMS_SMOKE_ONLY=homepage-archive): only the homepage archive block ran.");
-  else if(onlyVariantDelete){}
+  else if(onlyVariantDelete||onlyVariantPhotos){}
   else if(!onlyCategories&&!onlyTraffic&&!onlyOrders)console.log(onlyCompare
     ?"Browser smoke passed (CMS_SMOKE_ONLY=compare): only the C-e compare block ran; the rest of the suite was skipped."
     :onlyDashboard

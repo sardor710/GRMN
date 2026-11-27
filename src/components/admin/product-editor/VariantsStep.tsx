@@ -22,9 +22,11 @@ interface VariantsStepProps {
   focusSku?: string | null;
   onOptions: (options: ProductOption[]) => void;
   onVariants: (updater: VariantsUpdater) => void;
+  /** Photos uploaded from a variant's photo panel: add to the gallery and assign to that variant. */
+  onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
 }
 
-export function VariantsStep({ options, variants, images, base, conflicts, focusSku, onOptions, onVariants }: VariantsStepProps) {
+export function VariantsStep({ options, variants, images, base, conflicts, focusSku, onOptions, onVariants, onAddImages }: VariantsStepProps) {
   const preview = useMemo(() => previewGenerate(options, variants, base), [options, variants, base]);
   const summary = useMemo(() => summarizeVariants(variants, conflicts), [variants, conflicts]);
   const [result, setResult] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function VariantsStep({ options, variants, images, base, conflicts, focus
             No variants: this product is sold as one item. Its SKU, price and stock are on the General tab.
           </p>
         ) : (
-          <VariantsTable options={options} variants={variants} images={images} conflicts={conflicts} focusSku={focusSku} onChange={onVariants} onOptions={onOptions} />
+          <VariantsTable options={options} variants={variants} images={images} conflicts={conflicts} focusSku={focusSku} onChange={onVariants} onOptions={onOptions} onAddImages={onAddImages} />
         )}
       </section>
     </div>

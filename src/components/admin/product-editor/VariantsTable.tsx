@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, Images, Star, Trash2, X } from "lucide-react";
+import { ChevronDown, Images, Loader2, Star, Trash2, UploadCloud, X } from "lucide-react";
 import type { ProductImage, ProductOption, ProductVariant, VariantStatus } from "@/lib/cms/types";
 import { Button, Select, StatusSelect } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,9 @@ import {
   BLOCKER_LABELS, applyBulk, filterVariants, parseAmount, patchVariant, pruneOrphanedValues, removeVariants, selectByRule, setDefaultVariant, skuIssues, variantChips, variantReadiness,
   type SelectionRule,
 } from "./variants-state";
-import { formatUsd, smallInputClass } from "./shared";
+import { formatUsd, newId, smallInputClass } from "./shared";
+import { altFromFileName } from "./ProductImagesEditor";
+import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadImageFile } from "./upload";
 
 // Step 2/3 of the Variants tab (plan M6.2): a responsive variant list (a CSS grid row at ≥1024 px, a card
 // below; never a forced-width table), "ready to sell" per row, the default-variant star, a "more" panel
@@ -27,6 +29,8 @@ interface VariantsTableProps {
   onChange: (updater: VariantsUpdater) => void;
   /** Receives the options without values that deleted variants were the last to use. */
   onOptions?: (options: ProductOption[]) => void;
+  /** Photos uploaded from a variant's photo panel: add them to the product gallery and to that variant (one update). */
+  onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
 }
 
 const STATUSES: VariantStatus[] = ["active", "draft", "archived"];
@@ -34,7 +38,7 @@ const STATUS_LABELS: Record<string, string> = { active: "Active", draft: "Draft"
 const PAGE = 100;
 const ROW_GRID = "lg:grid-cols-[20px_44px_minmax(0,1.45fr)_minmax(0,1.15fr)_minmax(92px,0.75fr)_72px_minmax(116px,0.8fr)_72px]";
 
-export function VariantsTable({ options, variants, images, conflicts, focusSku, onChange, onOptions }: VariantsTableProps) {
+export function VariantsTable({ options, variants, images, conflicts, focusSku, onChange, onOptions, onAddImages }: VariantsTableProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [notReadyOnly, setNotReadyOnly] = useState(false);
@@ -192,6 +196,7 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
               onPatch={patch}
               onMakeDefault={makeDefault}
               onDelete={removeOne}
+              onAddImages={onAddImages}
             />
           ))}
         </ul>
@@ -217,7 +222,7 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
   );
 }
 
-const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, images, selected, expanded, highlighted, onToggleSelected, onToggleExpanded, onPatch, onMakeDefault, onDelete }: {
+const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, images, selected, expanded, highlighted, onToggleSelected, onToggleExpanded, onPatch, onMakeDefault, onDelete, onAddImages }: {
   variant: ProductVariant;
   chips: { optionName: string; label: string }[];
   issue: string;
@@ -231,6 +236,7 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
   onPatch: (id: string, change: Partial<ProductVariant>) => void;
   onMakeDefault: (id: string) => void;
   onDelete: (id: string, name: string) => void;
+  onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
 }) {
   const id = useId();
   const name = chips.map((chip) => chip.label).join(" / ") || variant.title || variant.sku || "variant";
@@ -323,12 +329,19 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
           </div>
         </div>
       </div>
-      {expanded && <MorePanel id={`${id}-more`} variant={variant} name={name} images={images} onPatch={onPatch} />}
+      {expanded && <MorePanel id={`${id}-more`} variant={variant} name={name} images={images} onPatch={onPatch} onAddImages={onAddImages} />}
     </li>
   );
 });
 
-function MorePanel({ id, variant, name, images, onPatch }: { id: string; variant: ProductVariant; name: string; images: ProductImage[]; onPatch: (id: string, change: Partial<ProductVariant>) => void }) {
+function MorePanel({ id, variant, name, images, onPatch, onAddImages }: {
+  id: string;
+  variant: ProductVariant;
+  name: string;
+  images: ProductImage[];
+  onPatch: (id: string, change: Partial<ProductVariant>) => void;
+  onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
+}) {
   const fieldId = useId();
   const imageById = new Map(images.map((image) => [image.id, image]));
   const toggleImage = (imageId: string) => onPatch(variant.id, { imageIds: variant.imageIds.includes(imageId) ? variant.imageIds.filter((item) => item !== imageId) : [...variant.imageIds, imageId] });
@@ -365,11 +378,14 @@ function MorePanel({ id, variant, name, images, onPatch }: { id: string; variant
         </div>
       </div>
       <div className="mt-3">
-        <p className="mb-1.5 text-[12px] text-[#595959]">
-          <span className="font-bold text-black">Photos for {name}.</span> Click to use; the starred one is the main photo. None picked = the product gallery.
-        </p>
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <p className="text-[12px] text-[#595959]">
+            <span className="font-bold text-black">Photos for {name}.</span> Click to use; the starred one is the main photo. None picked = the product gallery.
+          </p>
+          {onAddImages && <VariantPhotoUpload variantId={variant.id} name={name} onAddImages={onAddImages} />}
+        </div>
         {images.length === 0 ? (
-          <p className="text-[12px] text-[#666]">Add product photos on the Photos tab first.</p>
+          <p className="text-[12px] text-[#666]">No product photos yet. Upload from PC here, or add them on the Photos tab.</p>
         ) : (
           <ul className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto p-0.5">
             {ordered.map((image) => {
@@ -398,6 +414,88 @@ function MorePanel({ id, variant, name, images, onPatch }: { id: string; variant
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+interface PendingPhoto { key: string; name: string; error?: string }
+const UPLOAD_CONCURRENCY = 3;
+
+/** "Upload from PC" in a variant's photo panel: each uploaded photo joins the product gallery and this variant. */
+function VariantPhotoUpload({ variantId, name, onAddImages }: { variantId: string; name: string; onAddImages: (images: ProductImage[], assignToVariantId: string) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<PendingPhoto[]>([]);
+
+  const handleFiles = async (fileList: FileList) => {
+    const files = Array.from(fileList);
+    if (!files.length) return;
+    const queue: { file: File; key: string }[] = [];
+    const entries = files.map((file): PendingPhoto => {
+      const key = newId("up");
+      if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) return { key, name: file.name, error: "Not a JPEG, PNG, WebP or AVIF image" };
+      if (file.size > MAX_IMAGE_BYTES) return { key, name: file.name, error: "Larger than 10 MB" };
+      queue.push({ file, key });
+      return { key, name: file.name };
+    });
+    setPending((list) => [...list, ...entries]);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < queue.length) {
+        const { file, key } = queue[cursor++];
+        try {
+          const src = await uploadImageFile(file, "products");
+          onAddImages([{ id: newId("img"), src, alt: altFromFileName(file.name), source: "upload" }], variantId);
+          setPending((list) => list.filter((item) => item.key !== key));
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Upload failed.";
+          setPending((list) => list.map((item) => (item.key === key ? { ...item, error: message } : item)));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, queue.length) }, worker));
+  };
+
+  const busy = pending.some((item) => !item.error);
+  return (
+    <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
+      <Button size="sm" variant="outline" onClick={() => inputRef.current?.click()} aria-busy={busy || undefined}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />}
+        Upload from PC
+      </Button>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept={ACCEPTED_IMAGE_TYPES.join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={`Upload photos for ${name}`}
+        onChange={(event) => {
+          if (event.target.files) void handleFiles(event.target.files);
+          event.target.value = "";
+        }}
+      />
+      {pending.length > 0 && (
+        <ul className="w-full space-y-1 sm:w-72" aria-live="polite">
+          {pending.map((item) => (
+            <li key={item.key} className={cn("flex items-center gap-2 border bg-white px-2 py-1 text-[12px]", item.error ? "border-[#c20f2f] text-[#a30d28]" : "border-[#d9d9d9] text-[#333]")}>
+              {!item.error && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />}
+              <span className="min-w-0 truncate">{item.name}</span>
+              <span className="ml-auto shrink-0">{item.error ?? "Uploading…"}</span>
+              {item.error && (
+                <button
+                  type="button"
+                  onClick={() => setPending((list) => list.filter((entry) => entry.key !== item.key))}
+                  aria-label={`Dismiss error for ${item.name}`}
+                  className="shrink-0 p-0.5 hover:text-black focus-visible:outline-2 focus-visible:outline-black"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
