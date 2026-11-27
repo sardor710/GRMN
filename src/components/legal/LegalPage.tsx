@@ -72,12 +72,14 @@ function Block({ block, locale, t }: { block: LegalBlock; locale: LegalLocale; t
   switch (block.kind) {
     case "p":
       return <p className="mt-4 text-[15px] leading-relaxed text-neutral-800">{block.text}</p>;
-    case "list":
+    case "list": {
+      const List = block.ordered ? "ol" : "ul";
       return (
-        <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-neutral-800">
+        <List className={`mt-4 space-y-2 pl-5 text-[15px] leading-relaxed text-neutral-800 ${block.ordered ? "list-decimal" : "list-disc"}`}>
           {block.items.map((item) => <li key={item}>{item}</li>)}
-        </ul>
+        </List>
       );
+    }
     case "requisites":
       return <div className="mt-4"><Requisites locale={locale} t={t} /></div>;
     case "contacts":

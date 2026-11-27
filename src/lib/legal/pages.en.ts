@@ -117,7 +117,7 @@ export const LEGAL_EN: LegalCatalog = {
       {
         heading: "How to pay",
         blocks: [
-          { kind: "list", items: [
+          { kind: "list", ordered: true, items: [
             "Add products to your cart and choose Checkout.",
             "Enter your contact details and choose delivery or store pickup. The total to pay, including delivery and discounts, is shown before payment.",
             "Confirm the order — you will be taken to the secure Freedom Pay payment page.",
