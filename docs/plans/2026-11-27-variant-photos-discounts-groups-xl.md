@@ -7,7 +7,7 @@ Branch `discounts-photos-groups` (worktree `/home/nick/worktrees/grmn-discounts-
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 4 | 15/31 | 2026-11-27 | Wave 4: M5 storefront prices ‖ M6 admin server |
+| Executing | 4 | 20/31 | 2026-11-27 | M5 (agent) running; then wave 5 M7 admin + checkout UI |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -249,24 +249,24 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 - [ ] **T5.4 Commit.**
 
 ### M6 — Admin server (wave 4, parallel with M5)
-- [ ] **T6.1 Campaigns admin.** `src/server/pricing/campaigns-admin.ts` + route `/api/admin/discounts/campaigns`, shaped like `promotions-admin.ts`. DTO fields:
+- [x] **T6.1 Campaigns admin.** `src/server/pricing/campaigns-admin.ts` + route `/api/admin/discounts/campaigns`, shaped like `promotions-admin.ts`. DTO fields:
   - `id, version, name, code, type, value, scope "all"|"categories"|"products"`
   - `categoryIds, productIds, variantIds`
   - `startDate, expiresAt, status active|disabled|expired, usageCount` (number of orders with an adjustment of that code)
 
   Delete archives the campaign. Tests `tests/integration/campaigns-admin.test.mjs`: create, version conflict, a duplicate code refused (also against existing promo codes, so report codes stay unique), archive.
-- [ ] **T6.2 Promo codes admin.** Extend `promotions-admin.ts`:
+- [x] **T6.2 Promo codes admin.** Extend `promotions-admin.ts`:
   - `applyType` gains `categories` (remove the refusal) and `products` (`productIds` + `variantIds`; `targetSkus` stays accepted for old clients)
   - `customerIds`, `groupIds` → `customer_restricted = (customerIds.length + groupIds.length > 0)`
   - `isStackable` is the "Can be combined" tick box
   - the code must not equal a campaign code
 
   Update `tests/integration/promotions-admin.test.mjs` (category save now succeeds; the restriction round-trips).
-- [ ] **T6.3 Targets.** `src/server/pricing/discount-targets.ts` + route `/api/admin/discounts/targets`:
+- [x] **T6.3 Targets.** `src/server/pricing/discount-targets.ts` + route `/api/admin/discounts/targets`:
   - `GET` → `{categories:[{id,name,parentId,kind}], products:[{id,name,productCode,variants:[{id,sku,name}]}]}`
   - non-archived only, categories ordered by position, products by name, variants by SKU
-- [ ] **T6.4 Report.** `src/server/pricing/discount-report.ts` + route `/api/admin/discounts/report?from&to&realOnly=0|1`. Rows `{code, name, type:"campaign"|"code", orders, items, revenueMinor, discountMinor}` from `order_adjustments` kind `discount`, joined to orders `order_status <> 'cancelled'`; `realOnly=1` means `payment_mode IN ('live','sandbox')`. Sorted by items sold. Test `tests/integration/discount-report.test.mjs`: the sums equal the adjustments; a cancelled order is excluded; realOnly drops demo.
-- [ ] **T6.5 Run** `npm run test:integration` → pass, then commit.
+- [x] **T6.4 Report.** `src/server/pricing/discount-report.ts` + route `/api/admin/discounts/report?from&to&realOnly=0|1`. Rows `{code, name, type:"campaign"|"code", orders, items, revenueMinor, discountMinor}` from `order_adjustments` kind `discount`, joined to orders `order_status <> 'cancelled'`; `realOnly=1` means `payment_mode IN ('live','sandbox')`. Sorted by items sold. Test `tests/integration/discount-report.test.mjs`: the sums equal the adjustments; a cancelled order is excluded; realOnly drops demo.
+- [x] **T6.5 Run** `npm run test:integration` → pass, then commit.
 
 ### M7 — Admin + checkout UI (wave 5)
 - [ ] **T7.1 `src/components/admin/discounts/TargetPicker.tsx`** (props `{value:{scope, categoryIds, productIds, variantIds}, onChange}`, data from `/targets`):
