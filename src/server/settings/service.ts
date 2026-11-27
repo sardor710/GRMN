@@ -54,6 +54,9 @@ export interface SettingsDTO {
   version: number; storeName: string | null; contactEmail: string | null; supportPhone: string | null; baseCurrency: "KZT";
   usdDisplayEnabled: boolean; exchangeRate: { id: string; version: number; kztPerUsd: string; createdAt: string } | null;
   activeTaxConfigurationId: string | null; activeShippingPolicyId: string | null; freeShippingThresholdMinor: string | null;
+  /** Owner 2026-11-27 (Settings ▸ Delivery): the delivery fee charged below the free-delivery minimum (cheapest active
+   *  Kazakhstan band of the active shipping policy without a minimum), or null when no such band exists. */
+  deliveryFeeMinor: string | null;
   maintenanceMode: boolean; paymentMode: "demo" | "live"; seoTitle: string | null; seoDescription: string | null;
   /** O07: what manual-payment customers are told, and how long their order is held. */
   manualPayment: { instructions: string | null; holdHours: number };
@@ -66,19 +69,21 @@ export interface SettingsDTO {
 }
 interface Row {
   version: number; store_name: string | null; contact_email: string | null; support_phone: string | null; usd_display_enabled: boolean; active_exchange_rate_id: string | null;
-  active_tax_configuration_id: string | null; active_shipping_policy_id: string | null; free_shipping_threshold: string | null; maintenance_mode: boolean; payment_mode: "demo" | "live";
+  active_tax_configuration_id: string | null; active_shipping_policy_id: string | null; free_shipping_threshold: string | null; delivery_fee: string | null; maintenance_mode: boolean; payment_mode: "demo" | "live";
   seo_title: string | null; seo_description: string | null; rate_version: number | null; kzt_per_usd: string | null; rate_created_at: Date | null;
   manual_payment_instructions: string | null; manual_payment_hold_hours: number; analytics: unknown; pickup_location: unknown;
 }
 const SELECT = `SELECT s.version,s.store_name,s.contact_email,s.support_phone,s.usd_display_enabled,s.active_exchange_rate_id,s.active_tax_configuration_id,s.active_shipping_policy_id,
-  s.free_shipping_threshold_minor::text AS free_shipping_threshold,s.maintenance_mode,s.payment_mode,s.seo_title,s.seo_description,s.manual_payment_instructions,s.manual_payment_hold_hours,s.presentation_config->'analytics' AS analytics,s.pickup_location,r.version AS rate_version,r.kzt_per_usd::text AS kzt_per_usd,r.created_at AS rate_created_at
+  s.free_shipping_threshold_minor::text AS free_shipping_threshold,
+  (SELECT min(sr.amount_minor)::text FROM shipping_rates sr JOIN shipping_zones sz ON sz.id=sr.zone_id WHERE sr.policy_id=s.active_shipping_policy_id AND sz.active AND sz.countries ? 'KZ'
+     AND sr.currency='KZT' AND sr.minimum_subtotal_minor=0 AND sr.minimum_weight_grams=0) AS delivery_fee,s.maintenance_mode,s.payment_mode,s.seo_title,s.seo_description,s.manual_payment_instructions,s.manual_payment_hold_hours,s.presentation_config->'analytics' AS analytics,s.pickup_location,r.version AS rate_version,r.kzt_per_usd::text AS kzt_per_usd,r.created_at AS rate_created_at
   FROM store_settings s LEFT JOIN exchange_rate_versions r ON r.id=s.active_exchange_rate_id WHERE s.id=1`;
 function dto(row: Row): SettingsDTO {
   return {
     version: row.version, storeName: row.store_name, contactEmail: row.contact_email, supportPhone: row.support_phone, baseCurrency: "KZT", usdDisplayEnabled: row.usd_display_enabled,
     exchangeRate: row.active_exchange_rate_id && row.kzt_per_usd && row.rate_version && row.rate_created_at ? { id: row.active_exchange_rate_id, version: row.rate_version, kztPerUsd: trimDecimal(row.kzt_per_usd), createdAt: row.rate_created_at.toISOString() } : null,
     activeTaxConfigurationId: row.active_tax_configuration_id, activeShippingPolicyId: row.active_shipping_policy_id, freeShippingThresholdMinor: row.free_shipping_threshold,
-    maintenanceMode: row.maintenance_mode, paymentMode: row.payment_mode, seoTitle: row.seo_title, seoDescription: row.seo_description,
+    deliveryFeeMinor: row.delivery_fee, maintenanceMode: row.maintenance_mode, paymentMode: row.payment_mode, seoTitle: row.seo_title, seoDescription: row.seo_description,
     manualPayment: { instructions: row.manual_payment_instructions, holdHours: row.manual_payment_hold_hours },
     demoCheckout: { enabled: row.payment_mode === "demo" && !demoCheckoutForcedOff(), forcedOff: demoCheckoutForcedOff() },
     analytics: parseAnalyticsConfig(row.analytics),

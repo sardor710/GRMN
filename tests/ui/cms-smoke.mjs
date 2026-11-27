@@ -698,6 +698,44 @@ async function homepageArchiveScenario({cms,headers,origin,send,evaluate,navigat
   fs.rmSync(path.join("storage","uploads",...uploaded.split("/").slice(2)),{force:true});
 }
 
+// Owner 2026-11-27 (CMS_SMOKE_ONLY=delivery): Settings ▸ Delivery. Ticking "Free delivery from a minimum order" and
+// saving 30 000 ₸ stores the threshold; unticking turns free delivery off; the delivery fee is shown next to it.
+async function deliverySettingsScenario({pool,send,evaluate,navigate,text,receipt}){
+  let policy=(await pool.query("SELECT active_shipping_policy_id AS p FROM store_settings WHERE id=1")).rows[0]?.p;
+  if(!policy){policy=randomUUID();const zone=randomUUID();
+    await pool.query("INSERT INTO shipping_policy_versions(id,version) VALUES($1,9701)",[policy]);
+    await pool.query("INSERT INTO shipping_zones(id,key,name,countries,active) VALUES($1,'ui-delivery-zone','UI delivery zone','[\"KZ\"]'::jsonb,true)",[zone]);
+    await pool.query("INSERT INTO shipping_rates(id,policy_id,zone_id,key,amount_minor) VALUES($1,$2,$3,'standard',150000)",[randomUUID(),policy,zone]);
+    await pool.query("INSERT INTO store_settings(id,active_shipping_policy_id) VALUES(1,$1) ON CONFLICT (id) DO UPDATE SET active_shipping_policy_id=EXCLUDED.active_shipping_policy_id,version=store_settings.version+1",[policy]);}
+  const fee=(await pool.query("SELECT min(amount_minor)::text AS f FROM shipping_rates WHERE policy_id=$1 AND minimum_subtotal_minor=0",[policy])).rows[0].f;
+  const original=(await pool.query("SELECT free_shipping_threshold_minor::text AS t FROM store_settings WHERE id=1")).rows[0]?.t??null;
+  const threshold=async()=>(await pool.query("SELECT free_shipping_threshold_minor::text AS t FROM store_settings WHERE id=1")).rows[0].t;
+  const setInput=value=>evaluate(`(()=>{const input=document.querySelector("input[name=freeDeliveryFrom]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
+  const saveDelivery=()=>evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Save delivery').click();true");
+  try{
+    await pool.query("UPDATE store_settings SET free_shipping_threshold_minor=NULL WHERE id=1");
+    await navigate("/admin/settings");
+    await until(async()=>/Delivery fee:/.test(await text()),"Settings ▸ Delivery did not load").catch(async error=>{await writeFile(path.join(receipt,"delivery-body.txt"),await text());throw error;});
+    if(fee==="150000")assert.match(await text(),/Delivery fee: 1\s500,00\s₸/,"the delivery fee is shown in tenge");
+    assert.equal(await evaluate("!!document.querySelector('input[name=freeDeliveryFrom]')"),false,"no minimum field while free delivery is off");
+    assert.doesNotMatch(await text(),/Free shipping from/,"the old field left the general section");
+    await evaluate("document.querySelector('input[name=freeDelivery]').click();true");
+    await until(()=>evaluate("!!document.querySelector('input[name=freeDeliveryFrom]')"),"The minimum field did not appear");
+    await setInput("30 000");await saveDelivery();
+    await until(async()=>/Free delivery minimum saved/.test(await text()),"Saving the minimum failed").catch(async error=>{await writeFile(path.join(receipt,"delivery-save.txt"),await text());throw error;});
+    assert.equal(await threshold(),"3000000");
+    await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+    await evaluate("document.getElementById('settings-delivery-heading').scrollIntoView({block:'start'});true");await delay(300);
+    {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("settings-delivery.png",image.data);}
+    await send("Emulation.clearDeviceMetricsOverride");
+    await navigate("/admin/settings");
+    await until(()=>evaluate("document.querySelector('input[name=freeDeliveryFrom]')?.value==='30000'"),"The saved minimum did not reload");
+    await evaluate("document.querySelector('input[name=freeDelivery]').click();true");await saveDelivery();
+    await until(async()=>/Free delivery turned off/.test(await text()),"Turning free delivery off failed");
+    assert.equal(await threshold(),null);
+  }finally{await pool.query("UPDATE store_settings SET free_shipping_threshold_minor=$1 WHERE id=1",[original]);}
+}
+
 // Owner 2026-11-23 (CMS_SMOKE_ONLY=variant-delete): Products ▸ edit ▸ Variants. The bin next to a variant removes it;
 // saving deletes the SKU, and the colour that only that variant used leaves the product's options.
 async function variantDeleteScenario({cms,headers,send,evaluate,navigate,text,click,receipt}){
@@ -1867,6 +1905,12 @@ try{
   const onlyOrders=process.env.CMS_SMOKE_ONLY==="orders";
   const onlyDiscountsAdmin=process.env.CMS_SMOKE_ONLY==="discounts-admin";
   const onlyDiscountsCheckout=process.env.CMS_SMOKE_ONLY==="discounts";
+  const onlyDelivery=process.env.CMS_SMOKE_ONLY==="delivery";
+  if(onlyDelivery){
+    await deliverySettingsScenario({pool:database.pool,send,evaluate,navigate,text,receipt});
+    console.log("PASS delivery: Settings ▸ Delivery shows the fee; ticking free delivery and saving 30 000 ₸ stores 3000000 tiyn and reloads; unticking turns it off; screenshot saved");
+    console.log("Browser smoke passed (CMS_SMOKE_ONLY=delivery): only the delivery block ran.");
+  }
   if(onlyDiscountsCheckout){
     await discountsCheckoutScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt});
     console.log("PASS discounts: 5% campaign on the product page (struck base price, −5% badge) and in the cart; checkout names the campaign; WEAK8 refused with both amounts; CODE20X (only for this customer) replaces the campaign; WEAK8 afterwards keeps CODE20X; the order records CODE20X; Report counts it");
@@ -1904,9 +1948,9 @@ try{
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=categories): only the categories block ran.");
   }
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
+  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
 
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
   // Task 2.3: per-variant content in the product editor (independent blocks; staff session).
   await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
   await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -1921,36 +1965,38 @@ try{
   }
 
   // Task 2.4: the storefront variant switch (independent block: its own published product).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
     await variantSwitchScenario({cms,headers,origin,send,evaluate,navigate,text,receipt});
     console.log("PASS Task2.4 variant switch: 47 -> 51 mm swaps Specs, In the box and Overview with no document navigation, address moves to /p/{code}/{sku}, reload and server render show 51 mm, own canonical, unknown SKU 404");
   }
 
   // Task C-e: the compare flow (an independent block: its own published products; CMS_SMOKE_ONLY=compare runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
+  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
     await compareScenario({cms,headers,send,evaluate,navigate,text,receipt});
     console.log("PASS C-e compare: catalogue compare mode, 2 cards added (aria-pressed, 2 slots, Compare disabled at 1), kept on reload; comparison with grouped specs and an empty cell; 47 -> 51 mm changes specs, price and URL item with no document load; only differences with diff=1 across a reload; group collapse; compact bar on scroll; column removal; PDP adds the 51 mm SKU; /ru/compare Russian headings with no hydration warning; Z to A sort");
   }
 
   // Task 4.2: the PostgreSQL dashboard (an independent block; CMS_SMOKE_ONLY=dashboard runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
+  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
   console.log("PASS Task4.2 dashboard: one demo order via checkout; Demo revenue > 0 and Revenue only real money, the order in Recent orders linking to its detail, its product under Best-sellers > Demo only, empty range says so; screenshot saved");}
   // Owner 2026-11-22: Admin ▸ Categories (also CMS_SMOKE_ONLY=categories, above).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await categoriesScenario({pool:database.pool,send,evaluate,navigate,text,click,receipt});
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
   }
+  // Owner 2026-11-27: Settings ▸ Delivery (also CMS_SMOKE_ONLY=delivery).
+  if(!process.env.CMS_SMOKE_ONLY)await deliverySettingsScenario({pool:database.pool,send,evaluate,navigate,text,receipt});
   // Owner 2026-11-23: homepage archive / delete / PC upload / merged card (also CMS_SMOKE_ONLY=homepage-archive).
-  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
+  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await homepageArchiveScenario({cms,headers,origin,send,evaluate,navigate,text,click,receipt});
     console.log("PASS homepage-archive: banner and category tile archived, card deleted, banner image uploaded from the PC (non-image refused with an error), storefront hides archived entries and shows the merged card price and button, Restore brings the banner back; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-25: traffic analytics (also CMS_SMOKE_ONLY=traffic, above).
-  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
+  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
   }
@@ -1959,7 +2005,7 @@ try{
   assert.equal(hash(),before,"Task08 must not write the JSON source");
   if(onlyHomepageArchive)console.log("Browser smoke passed (CMS_SMOKE_ONLY=homepage-archive): only the homepage archive block ran.");
   else if(onlyVariantDelete||onlyVariantPhotos){}
-  else if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
+  else if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
     ?"Browser smoke passed (CMS_SMOKE_ONLY=compare): only the C-e compare block ran; the rest of the suite was skipped."
     :onlyDashboard
     ?"Browser smoke passed (CMS_SMOKE_ONLY=dashboard): only the Task 4.2 dashboard block ran; the rest of the suite was skipped."

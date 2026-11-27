@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/admin/ui";
 import type { PickupLocation } from "@/lib/pickup";
 import { StorePickupSection } from "./StorePickupSection";
+import { formatKzt } from "@/lib/money";
 import { ANALYTICS_FIELDS, validateAnalyticsInput, type AnalyticsConfig, type AnalyticsErrors, type AnalyticsField } from "@/lib/analytics/config";
 
 // Task 18B: typed, versioned store settings and the audited KZT-per-USD rate editor (PostgreSQL mode).
@@ -12,11 +13,13 @@ import { ANALYTICS_FIELDS, validateAnalyticsInput, type AnalyticsConfig, type An
 // O07 (Task 21C): the payment instructions shown to manual-payment customers and the hold time.
 // Task 5.1: Google & analytics: GA4 / GTM ids and Search Console / Yandex Webmaster tokens. Checked here with the
 // same rules as the server (inline field errors); saving replaces the stored set, and a blank field is unset.
+// Owner 2026-11-27: Delivery: the minimum order (goods after discounts) for free delivery, or no free delivery, next to
+// the delivery fee charged below it. Saved on its own, so it never resets unsaved edits in the other forms.
 
 interface Settings {
   version: number; storeName: string | null; contactEmail: string | null; supportPhone: string | null; baseCurrency: string;
   usdDisplayEnabled: boolean; exchangeRate: { version: number; kztPerUsd: string; createdAt: string } | null;
-  freeShippingThresholdMinor: string | null; maintenanceMode: boolean; paymentMode: "demo" | "live"; seoTitle: string | null; seoDescription: string | null;
+  freeShippingThresholdMinor: string | null; deliveryFeeMinor?: string | null; maintenanceMode: boolean; paymentMode: "demo" | "live"; seoTitle: string | null; seoDescription: string | null;
   manualPayment: { instructions: string | null; holdHours: number };
   demoCheckout: { enabled: boolean; forcedOff: boolean };
   analytics?: AnalyticsConfig;
@@ -37,10 +40,13 @@ async function json<T>(response: Response): Promise<T> {
 }
 const toMinor = (value: string) => { const match = /^(\d{1,13})(?:\.(\d{1,2}))?$/.exec(value.trim()); return match ? String(BigInt(match[1]) * BigInt(100) + BigInt((match[2] ?? "").padEnd(2, "0"))) : null; };
 
+const deliveryForm = (s: Settings) => ({ free: s.freeShippingThresholdMinor !== null, amount: s.freeShippingThresholdMinor === null ? "" : (BigInt(s.freeShippingThresholdMinor) % BigInt(100) === BigInt(0) ? String(BigInt(s.freeShippingThresholdMinor) / BigInt(100)) : (Number(s.freeShippingThresholdMinor) / 100).toFixed(2)) });
+
 export default function StoreSettingsScreen() {
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [form, setForm] = useState({ storeName: "", contactEmail: "", supportPhone: "", seoTitle: "", seoDescription: "", threshold: "", usd: false, maintenance: true });
+  const [form, setForm] = useState({ storeName: "", contactEmail: "", supportPhone: "", seoTitle: "", seoDescription: "", usd: false, maintenance: true });
   const [rate, setRate] = useState("");
+  const [delivery, setDelivery] = useState({ free: false, amount: "" });
   const [manual, setManual] = useState({ instructions: "", holdHours: "48" });
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +56,8 @@ export default function StoreSettingsScreen() {
   function apply(next: Settings) {
     setSettings(next);
     setForm({ storeName: next.storeName ?? "", contactEmail: next.contactEmail ?? "", supportPhone: next.supportPhone ?? "", seoTitle: next.seoTitle ?? "", seoDescription: next.seoDescription ?? "",
-      threshold: next.freeShippingThresholdMinor === null ? "" : (Number(next.freeShippingThresholdMinor) / 100).toFixed(2), usd: next.usdDisplayEnabled, maintenance: next.maintenanceMode });
+      usd: next.usdDisplayEnabled, maintenance: next.maintenanceMode });
+    setDelivery(deliveryForm(next));
     setManual({ instructions: next.manualPayment.instructions ?? "", holdHours: String(next.manualPayment.holdHours) });
     setGoogle(googleForm(next.analytics));
   }
@@ -78,12 +85,16 @@ export default function StoreSettingsScreen() {
   }
   function save() {
     if (!settings) return;
-    const threshold = form.threshold.trim() === "" ? null : toMinor(form.threshold);
-    if (threshold === null && form.threshold.trim() !== "") { setMessage({ kind: "error", text: "Enter the free-shipping threshold in KZT, e.g. 50000.00" }); return; }
     void send("PUT", { expectedVersion: settings.version, storeName: form.storeName || undefined, contactEmail: form.contactEmail, supportPhone: form.supportPhone, seoTitle: form.seoTitle, seoDescription: form.seoDescription,
-      freeShippingThresholdMinor: threshold, usdDisplayEnabled: form.usd, maintenanceMode: form.maintenance }, "Settings saved");
+      usdDisplayEnabled: form.usd, maintenanceMode: form.maintenance }, "Settings saved");
   }
-  const field = (label: string, key: "storeName" | "contactEmail" | "supportPhone" | "seoTitle" | "seoDescription" | "threshold", placeholder = "") => (
+  async function saveDelivery() {
+    if (!settings) return;
+    const threshold = delivery.free ? toMinor(delivery.amount.replace(/[\s\u00a0]/g, "")) : null;
+    if (delivery.free && threshold === null) { setMessage({ kind: "error", text: "Enter the minimum order for free delivery in ₸, e.g. 30000" }); return; }
+    await send("PUT", { expectedVersion: settings.version, freeShippingThresholdMinor: threshold }, threshold === null ? "Free delivery turned off" : "Free delivery minimum saved", true);
+  }
+  const field = (label: string, key: "storeName" | "contactEmail" | "supportPhone" | "seoTitle" | "seoDescription", placeholder = "") => (
     <label className="block text-sm"><span className="block font-bold">{label}</span>
       <input className="mt-1 w-full h-10 border border-garmin-control bg-white px-3 text-sm text-black focus:border-black focus:outline-none" value={form[key]} placeholder={placeholder} onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} /></label>
   );
@@ -94,11 +105,23 @@ export default function StoreSettingsScreen() {
       <div><h1 className="g-heading g-h2 text-black">Settings</h1><p className="text-sm text-muted-foreground">Version {settings.version} · base currency {settings.baseCurrency} · payment mode {settings.paymentMode}</p></div>
       {message && <p role={message.kind === "error" ? "alert" : "status"} className={`border p-3 text-sm ${message.kind === "error" ? "border-garmin-error text-garmin-error" : "border-black text-black"}`}>{message.text}</p>}
       <section className="grid gap-4 border border-garmin-control p-4 sm:grid-cols-2">
-        {field("Store name", "storeName")}{field("Contact e-mail", "contactEmail")}{field("Support phone", "supportPhone", "+77001234567")}{field("Free shipping from (KZT)", "threshold", "50000.00")}
+        {field("Store name", "storeName")}{field("Contact e-mail", "contactEmail")}{field("Support phone", "supportPhone", "+77001234567")}
         {field("SEO title", "seoTitle")}{field("SEO description", "seoDescription")}
         <label className="g-checkbox-label"><input className="g-checkbox" type="checkbox" checked={form.usd} onChange={event => setForm(current => ({ ...current, usd: event.target.checked }))} /> Show USD equivalents</label>
         <label className="g-checkbox-label"><input className="g-checkbox" type="checkbox" checked={form.maintenance} onChange={event => setForm(current => ({ ...current, maintenance: event.target.checked }))} /> Maintenance mode</label>
         <Button variant="primary" size="md" className="justify-self-start sm:col-span-2" type="button" disabled={busy} onClick={save}>Save settings</Button>
+      </section>
+      <section className="space-y-3 border border-garmin-control p-4" aria-labelledby="settings-delivery-heading">
+        <h2 id="settings-delivery-heading" className="font-sans mb-3 border-b border-garmin-rule pb-2.5 text-sm font-medium tracking-[0.64px] text-black">Delivery</h2>
+        <p className="text-sm">Delivery fee: <span className="font-bold">{settings.deliveryFeeMinor != null ? formatKzt({ minor: settings.deliveryFeeMinor }, "ru-RU") : "not set"}</span></p>
+        <label className="g-checkbox-label font-bold">
+          <input className="g-checkbox" type="checkbox" name="freeDelivery" checked={delivery.free} disabled={busy} onChange={event => { const free = event.target.checked; setDelivery(current => ({ ...current, free })); }} />
+          Free delivery from a minimum order
+        </label>
+        {delivery.free && <label className="block max-w-xs text-sm"><span className="block font-bold">Minimum order for free delivery (₸)</span>
+          <input name="freeDeliveryFrom" inputMode="decimal" className="mt-1 w-full h-10 border border-garmin-control bg-white px-3 text-sm text-black focus:border-black focus:outline-none" value={delivery.amount} placeholder="30000" onChange={event => { const amount = event.target.value; setDelivery(current => ({ ...current, amount })); }} /></label>}
+        <p className="text-sm text-muted-foreground">{delivery.free ? "Orders whose goods total (after discounts) reaches this amount ship free; smaller orders pay the delivery fee. Store pickup is always free." : "Every delivered order pays the delivery fee. Store pickup is always free."}</p>
+        <Button variant="secondary" size="md" type="button" disabled={busy} onClick={() => void saveDelivery()}>Save delivery</Button>
       </section>
       {settings.pickupLocation && <StorePickupSection value={settings.pickupLocation} busy={busy} onSave={pickupLocation => void send("PUT", { expectedVersion: settings.version, pickupLocation }, "Store pickup saved", true)} />}
       <section className="space-y-3 border border-garmin-control p-4" aria-labelledby="settings-google-heading">

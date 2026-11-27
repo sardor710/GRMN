@@ -217,6 +217,8 @@ test("settings are typed and versioned; invalid combinations are refused; the US
   await services();
   const current=await settingsApi.get(settingsAdmin);
   assert.equal(current.baseCurrency,"KZT");assert.equal(current.paymentMode,"demo");
+  // Owner 2026-11-27: Settings ▸ Delivery shows the delivery fee charged below the free-delivery minimum.
+  assert.equal(current.deliveryFeeMinor,"1500");assert.equal(current.freeShippingThresholdMinor,null);
   assert.ok(!("legacySettings" in current),"raw legacy settings (possible secrets) are never returned");
   await rejectsWith(settingsApi.update(settingsAdmin,{expectedVersion:current.version,usdDisplayEnabled:true}),409,"INVALID_SETTINGS");
   await rejectsWith(settingsApi.update(settingsAdmin,{expectedVersion:current.version,paymentMode:"kaspi"}),400,"INVALID_INPUT");
