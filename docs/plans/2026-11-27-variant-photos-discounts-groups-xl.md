@@ -7,7 +7,7 @@ Branch `discounts-photos-groups` (worktree `/home/nick/worktrees/grmn-discounts-
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 4 | 20/31 | 2026-11-27 | M5 (agent) running; then wave 5 M7 admin + checkout UI |
+| Executing | 6 | 31/31 tasks; M8 verification | 2026-11-27 | M8: full suites, build, review, staging rehearsal, deploy |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -237,16 +237,16 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 - [x] **T3.5 Run** `npm run test:unit && npm run test:integration` → all pass, then commit.
 
 ### M5 — Storefront prices (wave 4, parallel with M6)
-- [ ] **T5.1 Catalog read service.** In `src/server/catalog/service.ts`, load campaigns once per request (`loadActiveCampaigns`) and, in `price()`, apply `bestCampaign` to each variant's offer:
+- [x] **T5.1 Catalog read service.** In `src/server/catalog/service.ts`, load campaigns once per request (`loadActiveCampaigns`) and, in `price()`, apply `bestCampaign` to each variant's offer:
   - `selling` = base − off
   - `compareAt` = max(base, stored compare_at)
   - new optional `PriceDTO.campaign {code,name,kind,percentBps|null,savingMinor}`
   - listing sort/filter by price stays on the base amount (documented gap)
 
   Test (extend `tests/integration/catalog-offers.test.mjs`): with an active campaign, the product detail selling price equals the `priceCart` unit for the same variant; after the campaign ends, it's back to base. The Merchant feed then emits `g:sale_price` automatically (assert one feed item in `tests/integration` or a unit test on `merchant-feed.ts`).
-- [ ] **T5.2 Badge and strike-through.** In `src/components/ui/price.tsx` (used by ProductTop, ProductCard, accessories, compare), when `campaign` is set, show the struck base price and a badge "−5%" (percentage) or "Save 10 000 ₸" (fixed), with background #6DCFF6 and black text. Text comes from `messages/{en,ru,kk}.json` (`price.campaignSave`, `price.campaignPercent`). Pages are already `force-dynamic`, so start and end show on the next request.
-- [ ] **T5.3 Customer order page + checkout summary.** Show one "Discount <CODE> −N ₸" line per code: from `order_adjustments` on the order page, and from `quote.campaigns` + coupon on checkout. Verify visually in M7's smoke.
-- [ ] **T5.4 Commit.**
+- [x] **T5.2 Badge and strike-through.** In `src/components/ui/price.tsx` (used by ProductTop, ProductCard, accessories, compare), when `campaign` is set, show the struck base price and a badge "−5%" (percentage) or "Save 10 000 ₸" (fixed), with background #6DCFF6 and black text. Text comes from `messages/{en,ru,kk}.json` (`price.campaignSave`, `price.campaignPercent`). Pages are already `force-dynamic`, so start and end show on the next request.
+- [x] **T5.3 Customer order page + checkout summary.** Show one "Discount <CODE> −N ₸" line per code: from `order_adjustments` on the order page, and from `quote.campaigns` + coupon on checkout. Verify visually in M7's smoke.
+- [x] **T5.4 Commit.**
 
 ### M6 — Admin server (wave 4, parallel with M5)
 - [x] **T6.1 Campaigns admin.** `src/server/pricing/campaigns-admin.ts` + route `/api/admin/discounts/campaigns`, shaped like `promotions-admin.ts`. DTO fields:
@@ -269,23 +269,23 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 - [x] **T6.5 Run** `npm run test:integration` → pass, then commit.
 
 ### M7 — Admin + checkout UI (wave 5)
-- [ ] **T7.1 `src/components/admin/discounts/TargetPicker.tsx`** (props `{value:{scope, categoryIds, productIds, variantIds}, onChange}`, data from `/targets`):
+- [x] **T7.1 `src/components/admin/discounts/TargetPicker.tsx`** (props `{value:{scope, categoryIds, productIds, variantIds}, onChange}`, data from `/targets`):
   - scope radios: Entire catalogue | Categories | Products & SKUs
   - Categories: three collapsible trees (Catalogue / Accessories & sensors / Series & groups) with checkboxes; a parent tick shows its children as included (disabled-checked)
   - Products: a search box; each product row has a "whole product" checkbox and a count "3 of 12 SKUs" and expands to its SKUs with checkboxes. Ticking the whole product clears its single-SKU ticks.
   - Also reused for the group rule "bought product".
-- [ ] **T7.2 `CustomerPicker.tsx`:** search customers (name/phone, `/api/admin/customer-groups?search=`) and tick them, plus tick groups; selected chips.
-- [ ] **T7.3 Discounts screen tabs:** `DiscountsScreen.tsx` gets tabs Promo codes | Automatic discounts | Report.
+- [x] **T7.2 `CustomerPicker.tsx`:** search customers (name/phone, `/api/admin/customer-groups?search=`) and tick them, plus tick groups; selected chips.
+- [x] **T7.3 Discounts screen tabs:** `DiscountsScreen.tsx` gets tabs Promo codes | Automatic discounts | Report.
   - **Promo codes:** existing form + TargetPicker + "Can be combined with other discounts" checkbox + "Only for chosen customers" → CustomerPicker.
   - **Automatic discounts:** new `CampaignsPanel.tsx` list + form (name, code, %/fixed, TargetPicker, dates, status).
   - **Report:** new `CampaignReport.tsx` table, date range, "Real payments only" toggle.
-- [ ] **T7.4 Clients ▸ Groups:** a tab in `ClientsScreen.tsx` → new `GroupsPanel.tsx`: list with member counts; the form has name, kind (Automatic/Manual) and rules (min spent ₸, min items, bought products via TargetPicker products mode, last N days); members list with source (rule/manual); add by search; remove for manual members.
-- [ ] **T7.5 Checkout: keep the better code.**
+- [x] **T7.4 Clients ▸ Groups:** a tab in `ClientsScreen.tsx` → new `GroupsPanel.tsx`: list with member counts; the form has name, kind (Automatic/Manual) and rules (min spent ₸, min items, bought products via TargetPicker products mode, last N days); members list with source (rule/manual); add by search; remove for manual members.
+- [x] **T7.5 Checkout: keep the better code.**
   - In `src/lib/checkout-client.ts`, add `pickBetterQuote(current, candidate): "candidate"|"current"`, which compares `total.amountMinor` (BigInt). Unit test it in `tests/unit/checkout-better-code.test.mjs`.
   - `CheckoutPanel.tsx`: applying a new code while one is applied quotes with the new code. If it is not cheaper, keep the old code and show `checkout.codeNotBetter` with both savings.
   - `COUPON_NOT_BETTER` and `COUPON_NOT_FOR_ACCOUNT` get EN/RU/KK messages; NOT_BETTER uses `details`.
   - Add both codes to the REQUOTE set only if needed (they are final for that code).
-- [ ] **T7.6 Smoke block `discounts`.**
+- [x] **T7.6 Smoke block `discounts`.**
   - **Admin:** create campaign SPRING5 5% on product P (whole product) and a code CODE20 fixed 20 000 ₸, unticked, restricted to the smoke customer.
   - **Storefront:** P's page shows the struck base price and the "−5%" badge.
   - **Checkout as that customer:** without the code the summary shows "Discount SPRING5"; with CODE20 SPRING5 disappears and the total = base − 20 000; the placed order page shows CODE20.
@@ -293,7 +293,7 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
   - **Guest:** CODE20 → the sign-in message.
 
   Verify: `CMS_SMOKE_ONLY=discounts npm run test:cms-ui` → passed.
-- [ ] **T7.7 Commit.**
+- [x] **T7.7 Commit.**
 
 ## 6. Verification
 - `npx tsc --noEmit` (run `npx next typegen` first in a fresh worktree) → 0 errors
