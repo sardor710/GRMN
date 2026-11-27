@@ -957,6 +957,88 @@ async function discountsAdminScenario({cms,pool,origin,send,evaluate,navigate,te
 // green Paid pill; the watch + band order is packed from its card (serial for the watch, a tick for the band),
 // shipped and delivered on the board; the serial is stored and searchable; List and Archive views render; the
 // customer's order shows the four-step tracker. Screenshots go to CMS_SMOKE_ORDERS_SHOTS (or the receipt).
+// Owner 2026-11-27 (CMS_SMOKE_ONLY=discounts, plan docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md T7.6, customer
+// half): an automatic campaign (5%) shows on the product page (struck base price + badge) and in the cart; at checkout a
+// weaker code that is not combinable is refused with both amounts, a stronger code restricted to this customer replaces the
+// campaign, a weaker code entered afterwards keeps the stronger one, and the placed order and the Report name that code.
+async function discountsCheckoutScenario({pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue,receipt}){
+  fs.mkdirSync(receipt,{recursive:true});
+  const setCookie=value=>send("Network.setCookie",{name:"grmn-auth.session_token",value,url:origin,httpOnly:true,sameSite:"Lax"});
+  const signOut=()=>send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
+  const dump=name=>async error=>{await writeFile(path.join(receipt,name),await text());throw error;};
+  const setInput=(name,value)=>evaluate(`(()=>{const input=document.querySelector('input[name=${name}]');if(!input)throw Error('Missing input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
+  const review=async()=>{await until(async()=>{try{await click("Review order");return true;}catch{return false;}},"Review order stayed disabled");};
+  const customerId=randomUUID(),product=randomUUID(),variant=randomUUID(),rule=randomUUID(),code20=randomUUID(),weak=randomUUID();
+  await pool.query("INSERT INTO users(id,name,email,phone_number,phone_number_verified) VALUES($1,'UI Discount Buyer','ui-discount@example.invalid','+77000000077',true)",[customerId]);
+  const session=await(await runtime.auth.$context).internalAdapter.createSession(customerId);
+  const customerCookie=encodeURIComponent(session.token+"."+createHmac("sha256",secret).update(session.token).digest("base64"));
+  await pool.query("INSERT INTO stock_locations(id,key,name) VALUES($1,'main','Main stock location') ON CONFLICT (key) DO NOTHING",[randomUUID()]);
+  const main=(await pool.query("SELECT id FROM stock_locations WHERE key='main'")).rows[0].id;
+  const code=(await pool.query("INSERT INTO products(id,public_key,name,status) VALUES($1,'ui-discount-fixture','UI DISCOUNT WATCH','published') RETURNING product_code",[product])).rows[0].product_code;
+  await pool.query("INSERT INTO product_variants(id,product_id,sku,name,is_default,status) VALUES($1,$2,'UI-DISCOUNT-SKU','Base',true,'active')",[variant,product]);
+  await pool.query("INSERT INTO prices(id,variant_id,amount_minor) VALUES($1,$2,20000000)",[randomUUID(),variant]);
+  await pool.query("INSERT INTO inventory_balances(variant_id,location_id) VALUES($1,$2)",[variant,main]);
+  await pool.query("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference) VALUES($1,$2,$3,5,0,'opening','ui-discount-opening','synthetic:ui-smoke')",[randomUUID(),variant,main]);
+  const previous=(await pool.query("SELECT active_tax_configuration_id AS tax,active_shipping_policy_id AS policy FROM store_settings WHERE id=1")).rows[0];
+  let tax=previous?.tax,policy=previous?.policy;
+  if(!tax){tax=randomUUID();await pool.query("INSERT INTO tax_configuration(id,version,mode,rate_bps,country_code) VALUES($1,9401,'inclusive',1200,'KZ')",[tax]);}
+  if(!policy){policy=randomUUID();const zone=randomUUID();
+    await pool.query("INSERT INTO shipping_policy_versions(id,version) VALUES($1,9401)",[policy]);
+    await pool.query("INSERT INTO shipping_zones(id,key,name,countries,active) VALUES($1,'ui-discount-zone','UI discount zone','[\"KZ\"]'::jsonb,true)",[zone]);
+    await pool.query("INSERT INTO shipping_rates(id,policy_id,zone_id,key,amount_minor) VALUES($1,$2,$3,'standard',0)",[randomUUID(),policy,zone]);}
+  await pool.query("INSERT INTO store_settings(id,active_tax_configuration_id,active_shipping_policy_id,maintenance_mode,payment_mode) VALUES(1,$1,$2,false,'demo') ON CONFLICT (id) DO UPDATE SET active_tax_configuration_id=EXCLUDED.active_tax_configuration_id,active_shipping_policy_id=EXCLUDED.active_shipping_policy_id,maintenance_mode=false,payment_mode='demo',version=store_settings.version+1",[tax,policy]);
+  // Campaign 5% on the whole product (10 000 ₸ off 200 000 ₸); CODE20X 20 000 ₸ only for this customer; WEAK8 8 000 ₸ for everyone.
+  await pool.query("INSERT INTO price_adjustment_rules(id,name,code,kind,percentage_bps,scope,status) VALUES($1,'UI Spring','uispring5','percentage',500,'variants','active')",[rule]);
+  await pool.query("INSERT INTO price_adjustment_products(rule_id,product_id) VALUES($1,$2)",[rule,product]);
+  await pool.query("INSERT INTO promotions(id,code,name,kind,fixed_minor,status,scope,customer_restricted) VALUES($1,'code20x','UI code 20k','fixed',2000000,'active','all',true)",[code20]);
+  await pool.query("INSERT INTO promotion_customers(promotion_id,user_id) VALUES($1,$2)",[code20,customerId]);
+  await pool.query("INSERT INTO promotions(id,code,name,kind,fixed_minor,status,scope) VALUES($1,'weak8','UI weak 8k','fixed',800000,'active','all')",[weak]);
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  try{
+    await signOut();await setCookie(customerCookie);
+    // Product page: campaign price, struck base price, the −5% badge.
+    await navigate("/p/"+code);
+    await until(async()=>{const t=await text();return t.includes("UI DISCOUNT WATCH")&&t.includes("190,000")&&t.includes("200,000")&&/−5\s?%/.test(t);},"The product page does not show the campaign price, the base price and the −5% badge").catch(dump("discounts-product-body.txt"));
+    assert.equal(await evaluate("/\\$/.test(document.body.innerText)"),false,"no dollar sign on the product page");
+    const {data}=await send("Page.captureScreenshot",{format:"png"});fs.writeFileSync(path.join(receipt,"discounts-product-page-1440.png"),Buffer.from(data,"base64"));
+    await until(async()=>{try{await click("Add To Cart");return true;}catch{return false;}},"Add To Cart was not clickable");
+    await until(async()=>(await pool.query("SELECT 1 FROM cart_items ci JOIN carts c ON c.id=ci.cart_id WHERE c.user_id=$1 AND c.status='active' AND ci.variant_id=$2",[customerId,variant])).rowCount===1,"The fixture did not reach the cart");
+    await navigate("/cart");
+    await until(async()=>{const t=await text();return t.includes("UI DISCOUNT WATCH")&&t.includes("190,000")&&/review order/i.test(t);},"The cart does not show the campaign price").catch(dump("discounts-cart-body.txt"));
+    await until(()=>evaluate("!!document.querySelector('input[name=delivery-address]:checked')||!!document.querySelector('input[name=line1]')"),"Checkout delivery step did not load");
+    if(!(await evaluate("!['new','pickup',undefined].includes(document.querySelector('input[name=delivery-address]:checked')?.value)")))
+      for(const [name,value] of [["name","UI Discount Buyer"],["phone","+77000000077"],["city","Almaty"],["line1","UI discount street 5"]])await until(()=>setInput(name,value),"Could not fill "+name);
+    // Without a code: the campaign is a discount line.
+    await review();
+    await until(async()=>/Discount UISPRING5/i.test(await text()),"The checkout summary does not name the campaign").catch(dump("discounts-checkout-campaign.txt"));
+    // A weaker code (8 000 ₸ < 10 000 ₸) is refused with both amounts.
+    await until(()=>setInput("coupon","WEAK8"),"Could not type the code");await review();
+    await until(async()=>/already better than this promo code/i.test(await text()),"The weaker code was not refused with the amounts").catch(dump("discounts-checkout-weak.txt"));
+    // The customer's own 20 000 ₸ code replaces the campaign.
+    await until(()=>setInput("coupon","CODE20X"),"Could not type the code");await review();
+    await until(async()=>{const t=await text();return /code20x/i.test(t)&&!/Discount UISPRING5/i.test(t)&&t.includes("180,000");},"CODE20X did not replace the campaign").catch(dump("discounts-checkout-code.txt"));
+    // A weaker code afterwards keeps CODE20X.
+    await until(()=>setInput("coupon","WEAK8"),"Could not type the code");await review();
+    await until(async()=>{const t=await text();return /already better than this promo code/i.test(t)&&/code20x/i.test(t)&&t.includes("180,000");},"CODE20X was not kept after a weaker code").catch(dump("discounts-checkout-keep.txt"));
+    assert.equal(await evaluate("document.querySelector('input[name=coupon]').value"),"CODE20X","the code box shows the kept code");
+    {const {data}=await send("Page.captureScreenshot",{format:"png"});fs.writeFileSync(path.join(receipt,"discounts-checkout-1440.png"),Buffer.from(data,"base64"));}
+    await until(()=>evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Pay')"),"The demo pay button did not render").catch(dump("discounts-pay-body.txt"));
+    await click("Pay");
+    await until(async()=>/order grm-\d+ received/i.test(await text()),"The demo receipt did not render").catch(dump("discounts-receipt-body.txt"));
+    const order=await until(async()=>(await pool.query("SELECT id FROM orders WHERE user_id=$1 AND payment_status='paid'",[customerId])).rows[0],"The order was not paid");
+    const adjustments=(await pool.query("SELECT upper(code) AS code,amount_minor::text AS amount FROM order_adjustments WHERE order_id=$1 AND kind='discount' ORDER BY code",[order.id])).rows;
+    assert.deepEqual(adjustments,[{code:"CODE20X",amount:"2000000"}],"the order records CODE20X and no campaign");
+    // Report (staff): CODE20X = 1 order, 1 item.
+    await signOut();await setCookie(staffCookieValue);
+    const report=await(await fetch(origin+"/api/admin/discounts/report",{headers:{cookie:"grmn-auth.session_token="+staffCookieValue}})).json();
+    const row=report.rows?.find(r=>r.code==="CODE20X");
+    assert.ok(row&&row.orders===1&&row.items===1&&row.discountMinor==="2000000","the Report counts CODE20X: "+JSON.stringify(report));
+  }finally{
+    await pool.query("UPDATE price_adjustment_rules SET status='archived' WHERE id=$1",[rule]);
+    await pool.query("UPDATE promotions SET status='archived' WHERE id=ANY($1::uuid[])",[[code20,weak]]);
+  }
+}
+
 async function ordersBoardScenario({database,runtime,secret,origin,send,evaluate,navigate,text,staffCookieValue,receipt}){
   const pool=database.pool;
   const shots=path.resolve(process.env.CMS_SMOKE_ORDERS_SHOTS??receipt);fs.mkdirSync(shots,{recursive:true});
@@ -1784,6 +1866,12 @@ try{
   const onlyTraffic=process.env.CMS_SMOKE_ONLY==="traffic";
   const onlyOrders=process.env.CMS_SMOKE_ONLY==="orders";
   const onlyDiscountsAdmin=process.env.CMS_SMOKE_ONLY==="discounts-admin";
+  const onlyDiscountsCheckout=process.env.CMS_SMOKE_ONLY==="discounts";
+  if(onlyDiscountsCheckout){
+    await discountsCheckoutScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt});
+    console.log("PASS discounts: 5% campaign on the product page (struck base price, −5% badge) and in the cart; checkout names the campaign; WEAK8 refused with both amounts; CODE20X (only for this customer) replaces the campaign; WEAK8 afterwards keeps CODE20X; the order records CODE20X; Report counts it");
+    console.log("Browser smoke passed (CMS_SMOKE_ONLY=discounts): only the discounts checkout block ran.");
+  }
   if(onlyDiscountsAdmin){
     await discountsAdminScenario({cms,pool:database.pool,origin,send,evaluate,navigate,text,headers,staffCookieValue:cookie,receipt});
     console.log("PASS discounts-admin: SPRING5 5% on a whole product and CODE20 fixed 20 000 KZT on one of two SKUs, not combinable, only for a customer found by search; both reload with their targets; Report renders; manual group VIP with the customer added by hand; screenshots saved");
@@ -1816,9 +1904,9 @@ try{
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=categories): only the categories block ran.");
   }
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
 
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
   // Task 2.3: per-variant content in the product editor (independent blocks; staff session).
   await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
   await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -1833,36 +1921,36 @@ try{
   }
 
   // Task 2.4: the storefront variant switch (independent block: its own published product).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
     await variantSwitchScenario({cms,headers,origin,send,evaluate,navigate,text,receipt});
     console.log("PASS Task2.4 variant switch: 47 -> 51 mm swaps Specs, In the box and Overview with no document navigation, address moves to /p/{code}/{sku}, reload and server render show 51 mm, own canonical, unknown SKU 404");
   }
 
   // Task C-e: the compare flow (an independent block: its own published products; CMS_SMOKE_ONLY=compare runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
     await compareScenario({cms,headers,send,evaluate,navigate,text,receipt});
     console.log("PASS C-e compare: catalogue compare mode, 2 cards added (aria-pressed, 2 slots, Compare disabled at 1), kept on reload; comparison with grouped specs and an empty cell; 47 -> 51 mm changes specs, price and URL item with no document load; only differences with diff=1 across a reload; group collapse; compact bar on scroll; column removal; PDP adds the 51 mm SKU; /ru/compare Russian headings with no hydration warning; Z to A sort");
   }
 
   // Task 4.2: the PostgreSQL dashboard (an independent block; CMS_SMOKE_ONLY=dashboard runs only this).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
   console.log("PASS Task4.2 dashboard: one demo order via checkout; Demo revenue > 0 and Revenue only real money, the order in Recent orders linking to its detail, its product under Best-sellers > Demo only, empty range says so; screenshot saved");}
   // Owner 2026-11-22: Admin ▸ Categories (also CMS_SMOKE_ONLY=categories, above).
-  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await categoriesScenario({pool:database.pool,send,evaluate,navigate,text,click,receipt});
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-23: homepage archive / delete / PC upload / merged card (also CMS_SMOKE_ONLY=homepage-archive).
-  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
+  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await homepageArchiveScenario({cms,headers,origin,send,evaluate,navigate,text,click,receipt});
     console.log("PASS homepage-archive: banner and category tile archived, card deleted, banner image uploaded from the PC (non-image refused with an error), storefront hides archived entries and shows the merged card price and button, Restore brings the banner back; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-25: traffic analytics (also CMS_SMOKE_ONLY=traffic, above).
-  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
+  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlyVariantPhotos&&!onlyCategories&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
   }
@@ -1871,7 +1959,7 @@ try{
   assert.equal(hash(),before,"Task08 must not write the JSON source");
   if(onlyHomepageArchive)console.log("Browser smoke passed (CMS_SMOKE_ONLY=homepage-archive): only the homepage archive block ran.");
   else if(onlyVariantDelete||onlyVariantPhotos){}
-  else if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin)console.log(onlyCompare
+  else if(!onlyCategories&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
     ?"Browser smoke passed (CMS_SMOKE_ONLY=compare): only the C-e compare block ran; the rest of the suite was skipped."
     :onlyDashboard
     ?"Browser smoke passed (CMS_SMOKE_ONLY=dashboard): only the Task 4.2 dashboard block ran; the rest of the suite was skipped."
