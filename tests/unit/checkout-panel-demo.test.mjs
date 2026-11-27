@@ -103,3 +103,28 @@ test("a payment-unavailable refusal never shows the server's demo wording", asyn
   assert.match(text, /Checkout options changed\. Review your order and try again\./);
   assert.doesNotMatch(text, /demo/i);
 });
+
+// Plan 2026-11-27 T5.3: each automatic campaign is its own "Discount <CODE> −N" line; the subtotal before discounts
+// includes the campaign savings (the quote's subtotal is already at campaign prices), so the column adds up.
+test("checkout summary shows one Discount line per campaign code next to the promo code line", () => {
+  const withCampaigns = { ...quote("manual"), subtotal: kzt("180000"), discount: kzt("18000"), total: kzt("164000"), coupon: { code: "spring10", discount: kzt("18000") },
+    campaigns: [{ code: "BLACKFRIDAY", name: "Black Friday", amount: kzt("15000") }, { code: "SPRING SALE", name: "Spring sale", amount: kzt("5000") }] };
+  const text = nodeText(load("CheckoutPanel", { 1: withCampaigns }).render({ cart: CART, disabled: false, onPlaced() {} })).replace(/[  ]/g, " ");
+  assert.match(text, /Review order\s+Subtotal\s+KZT 2,000\.00/);
+  assert.match(text, /Discount BLACKFRIDAY\s+−\s*KZT 150\.00/);
+  assert.match(text, /Discount SPRING SALE\s+−\s*KZT 50\.00/);
+  assert.match(text, /Discount\s+\(spring10\)\s+−\s*KZT 180\.00/);
+  assert.doesNotMatch(text, /\$/);
+  // Without campaigns the summary is unchanged.
+  const none = nodeText(load("CheckoutPanel", { 1: { ...quote("manual"), campaigns: [] } }).render({ cart: CART, disabled: false, onPlaced() {} })).replace(/[  ]/g, " ");
+  assert.match(none, /Review order\s+Subtotal\s+KZT 2,000\.00/);
+  assert.doesNotMatch(none, /Discount/);
+});
+
+test("RU and KK carry the campaign discount line", () => {
+  for (const locale of ["en", "ru", "kk"]) {
+    const messages = JSON.parse(fs.readFileSync(new URL(`../../messages/${locale}.json`, import.meta.url), "utf8"));
+    assert.match(messages.Checkout.campaignDiscount, /\{code\}/, locale);
+    assert.match(messages.AccountPortal.order.discountCode, /\{code\}/, locale);
+  }
+});

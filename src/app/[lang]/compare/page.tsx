@@ -37,8 +37,8 @@ function shopHref(item: Pick<CompareItem, "productId" | "productCode" | "sku" | 
 
 /** A column for the client: the compare read without its spec content (the rows carry it), plus the Shop link. */
 function toColumn(item: CompareItem): CompareColumn {
-  const { productId, sku, name, image, price, compareAt, unconverted, variants } = item;
-  return { productId, sku, name, image, price, ...(compareAt ? { compareAt } : {}), ...(unconverted ? { unconverted } : {}), variants, href: shopHref(item) };
+  const { productId, sku, name, image, price, compareAt, campaign, unconverted, variants } = item;
+  return { productId, sku, name, image, price, ...(compareAt ? { compareAt } : {}), ...(campaign ? { campaign } : {}), ...(unconverted ? { unconverted } : {}), variants, href: shopHref(item) };
 }
 
 export default async function ComparePage({ params, searchParams }: PageProps<"/[lang]/compare">) {

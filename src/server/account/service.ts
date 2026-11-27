@@ -282,13 +282,18 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
         // Task 16A: only dispatched and delivered shipments, without carrier, tracking or staff notes (D04).
         database.pool.query<{ id: string; status: "dispatched" | "delivered"; dispatched_at: Date; delivered_at: Date | null; items: { orderItemId: string; quantity: number }[] }>("SELECT s.id,s.status,s.dispatched_at,s.delivered_at,(SELECT COALESCE(json_agg(json_build_object('orderItemId',g.order_item_id,'quantity',g.quantity) ORDER BY g.order_item_id),'[]'::json) FROM (SELECT order_item_id,sum(quantity)::int AS quantity FROM shipment_items WHERE shipment_id=s.id GROUP BY order_item_id) g) AS items FROM shipments s WHERE s.order_id=$1 AND s.status IN ('dispatched','delivered') ORDER BY s.dispatched_at,s.id", [orderId]),
       ]);
-      const [serialRows, milestones] = await Promise.all([
+      const [serialRows, milestones, discountRows] = await Promise.all([
         database.pool.query<{ order_item_id: string; serials: string[] }>(`SELECT u.order_item_id,json_agg(u.serial ORDER BY u.shipment_item_id,u.unit_index) AS serials
           FROM order_unit_serials u JOIN shipment_items i ON i.id=u.shipment_item_id JOIN shipments s ON s.id=i.shipment_id
           WHERE u.order_id=$1 AND s.status<>'cancelled' GROUP BY u.order_item_id`, [orderId]),
         database.pool.query<{ packed: Date | null; shipped: Date | null; delivered: Date | null }>(`SELECT min(created_at) FILTER (WHERE status<>'cancelled') AS packed,
           min(dispatched_at) FILTER (WHERE status IN ('dispatched','delivered')) AS shipped, max(delivered_at) FILTER (WHERE status='delivered') AS delivered
           FROM shipments WHERE order_id=$1`, [orderId]),
+        // 0034: discounts per code (promo codes are stored lowercase, campaign codes uppercase); a row without a
+        // snapshot type predates campaigns and is a promo code.
+        // A promo code and a campaign that happen to share a code stay separate lines (only campaigns are in the subtotal).
+        database.pool.query<{ code: string; campaign: boolean; amount: string }>(`SELECT upper(code) AS code,COALESCE(source_snapshot->>'type'='campaign',false) AS campaign,sum(amount_minor)::text AS amount
+          FROM order_adjustments WHERE order_id=$1 AND kind='discount' AND code IS NOT NULL GROUP BY 1,2 ORDER BY 1,2 DESC`, [orderId]),
       ]);
       const serialsByItem = new Map(serialRows.rows.map(row => [row.order_item_id, row.serials]));
       const stage = customerStage(order.order_status, order.fulfillment_status), dates = milestones.rows[0];
@@ -314,6 +319,7 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
         contact: { name: order.contact_name, phone: order.contact_phone, email: order.contact_email }, deliveryAddress, dataQuality: order.data_quality, items: lines,
         fulfillmentMethod: order.fulfillment_method, pickup: order.fulfillment_method === "pickup" ? readPickupSnapshot(order.pickup_snapshot) : null,
         subtotal: optionalMoney(order.subtotal_minor), discount: optionalMoney(order.discount_minor), shipping: optionalMoney(order.shipping_minor), tax: optionalMoney(order.tax_minor),
+        discounts: discountRows.rows.map(row => ({ code: row.code, kind: row.campaign ? "campaign" : "code", amount: money(row.amount) })),
         events: events.rows.map(row => ({ id: row.id, type: row.type, occurredAt: row.happened_at.toISOString(), label: EVENT_LABELS[row.type] ?? row.type })),
         stage,
         stageDates: {

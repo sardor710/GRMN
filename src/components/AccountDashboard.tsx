@@ -2,7 +2,7 @@
 
 // Session-owned customer account (Task 10C). Every record shown here comes from /api/account/*
 // for the signed-in session; nothing is seeded, selected by email or faked on failure.
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { OrderTracker } from "@/components/account/OrderTracker";
 import { Check, Plus, Trash2, Edit3, X, AlertCircle, Lock, KeyRound, ChevronRight, ChevronLeft, Phone, Loader2, Watch, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -909,8 +909,11 @@ export function AccountDashboard() {
                           })}
                         </ul>
                         <dl className="ml-auto mt-4 grid max-w-[320px] grid-cols-[1fr_auto] gap-y-2">
-                          <dt>{t("order.subtotal")}</dt><dd className="text-right tabular-nums">{money(detail.subtotal)}</dd>
-                          {detail.discount && detail.discount.amountMinor !== "0" && <><dt>{t("order.discount")}</dt><dd className="text-right tabular-nums">−{money(detail.discount)}</dd></>}
+                          {/* Plan 2026-11-27 T5.3: one line per discount code. Campaign savings are inside the unit prices, so the
+                              subtotal shown before them adds them back; orders without coded discounts keep the single line. */}
+                          <dt>{t("order.subtotal")}</dt><dd className="text-right tabular-nums">{money(detail.subtotal && { ...detail.subtotal, amountMinor: (detail.discounts ?? []).filter(d => d.kind === "campaign").reduce((sum, d) => sum + BigInt(d.amount.amountMinor), BigInt(detail.subtotal.amountMinor)).toString() })}</dd>
+                          {(detail.discounts ?? []).map(d => <Fragment key={`${d.kind}:${d.code}`}><dt>{t("order.discountCode", { code: d.code })}</dt><dd className="text-right tabular-nums">−{formatKztLocal(d.amount)}</dd></Fragment>)}
+                          {!detail.discounts?.length && detail.discount && detail.discount.amountMinor !== "0" && <><dt>{t("order.discount")}</dt><dd className="text-right tabular-nums">−{money(detail.discount)}</dd></>}
                           <dt>{t("order.shipping")}</dt><dd className="text-right tabular-nums">{detail.shipping && detail.shipping.amountMinor === "0" ? t("order.free") : money(detail.shipping)}</dd>
                           {(!detail.tax || detail.tax.amountMinor !== "0") && <><dt>{t("order.tax")}</dt><dd className="text-right tabular-nums">{money(detail.tax)}</dd></>}
                           <dt className="mt-1 border-t border-black pt-3 text-[16px] font-bold">{t("order.total")}</dt><dd className="mt-1 border-t border-black pt-3 text-right text-[16px] font-bold tabular-nums">{formatKztLocal(detail.total)}</dd>

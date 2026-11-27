@@ -25,6 +25,20 @@ export interface PriceDTO {
   selling: Money;
   compareAt: Money | null;
   usdEquivalent: UsdEquivalentDTO | null;
+  /** 0034: the automatic campaign that lowered `selling` (then `compareAt` is at least the base price). */
+  campaign?: PriceCampaignDTO;
+}
+
+/** 0034: an active automatic discount campaign on a price (the same one the checkout applies). */
+export interface PriceCampaignDTO {
+  /** Shown uppercase; a campaign without a code is named by its name. */
+  code: string;
+  name: string;
+  kind: "percentage" | "fixed";
+  /** Percentage in basis points (750 = 7.5 %); null for a fixed amount. */
+  percentBps: number | null;
+  /** Saving per unit in KZT minor units (base − selling). */
+  savingMinor: string;
 }
 
 export type Availability = "available" | "out_of_stock" | "unavailable";
@@ -449,12 +463,25 @@ export interface OrderDetailDTO extends OrderSummaryDTO {
   discount: Money | null;
   shipping: Money | null;
   tax: Money | null;
+  /**
+   * 0034 (plan 2026-11-27 T5.3): the order's discounts per code (uppercase), summed from its discount adjustments.
+   * A campaign saving is already inside the unit prices and `subtotal`; a promo code saving is `discount`. Empty for
+   * orders without coded discounts.
+   */
+  discounts: OrderDiscountDTO[];
   events: { id: string; type: string; occurredAt: string; label: string }[];
   /** When each tracker step was reached; packed/shipped/delivered come from shipments that were not cancelled. */
   stageDates: { ordered: string; packed: string | null; shipped: string | null; delivered: string | null };
   /** Dispatched and delivered shipments (Task 16A). Carrier, tracking and staff notes are never included (D04). */
   shipments: OrderShipmentDTO[];
   originalUsdEquivalent: UsdEquivalentDTO | null;
+}
+
+export interface OrderDiscountDTO {
+  code: string;
+  /** "campaign" = automatic campaign (in the unit price); "code" = promo code. */
+  kind: "campaign" | "code";
+  amount: Money;
 }
 
 export interface OrderShipmentDTO {

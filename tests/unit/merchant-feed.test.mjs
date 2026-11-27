@@ -103,6 +103,16 @@ test("price in KZT with two decimals; a sale shows compareAt as price and sellin
   assert.equal(field(sale, "g:sale_price"), "179990.00 KZT");
 });
 
+// Plan 2026-11-27 T5.1: the catalog service prices a campaign variant as selling = campaign price, compareAt = base.
+test("a campaign-priced variant sends the base as g:price and the campaign price as g:sale_price", () => {
+  const campaign = { code: "BLACKFRIDAY", name: "Black Friday", kind: "percentage", percentBps: 1000, savingMinor: "1899900" };
+  const d = detail({ variants: [variant("010-04336-00", "черный", { price: { ...price("17099100", "18999000"), campaign } })] });
+  const [item] = items(buildMerchantFeed(merchantItemsFor(d, "ru", SITE), { locale: "ru", siteUrl: SITE, title: "t" }));
+  assert.equal(field(item, "g:price"), "189990.00 KZT");
+  assert.equal(field(item, "g:sale_price"), "170991.00 KZT");
+  assert.doesNotMatch(item, /\$/);
+});
+
 test("availability, brand, mpn, condition, identifier_exists; gtin only with a barcode", () => {
   const [inStock, outOfStock] = items(buildMerchantFeed(merchantItemsFor(detail(), "ru", SITE), { locale: "ru", siteUrl: SITE, title: "t" }));
   assert.equal(field(inStock, "g:availability"), "in_stock");

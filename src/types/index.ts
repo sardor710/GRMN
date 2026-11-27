@@ -72,6 +72,8 @@ export interface Product {
   price: number | string;
   /** Original (higher) price when on sale, same unit as `price` (Task 5a.2). */
   compareAt?: number | string;
+  /** Plan 2026-11-27: the active automatic campaign that lowered `price` (badge on the card). */
+  campaign?: import("../contracts/commerce").PriceCampaignDTO;
   priceSuffix?: string; // e.g. "and up"
   description: string;
   image: string;

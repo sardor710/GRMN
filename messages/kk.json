@@ -971,6 +971,7 @@
       "lineDetail": "Саны {quantity} · бір данасы {price}",
       "subtotal": "Аралық сома",
       "discount": "Жеңілдік",
+      "discountCode": "Жеңілдік {code}",
       "shipping": "Жеткізу",
       "tax": "Салық",
       "total": "Барлығы",
@@ -1121,6 +1122,7 @@
     "review": "Тапсырысты тексеру",
     "resolveNotices": "Рәсімдеу алдында жоғарыдағы ескертулерді шешіңіз.",
     "discount": "Жеңілдік",
+    "campaignDiscount": "Жеңілдік {code}",
     "shipping": "Жеткізу",
     "tax": "Салық",
     "total": "Төленетін сома",
@@ -1196,5 +1198,9 @@
     "label": "Cookie туралы хабарлама",
     "text": "Біз келулерді санау және сізді қай сілтеме әкелгенін білу үшін cookie файлдарын қолданамыз. Жеке деректер берілмейді.",
     "ok": "OK"
+  },
+  "Price": {
+    "campaignSave": "Үнемдеу {amount}",
+    "campaignPercent": "−{percent}%"
   }
 }

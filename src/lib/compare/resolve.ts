@@ -2,7 +2,7 @@
 // backends. PostgreSQL details carry `commerce.variants[]` with each variant's effective, localized content;
 // legacy JSON details carry `variantModel` (variants share the product's specs there).
 // Pure: the detail reader is injected (src/lib/compare/server.ts passes getProductDetail).
-import type { Locale } from "../../contracts/commerce";
+import type { Locale, PriceCampaignDTO } from "../../contracts/commerce";
 import type { ProductDetail } from "../../types";
 import type { ProductSpecItem, SpecGroup } from "../cms/types";
 import { toMinor, type KztAmount } from "../money.ts";
@@ -25,6 +25,8 @@ export interface CompareItem {
   price: KztAmount | null;
   /** For `<Price compareAt>` (the original price; `Price` shows a sale only when it is higher). */
   compareAt?: KztAmount;
+  /** Plan 2026-11-27: the active automatic campaign on the chosen variant (`<Price campaign>` badge). */
+  campaign?: PriceCampaignDTO;
   /** A legacy USD price with no KZT rate: pass to `<Price unconverted>`. */
   unconverted?: true;
   /**
@@ -77,6 +79,7 @@ function fromCommerce(detail: ProductDetail, commerce: NonNullable<ProductDetail
     image: chosen?.gallery?.[0]?.url || productImage,
     price: { minor: price.selling.amountMinor },
     ...(price.compareAt ? { compareAt: { minor: price.compareAt.amountMinor } } : {}),
+    ...(price.campaign ? { campaign: price.campaign } : {}),
     content: contentOf(detail, chosen?.id ?? ""),
   };
 }

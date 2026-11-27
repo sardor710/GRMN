@@ -146,6 +146,8 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
     ? { minor: variant.price.compareAt.amountMinor }
     : cmsVariant?.originalPrice !== undefined ? { major: cmsVariant.originalPrice } : null;
   const onSale = isKztSale(compareAtAmount, priceAmount);
+  // Plan 2026-11-27 T5.2: an active campaign shows its own badge in the price (no generic Sale pill or Save text).
+  const campaign = variant?.price.campaign ?? null;
   // A legacy price with no KZT-per-USD rate (src/lib/legacy-prices.ts) is shown without a currency sign.
   const unconverted = product.currency === "USD";
   // Task C-c: "Add to comparison" adds the size on screen: the PostgreSQL variant from ProductVariantContext, or
@@ -323,7 +325,7 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
             <div className="mt-2 mb-4 flex">
               <GarminBadge badge={product.badge} variant="pill" className="mr-[12.8px]" labels={{ new: badgeText("new"), sale: badgeText("sale") }} />
             </div>
-          ) : onSale ? (
+          ) : onSale && !campaign ? (
             <div className="mt-2 mb-4 flex">
               <span className={badgeClass({ className: "mr-[12.8px]" })}>{t("sale")}</span>
             </div>
@@ -335,6 +337,7 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
               locale={locale}
               amount={priceAmount}
               compareAt={onSale ? compareAtAmount : null}
+              campaign={campaign}
               unconverted={unconverted}
               saveLabel={(amount) => t("save", { amount })}
             />

@@ -53,8 +53,10 @@ const cn = (...parts) => parts.filter(Boolean).join(" ");
 function loadPrimitive(file) {
   const output = {};
   const code = ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const jsx = { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
-  new Function("require", "exports", code)(name => name === "react/jsx-runtime" ? jsx : name === "@/lib/money" ? money : name === "@/lib/utils" ? { cn } : {}, output);
+  // A primitive's own inner components (e.g. Price's campaign badge) render inline too, with the real English copy.
+  const node = (type, props) => (typeof type === "function" ? type(props) : { type, props });
+  const jsx = { jsx: node, jsxs: node };
+  new Function("require", "exports", code)(name => name === "react/jsx-runtime" ? jsx : name === "@/lib/money" ? money : name === "@/lib/utils" ? { cn } : name === "next-intl" ? i18nModules["next-intl"] : {}, output);
   for (const value of Object.values(output)) if (typeof value === "function") value.inlineInFixtures = true;
   return output;
 }

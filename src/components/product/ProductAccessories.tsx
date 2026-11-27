@@ -97,7 +97,7 @@ export function ProductAccessories({ accessories, variantId }: { accessories: re
                 </div>
                 <h3 className="g-heading g-h4 mt-4 line-clamp-3 text-black group-hover:underline">{item.name}</h3>
                 <div className="mt-auto pt-3 text-[14px] leading-[21px] text-black">
-                  <Price size="inline" locale={locale} amount={{ minor: item.price.selling.amountMinor }} compareAt={item.price.compareAt ? { minor: item.price.compareAt.amountMinor } : null} />
+                  <Price size="inline" locale={locale} amount={{ minor: item.price.selling.amountMinor }} compareAt={item.price.compareAt ? { minor: item.price.compareAt.amountMinor } : null} campaign={item.price.campaign} />
                 </div>
                 {soldOut && <p className="mt-1 text-[14px] leading-[21px] text-garmin-text-muted">{t("outOfStock")}</p>}
               </Link>
