@@ -1,6 +1,12 @@
-import { handleCustomerGroupsRequest } from "../../../../server/customers/groups-runtime.ts";
+import { handleAdminRequest } from "../../../../server/auth/admin-runtime.ts";
 
 export const runtime = "nodejs";
-export const GET = handleCustomerGroupsRequest;
-export const POST = handleCustomerGroupsRequest;
-export const DELETE = handleCustomerGroupsRequest;
+export async function GET(request: Request) {
+  return handleAdminRequest("customer-groups", request);
+}
+export async function POST(request: Request) {
+  return handleAdminRequest("customer-groups", request);
+}
+export async function DELETE(request: Request) {
+  return handleAdminRequest("customer-groups", request);
+}
