@@ -7,7 +7,7 @@ Branch `discounts-photos-groups` (worktree `/home/nick/worktrees/grmn-discounts-
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done | – | 31/31 | 2026-11-27 | Live on prod as 90fe784; owner tries a campaign, a code and a group |
+| Done | – | 31/31 | 2026-11-27 | Live 90fe784; owner: decide shipping-threshold rule, push/beta5 merge, who may build restricted codes |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -330,7 +330,7 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 - D5 Admin ▸ Clients ▸ Groups: automatic (spent, items, products, last N days; real `live` payments only) + manual members.
 - D6 Admin ▸ Discounts ▸ Report: orders, items, revenue, discount per code; "Real payments only".
 
-**Checks run (final commit 90fe784):** tsc 0 errors; unit 753/753; legacy 337/337; integration 725/725; check:boundaries pass; `next build --webpack` pass (on 300b985, + one-line SQL change after); browser smoke CMS_SMOKE_ONLY=variant-photos, discounts-admin, discounts → passed; final code review (fable) → 4 Important fixed with RED→GREEN tests, 8 minors deferred (ledger). Staging rehearsal on a fresh prod copy: migrate 36→37 twice (no-op), grants ok, campaign shows −5% on a real product page and goes away when archived; old image d5f53e6 on the migrated DB: home/product/category/cart 200, admin 307, no errors. Prod after deploy: /ru 200, product 200, category 200, feed 200, cart 200, /admin 307, new admin API 401 unauthenticated, health check ok (invariants 12/12).
+**Checks run on the deployed commit 90fe784:** tsc 0 errors; unit 753/753; legacy 337/337; integration 725/725; check:boundaries pass; `next build --webpack` pass (300b985; 90fe784 also built as the release image). Full browser smoke: every block up to the dashboard passed, then "The categories page did not load" (a timeout late in the long run); every remaining block then passed alone: categories, orders, homepage-archive, variant-delete, traffic, discounts-admin, plus variant-photos and discounts earlier. Reviews: code-reviewer (fable) → 4 Important fixed RED→GREEN; payments-billing-engineer verifier (post-deploy) → money path verified; 1 Important left as an owner decision (shipping threshold vs discount-amount comparison, ≤1 500 ₸), 3 minors deferred. Not run: database-optimizer, ux-architect, evidence-collector (covered by schema tests, staging rehearsal, reviewed screenshots and smoke). Staging rehearsal on a fresh prod copy: migrate 36→37 twice (no-op), grants ok, −5% campaign shown on a real product page and removed when archived; old image d5f53e6 on the migrated DB: home/product/category/cart 200, admin 307, no errors. Prod after deploy: /ru 200, product 200, category 200, feed 200, cart 200, /admin 307, new admin API 401 unauthenticated, health ok (invariants 12/12). Deploy note: compose run from the worktree recreated db once (09:38) and the 5-min cron (main repo) recreated it back (09:40), a few seconds each; app/worker/proxy were then re-created from /home/nick/GRMN (09:42) so prod no longer depends on the worktree.
 
 **Found in rehearsal and fixed:** `sandbox` (public demo purchase) was counted as a real payment in groups and the report filter.
 
