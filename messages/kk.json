@@ -352,7 +352,7 @@
     "navLabel": "Сайттың төменгі навигациясы",
     "region": "Қазақстан",
     "social": "{network} желісіндегі Garmin",
-    "copyright": "© Garmin Ltd. немесе оның еншілес компаниялары. Барлық құқықтар қорғалған.",
+    "copyright": "© 2026 Bassar Electronics. Барлық құқықтар қорғалған.",
     "columns": {
       "customerService": "Клиенттерге қызмет",
       "company": "Компания",
@@ -397,10 +397,13 @@
     "legal": {
       "siteMap": "Сайт картасы",
       "termsOfUse": "Пайдалану шарттары",
-      "privacy": "Құпиялылық",
+      "privacy": "Құпиялылық саясаты",
       "security": "Қауіпсіздік",
-      "digitalAccessibility": "Цифрлық қолжетімділік"
-    }
+      "digitalAccessibility": "Цифрлық қолжетімділік",
+      "publicOffer": "Жария оферта",
+      "payment": "Төлем"
+    },
+    "paymentMethods": "Төлемге қабылдаймыз"
   },
   "Header": {
     "homeLabel": "Garmin.com сайтына өту",
@@ -1213,5 +1216,18 @@
   "Price": {
     "campaignSave": "Үнемдеу {amount}",
     "campaignPercent": "−{percent}%"
+  },
+  "Legal": {
+    "company": "Компания",
+    "bin": "БСН",
+    "legalAddress": "Заңды мекенжайы",
+    "officeAddress": "Кеңсе және өзі алып кету пункті",
+    "bank": "Банк",
+    "iban": "Есеп шоты (IBAN)",
+    "bik": "БСК / SWIFT",
+    "currency": "Шот валютасы",
+    "phone": "Телефон",
+    "email": "Электрондық пошта",
+    "hours": "Жұмыс уақыты"
   }
 }

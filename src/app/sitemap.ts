@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/minisite/marq2", indexedLocales: ROUTE_LOCALES["minisite:marq2"], changeFrequency: "weekly", priority: 0.9 },
     { path: "/minisite/why-garmin", indexedLocales: ROUTE_LOCALES["minisite:why-garmin"], changeFrequency: "monthly", priority: 0.7 },
     { path: "/blog", indexedLocales: ROUTE_LOCALES.blogIndex, changeFrequency: "daily", priority: 0.8 },
+    ...["/about", "/contact", "/shipping-returns", "/payment", "/offer", "/privacy", "/terms"].map((path) => ({ path, indexedLocales: ROUTE_LOCALES.legal, changeFrequency: "monthly", priority: 0.3 })),
   ].map((r) => ({ ...r, lastModified: now })) as SitemapRoute[];
 
   // Same source the /c/[...slug] page serves: taxonomy pages with at least one listed product (PostgreSQL), or the

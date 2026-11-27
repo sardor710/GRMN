@@ -352,7 +352,7 @@
     "navLabel": "Навигация в подвале сайта",
     "region": "Казахстан",
     "social": "Garmin в {network}",
-    "copyright": "© Garmin Ltd. или её дочерние компании. Все права защищены.",
+    "copyright": "© 2026 Bassar Electronics. Все права защищены.",
     "columns": {
       "customerService": "Обслуживание клиентов",
       "company": "Компания",
@@ -397,10 +397,13 @@
     "legal": {
       "siteMap": "Карта сайта",
       "termsOfUse": "Условия использования",
-      "privacy": "Конфиденциальность",
+      "privacy": "Политика конфиденциальности",
       "security": "Безопасность",
-      "digitalAccessibility": "Цифровая доступность"
-    }
+      "digitalAccessibility": "Цифровая доступность",
+      "publicOffer": "Публичная оферта",
+      "payment": "Оплата"
+    },
+    "paymentMethods": "Принимаем к оплате"
   },
   "Header": {
     "homeLabel": "Перейти на Garmin.com",
@@ -1213,5 +1216,18 @@
   "Price": {
     "campaignSave": "Экономия {amount}",
     "campaignPercent": "−{percent}%"
+  },
+  "Legal": {
+    "company": "Компания",
+    "bin": "БИН",
+    "legalAddress": "Юридический адрес",
+    "officeAddress": "Офис и пункт самовывоза",
+    "bank": "Банк",
+    "iban": "Расчётный счёт (IBAN)",
+    "bik": "БИК / SWIFT",
+    "currency": "Валюта счёта",
+    "phone": "Телефон",
+    "email": "Электронная почта",
+    "hours": "Часы работы"
   }
 }

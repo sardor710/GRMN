@@ -14,6 +14,7 @@ export type RouteKey =
   | "newsletter"
   | "garminPay"
   | "selectLocation"
+  | "legal"
   | "minisite:fenix-8"
   | "minisite:marq"
   | "minisite:marq2"

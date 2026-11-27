@@ -352,7 +352,7 @@
     "navLabel": "Global Footer Navigation",
     "region": "Kazakhstan",
     "social": "Garmin on {network}",
-    "copyright": "© Garmin Ltd. or its subsidiaries. All rights reserved.",
+    "copyright": "© 2026 Bassar Electronics. All rights reserved.",
     "columns": {
       "customerService": "Customer Service",
       "company": "Company",
@@ -397,10 +397,13 @@
     "legal": {
       "siteMap": "Site Map",
       "termsOfUse": "Terms of Use",
-      "privacy": "Privacy",
+      "privacy": "Privacy Policy",
       "security": "Security",
-      "digitalAccessibility": "Digital Accessibility"
-    }
+      "digitalAccessibility": "Digital Accessibility",
+      "publicOffer": "Public Offer",
+      "payment": "Payment"
+    },
+    "paymentMethods": "Accepted payment cards"
   },
   "Header": {
     "homeLabel": "Navigate to Garmin.com",
@@ -1213,5 +1216,18 @@
   "Price": {
     "campaignSave": "Save {amount}",
     "campaignPercent": "−{percent}%"
+  },
+  "Legal": {
+    "company": "Company",
+    "bin": "BIN",
+    "legalAddress": "Legal address",
+    "officeAddress": "Office and pickup point",
+    "bank": "Bank",
+    "iban": "Account (IBAN)",
+    "bik": "BIK / SWIFT",
+    "currency": "Account currency",
+    "phone": "Phone",
+    "email": "E-mail",
+    "hours": "Opening hours"
   }
 }
