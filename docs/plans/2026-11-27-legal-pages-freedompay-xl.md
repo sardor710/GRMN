@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done | – | 4/4 | 2026-11-27 | Owner: review texts; say "deploy" to ship grmn:feff097 |
+| Done | – | 4/4 | 2026-11-27 | DEPLOYED live grmn:feff097 (owner "deploy"); rollback switch-version.sh 36da486 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
