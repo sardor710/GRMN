@@ -8,8 +8,8 @@ import { CartRequestError, type CartFetcher } from "./cart-client.ts";
 export function createCheckoutClient(fetcher: CartFetcher) {
   async function post<T>(url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
     const response = await fetcher(url, { method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-    const data = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
-    if (!response.ok) throw new CartRequestError(response.status, data?.error?.code ?? "INTERNAL_ERROR", data?.error?.message ?? "Checkout failed");
+    const data = await response.json().catch(() => null) as { error?: { code?: string; message?: string; details?: Record<string, string> } } | null;
+    if (!response.ok) throw new CartRequestError(response.status, data?.error?.code ?? "INTERNAL_ERROR", data?.error?.message ?? "Checkout failed", data?.error?.details);
     return data as T;
   }
   return {
@@ -20,6 +20,23 @@ export function createCheckoutClient(fetcher: CartFetcher) {
   };
 }
 export type CheckoutClient = ReturnType<typeof createCheckoutClient>;
+
+// Owner 2026-11-27 (plan 2026-11-27-variant-photos-discounts-groups-xl, T7.5): one promo code per order. A newly entered
+// code replaces the applied one only when the order total goes down; a tie keeps the code already applied.
+type Priced = Pick<CheckoutQuoteDTO, "total" | "discount"> & { campaigns?: CheckoutQuoteDTO["campaigns"] };
+export function pickBetterQuote(current: Priced | null, candidate: Priced): "candidate" | "current" {
+  if (!current) return "candidate";
+  return BigInt(candidate.total.amountMinor) < BigInt(current.total.amountMinor) ? "candidate" : "current";
+}
+/** Everything the customer saves on a quote: the promo-code discount plus the automatic campaign savings (tiyn). */
+export function quoteSavingsMinor(quote: Priced): string {
+  return (quote.campaigns ?? []).reduce((sum, c) => sum + BigInt(c.amount.amountMinor), BigInt(quote.discount.amountMinor)).toString();
+}
+const COUPON_ERRORS = new Set(["COUPON_INVALID", "COUPON_NOT_APPLICABLE", "COUPON_MINIMUM_NOT_MET", "COUPON_EXHAUSTED", "COUPON_LIMIT_REACHED", "COUPON_SIGN_IN_REQUIRED", "COUPON_NOT_FOR_ACCOUNT", "COUPON_NOT_BETTER"]);
+/** The checkout message key (namespace "checkout") for a promo-code refusal, or null for any other error. */
+export function couponErrorKey(error: unknown): string | null {
+  return error instanceof CartRequestError && COUPON_ERRORS.has(error.code) ? `couponErrors.${error.code}` : null;
+}
 
 const REQUOTE = new Set(["QUOTE_STALE", "QUOTE_EXPIRED", "VERSION_CONFLICT", "COUPON_EXHAUSTED", "COUPON_LIMIT_REACHED", "COUPON_INVALID", "INSUFFICIENT_STOCK", "CART_NOT_QUOTABLE", "SHIPPING_UNAVAILABLE", "POLICY_UNAVAILABLE"]);
 

@@ -8,9 +8,12 @@ export type CartFetcher = (url: string, init?: { method?: string; headers?: Reco
 export class CartRequestError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** 0034: values for the shopper's message (e.g. COUPON_NOT_BETTER amounts in tiyn). */
+  readonly details?: Record<string, string>;
+  constructor(status: number, code: string, message: string, details?: Record<string, string>) {
     super(message);
     this.name = "CartRequestError";
+    if (details) this.details = details;
     this.status = status;
     this.code = code;
   }
