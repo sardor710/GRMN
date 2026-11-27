@@ -752,9 +752,20 @@ async function variantPhotosScenario({cms,headers,send,evaluate,navigate,text,cl
   const photoButton=mm=>`document.querySelector('ul[aria-label=Variants] button[aria-label^="Photos of ${mm} mm:"]')`;
   const photoCount=mm=>evaluate(`${photoButton(mm)}?.getAttribute('aria-label')??''`);
 
+  const group=label=>`[...document.querySelectorAll('[data-photo-group]')].find(s=>s.querySelector('h4')?.textContent.trim()===${q(label)})`;
+  const srcsIn=label=>evaluate(`(()=>{const s=${group(label)};return s?[...s.querySelectorAll('img')].map(img=>img.getAttribute('src')):null})()`);
+  const toggleGroups=()=>evaluate("document.querySelector('#product-editor-main button[data-photo-groups-toggle]').click();true");
+
   await openEditor();
+  // Before the upload, 51 mm has no photos of its own: Groups says it uses the whole gallery.
+  await openTab("Photos");
+  await until(()=>evaluate("!!document.querySelector('#product-editor-main button[data-photo-groups-toggle]')"),"Photos tab has no Groups toggle");
+  await toggleGroups();
+  await until(()=>evaluate(`${group("51 mm")}?.textContent.includes("Uses the whole gallery")??false`),"51 mm without photos does not say it uses the whole gallery").catch(dump("variant-photos-groups-before.txt"));
+  await toggleGroups();
   await openTab("Variants");
   await until(()=>evaluate("document.querySelectorAll('ul[aria-label=Variants] > li').length===2"),"Variants list did not render");
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await evaluate(`${photoButton(51)}.click();true`);
   await until(()=>evaluate("!!document.querySelector('input[type=file][aria-label=\"Upload photos for 51 mm\"]')"),"upload input missing in the 51 mm photo panel").catch(dump("variant-photos-panel.txt"));
   {
@@ -765,8 +776,10 @@ async function variantPhotosScenario({cms,headers,send,evaluate,navigate,text,cl
   }
   await until(async()=>(await photoCount(51))===`Photos of 51 mm: ${startCount+1}`,"The upload did not assign the photo to 51 mm").catch(dump("variant-photos-upload.txt"));
   assert.equal(await photoCount(47),"Photos of 47 mm: 1","the other variant is unchanged");
-  await evaluate(`${photoButton(51)}.closest('li').scrollIntoView({block:'start'});true`);await delay(300);
+  await evaluate("document.querySelector('input[type=file][aria-label=\"Upload photos for 51 mm\"]').parentElement.scrollIntoView({block:'center'});true");
+  await until(()=>evaluate(`[...${photoButton(51)}.closest('li').querySelectorAll('img')].every(img=>img.complete&&img.naturalWidth>0)`),"51 mm thumbnails did not load");
   {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("variant-photos-panel.png",image.data);}
+  await send("Emulation.clearDeviceMetricsOverride");
   await click("Save changes");await until(async()=>/Saved · version \d/.test(await text()),"Product save failed").catch(dump("variant-photos-save.txt"));
 
   const after=await stored();
@@ -785,9 +798,7 @@ async function variantPhotosScenario({cms,headers,send,evaluate,navigate,text,cl
   await until(async()=>(await photoCount(51))===`Photos of 51 mm: ${startCount+1}`,"51 mm photo count not kept after reopening");
   await openTab("Photos");
   await until(()=>evaluate(`[...document.querySelectorAll('#product-editor-main img')].some(img=>img.getAttribute('src')===${q(uploaded.src)})`),"The uploaded photo is not in the Photos grid");
-  await evaluate("document.querySelector('#product-editor-main button[data-photo-groups-toggle]').click();true");
-  const group=label=>`[...document.querySelectorAll('[data-photo-group]')].find(s=>s.querySelector('h4')?.textContent.trim()===${q(label)})`;
-  const srcsIn=label=>evaluate(`(()=>{const s=${group(label)};return s?[...s.querySelectorAll('img')].map(img=>img.getAttribute('src')):null})()`);
+  await toggleGroups();
   await until(async()=>Array.isArray(await srcsIn("51 mm")),"Groups view has no 51 mm block").catch(dump("variant-photos-groups.txt"));
   assert.deepEqual(await srcsIn("51 mm"),[...after.v51.imageIds.map(id=>after.p.images.find(i=>i.id===id).src)],"51 mm block lists its photos in order");
   assert.ok((await srcsIn("51 mm")).includes(uploaded.src),"the upload is under 51 mm");
@@ -797,7 +808,7 @@ async function variantPhotosScenario({cms,headers,send,evaluate,navigate,text,cl
   assert.deepEqual(shared,[SPARE],"Shared lists only the unassigned photo, not the upload");
   await evaluate("document.querySelector('[data-photo-group]').scrollIntoView({block:'start'});true");await delay(300);
   {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("variant-photos-groups.png",image.data);}
-  await evaluate("document.querySelector('#product-editor-main button[data-photo-groups-toggle]').click();true");
+  await toggleGroups();
   await until(()=>evaluate("!document.querySelector('[data-photo-group]')&&!!document.querySelector('#product-editor-main input[aria-label^=\"Alt text for photo\"]')"),"Groups toggle off did not restore the grid");
   // Remove only the file this block uploaded.
   fs.rmSync(path.join("storage","uploads",...uploaded.src.split("/").slice(2)),{force:true});
