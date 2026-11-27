@@ -16,9 +16,11 @@ import { revokeBrowserAuthentication } from "./lifecycle.ts";
 import { requestURL } from "./request-url.ts";
 
 const bodies = {
-  "/sign-in/email": z.object({ email: emailInput, password: z.string().min(16).max(128) }).strict(),
+  // Owner 2026-11-27: the 16-character rule applies when a password is set (bootstrap, staff-add, change-password), not
+  // when an existing one is checked: an operator may set a shorter password for closed testing.
+  "/sign-in/email": z.object({ email: emailInput, password: z.string().min(1).max(128) }).strict(),
   "/sign-out": z.object({}).strict(),
-  "/two-factor/enable": z.object({ password: z.string().min(16).max(128) }).strict(),
+  "/two-factor/enable": z.object({ password: z.string().min(1).max(128) }).strict(),
   "/two-factor/verify-totp": z.object({ code: z.string().regex(/^[0-9]{6}$/) }).strict(),
   "/two-factor/verify-backup-code": z.object({ code: z.string().min(6).max(64) }).strict(),
   "/grmn/phone/send": z.object({ phoneNumber: phoneInput, purpose: z.enum(PHONE_PURPOSES).optional() }).strict(),

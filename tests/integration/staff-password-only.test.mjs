@@ -59,3 +59,16 @@ test("default (flag unset): the same password session still needs MFA", () => wi
   await assert.rejects(requireStaffPrincipal(foundation, cookies(jar)), e => e.status === 403);
   await assert.rejects(requirePermission(foundation, cookies(jar), "payments:confirm"), e => e.status === 403);
 }));
+
+// Owner 2026-11-27 (closed testing): an operator set a short owner password directly. The 16-character rule applies when
+// a password is created or changed, not at sign-in: a stored short password signs in; a wrong one is still refused.
+test("a short password set by the operator signs in; a wrong password is still refused", async () => {
+  const { hashPassword } = await import("better-auth/crypto");
+  await database.pool.query("UPDATE auth_accounts SET password=$1 WHERE provider_id='credential' AND user_id=(SELECT id FROM users WHERE email='admin@example.invalid')", [await hashPassword("Garmin0")]);
+  await withFlag("0", async () => {
+    const ok = await request("/sign-in/email", { email: "admin@example.invalid", password: "Garmin0" }, new Map());
+    assert.equal(ok.response.status, 200, JSON.stringify(ok.body));
+    const bad = await request("/sign-in/email", { email: "admin@example.invalid", password: "Garmin1" }, new Map());
+    assert.equal(bad.response.status, 401);
+  });
+});
