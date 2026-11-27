@@ -302,3 +302,18 @@ test("publishing a product with no price row through the status PATCH is a 409 C
   // (the admin read cannot project a product with no price, so check the row itself)
   assert.equal((await q("SELECT status FROM products WHERE public_key=$1",[draft.id])).rows[0].status,"draft");
 });
+
+// Final review I2 (plan 2026-11-27-variant-photos-discounts-groups-xl): a product ticked as a "whole product" in an automatic
+// discount or a promo code (0034 product links, RESTRICT) can still be deleted from the admin bin; the links go with it.
+test("I2: deleting a product removes its whole-product links in campaigns and promo codes",async()=>{
+  const cms=await cmsService(),p=await cms.save("products",admin,product());
+  const productId=(await q("SELECT id FROM products WHERE public_key=$1",[p.id])).rows[0].id,rule=randomUUID(),promo=randomUUID();
+  await q("INSERT INTO price_adjustment_rules(id,name,code,kind,percentage_bps,scope,status) VALUES($1,'Old','i2-old','percentage',500,'variants','archived')",[rule]);
+  await q("INSERT INTO price_adjustment_products(rule_id,product_id) VALUES($1,$2)",[rule,productId]);
+  await q("INSERT INTO promotions(id,code,name,kind,percentage_bps,scope) VALUES($1,'i2-code','Code','percentage',500,'variants')",[promo]);
+  await q("INSERT INTO promotion_products(promotion_id,product_id) VALUES($1,$2)",[promo,productId]);
+  const out=await cms.bulkProducts(admin,{action:"delete",items:[{id:p.id,version:p.version}]});
+  assert.equal(out.results[0].ok,true,JSON.stringify(out.results[0]));
+  assert.equal((await q("SELECT count(*)::int AS n FROM products WHERE id=$1",[productId])).rows[0].n,0);
+  assert.equal((await q("SELECT (SELECT count(*) FROM price_adjustment_products WHERE product_id=$1)+(SELECT count(*) FROM promotion_products WHERE product_id=$1) AS n",[productId])).rows[0].n,"0");
+});

@@ -31,3 +31,11 @@ test("promo-code refusals map to message keys; COUPON_NOT_BETTER keeps the amoun
   assert.equal(couponErrorKey(new CartRequestError(409, "CART_EMPTY", "x")), null);
   assert.equal(couponErrorKey(new Error("x")), null);
 });
+
+// Final review I1: a promo code refused when the order is placed (a campaign started, the customer left the group, …)
+// needs a fresh review, not an endless retry of the same stale quote.
+test("I1: promo-code refusals at placement lead to a new review", async () => {
+  const { checkoutRecovery } = await import("../../src/lib/checkout-client.ts");
+  for (const code of ["COUPON_NOT_BETTER", "COUPON_NOT_FOR_ACCOUNT", "COUPON_SIGN_IN_REQUIRED", "COUPON_MINIMUM_NOT_MET", "COUPON_NOT_APPLICABLE"])
+    assert.equal(checkoutRecovery(new CartRequestError(409, code, "x")), "requote", code);
+});

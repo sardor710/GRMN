@@ -126,7 +126,8 @@ test("catalog cards carry colour dots from swatch data only, for colours still o
   const counted=(await import("../../src/server/catalog/service.ts")).createCatalogService({pool:counting});
   const page=await counted.listProducts({market:"default",locale:"en",displayCurrency:"KZT",search:"Variant watch DOTS-A"},{});
   assert.deepEqual(page.items[0].colors,[{label:"Black",hex:"#000000"},{label:"White",hex:"#ffffff"}]);
-  assert.equal(queries,1,"the dots come with the listing query itself");
+  // 0034: plus exactly one query for the active automatic campaigns (once per listing, never per card).
+  assert.equal(queries,2,"the dots come with the listing query itself (plus one campaigns query)");
   // Colour names without swatches (a plain buttons option): no dots, nothing derived from the names.
   const plain={...color,display:"buttons",values:color.values.map(({swatchColor,swatchColorSource,...value})=>(void swatchColor,void swatchColorSource,value))};
   // A hex the importer guessed from the name is not real swatch data either.

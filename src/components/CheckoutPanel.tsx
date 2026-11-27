@@ -220,7 +220,13 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
       if (failure instanceof CartRequestError && (failure.code === "PAYMENT_METHOD_UNAVAILABLE" || failure.code === "PAYMENT_UNAVAILABLE")) { forgetCheckoutKey(session); setQuote(null); setRetry(false); setError(t("methodChanged")); void onCartStale?.(); }
       else if (next === "retry") { setRetry(true); setError(t("retryNotice")); }
       else if (failure instanceof CartRequestError && failure.code === "PICKUP_UNAVAILABLE") { forgetCheckoutKey(session); setQuote(null); setRetry(false); setStore(null); setChoice(addresses.length ? defaultDeliveryChoice(addresses) : NEW_ADDRESS); setError(t("pickup.unavailable")); }
-      else if (next === "requote") { forgetCheckoutKey(session); setQuote(null); setRetry(false); setError(t("requote", { error: message(failure, t("failed")) })); }
+      else if (next === "requote") {
+        // Promo-code refusals get the shopper's language (the server text is English); the applied code is dropped.
+        const key = couponErrorKey(failure);
+        if (key) appliedCoupon.current = null;
+        forgetCheckoutKey(session); setQuote(null); setRetry(false);
+        setError(t("requote", { error: key ? t(key, couponErrorValues(failure as CartRequestError)) : message(failure, t("failed")) }));
+      }
       else { setRetry(false); setError(message(failure, t("failed"))); }
     } finally { setBusy(false); }
   }

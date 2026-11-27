@@ -307,7 +307,8 @@ Execution: native (lead does the serial waves); the two parallel waves may use s
 
 ## 7. Rollback
 - Everything is on branch `discounts-photos-groups`; beta5 and live are untouched until the owner says "deploy".
-- Migration 0034 is additive. The old image (d5f53e6) ignores the new tables and columns. **Caveat:** on the old image, restricted promo codes stop being restricted, and product-linked campaigns and codes reach nothing. Before a rollback, set restricted codes to disabled (one SQL UPDATE, kept in the deploy notes).
+- Migration 0034 is additive. The old image (d5f53e6) ignores the new tables and columns. **Caveat (final review I4):** on the old image restricted codes are open to everyone, category codes don't reach subcategories, whole-product links reach nothing, and editing such a code in the old Discounts screen widens it to all products. Before a rollback run:
+  `UPDATE promotions SET status='draft',version=version+1 WHERE status='active' AND (customer_restricted OR scope='categories' OR EXISTS(SELECT 1 FROM promotion_products x WHERE x.promotion_id=promotions.id));` and don't edit codes under the old image. Automatic campaigns: the old image applies them (no badge, no order record; whole-product-only campaigns reach nothing).
 - Deploy rollback = `switch-version.sh d5f53e6` after the step above; the pre-deploy dump is taken as usual.
 - A failed wave: `git reset` to the last task commit on this branch only; the main checkout's dirty plan file and other worktrees are never touched.
 

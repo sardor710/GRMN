@@ -85,6 +85,12 @@ function dto(row: Record<string, unknown>): DiscountDTO {
   };
 }
 
+// Final review I3: names and phones of a restricted code's customers are customer data; staff without customers:read
+// (e.g. catalog editors) get the ids only.
+function visible(discount: DiscountDTO, principal: Principal): DiscountDTO {
+  return principal.permissions.includes("customers:read") ? discount : { ...discount, customers: [] };
+}
+
 export function createPromotionsAdmin({ pool, authorize }: Options) {
   async function tx<T>(run: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await pool.connect();
@@ -96,8 +102,8 @@ export function createPromotionsAdmin({ pool, authorize }: Options) {
     client.query("INSERT INTO audit_events(id,actor_user_id,action,target_type,target_id,dedupe_key,redacted_changes) VALUES($1,$2,$3,'promotion',$4,$5,$6)", [randomUUID(), principal.userId, action, id, randomUUID(), JSON.stringify(fields)]);
   return {
     async list(headers: Headers): Promise<DiscountDTO[]> {
-      await authorize(headers, "catalog:read");
-      return (await pool.query(`${SELECT} WHERE p.status<>'archived' ORDER BY p.created_at DESC,p.id`)).rows.map(dto);
+      const principal = await authorize(headers, "catalog:read");
+      return (await pool.query(`${SELECT} WHERE p.status<>'archived' ORDER BY p.created_at DESC,p.id`)).rows.map(row => visible(dto(row), principal));
     },
     async save(headers: Headers, raw: unknown): Promise<DiscountDTO> {
       const principal = await authorize(headers, "catalog:write");
@@ -159,7 +165,7 @@ export function createPromotionsAdmin({ pool, authorize }: Options) {
           for (const variant of found) await client.query("INSERT INTO promotion_variants(promotion_id,variant_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [id, variant.id]);
         }
         await audit(client, principal, old ? "promotion.updated" : "promotion.created", id, { code: d.code.toLowerCase(), status: STATUS_TO_DB[d.status] });
-        return dto((await client.query(`${SELECT} WHERE p.id=$1`, [id])).rows[0]);
+        return visible(dto((await client.query(`${SELECT} WHERE p.id=$1`, [id])).rows[0]), principal);
       });
     },
     /** "Delete": promotions cannot be deleted (commerce history), so the code is archived and hidden. */

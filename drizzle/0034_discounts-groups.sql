@@ -2,7 +2,9 @@
 -- (price_adjustment_rules.code), whole-product links for campaigns and promo codes, promo codes restricted to chosen
 -- customers and customer groups, and customer groups (automatic rules in customer_groups.rules + manual members).
 -- Plan docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md. The previous image (d5f53e6) ignores every new table
--- and column; note that it does not enforce promotions.customer_restricted (disable restricted codes before a rollback).
+-- and column. Before rolling back to it, disable (status 'draft') every promo code that is customer-restricted,
+-- category-scoped or linked to whole products: the old image lets anyone use a restricted code, does not reach
+-- subcategories, ignores whole-product links, and its Discounts screen saves such codes as "all products" when edited.
 ALTER TABLE "price_adjustment_rules" ADD COLUMN IF NOT EXISTS "code" text;--> statement-breakpoint
 DO $$ BEGIN
   ALTER TABLE "price_adjustment_rules" ADD CONSTRAINT "price_adjustment_rules_code_valid" CHECK ("code" IS NULL OR ("code"=lower(btrim("code")) AND length("code") BETWEEN 2 AND 64));

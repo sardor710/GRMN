@@ -38,7 +38,10 @@ export function couponErrorKey(error: unknown): string | null {
   return error instanceof CartRequestError && COUPON_ERRORS.has(error.code) ? `couponErrors.${error.code}` : null;
 }
 
-const REQUOTE = new Set(["QUOTE_STALE", "QUOTE_EXPIRED", "VERSION_CONFLICT", "COUPON_EXHAUSTED", "COUPON_LIMIT_REACHED", "COUPON_INVALID", "INSUFFICIENT_STOCK", "CART_NOT_QUOTABLE", "SHIPPING_UNAVAILABLE", "POLICY_UNAVAILABLE"]);
+// 0034 (final review I1): a promo code can also stop applying between review and placement (a campaign started and is
+// now better, the customer left the code's group, a minimum is no longer met): the shopper reviews again.
+const REQUOTE = new Set(["QUOTE_STALE", "QUOTE_EXPIRED", "VERSION_CONFLICT", "COUPON_EXHAUSTED", "COUPON_LIMIT_REACHED", "COUPON_INVALID", "INSUFFICIENT_STOCK", "CART_NOT_QUOTABLE", "SHIPPING_UNAVAILABLE", "POLICY_UNAVAILABLE",
+  "COUPON_NOT_BETTER", "COUPON_NOT_FOR_ACCOUNT", "COUPON_SIGN_IN_REQUIRED", "COUPON_MINIMUM_NOT_MET", "COUPON_NOT_APPLICABLE"]);
 
 /**
  * What the checkout UI does after a failed placeOrder:

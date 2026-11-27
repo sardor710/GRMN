@@ -362,3 +362,20 @@ test("T3.2: a campaign line and a promo code line are recorded as discount adjus
   assert.equal(item.unit,"190000");
   await q("UPDATE price_adjustment_rules SET status='archived',version=version+1 WHERE id=$1",[rule]);
 });
+
+// Final review I1: a campaign that starts after the quote and beats a code that is not combinable refuses the placement
+// with COUPON_NOT_BETTER; nothing is written and the old total is never charged.
+test("I1: a campaign starting between quote and placement refuses a weaker non-combinable code, writing nothing",async()=>{
+  const api=await cartService(),buyer=await owner(),a=await product({price:200000});
+  await coupon({code:"i1-weak",value:300});
+  const {quote}=await quoted(buyer.headers,[[a.variant,1]],{couponCode:"i1-weak"});
+  assert.equal(quote.discount.amountMinor,"6000");
+  const rule=randomUUID();
+  await q("INSERT INTO price_adjustment_rules(id,name,code,kind,percentage_bps,scope,status) VALUES($1,'Flash','i1-flash','percentage',1000,'variants','active')",[rule]);
+  await q("INSERT INTO price_adjustment_variants(rule_id,variant_id) VALUES($1,$2)",[rule,a.variant]);
+  const before=await count("SELECT count(*)::int AS n FROM orders");
+  await rejectsWith(api.checkout(buyer.headers,key(),body(quote)),409,"COUPON_NOT_BETTER");
+  assert.equal(await count("SELECT count(*)::int AS n FROM orders"),before);
+  assert.equal(await count("SELECT count(*)::int AS n FROM checkout_attempts WHERE quote_id=$1",[quote.id]),0);
+  await q("UPDATE price_adjustment_rules SET status='archived',version=version+1 WHERE id=$1",[rule]);
+});

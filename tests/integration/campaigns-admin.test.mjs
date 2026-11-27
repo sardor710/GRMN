@@ -105,3 +105,17 @@ test("T6.4: the report sums adjustments per code, drops cancelled orders and can
   assert.deepEqual(none.rows, []);
   await assert.rejects(discountReport(pool(), f.authorize, new Headers(), {}), e => e.status === 401);
 });
+
+// Final review I3: a restricted code's customer names and phones are customer data. Staff with catalog access but without
+// customers:read (the editor role) see only the ids, never names or phone numbers.
+test("I3: promo-code customer names and phones are hidden without customers:read", async () => {
+  const { createPromotionsAdmin } = await import("../../src/server/pricing/promotions-admin.ts");
+  const promos = createPromotionsAdmin({ pool: pool(), authorize: f.authorize }), buyer = randomUUID();
+  await q("INSERT INTO users(id,name,email,phone_number,phone_number_verified) VALUES($1,'Private Buyer','i3@example.invalid','+77015559999',true)", [buyer]);
+  const saved = await promos.save(f.admin, { code: "I3CODE", description: "I3", type: "percentage", value: 10, applyType: "all", customerIds: [buyer], groupIds: [], status: "active" });
+  assert.deepEqual(saved.customers, [{ userId: buyer, name: "Private Buyer", phone: "+77015559999" }]);
+  const asEditor = (await promos.list(f.catalogEditor.headers)).find(d => d.id === saved.id);
+  assert.deepEqual(asEditor.customerIds, [buyer]);
+  assert.deepEqual(asEditor.customers, []);
+  assert.equal(JSON.stringify(asEditor).includes("+77015559999"), false);
+});
