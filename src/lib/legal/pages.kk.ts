@@ -6,7 +6,7 @@ const UPDATED = "2026 жылғы 27 қарашадағы редакция";
 export const LEGAL_KK: LegalCatalog = {
   about: {
     title: "Компания туралы",
-    description: "«Bassar Electronics» ЖШС — Қазақстандағы Garmin ресми дистрибьюторы. Компания деректемелері.",
+    description: "«Bassar Electronics» ЖШС — Қазақстандағы Garmin ресми дистрибьюторы. Компания байланыстары.",
     updated: UPDATED,
     sections: [
       {
@@ -26,7 +26,7 @@ export const LEGAL_KK: LegalCatalog = {
           ] },
         ],
       },
-      { heading: "Деректемелер", blocks: [{ kind: "requisites" }] },
+      { heading: "Байланыс", blocks: [{ kind: "contacts" }] },
     ],
   },
 
@@ -40,10 +40,6 @@ export const LEGAL_KK: LegalCatalog = {
           { kind: "p", text: "Тауарлар, тапсырыстар, жеткізу, төлем, қайтару және кепілдік туралы сұрақтарға жауап береміз. Сұрақ тапсырысқа қатысты болса, оның нөмірін көрсетіңіз." },
           { kind: "contacts" },
         ],
-      },
-      {
-        heading: "Заңды ақпарат",
-        blocks: [{ kind: "requisites" }],
       },
     ],
   },
@@ -227,7 +223,7 @@ export const LEGAL_KK: LegalCatalog = {
           { kind: "p", text: "9.1. Даулар келіссөздер арқылы шешіледі. Талаптар Сатушының электрондық поштасына немесе пошталық мекенжайына жіберіледі және 10 күнтізбелік күн ішінде қаралады. Келісімге қол жеткізілмесе, дау Қазақстан Республикасының заңнамасы бойынша сотта қаралады." },
         ],
       },
-      { heading: "10. Сатушының деректемелері", blocks: [{ kind: "requisites" }] },
+      { heading: "10. Сатушы туралы мәліметтер", blocks: [{ kind: "contacts" }] },
     ],
   },
 
@@ -293,7 +289,7 @@ export const LEGAL_KK: LegalCatalog = {
       },
       {
         heading: "8. Оператордың байланыс деректері",
-        blocks: [{ kind: "requisites" }],
+        blocks: [{ kind: "contacts" }],
       },
     ],
   },

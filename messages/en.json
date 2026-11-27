@@ -1219,13 +1219,7 @@
   },
   "Legal": {
     "company": "Company",
-    "bin": "BIN",
-    "legalAddress": "Legal address",
-    "officeAddress": "Office and pickup point",
-    "bank": "Bank",
-    "iban": "Account (IBAN)",
-    "bik": "BIK / SWIFT",
-    "currency": "Account currency",
+    "officeAddress": "Store address",
     "phone": "Phone",
     "email": "E-mail",
     "hours": "Opening hours"

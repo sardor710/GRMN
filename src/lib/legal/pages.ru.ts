@@ -7,7 +7,7 @@ const UPDATED = "Редакция от 27 ноября 2026 г.";
 export const LEGAL_RU: LegalCatalog = {
   about: {
     title: "О компании",
-    description: "ТОО «Bassar Electronics» — официальный дистрибьютор Garmin в Казахстане. Реквизиты компании.",
+    description: "ТОО «Bassar Electronics» — официальный дистрибьютор Garmin в Казахстане. Контакты компании.",
     updated: UPDATED,
     sections: [
       {
@@ -27,7 +27,7 @@ export const LEGAL_RU: LegalCatalog = {
           ] },
         ],
       },
-      { heading: "Реквизиты", blocks: [{ kind: "requisites" }] },
+      { heading: "Контакты", blocks: [{ kind: "contacts" }] },
     ],
   },
 
@@ -41,10 +41,6 @@ export const LEGAL_RU: LegalCatalog = {
           { kind: "p", text: "Мы ответим на вопросы о товарах, заказах, доставке, оплате, возврате и гарантии. Если вопрос касается заказа, пожалуйста, укажите его номер." },
           { kind: "contacts" },
         ],
-      },
-      {
-        heading: "Юридическая информация",
-        blocks: [{ kind: "requisites" }],
       },
     ],
   },
@@ -228,7 +224,7 @@ export const LEGAL_RU: LegalCatalog = {
           { kind: "p", text: "9.1. Споры разрешаются путём переговоров. Претензии направляются на электронную почту или почтовый адрес Продавца и рассматриваются в течение 10 календарных дней. При недостижении согласия спор рассматривается судом по законодательству Республики Казахстан." },
         ],
       },
-      { heading: "10. Реквизиты Продавца", blocks: [{ kind: "requisites" }] },
+      { heading: "10. Сведения о Продавце", blocks: [{ kind: "contacts" }] },
     ],
   },
 
@@ -294,7 +290,7 @@ export const LEGAL_RU: LegalCatalog = {
       },
       {
         heading: "8. Контакты оператора",
-        blocks: [{ kind: "requisites" }],
+        blocks: [{ kind: "contacts" }],
       },
     ],
   },

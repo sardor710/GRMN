@@ -8,7 +8,7 @@ import { initPageLocale } from "@/i18n/page-locale";
 import { SELLER, getLegalPage, telHref, type LegalBlock, type LegalLocale, type LegalSlug } from "@/lib/legal";
 
 // One layout for the seven legal pages (Freedom Pay approval 2026-11-27). Texts live in src/lib/legal; the
-// requisites / contacts / card blocks are drawn from SELLER so the facts exist in one place.
+// contacts / card blocks are drawn from SELLER so the facts exist in one place.
 
 export async function legalMetadata(slug: LegalSlug, params: Promise<{ lang: string }>): Promise<Metadata> {
   const locale = await initPageLocale(params);
@@ -31,23 +31,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function Requisites({ locale, t }: { locale: LegalLocale; t: Labels }) {
-  return (
-    <dl className="m-0 border-t border-neutral-200" data-legal="requisites">
-      <Row label={t("company")}>{SELLER.legalName[locale]}</Row>
-      <Row label={t("bin")}>{SELLER.bin}</Row>
-      <Row label={t("legalAddress")}>{SELLER.legalAddress[locale]}</Row>
-      <Row label={t("officeAddress")}>{SELLER.office.address[locale]}</Row>
-      <Row label={t("bank")}>{SELLER.bank.name[locale]}</Row>
-      <Row label={t("iban")}><span className="break-all font-mono text-[14px]">{SELLER.bank.iban}</span></Row>
-      <Row label={t("bik")}><span className="font-mono text-[14px]">{SELLER.bank.bik}</span></Row>
-      <Row label={t("currency")}>{SELLER.bank.currency}</Row>
-      <Row label={t("phone")}><Phones /></Row>
-      <Row label={t("email")}><a className="underline" href={`mailto:${SELLER.email}`}>{SELLER.email}</a></Row>
-    </dl>
-  );
-}
-
 function Phones() {
   return (
     <span className="flex flex-col gap-1">
@@ -59,11 +42,11 @@ function Phones() {
 function Contacts({ locale, t }: { locale: LegalLocale; t: Labels }) {
   return (
     <dl className="m-0 mt-6 border-t border-neutral-200" data-legal="contacts">
+      <Row label={t("company")}>{SELLER.legalName[locale]}</Row>
       <Row label={t("officeAddress")}>{SELLER.office.address[locale]}</Row>
       <Row label={t("hours")}>{SELLER.office.hours[locale]}</Row>
       <Row label={t("phone")}><Phones /></Row>
       <Row label={t("email")}><a className="underline" href={`mailto:${SELLER.email}`}>{SELLER.email}</a></Row>
-      <Row label={t("company")}>{SELLER.legalName[locale]}, {t("bin")} {SELLER.bin}</Row>
     </dl>
   );
 }
@@ -80,8 +63,6 @@ function Block({ block, locale, t }: { block: LegalBlock; locale: LegalLocale; t
         </List>
       );
     }
-    case "requisites":
-      return <div className="mt-4"><Requisites locale={locale} t={t} /></div>;
     case "contacts":
       return <Contacts locale={locale} t={t} />;
     case "cards":

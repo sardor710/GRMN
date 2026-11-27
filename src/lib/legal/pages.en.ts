@@ -6,7 +6,7 @@ const UPDATED = "Version of 27 November 2026";
 export const LEGAL_EN: LegalCatalog = {
   about: {
     title: "About Us",
-    description: "Bassar Electronics LLP is the official Garmin distributor in Kazakhstan. Company details.",
+    description: "Bassar Electronics LLP is the official Garmin distributor in Kazakhstan. Contact details.",
     updated: UPDATED,
     sections: [
       {
@@ -26,7 +26,7 @@ export const LEGAL_EN: LegalCatalog = {
           ] },
         ],
       },
-      { heading: "Company details", blocks: [{ kind: "requisites" }] },
+      { heading: "Contacts", blocks: [{ kind: "contacts" }] },
     ],
   },
 
@@ -40,10 +40,6 @@ export const LEGAL_EN: LegalCatalog = {
           { kind: "p", text: "We are happy to answer questions about products, orders, delivery, payment, returns and warranty. If your question is about an order, please include the order number." },
           { kind: "contacts" },
         ],
-      },
-      {
-        heading: "Legal information",
-        blocks: [{ kind: "requisites" }],
       },
     ],
   },
@@ -227,7 +223,7 @@ export const LEGAL_EN: LegalCatalog = {
           { kind: "p", text: "9.1. Disputes are settled by negotiation. Claims are sent to the Seller's e-mail or postal address and are reviewed within 10 calendar days. If no agreement is reached, the dispute is settled in court under the laws of the Republic of Kazakhstan." },
         ],
       },
-      { heading: "10. Seller details", blocks: [{ kind: "requisites" }] },
+      { heading: "10. Seller information", blocks: [{ kind: "contacts" }] },
     ],
   },
 
@@ -293,7 +289,7 @@ export const LEGAL_EN: LegalCatalog = {
       },
       {
         heading: "8. Operator contacts",
-        blocks: [{ kind: "requisites" }],
+        blocks: [{ kind: "contacts" }],
       },
     ],
   },

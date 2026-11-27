@@ -24,19 +24,24 @@ test("seven legal slugs", () => {
   assert.deepEqual([...LEGAL_SLUGS].sort(), ["about", "contact", "offer", "payment", "privacy", "shipping-returns", "terms"]);
 });
 
-test("seller facts confirmed by the owner", () => {
-  assert.equal(SELLER.bin, "980440003090");
-  assert.equal(SELLER.bank.iban, "KZ4996502F0012656010");
-  assert.equal(SELLER.bank.bik, "IRTYKZKA");
-  assert.equal(SELLER.email, "info@bassar.kz");
+test("seller shows only name, store address, hours, phones and e-mail (owner 2026-11-27)", () => {
+  assert.deepEqual(Object.keys(SELLER).sort(), ["brand", "email", "legalName", "office", "phones"]);
+  assert.equal(SELLER.email, "info@garmin.kz");
   assert.deepEqual(SELLER.phones, ["+7 (727) 317-20-72", "+7 700 603-00-00"]);
   assert.match(SELLER.legalName.ru, /ТОО «Bassar Electronics»/);
-  assert.match(SELLER.legalAddress.ru, /Розыбакиева, 310А/);
   assert.match(SELLER.office.address.ru, /Панфилова, 154/);
   for (const locale of LOCALES) {
-    for (const value of [SELLER.legalName, SELLER.legalAddress, SELLER.office.address, SELLER.office.hours, SELLER.bank.name]) {
+    for (const value of [SELLER.legalName, SELLER.office.address, SELLER.office.hours]) {
       assert.ok(value[locale]?.trim(), `seller field missing for ${locale}`);
     }
+  }
+});
+
+test("no BIN, bank account, SWIFT/BIK or legal address in any text", () => {
+  const removed = /980440003090|KZ4996502F0012656010|IRTYKZKA|ForteBank|Розыбакиев|Rozybakiev|БИН|БСН|\bBIN\b|IBAN|SWIFT|[Рр]еквизит|[Дд]еректеме|bassar\.kz/;
+  for (const slug of LEGAL_SLUGS) for (const locale of LOCALES) {
+    assert.doesNotMatch(allText(getLegalPage(slug, locale)), removed, `${slug} ${locale}`);
+    assert.ok(!kinds(getLegalPage(slug, locale)).includes("requisites"), `${slug} ${locale}`);
   }
 });
 
@@ -53,8 +58,8 @@ for (const slug of ["about", "contact", "shipping-returns", "payment", "offer", 
 
 test("special blocks sit on the pages Freedom Pay checks", () => {
   for (const locale of LOCALES) {
-    assert.ok(kinds(getLegalPage("about", locale)).includes("requisites"), `about requisites ${locale}`);
-    assert.ok(kinds(getLegalPage("offer", locale)).includes("requisites"), `offer requisites ${locale}`);
+    assert.ok(kinds(getLegalPage("about", locale)).includes("contacts"), `about contacts ${locale}`);
+    assert.ok(kinds(getLegalPage("offer", locale)).includes("contacts"), `offer contacts ${locale}`);
     assert.ok(kinds(getLegalPage("contact", locale)).includes("contacts"), `contact block ${locale}`);
     assert.ok(kinds(getLegalPage("payment", locale)).includes("cards"), `payment cards ${locale}`);
     for (const slug of ["shipping-returns", "offer"]) assert.match(allText(getLegalPage(slug, locale)), /14/, `${slug} 14 days ${locale}`);
