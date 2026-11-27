@@ -112,6 +112,16 @@ export function kztSaving(original: KztAmount, sale: KztAmount): KztAmount | nul
   return diff > BigInt(0) ? { minor: diff } : null;
 }
 
+/**
+ * Plan 2026-11-27 T5.2: a campaign percentage from basis points (750 → "7.5"), by integer maths so the server and
+ * every browser print the same text; ru/kk use the decimal comma ("7,5"). Trailing zeros are dropped.
+ */
+export function campaignPercent(bps: number, locale: string): string {
+  const whole = Math.trunc(bps / 100), cents = String(Math.abs(bps % 100)).padStart(2, "0").replace(/0+$/, "");
+  const language = locale.toLowerCase().split(/[-_]/)[0];
+  return cents ? `${whole}${language === "ru" || language === "kk" || language === "kz" ? "," : "."}${cents}` : String(whole);
+}
+
 /** True when `original` is a valid amount higher than `sale` (exact, minor units). */
 export function isKztSale(original: KztAmount | null | undefined, sale: KztAmount | null | undefined): boolean {
   return Boolean(original && sale && kztSaving(original, sale));

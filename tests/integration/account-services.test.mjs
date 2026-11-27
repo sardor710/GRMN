@@ -21,13 +21,15 @@ async function owner(){const id=randomUUID(),n=++serial,phone="+7700000"+String(
 const address=(extra={})=>({label:"Home",recipientName:"Synthetic owner",phone:"+77000000001",countryCode:"KZ",city:"Almaty",line1:"Synthetic street 1",isPrimary:false,...extra});
 
 // A complete order must carry lines and a structured address before its deferred seal trigger runs at commit.
-async function order(user,{phone=user?.phone??"+77000000009",email="unverified@example.invalid",total="9007199254740993",time}={}){
+async function order(user,{phone=user?.phone??"+77000000009",email="unverified@example.invalid",total="9007199254740993",time,adjustments=[]}={}){
   const id=randomUUID(),client=await database.pool.connect();
   try{
     await client.query("BEGIN");
     await client.query("INSERT INTO orders(id,user_id,contact_name,contact_phone,contact_email,data_quality,total_minor,subtotal_minor,discount_minor,shipping_minor,tax_minor,placed_at,legacy_summary,payment_mode) VALUES($1,$2,'Synthetic purchase',$3,$4,'complete',$5,$5,0,0,0,COALESCE($6::timestamptz,clock_timestamp()),$7,'live')",[id,user?.id??null,phone,email,total,time??null,JSON.stringify({privateToken:"INERT-PRIVATE",trackingNumber:"INERT-PRIVATE"})]);
     await client.query("INSERT INTO order_addresses(id,order_id,kind,recipient_name,phone,country_code,city,line1) VALUES($1,$2,'structured','Synthetic purchase',$3,'KZ','Almaty','Purchased street 7')",[randomUUID(),id,phone]);
-    await client.query("INSERT INTO order_items(id,order_id,name,quantity,unit_price_minor,discount_minor,tax_minor,total_minor,options,legacy_source) VALUES($1,$2,'Purchased snapshot',1,$3,0,0,$3,$4,$5)",[randomUUID(),id,total,JSON.stringify({size:"Large",private:{token:"INERT-PRIVATE"}}),JSON.stringify({privateToken:"INERT-PRIVATE"})]);
+    const itemId=randomUUID();await client.query("INSERT INTO order_items(id,order_id,name,quantity,unit_price_minor,discount_minor,tax_minor,total_minor,options,legacy_source) VALUES($1,$2,'Purchased snapshot',1,$3,0,0,$3,$4,$5)",[itemId,id,total,JSON.stringify({size:"Large",private:{token:"INERT-PRIVATE"}}),JSON.stringify({privateToken:"INERT-PRIVATE"})]);
+    // Adjustments belong to the order snapshot, written before it is sealed at commit.
+    for(const [kind,code,label,amount,type] of adjustments)await client.query("INSERT INTO order_adjustments(id,order_id,order_item_id,kind,code,label,amount_minor,source_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[randomUUID(),id,itemId,kind,code,label,amount,JSON.stringify(type?{type}:{})]);
     await client.query("COMMIT");
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   return id;
@@ -179,6 +181,26 @@ test("owned order detail exposes snapshots and approved events without private f
   const current=(await api.listAddresses(a.headers)).items[0];await api.deleteAddress(a.headers,current.id,current.version);
   assert.deepEqual((await api.getOwnOrder(a.headers,id)).deliveryAddress,detail.deliveryAddress);
   assert.deepEqual((await q("SELECT to_jsonb(a) j FROM order_addresses a WHERE order_id=$1",[id])).rows[0].j,before);
+});
+
+// Plan 2026-11-27 T5.3: the order page shows one "Discount <CODE> −N ₸" line per code, summed from the order's discount
+// adjustments (campaign codes stored uppercase, promo codes lowercase); tax and shipping rows are not discounts.
+test("owned order detail sums discount adjustments per code, campaigns marked, codes uppercase",async()=>{
+  const api=await service(),a=await owner(),id=await order(a,{total:"500000",adjustments:[
+    ["discount","BLACKFRIDAY","Campaign Black Friday","100000","campaign"],
+    ["discount","BLACKFRIDAY","Campaign Black Friday","50000","campaign"],
+    ["discount","spring10","Promo code spring10","20000","code"],
+    ["discount","old","Promo code old","3000",null],
+    ["tax",null,"Tax","7000",null],
+  ]});
+  const detail=await api.getOwnOrder(a.headers,id);
+  assert.deepEqual(detail.discounts,[
+    {code:"BLACKFRIDAY",kind:"campaign",amount:{amountMinor:"150000",currency:"KZT"}},
+    {code:"OLD",kind:"code",amount:{amountMinor:"3000",currency:"KZT"}},
+    {code:"SPRING10",kind:"code",amount:{amountMinor:"20000",currency:"KZT"}},
+  ]);
+  const plain=await order(a);
+  assert.deepEqual((await api.getOwnOrder(a.headers,plain)).discounts,[]);
 });
 
 test("HTTP adapters reject typed contacts, cross-origin writes and foreign resources",async()=>{

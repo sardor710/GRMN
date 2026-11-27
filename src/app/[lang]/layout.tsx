@@ -35,6 +35,8 @@ const CLIENT_NAMESPACES: readonly string[] = [
   "Locations",
   "Newsletter",
   "OrderDetails",
+  // Plan 2026-11-27 T5.2: the campaign badge inside <Price> (client cards, product page, compare, accessories).
+  "Price",
   "ProductAccessories",
   "ProductBadge",
   "ProductCard",

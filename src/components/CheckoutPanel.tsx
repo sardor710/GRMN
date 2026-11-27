@@ -299,7 +299,10 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
       {current && (
         <div className="mt-5 border-t border-garmin-control pt-4">
           <dl className="space-y-2 text-[16px] leading-[24px]">
-            <div className="flex justify-between"><dt className="font-medium text-black">{t("subtotal")}</dt><dd>{kzt(current.subtotal)}</dd></div>
+            {/* Plan 2026-11-27 T5.3: campaign savings are inside the quote's unit prices; the subtotal shown before the
+                discount lines adds them back so the column adds up to the total (display only). */}
+            <div className="flex justify-between"><dt className="font-medium text-black">{t("subtotal")}</dt><dd>{kzt({ ...current.subtotal, amountMinor: (current.campaigns ?? []).reduce((sum, c) => sum + BigInt(c.amount.amountMinor), BigInt(current.subtotal.amountMinor)).toString() })}</dd></div>
+            {(current.campaigns ?? []).map(c => <div key={c.code} className="flex justify-between"><dt className="font-medium text-black">{t("campaignDiscount", { code: c.code })}</dt><dd>−{kzt(c.amount)}</dd></div>)}
             {current.discount.amountMinor !== "0" && <div className="flex justify-between"><dt className="font-medium text-black">{t("discount")}{current.coupon ? ` (${current.coupon.code})` : ""}</dt><dd>−{kzt(current.discount)}</dd></div>}
             <div className="flex justify-between"><dt className="font-medium text-black">{t("shipping")}</dt><dd>{kzt(current.shipping)}</dd></div>
             <div className="flex justify-between"><dt className="font-medium text-black">{t("tax")}</dt><dd>{kzt(current.tax)}</dd></div>

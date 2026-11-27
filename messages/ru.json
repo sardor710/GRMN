@@ -971,6 +971,7 @@
       "lineDetail": "Кол-во {quantity} · {price} за шт.",
       "subtotal": "Промежуточный итог",
       "discount": "Скидка",
+      "discountCode": "Скидка {code}",
       "shipping": "Доставка",
       "tax": "Налог",
       "total": "Итого",
@@ -1121,6 +1122,7 @@
     "review": "Проверить заказ",
     "resolveNotices": "Перед оформлением устраните замечания выше.",
     "discount": "Скидка",
+    "campaignDiscount": "Скидка {code}",
     "shipping": "Доставка",
     "tax": "Налог",
     "total": "Итого к оплате",
@@ -1196,5 +1198,9 @@
     "label": "Уведомление о cookie",
     "text": "Мы используем cookie, чтобы считать посещения и понимать, по каким ссылкам вы к нам пришли. Личные данные не передаются.",
     "ok": "OK"
+  },
+  "Price": {
+    "campaignSave": "Экономия {amount}",
+    "campaignPercent": "−{percent}%"
   }
 }

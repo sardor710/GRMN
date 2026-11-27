@@ -971,6 +971,7 @@
       "lineDetail": "Qty {quantity} · {price} each",
       "subtotal": "Subtotal",
       "discount": "Discount",
+      "discountCode": "Discount {code}",
       "shipping": "Delivery",
       "tax": "Tax",
       "total": "Total",
@@ -1121,6 +1122,7 @@
     "review": "Review order",
     "resolveNotices": "Resolve the notices above before checkout.",
     "discount": "Discount",
+    "campaignDiscount": "Discount {code}",
     "shipping": "Shipping",
     "tax": "Tax",
     "total": "Total payable",
@@ -1196,5 +1198,9 @@
     "label": "Cookie notice",
     "text": "We use cookies to count visits and see which links bring you here. No personal data is shared.",
     "ok": "OK"
+  },
+  "Price": {
+    "campaignSave": "Save {amount}",
+    "campaignPercent": "−{percent}%"
   }
 }

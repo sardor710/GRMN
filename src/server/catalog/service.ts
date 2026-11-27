@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import type { Availability, DisplayCurrency, ExchangeRateSnapshotDTO, MediaDTO, PriceDTO, ProductCardDTO, ProductDetailDTO, ProductQuery, VariantDTO } from "../../contracts/commerce.ts";
 import type { Page, PageInput } from "../../contracts/pagination.ts";
@@ -18,8 +18,10 @@ import { categorySlugsWithProducts, localizedCategoryNames, loadCategoryPage, re
 import { compatibleAccessories, compatibleDevices, primaryCategoryPath } from "./compatibility-public.ts";
 import { sanitizeOverviewHtml } from "../../lib/import/garmin-parse.ts";
 import { variantOptionValues, type EditorOption, type OptionLabelOverlay } from "../../lib/catalog/variant-labels.ts";
+import { bestCampaign, loadActiveCampaigns, type Campaign } from "../pricing/campaigns.ts";
 
 /** String-valued entries of a JSON object (translation maps such as optionNames / valueLabels). */
+type PriceContext={campaigns:readonly Campaign[];productId:string;categories:string[]};
 const stringRecord=(value:unknown):Record<string,string>=>value&&typeof value==="object"&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).filter((e):e is [string,string]=>typeof e[1]==="string")):{};
 
 const fail = (): never => { throw new AuthFailure("INVALID_INPUT", 400, "Invalid catalog query or cursor"); };
@@ -111,6 +113,7 @@ const base = (byPrice: boolean, keys: ReadonlySet<KeyColumn>) => `WITH eligible 
 const pageColumns = `p.id,p.public_key,p.product_code,p.name,p.description,p.family,p.badge,p.price_suffix,p.specs,p.features,p.in_the_box,p.seo_title,p.seo_description,p.canonical_url,p.no_index,p.og_image_source,
  selected.created_key,selected.amount,${(Object.keys(keySQL) as KeyColumn[]).map(column => `${keySQL[column]} AS ${column}`).join(",")},
  offers.variants,chosen.offer,
+ COALESCE((SELECT array_agg(pc.category_id::text ORDER BY pc.category_id) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS category_ids,
  CASE WHEN jsonb_typeof(p.legacy_content->'options')='array' THEN p.legacy_content->'options' END AS editor_options,
  CASE WHEN offers.variants @> '[{"availability":"available"}]' THEN 'available' WHEN offers.variants @> '[{"availability":"unavailable"}]' THEN 'unavailable' ELSE 'out_of_stock' END AS availability`;
 // Built only for the selected rows (`selected`): every eligible variant with options, stock state and gallery, and the chosen offer.
@@ -132,8 +135,15 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     const row=(await pool.query("SELECT r.id,r.version,r.kzt_per_usd,r.created_at FROM store_settings s JOIN exchange_rate_versions r ON r.id=s.active_exchange_rate_id WHERE s.id=1 AND s.usd_display_enabled")).rows[0];
     return row?{id:row.id,version:row.version,kztPerUsd:row.kzt_per_usd,updatedAt:row.created_at.toISOString()}:null;
   }
-  function price(offer:Row,fx:ExchangeRateSnapshotDTO|null):PriceDTO {
-    const amount=String(offer.amount),result:PriceDTO={selling:{currency:"KZT",amountMinor:amount},compareAt:offer.compare==null?null:{currency:"KZT",amountMinor:String(offer.compare)},usdEquivalent:null};
+  // 0034 (plan 2026-11-27 T5.1): the active automatic campaign lowers the selling price with the same bestCampaign the
+  // checkout quote uses (variant, product and product_categories ids), so the page price equals the checkout unit price.
+  // The struck price is then max(base, stored compare-at). Listing sorts and price filters still use the base amount.
+  function price(offer:Row,fx:ExchangeRateSnapshotDTO|null,ctx:PriceContext):PriceDTO {
+    const base=String(offer.amount),best=bestCampaign(ctx.campaigns,{variantId:String(offer.id),productId:ctx.productId,categories:ctx.categories},BigInt(base));
+    const stored=offer.compare==null?null:String(offer.compare),amount=best?(BigInt(base)-best.offMinor).toString():base;
+    const compare=best?(stored!==null&&BigInt(stored)>BigInt(base)?stored:base):stored;
+    const result:PriceDTO={selling:{currency:"KZT",amountMinor:amount},compareAt:compare===null?null:{currency:"KZT",amountMinor:compare},usdEquivalent:null};
+    if(best){const c=best.campaign;result.campaign={code:(c.code??c.name).toUpperCase(),name:c.name,kind:c.kind,percentBps:c.kind==="percentage"?c.bps:null,savingMinor:best.offMinor.toString()};}
     if(fx){const [a,b=""]=fx.kztPerUsd.split("."),scale=BigInt(10)**BigInt(b.length),den=BigInt(a+b);if(den>BigInt(0))result.usdEquivalent={currency:"USD",amountMinor:((BigInt(amount)*scale+den/BigInt(2))/den).toString(),exchangeRate:fx};}
     return result;
   }
@@ -145,11 +155,14 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     const productId=String(row.id),chosen=new Set(array(row.variants).flatMap(v=>strings(obj(v).optionValueIds)));
     return cardColors(row.editor_options,(option,value)=>option.id!==""&&value.id!==""&&(chosen.has(value.id)||chosen.has(stableUuid(stableUuid(productId,"option",option.id),"value",value.id))));
   }
-  function card(row:Row,fx:ExchangeRateSnapshotDTO|null):ProductCardDTO {
-    const offer=obj(row.offer),dots=colors(row);return {...(dots.length?{colors:dots}:{}),id:String(row.id),publicKey:String(row.public_key),productCode:String(row.product_code),name:String(row.name),description:String(row.description),noIndex:row.no_index===true,canonicalUrl:row.canonical_url==null?null:String(row.canonical_url),updatedAt:String(row.created_key),family:String(row.family??""),badge:row.badge==null?null:String(row.badge),priceSuffix:row.price_suffix==null?undefined:String(row.price_suffix),activities:strings(row.activity_keys),level:level.safeParse(row.level).success?row.level as ProductCardDTO["level"]:null,caseSize:size.safeParse(row.case_size).success?row.case_size as ProductCardDTO["caseSize"]:null,image:array(offer.gallery).map(media).find(Boolean)??null,price:price(offer,fx),availability:row.availability as Availability};
+  const priceContext=(row:Row,campaigns:readonly Campaign[]):PriceContext=>({campaigns,productId:String(row.id),categories:strings(row.category_ids)});
+  function card(row:Row,fx:ExchangeRateSnapshotDTO|null,campaigns:readonly Campaign[]):ProductCardDTO {
+    const offer=obj(row.offer),dots=colors(row);return {...(dots.length?{colors:dots}:{}),id:String(row.id),publicKey:String(row.public_key),productCode:String(row.product_code),name:String(row.name),description:String(row.description),noIndex:row.no_index===true,canonicalUrl:row.canonical_url==null?null:String(row.canonical_url),updatedAt:String(row.created_key),family:String(row.family??""),badge:row.badge==null?null:String(row.badge),priceSuffix:row.price_suffix==null?undefined:String(row.price_suffix),activities:strings(row.activity_keys),level:level.safeParse(row.level).success?row.level as ProductCardDTO["level"]:null,caseSize:size.safeParse(row.case_size).success?row.case_size as ProductCardDTO["caseSize"]:null,image:array(offer.gallery).map(media).find(Boolean)??null,price:price(offer,fx,priceContext(row,campaigns)),availability:row.availability as Availability};
   }
-  async function select(q:ReturnType<typeof queryInput>,page:PageInput={},keys?:string[]):Promise<{rows:Row[];nextCursor:string|null;fx:ExchangeRateSnapshotDTO|null}>{
-    const pg=parse(pages,page),fx=await rate(q.displayCurrency),scope=createHash("sha256").update(JSON.stringify([q,fx?.id??null,keys??null])).digest("hex"),args:unknown[]=[q.market],where:string[]=[];
+  /** Active campaigns, loaded once per service call and passed down (never cached across calls: start/end show on the next request). */
+  const activeCampaigns=()=>loadActiveCampaigns(pool as Pick<PoolClient,"query">);
+  async function select(q:ReturnType<typeof queryInput>,page:PageInput={},keys?:string[],loaded?:readonly Campaign[]):Promise<{rows:Row[];nextCursor:string|null;fx:ExchangeRateSnapshotDTO|null;campaigns:readonly Campaign[]}>{
+    const pg=parse(pages,page),[fx,campaigns]=await Promise.all([rate(q.displayCurrency),loaded??activeCampaigns()]),scope=createHash("sha256").update(JSON.stringify([q,fx?.id??null,keys??null])).digest("hex"),args:unknown[]=[q.market],where:string[]=[];
     const param=(v:unknown)=>{args.push(v);return `$${args.length}`;},keyColumns=new Set<KeyColumn>();
     if(keys)where.push(`public_key=ANY(${param(keys)}::text[])`);
     if(q.search)where.push(`(name ILIKE ${param("%"+q.search.replace(/[\\%_]/g,m=>"\\"+m)+"%")} OR description ILIKE $${args.length})`);
@@ -165,7 +178,7 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     if(pg.cursor){let c;try{if(!/^[A-Za-z0-9_-]+$/.test(pg.cursor))throw Error();c=JSON.parse(Buffer.from(pg.cursor,"base64url").toString("utf8"));if(c.v!==1||c.scope!==scope||!z.uuid().safeParse(c.id).success||typeof c.value!=="string"||c.value.length>1000||Object.keys(c).length!==4||(field==="amount"&&!/^(0|[1-9][0-9]*)$/.test(c.value)))throw Error();}catch{return fail();}where.push(`(${field},id) ${desc?"<":">"} (${param(c.value)}${cast},${param(c.id)}::uuid)`);}
     const order=`${field} ${desc?"DESC":"ASC"},id ${desc?"DESC":"ASC"}`;
     const rows=(await pool.query(`${base(field==="amount",keyColumns)}, selected AS (SELECT * FROM eligible${where.length?" WHERE "+where.join(" AND "):""} ORDER BY ${order} LIMIT ${param(pg.limit+1)}) SELECT ${pageColumns} FROM selected ${offersSQL} ORDER BY selected.${order.replace(",id",",selected.id")}`,args)).rows;
-    const more=rows.length>pg.limit,items=rows.slice(0,pg.limit),last=items.at(-1);return{rows:items,fx,nextCursor:more?Buffer.from(JSON.stringify({v:1,scope,id:last!.id,value:String(last![field])})).toString("base64url"):null};
+    const more=rows.length>pg.limit,items=rows.slice(0,pg.limit),last=items.at(-1);return{rows:items,fx,campaigns,nextCursor:more?Buffer.from(JSON.stringify({v:1,scope,id:last!.id,value:String(last![field])})).toString("base64url"):null};
   }
   // Task 24: ru/kk overlays from product_translations (blank or missing fields fall back to English).
   async function translationsFor(ids:string[]):Promise<Map<string,Record<string,unknown>>>{
@@ -181,9 +194,9 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
   async function localizedCards(items:ProductCardDTO[],locale:Locale):Promise<ProductCardDTO[]>{
     if(locale==="en")return items;const map=await translationsFor(items.map(i=>i.id));return items.map(i=>localizedCard(i,map.get(i.id),locale));
   }
-  async function cardsByKeys(keys:string[],market:string,displayCurrency:DisplayCurrency):Promise<ProductCardDTO[]>{
-    const out:ProductCardDTO[]=[];
-    for(let i=0;i<keys.length;i+=100){const result=await select(queryInput({market,displayCurrency,locale:"en"}),{limit:100},keys.slice(i,i+100));out.push(...result.rows.map(row=>card(row,result.fx)));}
+  async function cardsByKeys(keys:string[],market:string,displayCurrency:DisplayCurrency,loaded?:readonly Campaign[]):Promise<ProductCardDTO[]>{
+    const out:ProductCardDTO[]=[],campaigns=loaded??await activeCampaigns();
+    for(let i=0;i<keys.length;i+=100){const result=await select(queryInput({market,displayCurrency,locale:"en"}),{limit:100},keys.slice(i,i+100),campaigns);out.push(...result.rows.map(row=>card(row,result.fx,result.campaigns)));}
     return out;
   }
   /** M5.6: overview HTML and spec groups live in legacy_content; only these two projected fields leave it. */
@@ -201,11 +214,11 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
   async function englishDetail(publicKey:string,market:string,displayCurrency:DisplayCurrency):Promise<BaseDetail|null>{
       parse(text,publicKey);const q=queryInput({market,displayCurrency,locale:"en"}),result=await select(q,{limit:1},[publicKey]),row=result.rows[0];if(!row)return null;
       const relations=(await pool.query(`SELECT p.public_key,r.relation_type FROM product_relations r JOIN products p ON p.id=r.target_product_id WHERE r.source_product_id=$1 AND p.status='published' AND EXISTS(SELECT 1 FROM product_variants v JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2 WHERE v.product_id=p.id AND v.status='active') ORDER BY r.position,p.id LIMIT 100`,[row.id,market])).rows;
-      const variants:VariantDTO[]=array(row.variants).map(value=>{const v=obj(value);return{id:String(v.id),sku:String(v.sku),...(typeof v.barcode==="string"&&v.barcode.trim()?{barcode:v.barcode.trim()}:{}),name:v.name==null?"":String(v.name),options:Object.fromEntries(Object.entries(obj(v.options)).filter((pair):pair is [string,string]=>typeof pair[1]==="string")),price:price(v,result.fx),availability:v.availability as Availability,gallery:array(v.gallery).map(media).filter((x):x is MediaDTO=>x!==null)};});
+      const variants:VariantDTO[]=array(row.variants).map(value=>{const v=obj(value);return{id:String(v.id),sku:String(v.sku),...(typeof v.barcode==="string"&&v.barcode.trim()?{barcode:v.barcode.trim()}:{}),name:v.name==null?"":String(v.name),options:Object.fromEntries(Object.entries(obj(v.options)).filter((pair):pair is [string,string]=>typeof pair[1]==="string")),price:price(v,result.fx,priceContext(row,result.campaigns)),availability:v.availability as Availability,gallery:array(v.gallery).map(media).filter((x):x is MediaDTO=>x!==null)};});
       const defaultVariantId=String(obj(array(row.variants).find(v=>obj(v).isDefault===true)??array(row.variants)[0]).id),selectedVariantId=initialVariantId(variants,{defaultId:defaultVariantId})??String(obj(row.offer).id);
-      const productId=String(row.id),cards=(keys:string[])=>cardsByKeys(keys,market,displayCurrency);
+      const productId=String(row.id),cards=(keys:string[])=>cardsByKeys(keys,market,displayCurrency,result.campaigns);
       const [options,breadcrumb,compatibleAccessoriesList,compatibleDevicesList,content]=await Promise.all([productOptions(productId),primaryCategoryPath(pool,productId),compatibleAccessories(pool,productId,cards),compatibleDevices(pool,productId,cards),productContent(productId)]);
-      return{...card(row,result.fx),selectedVariantId,defaultVariantId,options,breadcrumb,compatibleAccessories:compatibleAccessoriesList,compatibleDevices:compatibleDevicesList,variants,gallery:variants.find(v=>v.id===selectedVariantId)?.gallery??[],specs:array(row.specs).flatMap(v=>{const r=obj(v);return typeof r.label==="string"&&typeof r.value==="string"?[{label:r.label,value:r.value}]:[];}),features:array(row.features).flatMap(v=>{const r=obj(v);return typeof r.title==="string"&&typeof r.body==="string"?[{title:r.title,body:r.body,image:media({url:r.image,alt:r.title})}]:[];}),...boxContent(row.in_the_box),...content,compatibleProductKeys:relations.filter(r=>r.relation_type==="compatible_accessory").map(r=>r.public_key),relatedProductKeys:relations.filter(r=>r.relation_type==="related"||r.relation_type==="upsell").map(r=>r.public_key),seo:{title:String(row.seo_title??row.name),description:String(row.seo_description??row.description),canonicalUrl:row.canonical_url==null?null:String(row.canonical_url),noIndex:row.no_index===true,image:publicImage(row.og_image_source)}};
+      return{...card(row,result.fx,result.campaigns),selectedVariantId,defaultVariantId,options,breadcrumb,compatibleAccessories:compatibleAccessoriesList,compatibleDevices:compatibleDevicesList,variants,gallery:variants.find(v=>v.id===selectedVariantId)?.gallery??[],specs:array(row.specs).flatMap(v=>{const r=obj(v);return typeof r.label==="string"&&typeof r.value==="string"?[{label:r.label,value:r.value}]:[];}),features:array(row.features).flatMap(v=>{const r=obj(v);return typeof r.title==="string"&&typeof r.body==="string"?[{title:r.title,body:r.body,image:media({url:r.image,alt:r.title})}]:[];}),...boxContent(row.in_the_box),...content,compatibleProductKeys:relations.filter(r=>r.relation_type==="compatible_accessory").map(r=>r.public_key),relatedProductKeys:relations.filter(r=>r.relation_type==="related"||r.relation_type==="upsell").map(r=>r.public_key),seo:{title:String(row.seo_title??row.name),description:String(row.seo_description??row.description),canonicalUrl:row.canonical_url==null?null:String(row.canonical_url),noIndex:row.no_index===true,image:publicImage(row.og_image_source)}};
     }
   const api = {
     /** Taxonomy page for any category slug (any depth); null when the slug is unknown or archived. */
@@ -226,8 +239,8 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
       if(rows.some(r=>!safe(r.target_path)||r.seen.includes(r.target_path)||r.depth>=9))throw new AuthFailure("DEPENDENCY_UNAVAILABLE",503,"Redirect configuration is unavailable");
       return{targetPath:rows[0].target_path,statusCode:rows[0].status_code};
     },
-    async listProducts(input:ProductQuery,page:PageInput={}):Promise<Page<ProductCardDTO>> {const q=queryInput(input),run=()=>select(q,page),result=await(listingLimit?listingLimit(run):run());return{items:await localizedCards(result.rows.map(row=>card(row,result.fx)),q.locale),nextCursor:result.nextCursor};},
-    async getProductsByKeys(keys:string[],input:ProductQuery):Promise<Page<ProductCardDTO>> {parse(z.array(text).max(100),keys);const q=queryInput(input),result=await select(q,{limit:100},keys);return{items:await localizedCards(result.rows.map(row=>card(row,result.fx)),q.locale),nextCursor:null};},
+    async listProducts(input:ProductQuery,page:PageInput={}):Promise<Page<ProductCardDTO>> {const q=queryInput(input),run=()=>select(q,page),result=await(listingLimit?listingLimit(run):run());return{items:await localizedCards(result.rows.map(row=>card(row,result.fx,result.campaigns)),q.locale),nextCursor:result.nextCursor};},
+    async getProductsByKeys(keys:string[],input:ProductQuery):Promise<Page<ProductCardDTO>> {parse(z.array(text).max(100),keys);const q=queryInput(input),result=await select(q,{limit:100},keys);return{items:await localizedCards(result.rows.map(row=>card(row,result.fx,result.campaigns)),q.locale),nextCursor:null};},
     /** Task 24: languages each product is indexable in (en plus translated name and description). */
     async translatedLocales(productIds:string[]):Promise<Map<string,Locale[]>>{
       parse(z.array(z.uuid()).max(500),productIds);const map=await translationsFor(productIds);

@@ -105,6 +105,7 @@ export function ProductCard({ product, compare }: { product: Product; compare?: 
               locale={locale}
               amount={{ major: product.price }}
               compareAt={product.compareAt !== undefined ? { major: product.compareAt } : null}
+              campaign={product.campaign}
               unconverted={product.currency === "USD"}
               suffix={product.priceSuffix ? (product.priceSuffix === "and up" ? t("andUp") : product.priceSuffix) : undefined}
             />

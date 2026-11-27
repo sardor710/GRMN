@@ -211,7 +211,7 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
             )}
             {item.price && (
               <div className="mb-8">
-                <Price amount={item.price} compareAt={item.compareAt} unconverted={item.unconverted} locale={locale} size="card" />
+                <Price amount={item.price} compareAt={item.compareAt} campaign={item.campaign} unconverted={item.unconverted} locale={locale} size="card" />
               </div>
             )}
           </div>

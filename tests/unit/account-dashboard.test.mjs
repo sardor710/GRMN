@@ -189,6 +189,23 @@ test("order detail shows exact KZT and marks missing legacy money and addresses"
   assert.match(text, /Subtotal\s+—/);
 });
 
+// Plan 2026-11-27 T5.3: one "Discount <CODE> −N" line per code; a campaign saving is already in the unit prices, so the
+// subtotal shown before the discounts adds it back and the column adds up to the total.
+test("order detail shows one Discount line per code, with the subtotal before campaign savings", async () => {
+  const money = amountMinor => ({ amountMinor, currency: "KZT" });
+  const detail = { ...DETAIL, dataQuality: "complete", subtotal: money("180000"), discount: money("18000"), shipping: money("0"), tax: money("0"), total: money("162000"),
+    discounts: [{ code: "BLACKFRIDAY", kind: "campaign", amount: money("20000") }, { code: "SPRING10", kind: "code", amount: money("18000") }] };
+  const view = await mount(signedIn({ "GET /api/account/orders?limit=20": [200, { items: [ORDER], nextCursor: null }], [`GET /api/account/orders/${ORDER.id}`]: [200, detail] }));
+  await view.click("Orders");
+  await view.follow("GRM-SYN-1");
+  const text = view.text().replace(/[\u00a0\u202f]/g, " ");
+  assert.match(text, /Subtotal\s+KZT 2,000\.00/);
+  assert.match(text, /Discount BLACKFRIDAY\s+−\s*KZT 200\.00/);
+  assert.match(text, /Discount SPRING10\s+−\s*KZT 180\.00/);
+  assert.doesNotMatch(text, /Discount\s+−/, "no extra unlabelled discount line");
+  assert.doesNotMatch(text, /\$/);
+});
+
 test("credential reset is real: customers change phone with two proofs and are signed out afterwards", async () => {
   const view = await mount(signedIn({
     "POST /api/auth/grmn/phone/send": body => [200, { challengeId: body.purpose === "phone_change_current" ? "00000000-0000-4000-8000-0000000000a1" : "00000000-0000-4000-8000-0000000000a2" }],
