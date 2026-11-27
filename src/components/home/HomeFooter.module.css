@@ -218,6 +218,21 @@
   font-weight: 500;
 }
 
+/* ---- Accepted cards ---- */
+.payments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px 24px;
+  background: #000;
+  font-family: var(--gf-medium);
+  font-size: 12.8px;
+  font-weight: 500;
+  line-height: 19.2px;
+}
+
 /* ---- Desktop: 4 static columns ---- */
 @media (min-width: 1024px) {
   .columns {
@@ -286,6 +301,11 @@
   .legal {
     flex-direction: row;
     padding: 0 24px;
+  }
+
+  .payments {
+    justify-content: flex-start;
+    padding: 0 24px 24px;
   }
 
   .footer .legal p {

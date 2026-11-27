@@ -305,8 +305,8 @@ export const footerColumns: FooterColumn[] = [
     headingKey: "Footer.columns.customerService",
     links: [
       { labelKey: "Footer.links.supportCenter" },
-      { labelKey: "Footer.links.contactUs" },
-      { labelKey: "Footer.links.shippingReturnsRefunds" },
+      { labelKey: "Footer.links.contactUs", href: "/contact" },
+      { labelKey: "Footer.links.shippingReturnsRefunds", href: "/shipping-returns" },
       { labelKey: "Footer.links.orderSupport" },
       { labelKey: "Footer.links.warrantyInformation" },
       { labelKey: "Footer.links.findADealer" },
@@ -316,7 +316,7 @@ export const footerColumns: FooterColumn[] = [
     id: "company",
     headingKey: "Footer.columns.company",
     links: [
-      { labelKey: "Footer.links.aboutUs" },
+      { labelKey: "Footer.links.aboutUs", href: "/about" },
       { labelKey: "Footer.links.blog", href: "/blog" },
       { labelKey: "Footer.links.retailStore" },
     ],
@@ -332,6 +332,14 @@ export const footerColumns: FooterColumn[] = [
     ],
   },
 ];
+
+/** Legal row under the footer (Freedom Pay approval 2026-11-27): our own pages, like garmin.com's legal links. */
+export const footerLegalLinks = [
+  { labelKey: "Footer.legal.termsOfUse", href: "/terms" },
+  { labelKey: "Footer.legal.privacy", href: "/privacy" },
+  { labelKey: "Footer.legal.publicOffer", href: "/offer" },
+  { labelKey: "Footer.legal.payment", href: "/payment" },
+] as const;
 
 /** Not rendered since owner 2026-11-25 (garmin.com pages); kept as a source in the legacy migration inventory. */
 export const legalLinks = [

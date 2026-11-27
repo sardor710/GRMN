@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { footerColumns } from "@/lib/content";
+import { footerColumns, footerLegalLinks } from "@/lib/content";
+import { PaymentLogos } from "@/components/legal/PaymentLogos";
 import { FooterChevronDownIcon } from "./footer-icons";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import styles from "./HomeFooter.module.css";
 import { useLocalizeHref } from "@/i18n/useLocalizeHref";
 
 // Owner 2026-11-25: only the entries in footerColumns (src/lib/content.ts); the For Business column, the social
-// icons and the legal links (all garmin.com or other outside sites) are gone. An entry without href is plain text.
+// icons and the garmin.com legal links are gone. An entry without href is plain text. Since 2026-11-27 the legal row
+// links our own pages (footerLegalLinks) and shows the VISA / Mastercard marks.
 
 // Live uses a "Superscripts-Roboto" face that draws ® as a small raised glyph.
 function renderLabel(label: string) {
@@ -64,10 +66,20 @@ export function HomeFooter() {
           <LanguageSwitcher variant="footer" />
         </div>
       </div>
+      {/* Freedom Pay approval 2026-11-27: legal pages, accepted cards and the 2026 copyright, laid out like garmin.com. */}
       <div className={styles.legal}>
         <div>
           <p>{t("Footer.copyright")}</p>
         </div>
+        <ul>
+          {footerLegalLinks.map((link) => (
+            <li key={link.href}><a href={localize(link.href)}>{t(link.labelKey)}</a></li>
+          ))}
+        </ul>
+      </div>
+      <div className={styles.payments}>
+        <span>{t("Footer.paymentMethods")}</span>
+        <PaymentLogos size="sm" />
       </div>
     </footer>
   );
