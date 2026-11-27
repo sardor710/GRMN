@@ -5,6 +5,8 @@ import type { PricedQuoteDTO, DeliveryAddress, DisplayCurrency, Money, QuoteLine
 import { AuthFailure } from "../auth/config.ts";
 import type { PickupSnapshot } from "../../lib/pickup.ts";
 import { allocate, percentageHalfUp, percentageOf, usdMinorFromKzt } from "./money.ts";
+import { bestCampaign, expandCategoryIds, loadActiveCampaigns, targetMatches, type Target } from "./campaigns.ts";
+import { isPromotionCustomer } from "../customers/groups.ts";
 
 // Task 13B. Server quotes: every amount is recomputed here from the active KZT prices, admin
 // markdown rules, at most one coupon code, and the store's active tax and shipping policy
@@ -26,17 +28,21 @@ export interface QuoteRequest { market: string; displayCurrency: DisplayCurrency
 export interface QuoteCart { cartId: string; cartVersion: number; userId: string | null; /** A checkout attempt whose own coupon hold must not count against it (revalidation on retry). */ checkoutAttemptId?: string }
 
 interface OfferRow { id: string; product_id: string; price_id: string | null; price_version: number | null; amount: string | null; offered: boolean; known: number; free: number; categories: string[] }
-interface RuleRow { id: string; version: number; kind: "fixed" | "percentage"; fixed: string | null; bps: number | null; scope: "all" | "categories" | "variants"; stackable: boolean; variants: string[]; categories: string[] }
-interface PromotionRow extends RuleRow { code: string; status: string; live: boolean; minimum: string; usage_limit: number | null; per_customer_limit: number | null; legacy_used: number; used_total: number; used_by_user: number }
+interface PromotionRow { id: string; version: number; kind: "fixed" | "percentage"; fixed: string | null; bps: number | null; scope: "all" | "categories" | "variants"; stackable: boolean; variants: string[]; products: string[]; categories: string[];
+  code: string; status: string; live: boolean; minimum: string; usage_limit: number | null; per_customer_limit: number | null; legacy_used: number; used_total: number; used_by_user: number; customer_restricted: boolean }
+/** 0034: the automatic campaign that priced a line (one per line). */
+export interface LineCampaign { id: string; version: number; code: string | null; name: string }
 
 interface PricedLine {
   variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number;
-  baseUnit: bigint; markdownUnit: bigint; unit: bigint; markdownRules: string[];
+  baseUnit: bigint; markdownUnit: bigint; unit: bigint; markdownRules: string[]; campaign: LineCampaign | null;
   discount: bigint; tax: bigint; includedTax: bigint;
 }
 export interface PricedCart {
   lines: PricedLine[]; subtotal: bigint; discount: bigint; shipping: bigint; tax: bigint; includedTax: bigint; total: bigint;
   coupon: { promotionId: string; code: string; version: number; discountMinor: string } | null;
+  /** 0034: campaign savings per campaign code (shown as discount lines and recorded on the order). */
+  campaigns: { code: string; name: string; amountMinor: string }[];
   policyVersions: { pricing: string; tax: string; shipping: string; promotion: string | null; markdowns: string[]; exchangeRate: string | null };
   /** What the tax and shipping amounts were computed from, so a quote is reproducible on its own. */
   policies: {
@@ -56,33 +62,18 @@ const OFFERS_SQL = `SELECT v.id,v.product_id,pr.id AS price_id,pr.version AS pri
  CROSS JOIN LATERAL (SELECT count(*)::int AS known,COALESCE(sum(ib.on_hand-ib.reserved),0)::int AS free FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) balance
  WHERE v.id=ANY($1::uuid[])`;
 
-const RULES_SQL = `SELECT r.id,r.version,r.kind,r.fixed_minor::text AS fixed,r.percentage_bps AS bps,r.scope,r.stackable,
- COALESCE((SELECT array_agg(x.variant_id::text) FROM price_adjustment_variants x WHERE x.rule_id=r.id),'{}'::text[]) AS variants,
- COALESCE((SELECT array_agg(x.category_id::text) FROM price_adjustment_categories x WHERE x.rule_id=r.id),'{}'::text[]) AS categories
- FROM price_adjustment_rules r
- WHERE r.status='active' AND r.currency='KZT' AND (r.starts_at IS NULL OR r.starts_at<=now()) AND (r.ends_at IS NULL OR r.ends_at>now())
- ORDER BY r.id`;
-
 // Usage counts are advisory here (early feedback); the atomic check is the redemption trigger at
 // checkout. A reservation past its hold no longer counts, as reserveCouponQuota expires it first.
 const PROMOTION_SQL = `SELECT p.id,p.version,p.code,p.kind,p.fixed_minor::text AS fixed,p.percentage_bps AS bps,p.scope,p.stackable,p.status,
  (p.status='active' AND p.currency='KZT' AND (p.starts_at IS NULL OR p.starts_at<=now()) AND (p.ends_at IS NULL OR p.ends_at>now())) AS live,
  p.minimum_spend_minor::text AS minimum,p.usage_limit,p.per_customer_limit,p.legacy_used_count AS legacy_used,
  COALESCE((SELECT array_agg(x.variant_id::text) FROM promotion_variants x WHERE x.promotion_id=p.id),'{}'::text[]) AS variants,
- COALESCE((SELECT array_agg(x.category_id::text) FROM promotion_categories x WHERE x.promotion_id=p.id),'{}'::text[]) AS categories,
+ COALESCE((SELECT array_agg(x.product_id::text) FROM promotion_products x WHERE x.promotion_id=p.id),'{}'::text[]) AS products,
+ COALESCE((SELECT array_agg(x.category_id::text) FROM promotion_categories x WHERE x.promotion_id=p.id),'{}'::text[]) AS categories,p.customer_restricted,
  (SELECT count(*)::int FROM promotion_redemptions r WHERE r.promotion_id=p.id AND r.checkout_attempt_id IS DISTINCT FROM $3::uuid AND (r.status='used' OR (r.status='reserved' AND r.expires_at>clock_timestamp()))) AS used_total,
  (SELECT count(*)::int FROM promotion_redemptions r WHERE r.promotion_id=p.id AND $2::uuid IS NOT NULL AND r.user_id=$2::uuid AND r.checkout_attempt_id IS DISTINCT FROM $3::uuid AND (r.status='used' OR (r.status='reserved' AND r.expires_at>clock_timestamp()))) AS used_by_user
  FROM promotions p WHERE p.code=$1`;
 
-function applies(rule: Pick<RuleRow, "scope" | "variants" | "categories">, line: { variantId: string; categories: string[] }): boolean {
-  if (rule.scope === "all") return true;
-  if (rule.scope === "variants") return rule.variants.includes(line.variantId);
-  return line.categories.some(category => rule.categories.includes(category));
-}
-const unitOff = (rule: Pick<RuleRow, "kind" | "fixed" | "bps">, unit: bigint): bigint => {
-  const off = rule.kind === "percentage" ? percentageOf(unit, rule.bps as number) : BigInt(rule.fixed as string);
-  return off > unit ? unit : off;
-};
 const sha256 = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 // Key-order independent JSON (jsonb does not keep the insertion order of object keys).
 const canonical = (value: unknown): string => Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]"
@@ -95,50 +86,62 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
   if (!items.length) fail("CART_EMPTY", 409, "Your cart is empty");
   const offers = new Map((await db.query<OfferRow>(OFFERS_SQL, [items.map(item => item.variant_id), request.market])).rows.map(row => [row.id, row]));
 
-  // 1. Current KZT prices and admin markdowns (best single rule, or the sum of stackable rules).
-  const rules = (await db.query<RuleRow>(RULES_SQL)).rows, usedRules = new Set<string>();
+  // 1. Current KZT prices and automatic campaigns (0034: one campaign per item, the largest saving wins; never stacked).
+  const campaigns = await loadActiveCampaigns(db as PoolClient), usedRules = new Set<string>();
   const lines: (PricedLine & { categories: string[] })[] = items.map(item => {
     const offer = offers.get(item.variant_id);
     if (!offer || !offer.offered || offer.amount === null || offer.price_id === null || offer.known === 0 || offer.free < item.quantity)
       fail("CART_NOT_QUOTABLE", 409, "Some items are unavailable in the requested quantity; review your cart");
-    const o = offer as OfferRow, baseUnit = BigInt(o.amount as string), line = { variantId: item.variant_id, categories: o.categories };
-    const matching = rules.filter(rule => applies(rule, line));
-    let best: RuleRow | null = null, bestOff = ZERO, stackOff = ZERO;
-    for (const rule of matching) {
-      const off = unitOff(rule, baseUnit);
-      if (rule.stackable) stackOff += off; else if (off > bestOff) { best = rule; bestOff = off; }
-    }
-    const chosen = stackOff > bestOff ? matching.filter(rule => rule.stackable) : best ? [best] : [];
-    let markdownUnit = stackOff > bestOff ? stackOff : bestOff;
-    if (markdownUnit > baseUnit) markdownUnit = baseUnit;
-    const markdownRules = markdownUnit > ZERO ? chosen.map(rule => `${rule.id}:v${rule.version}`).sort() : [];
+    const o = offer as OfferRow, baseUnit = BigInt(o.amount as string);
+    const best = bestCampaign(campaigns, { variantId: item.variant_id, productId: o.product_id, categories: o.categories }, baseUnit);
+    const markdownUnit = best ? best.offMinor : ZERO;
+    const markdownRules = best ? [`${best.campaign.id}:v${best.campaign.version}`] : [];
     markdownRules.forEach(rule => usedRules.add(rule));
     return {
       variantId: item.variant_id, productId: o.product_id, quantity: item.quantity, priceId: o.price_id as string, priceVersion: o.price_version as number,
-      baseUnit, markdownUnit, unit: baseUnit - markdownUnit, markdownRules, discount: ZERO, tax: ZERO, includedTax: ZERO, categories: o.categories,
+      baseUnit, markdownUnit, unit: baseUnit - markdownUnit, markdownRules,
+      campaign: best ? { id: best.campaign.id, version: best.campaign.version, code: best.campaign.code, name: best.campaign.name } : null,
+      discount: ZERO, tax: ZERO, includedTax: ZERO, categories: o.categories,
     };
   });
   const net = (line: PricedLine) => line.unit * BigInt(line.quantity) - line.discount;
-  const subtotal = lines.reduce((sum, line) => sum + line.unit * BigInt(line.quantity), ZERO);
 
-  // 2. At most one coupon code, kept separate from markdowns. A nonstackable coupon skips marked-down lines.
+  // 2. At most one promo code. A combinable (stackable) code applies on top of campaign prices. A code that is not
+  // combinable is compared in tenge (owner 2026-11-27): the code on its covered items at base price against the campaign
+  // savings on those items; the larger saving wins. If the code wins, the campaign comes off the covered items only.
   let coupon: PricedCart["coupon"] = null, discount = ZERO;
   if (request.couponCode !== null) {
     const promotion = (await db.query<PromotionRow>(PROMOTION_SQL, [request.couponCode, cart.userId, cart.checkoutAttemptId ?? null])).rows[0];
     if (!promotion || !promotion.live) fail("COUPON_INVALID", 409, "This promo code is not valid");
     const p = promotion as PromotionRow;
-    if (p.per_customer_limit !== null && !cart.userId) fail("COUPON_SIGN_IN_REQUIRED", 409, "Sign in to use this promo code");
-    const eligible = lines.filter(line => applies(p, line) && (p.stackable || line.markdownUnit === ZERO));
-    if (!eligible.length) fail("COUPON_NOT_APPLICABLE", 409, "This promo code does not apply to the items in your cart");
-    const eligibleSubtotal = eligible.reduce((sum, line) => sum + net(line), ZERO);
-    if (eligibleSubtotal < BigInt(p.minimum)) fail("COUPON_MINIMUM_NOT_MET", 409, "Your cart does not reach this promo code's minimum spend");
+    if ((p.per_customer_limit !== null || p.customer_restricted) && !cart.userId) fail("COUPON_SIGN_IN_REQUIRED", 409, "Sign in to use this promo code");
+    if (p.customer_restricted && !(await isPromotionCustomer(db as PoolClient, p.id, cart.userId as string))) fail("COUPON_NOT_FOR_ACCOUNT", 409, "This promo code is not available for your account");
+    const target: Target = { scope: p.scope, variantIds: new Set(p.variants), productIds: new Set(p.products),
+      categoryIds: new Set(p.scope === "categories" ? await expandCategoryIds(db as PoolClient, p.categories) : []) };
+    const covered = lines.filter(line => targetMatches(target, line));
+    if (!covered.length) fail("COUPON_NOT_APPLICABLE", 409, "This promo code does not apply to the items in your cart");
+    const priceOf = (line: PricedLine) => (p.stackable ? line.unit : line.baseUnit) * BigInt(line.quantity);
+    const coveredSubtotal = covered.reduce((sum, line) => sum + priceOf(line), ZERO);
+    if (coveredSubtotal < BigInt(p.minimum)) fail("COUPON_MINIMUM_NOT_MET", 409, "Your cart does not reach this promo code's minimum spend");
     if (p.usage_limit !== null && p.legacy_used + p.used_total >= p.usage_limit) fail("COUPON_EXHAUSTED", 409, "This promo code has been fully used");
     if (p.per_customer_limit !== null && p.used_by_user >= p.per_customer_limit) fail("COUPON_LIMIT_REACHED", 409, "You have already used this promo code");
-    discount = p.kind === "percentage" ? percentageOf(eligibleSubtotal, p.bps as number) : BigInt(p.fixed as string);
-    if (discount > eligibleSubtotal) discount = eligibleSubtotal;
-    allocate(discount, eligible.map(net)).forEach((share, index) => { eligible[index].discount = share; });
+    discount = p.kind === "percentage" ? percentageOf(coveredSubtotal, p.bps as number) : BigInt(p.fixed as string);
+    if (discount > coveredSubtotal) discount = coveredSubtotal;
+    if (!p.stackable) {
+      const campaignOnCovered = covered.reduce((sum, line) => sum + line.markdownUnit * BigInt(line.quantity), ZERO);
+      if (discount <= campaignOnCovered) throw new AuthFailure("COUPON_NOT_BETTER", 409, "Your current discount is better than this promo code",
+        undefined, { currentDiscountMinor: campaignOnCovered.toString(), codeDiscountMinor: discount.toString() });
+      for (const line of covered) if (line.campaign) {
+        line.markdownRules.forEach(rule => usedRules.delete(rule));
+        Object.assign(line, { unit: line.baseUnit, markdownUnit: ZERO, markdownRules: [], campaign: null });
+      }
+      // A rule still used by an uncovered line stays in the policy versions.
+      lines.forEach(line => line.markdownRules.forEach(rule => usedRules.add(rule)));
+    }
+    allocate(discount, covered.map(net)).forEach((share, index) => { covered[index].discount = share; });
     coupon = { promotionId: p.id, code: p.code, version: p.version, discountMinor: discount.toString() };
   }
+  const subtotal = lines.reduce((sum, line) => sum + line.unit * BigInt(line.quantity), ZERO);
   const goods = subtotal - discount;
 
   // 3. The store's active, versioned tax and shipping policies. Nothing is assumed when they are missing.
@@ -185,7 +188,7 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
 
   const priced: PricedLine[] = lines.map(line => { const { categories, ...rest } = line; void categories; return rest; });
   return {
-    lines: priced, subtotal, discount, shipping, tax, includedTax, total, coupon, usd,
+    lines: priced, subtotal, discount, shipping, tax, includedTax, total, coupon, usd, campaigns: campaignTotals(priced),
     policies: {
       taxPolicy: { id: settings?.tax_id as string, version: tc.version, mode: tc.mode, rateBps: tc.rate_bps, countryCode: tc.country_code },
       shippingPolicy: { id: settings?.shipping_id as string, version: sp.version, rateId: b.id, rateKey: b.key, zoneId: b.zone_id, bandMinor: b.amount, freeFromMinor: settings?.free_from ?? null },
@@ -200,11 +203,22 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
   };
 }
 
+// Savings per campaign code (codes shown uppercase; a campaign saved before 0034 without a code is named by its name).
+function campaignTotals(lines: readonly { campaign?: LineCampaign | null; baseUnit?: bigint; unit?: bigint; quantity: number }[]): PricedCart["campaigns"] {
+  const totals = new Map<string, { code: string; name: string; amount: bigint }>();
+  for (const line of lines) {
+    if (!line.campaign || line.baseUnit === undefined || line.unit === undefined) continue;
+    const code = (line.campaign.code ?? line.campaign.name).toUpperCase(), entry = totals.get(code) ?? { code, name: line.campaign.name, amount: ZERO };
+    entry.amount += (line.baseUnit - line.unit) * BigInt(line.quantity); totals.set(code, entry);
+  }
+  return [...totals.values()].sort((a, b) => a.code.localeCompare(b.code)).map(e => ({ code: e.code, name: e.name, amountMinor: e.amount.toString() }));
+}
+
 interface QuoteRow {
   id: string; cart_id: string; cart_version: number; display_currency: DisplayCurrency; lines_snapshot: StoredLine[]; policy_versions: StoredPolicies;
   usd_snapshot: PricedCart["usd"]; subtotal_minor: string; discount_minor: string; shipping_minor: string; tax_minor: string; total_minor: string; expires_at: Date;
 }
-interface StoredLine { variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number; baseUnitMinor: string; markdownUnitMinor: string; unitMinor: string; markdownRules: string[]; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string }
+interface StoredLine { variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number; baseUnitMinor: string; markdownUnitMinor: string; unitMinor: string; markdownRules: string[]; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; campaign?: LineCampaign }
 type StoredPolicies = PricedCart["policyVersions"] & PricedCart["policies"] & { coupon: PricedCart["coupon"]; request: Omit<QuoteRequest, "delivery"> };
 
 function storedLines(priced: PricedCart): StoredLine[] {
@@ -213,6 +227,8 @@ function storedLines(priced: PricedCart): StoredLine[] {
     baseUnitMinor: line.baseUnit.toString(), markdownUnitMinor: line.markdownUnit.toString(), unitMinor: line.unit.toString(), markdownRules: line.markdownRules,
     discountMinor: line.discount.toString(), taxMinor: line.tax.toString(), includedTaxMinor: line.includedTax.toString(),
     totalMinor: (line.unit * BigInt(line.quantity) - line.discount + line.tax).toString(),
+    // Only present when a campaign priced the line, so quotes stored before 0034 still compare equal.
+    ...(line.campaign ? { campaign: line.campaign } : {}),
   }));
 }
 
@@ -221,13 +237,16 @@ function toDTO(row: QuoteRow): PricedQuoteDTO {
   const lines: QuoteLineDTO[] = row.lines_snapshot.map(line => ({
     variantId: line.variantId, quantity: line.quantity, baseUnitPrice: kzt(BigInt(line.baseUnitMinor)), unitPrice: kzt(BigInt(line.unitMinor)),
     discount: kzt(BigInt(line.discountMinor)), tax: kzt(BigInt(line.taxMinor)), includedTax: kzt(BigInt(line.includedTaxMinor)), total: kzt(BigInt(line.totalMinor)),
+    ...(line.campaign ? { campaign: { code: (line.campaign.code ?? line.campaign.name).toUpperCase(), name: line.campaign.name } } : {}),
   }));
+  const campaigns = campaignTotals(row.lines_snapshot.map(line => ({ campaign: line.campaign, baseUnit: BigInt(line.baseUnitMinor), unit: BigInt(line.unitMinor), quantity: line.quantity })))
+    .map(c => ({ code: c.code, name: c.name, amount: kzt(BigInt(c.amountMinor)) }));
   const usdEquivalent: UsdEquivalentDTO | null = usd ? { amountMinor: usd.amountMinor, currency: "USD", exchangeRate: { id: usd.rateId, version: usd.rateVersion, kztPerUsd: usd.kztPerUsd, updatedAt: usd.rateUpdatedAt } } : null;
   return {
     id: row.id, cartId: row.cart_id, cartVersion: row.cart_version, payableCurrency: "KZT", displayCurrency: row.display_currency, lines,
     subtotal: kzt(BigInt(row.subtotal_minor)), discount: kzt(BigInt(row.discount_minor)), shipping: kzt(BigInt(row.shipping_minor)), tax: kzt(BigInt(row.tax_minor)),
     includedTax: kzt(row.lines_snapshot.reduce((sum, line) => sum + BigInt(line.includedTaxMinor), ZERO)), total: kzt(BigInt(row.total_minor)),
-    coupon: policies.coupon ? { code: policies.coupon.code, discount: kzt(BigInt(policies.coupon.discountMinor)) } : null,
+    coupon: policies.coupon ? { code: policies.coupon.code, discount: kzt(BigInt(policies.coupon.discountMinor)) } : null, campaigns,
     usdEquivalent, expiresAt: row.expires_at.toISOString(),
     policyVersions: { pricing: policies.pricing, tax: policies.tax, shipping: policies.shipping, promotion: policies.promotion, markdowns: policies.markdowns, exchangeRate: policies.exchangeRate },
   };

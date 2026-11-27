@@ -344,3 +344,21 @@ test("pickup switched off after the quote: placing that pickup order is refused 
     assert.equal(await count("SELECT count(*)::int AS n FROM orders"),before);
   } finally { await q("UPDATE store_settings SET pickup_location=jsonb_set(pickup_location,'{enabled}','true') WHERE id=1"); }
 });
+
+// Owner 2026-11-27 (plan 2026-11-27-variant-photos-discounts-groups-xl, T3.2): every discounted line of an order names the
+// campaign or promo code that discounted it (order_adjustments kind 'discount'), so the Report can count sales per code.
+test("T3.2: a campaign line and a promo code line are recorded as discount adjustments with their codes",async()=>{
+  const api=await cartService(),buyer=await owner(),a=await product({price:200000}),b=await product({price:100000});
+  const rule=randomUUID();
+  await q("INSERT INTO price_adjustment_rules(id,name,code,kind,percentage_bps,scope,status) VALUES($1,'Black Friday','bf5','percentage',500,'variants','active')",[rule]);
+  await q("INSERT INTO price_adjustment_variants(rule_id,variant_id) VALUES($1,$2)",[rule,a.variant]);
+  const {quote}=await quoted(buyer.headers,[[a.variant,2],[b.variant,1]]);
+  assert.deepEqual(quote.campaigns,[{code:"BF5",name:"Black Friday",amount:{amountMinor:"20000",currency:"KZT"}}]);
+  const result=await api.checkout(buyer.headers,key(),body(quote));
+  const rows=(await q(`SELECT a.code,a.label,a.amount_minor::text AS amount,a.source_snapshot->>'type' AS type,i.variant_id FROM order_adjustments a JOIN order_items i ON i.id=a.order_item_id
+    WHERE a.order_id=$1 AND a.kind='discount' ORDER BY a.code`,[result.orderId])).rows;
+  assert.deepEqual(rows,[{code:"BF5",label:"Campaign Black Friday",amount:"20000",type:"campaign",variant_id:a.variant}]);
+  const item=(await q("SELECT unit_price_minor::text AS unit FROM order_items WHERE order_id=$1 AND variant_id=$2",[result.orderId,a.variant])).rows[0];
+  assert.equal(item.unit,"190000");
+  await q("UPDATE price_adjustment_rules SET status='archived',version=version+1 WHERE id=$1",[rule]);
+});

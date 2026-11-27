@@ -172,16 +172,23 @@ test("rounding remainders are allocated across lines so every total reconciles",
   assert.deepEqual(quote.coupon,{code:"round-1000",discount:K(1000)});
 });
 
-test("admin markdowns are separate from coupons and a nonstackable coupon skips marked-down lines",async()=>{
+// Owner 2026-11-27 (plan 2026-11-27-variant-photos-discounts-groups-xl, T3.3): a code that is not combinable no longer skips
+// marked-down lines; it is compared in tenge with the campaign savings on the items it covers, and the larger saving wins.
+test("admin markdowns are separate from coupons and a nonstackable coupon is compared in tenge with the markdown",async()=>{
   const api=await cartService();await policies({taxBps:0,shipping:0});
   const a=await product({price:10000}),b=await product({price:5000});await markdown({bps:2000,variants:[a.variant]});
-  await coupon({code:"solo-10",value:1000});await coupon({code:"stack-10",value:1000,stackable:true});
+  await coupon({code:"solo-10",value:1000});await coupon({code:"solo-30",value:3000});await coupon({code:"stack-10",value:1000,stackable:true});
   const buyer=await owner();const {version}=await fill(buyer.headers,[[a.variant,1],[b.variant,1]]);
   const plain=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
   assert.deepEqual(plain.lines.map(line=>[line.baseUnitPrice.amountMinor,line.unitPrice.amountMinor,line.discount.amountMinor]),[["10000","8000","0"],["5000","5000","0"]]);
   assert.deepEqual([plain.subtotal,plain.discount,plain.total],[K(13000),K(0),K(13000)]);assert.equal(plain.policyVersions.markdowns.length,1);
-  const solo=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ,couponCode:"solo-10"});
-  assert.deepEqual(solo.lines.map(line=>line.discount.amountMinor),["0","500"]);assert.equal(solo.total.amountMinor,"12500");
+  // solo-10 on base prices saves 1 500 < the 2 000 markdown: refused with both amounts.
+  await assert.rejects(api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ,couponCode:"solo-10"}),
+    error=>error.code==="COUPON_NOT_BETTER"&&error.details.currentDiscountMinor==="2000"&&error.details.codeDiscountMinor==="1500");
+  // solo-30 saves 4 500 > 2 000: the markdown comes off the covered line and the code applies at base price.
+  const solo=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ,couponCode:"solo-30"});
+  assert.deepEqual(solo.lines.map(line=>[line.unitPrice.amountMinor,line.discount.amountMinor]),[["10000","3000"],["5000","1500"]]);assert.equal(solo.total.amountMinor,"10500");
+  assert.deepEqual(solo.policyVersions.markdowns,[]);
   const stacked=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ,couponCode:"stack-10"});
   assert.deepEqual(stacked.lines.map(line=>line.discount.amountMinor),["800","500"]);assert.equal(stacked.total.amountMinor,"11700");
   assert.match(stacked.policyVersions.promotion,/^[0-9a-f-]{36}:v1$/);

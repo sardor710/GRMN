@@ -55,7 +55,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 /** `staff`: the signed-in principal holds staff permissions (decides demo purchases under the production override). */
 export interface CheckoutActor { userId: string | null; guestTokenHash: string | null; staff?: boolean }
-interface StoredLine { variantId: string; productId: string; quantity: number; unitMinor: string; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; baseUnitMinor: string; markdownRules: string[] }
+interface StoredLine { variantId: string; productId: string; quantity: number; unitMinor: string; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; baseUnitMinor: string; markdownRules: string[]; campaign?: { id: string; version: number; code: string | null; name: string } }
 interface QuoteSnapshot {
   delivery_snapshot: DeliverySnapshot; lines_snapshot: StoredLine[]; policy_versions: Record<string, unknown> & { coupon: { code: string; promotionId: string } | null; shippingPolicy: Record<string, unknown> };
   usd_snapshot: Record<string, unknown> | null; subtotal_minor: string; discount_minor: string; shipping_minor: string; tax_minor: string; total_minor: string;
@@ -305,7 +305,15 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
           line.quantity, line.unitMinor, line.discountMinor, line.taxMinor, line.totalMinor]);
       if (BigInt(line.discountMinor) > BigInt(0) && coupon) await client.query(
         "INSERT INTO order_adjustments(id,order_id,order_item_id,kind,code,label,amount_minor,source_snapshot) VALUES($1,$2,$3,'discount',$4,$5,$6,$7)",
-        [randomUUID(), orderId, itemId, coupon.code, `Promo code ${coupon.code}`, line.discountMinor, JSON.stringify(coupon)]);
+        [randomUUID(), orderId, itemId, coupon.code, `Promo code ${coupon.code}`, line.discountMinor, JSON.stringify({ ...coupon, type: "code" })]);
+      // 0034: the automatic campaign that lowered this line's unit price is recorded under its code (Report: sales per code).
+      const campaignSaving = (BigInt(line.baseUnitMinor) - BigInt(line.unitMinor)) * BigInt(line.quantity);
+      if (line.campaign && campaignSaving > BigInt(0)) {
+        const code = (line.campaign.code ?? line.campaign.name).toUpperCase();
+        await client.query(
+          "INSERT INTO order_adjustments(id,order_id,order_item_id,kind,code,label,amount_minor,source_snapshot) VALUES($1,$2,$3,'discount',$4,$5,$6,$7)",
+          [randomUUID(), orderId, itemId, code, `Campaign ${line.campaign.name}`, campaignSaving.toString(), JSON.stringify({ type: "campaign", ruleId: line.campaign.id, version: line.campaign.version, code })]);
+      }
       if (BigInt(line.taxMinor) > BigInt(0)) await client.query(
         "INSERT INTO order_adjustments(id,order_id,order_item_id,kind,label,amount_minor,source_snapshot) VALUES($1,$2,$3,'tax','Tax',$4,$5)",
         [randomUUID(), orderId, itemId, line.taxMinor, JSON.stringify(policies.taxPolicy ?? {})]);

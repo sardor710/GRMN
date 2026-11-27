@@ -11,8 +11,10 @@ export class AuthFailure extends Error {
   readonly code: string;
   readonly status: number;
   readonly retryAfter?: number;
-  constructor(code: string, status: number, message: string, retryAfter?: number) {
-    super(message); this.code = code; this.status = status; this.retryAfter = retryAfter;
+  /** 0034: machine-readable values for the client's message (e.g. COUPON_NOT_BETTER amounts in tiyn). */
+  readonly details?: Record<string, string>;
+  constructor(code: string, status: number, message: string, retryAfter?: number, details?: Record<string, string>) {
+    super(message); this.code = code; this.status = status; this.retryAfter = retryAfter; if (details) this.details = details;
   }
 }
 export function parseAuthConfig(source: Readonly<Record<string, string | undefined>>): AuthConfig {

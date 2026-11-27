@@ -278,6 +278,8 @@ export interface QuoteLineDTO {
   /** Tax already included in the price (inclusive tax policy); informational. */
   includedTax: Money;
   total: Money;
+  /** 0034: the automatic campaign that lowered this line's unit price (code shown uppercase). */
+  campaign?: { code: string; name: string };
 }
 
 /** The priced, immutable quote (pricing service). The checkout API returns it as a CheckoutQuoteDTO. */
@@ -296,6 +298,8 @@ export interface PricedQuoteDTO {
   includedTax: Money;
   total: Money;
   coupon: { code: string; discount: Money } | null;
+  /** 0034: automatic campaign savings per campaign code (already inside the unit prices; shown as discount lines). */
+  campaigns: { code: string; name: string; amount: Money }[];
   usdEquivalent: UsdEquivalentDTO | null;
   expiresAt: string;
   policyVersions: { pricing: string; tax: string; shipping: string; promotion: string | null; markdowns: string[]; exchangeRate: string | null };

@@ -69,7 +69,7 @@ function json(body: unknown, status = 200, original?: Headers) {
 }
 export function authErrorResponse(error: unknown) {
   const failure = error instanceof AuthFailure ? error : new AuthFailure("DEPENDENCY_UNAVAILABLE", 503, "Authentication is unavailable");
-  const response = json({ error: { code: failure.code, message: failure.message } }, failure.status);
+  const response = json({ error: { code: failure.code, message: failure.message, ...(failure.details ? { details: failure.details } : {}) } }, failure.status);
   if (failure.retryAfter) response.headers.set("Retry-After", String(failure.retryAfter));
   return response;
 }
