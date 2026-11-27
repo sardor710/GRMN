@@ -24,7 +24,7 @@ export function MediaTab({ editor }: { editor: ProductEditorState }) {
     });
   return (
     <Section id="media-photos" title="Photos" description="The starred photo is the main image on catalog cards. Variants pick their own photos in the Variants tab.">
-      <ProductImagesEditor images={form.images} defaultImageId={form.defaultImageId} onChange={onChange} />
+      <ProductImagesEditor images={form.images} defaultImageId={form.defaultImageId} onChange={onChange} variants={form.variants} options={form.options} />
     </Section>
   );
 }
