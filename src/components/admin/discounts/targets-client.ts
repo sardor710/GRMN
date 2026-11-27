@@ -32,10 +32,14 @@ export async function responseError(response: Response, fallback: string): Promi
 
 let targetsRequest: Promise<DiscountTargets> | null = null;
 
-/** The picker data, fetched once per page and shared by every picker and scope summary. */
-export function loadDiscountTargets(): Promise<DiscountTargets> {
-  if (!targetsRequest) {
-    targetsRequest = fetch("/api/admin/discounts/targets")
+/**
+ * The picker data, shared by every picker and scope summary. A picker asks for `fresh` data when it mounts, so a
+ * product added since the last load is offered (and a saved target on it is never pruned as unknown); summaries reuse
+ * the latest answer.
+ */
+export function loadDiscountTargets({ fresh = false }: { fresh?: boolean } = {}): Promise<DiscountTargets> {
+  if (!targetsRequest || fresh) {
+    const request: Promise<DiscountTargets> = fetch("/api/admin/discounts/targets")
       .then(async response => {
         if (!response.ok) throw new Error(await responseError(response, "Products and categories are unavailable."));
         const data = (await response.json()) as Partial<DiscountTargets>;
@@ -43,9 +47,11 @@ export function loadDiscountTargets(): Promise<DiscountTargets> {
         return { categories: data.categories, products: data.products };
       })
       .catch(error => {
-        targetsRequest = null;
+        if (targetsRequest === request) targetsRequest = null;
         throw error;
       });
+    targetsRequest = request;
+    return request;
   }
   return targetsRequest;
 }
@@ -81,13 +87,23 @@ export function describeTarget(value: TargetValue, targets: DiscountTargets | nu
   if (!value.productIds.length && !value.variantIds.length) return "No products chosen";
   if (!targets) return [value.productIds.length ? plural(value.productIds.length, "product", "products") : "", value.variantIds.length ? plural(value.variantIds.length, "SKU", "SKUs") : ""].filter(Boolean).join(" · ");
   const parts: string[] = [];
+  let unknown = 0;
   for (const id of value.productIds) {
     const product = targets.products.find(p => p.id === id);
     if (product) parts.push(`${product.name} (whole)`);
+    else unknown++;
   }
-  const skus = value.variantIds.map(id => targets.products.flatMap(p => p.variants).find(v => v.id === id)?.sku).filter(Boolean);
+  const allVariants = targets.products.flatMap(p => p.variants);
+  const skus: string[] = [];
+  for (const id of value.variantIds) {
+    const sku = allVariants.find(v => v.id === id)?.sku;
+    if (sku) skus.push(sku);
+    else unknown++;
+  }
   if (skus.length) parts.push(skus.length <= 3 ? skus.join(", ") : plural(skus.length, "SKU", "SKUs"));
-  return parts.join(" · ") || "No products chosen";
+  // Archived (or not yet loaded) products and SKUs are still counted, never shown as "nothing chosen".
+  if (unknown) parts.push(plural(unknown, "other item", "other items"));
+  return parts.join(" · ");
 }
 
 /** "2026-11-27" for a date input, from an ISO timestamp (local date). */

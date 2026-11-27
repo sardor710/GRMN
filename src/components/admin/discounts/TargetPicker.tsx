@@ -51,7 +51,7 @@ export function TargetPicker({ value, onChange, allowedScopes = ["all", "categor
 
   useEffect(() => {
     let live = true;
-    loadDiscountTargets().then(data => { if (live) setTargets(data); }, failure => { if (live) setError(failure instanceof Error ? failure.message : "Products and categories are unavailable."); });
+    loadDiscountTargets({ fresh: true }).then(data => { if (live) setTargets(data); }, failure => { if (live) setError(failure instanceof Error ? failure.message : "Products and categories are unavailable."); });
     return () => { live = false; };
   }, []);
 
@@ -142,7 +142,7 @@ function CategoryTrees({ targets, value, onChange }: { targets: DiscountTargets;
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-black hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black">
                 {open[section.kind] ? <ChevronDown aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" />}
                 <span>{section.label}</span>
-                <span className="ml-auto font-normal text-muted-foreground">{count ? `${count} chosen` : `${targets.categories.filter(c => c.kind === section.kind).length}`}</span>
+                <span className="ml-auto font-normal text-muted-foreground">{count ? `${count} chosen` : `${targets.categories.filter(c => c.kind === section.kind).length} categories`}</span>
               </button>
             </h4>
             {open[section.kind] && (

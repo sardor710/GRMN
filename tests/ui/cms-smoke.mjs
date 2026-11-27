@@ -828,7 +828,8 @@ async function discountsAdminScenario({cms,pool,origin,send,evaluate,navigate,te
   const pressText=(selector,label)=>evaluate(`(()=>{const el=[...document.querySelectorAll(${q(selector)})].find(b=>b.textContent.trim()===${q(label)});if(!el||el.disabled)throw Error('Missing '+${q(label)});el.click();return true;})()`);
   const retry=(action,message)=>until(async()=>{try{await action();return true;}catch{return false;}},message);
   const checked=selector=>evaluate(`document.querySelector(${q(selector)})?.checked===true`);
-  const tab=label=>retry(()=>pressText("[role=tab]",label),`Tab ${label} missing`);
+  // Tabs are server-rendered, so a click before hydration is lost: click until the tab reports itself selected.
+  const tab=label=>until(async()=>{try{await pressText("[role=tab]",label);}catch{return false;}return evaluate(`[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim()===${q(label)})?.getAttribute('aria-selected')==='true'`);},`Tab ${label} did not open`);
 
   // Fixtures: a one-SKU product, a two-SKU product and a customer (no staff role, so search finds them).
   await cms.save("products",headers,variantProduct("UI-SPRING","UI SPRING WATCH",{}));
@@ -852,6 +853,16 @@ async function discountsAdminScenario({cms,pool,origin,send,evaluate,navigate,te
     await until(()=>evaluate("!!document.querySelector('#campaign-name')"),"The campaign form did not open");
     await setValue("#campaign-name","Spring");await setValue("#campaign-code","SPRING5");
     await setValue("#campaign-type","percentage");await setValue("#campaign-value","5");
+    // Categories: the three trees; a ticked parent shows its subcategories as included (checked and disabled).
+    const parentCategory=(await pool.query("SELECT p.id::text AS id,(SELECT c.id::text FROM categories c WHERE c.parent_id=p.id AND NOT c.archived ORDER BY c.position LIMIT 1) AS child FROM categories p WHERE p.kind='catalog' AND p.parent_id IS NULL AND NOT p.archived AND EXISTS(SELECT 1 FROM categories c WHERE c.parent_id=p.id AND NOT c.archived) ORDER BY p.position LIMIT 1")).rows[0];
+    assert.ok(parentCategory?.child,"the loaded taxonomy has a catalogue category with subcategories");
+    await press("#campaign-form [data-target-picker] input[type=radio][value=categories]");
+    await until(()=>evaluate(`['Catalogue','Accessories & sensors','Series & groups'].every(t=>[...document.querySelectorAll('#campaign-form [data-target-picker] button[aria-expanded]')].some(b=>b.textContent.includes(t)))`),"The three category trees did not render").catch(dump("discounts-admin-categories.txt"));
+    await until(()=>evaluate(`!!document.querySelector('#campaign-form input[data-category-id="${parentCategory.id}"]')`),"The catalogue tree did not list the parent category");
+    await press(`#campaign-form input[data-category-id="${parentCategory.id}"]`);
+    await until(()=>evaluate(`(()=>{const c=document.querySelector('#campaign-form input[data-category-id="${parentCategory.child}"]');return !!c&&c.checked&&c.disabled;})()`),"A ticked parent did not show its subcategory as included");
+    await evaluate(`document.querySelector('#campaign-form [data-target-picker]').scrollIntoView({block:'start'});true`);
+    await shot("discounts-target-categories-1440.png");
     await press("#campaign-form [data-target-picker] input[type=radio][value=products]");
     await until(()=>evaluate("!!document.querySelector('#campaign-form [data-target-picker] input[aria-label=\"Search products or SKUs\"]')"),"The products picker did not open");
     await setValue("#campaign-form [data-target-picker] input[aria-label=\"Search products or SKUs\"]","UI SPRING");
@@ -906,7 +917,7 @@ async function discountsAdminScenario({cms,pool,origin,send,evaluate,navigate,te
     assert.deepEqual({name:springRule.name,type:springRule.type,value:springRule.value,scope:springRule.scope,productIds:springRule.productIds,variantIds:springRule.variantIds,categoryIds:springRule.categoryIds},
       {name:"Spring",type:"percentage",value:5,scope:"products",productIds:[springProduct],variantIds:[],categoryIds:[]});
     // Reopened, the form shows the same targets and customer.
-    await retry(()=>evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('CODE20'));row.querySelector('button[title="Edit Promotion"]').click();return true;})()`),"CODE20 has no edit button");
+    await until(async()=>{try{await evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('CODE20'));row.querySelector('button[title="Edit Promotion"]').click();return true;})()`);}catch{return false;}await delay(300);return evaluate("!!document.querySelector('#promo-form')");},"CODE20 did not open for editing");
     await until(()=>evaluate(`document.querySelector('#promo-form input[type=radio][value=products]')?.checked===true&&!!document.querySelector('#promo-form [data-product-id="${codeProduct}"]')`),"The saved code did not reopen with Products & SKUs").catch(dump("discounts-admin-reopen.txt"));
     await until(()=>evaluate(`document.querySelector('#promo-form [data-product-id="${codeProduct}"]').innerText.includes('1 of 2 SKUs')`),"The reopened code lost its SKU");
     assert.ok(await checked("#promo-restricted"),"the reopened code is restricted");
