@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // Owner 2026-11-27 (plan docs/plans/2026-11-27-variant-photos-discounts-groups-xl.md, M4): customer groups. An automatic
 // group's members are worked out live from orders, so a group is never out of date: counted orders are real payments
-// (live/sandbox, not demo), paid or partly refunded, and not cancelled. Every rule that is set must be met (AND).
+// (payment_mode 'live'; 'demo' and the public demo purchase 'sandbox' never count), paid or partly refunded, and not cancelled. Every rule that is set must be met (AND).
 // Manual members (customer_group_members) belong to any group, automatic or manual, until they are removed.
 
 type Queryable = Pick<Pool | PoolClient, "query">;
@@ -23,8 +23,8 @@ export function parseGroupRules(raw: unknown): GroupRules {
   return parsed.data;
 }
 
-/** Counted orders for automatic groups (owner 2026-11-27, Q1): real payments only. */
-export const COUNTED_ORDER = "o.payment_mode IN ('live','sandbox') AND o.payment_status IN ('paid','partially_refunded') AND o.order_status<>'cancelled'";
+/** Counted orders for automatic groups (owner 2026-11-27, Q1): real payments only — 'live'; 'demo' and 'sandbox' (the public demo purchase, D03a) never count. */
+export const COUNTED_ORDER = "o.payment_mode='live' AND o.payment_status IN ('paid','partially_refunded') AND o.order_status<>'cancelled'";
 
 // Users matching an automatic group's rules ($1 = rules jsonb). A group without any rule matches nobody (an empty
 // automatic group would otherwise contain every customer).

@@ -4,7 +4,7 @@ import type { Permission, Principal } from "../context.ts";
 
 // Admin ▸ Discounts ▸ Report (owner 2026-11-27, plan T6.4): sales per campaign and promo code, from the discount
 // adjustments every discounted order line carries. Cancelled orders are left out. By default all other orders count
-// (demo purchases included, owner Q1); realOnly keeps real payments (live/sandbox). Codes are compared in upper case
+// (demo purchases included, owner Q1); realOnly keeps real payments (payment_mode 'live'; 'sandbox' is the demo purchase). Codes are compared in upper case
 // (promo-code adjustments store the code lowercase, campaign adjustments uppercase).
 
 export interface DiscountReportRow { code: string; name: string; type: "campaign" | "code"; orders: number; items: number; revenueMinor: string; discountMinor: string }
@@ -20,7 +20,7 @@ export async function discountReport(pool: Pick<Pool, "query">, authorize: Autho
        FROM order_adjustments a JOIN orders o ON o.id=a.order_id JOIN order_items i ON i.id=a.order_item_id
        WHERE a.kind='discount' AND a.code IS NOT NULL AND o.order_status<>'cancelled'
          AND ($1::timestamptz IS NULL OR o.placed_at>=$1) AND ($2::timestamptz IS NULL OR o.placed_at<$2)
-         AND (NOT $3::boolean OR o.payment_mode IN ('live','sandbox')))
+         AND (NOT $3::boolean OR o.payment_mode='live'))
      SELECT l.code,l.type,count(DISTINCT l.order_id)::int AS orders,sum(l.quantity)::text AS items,sum(l.total_minor)::text AS revenue,sum(l.amount_minor)::text AS discount,
        CASE WHEN l.type='campaign' THEN (SELECT r.name FROM price_adjustment_rules r WHERE upper(r.code)=l.code LIMIT 1)
             ELSE (SELECT p.name FROM promotions p WHERE upper(p.code)=l.code LIMIT 1) END AS name

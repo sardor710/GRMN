@@ -94,11 +94,12 @@ async function orderWith({ code, type, amount, quantity = 1, totalMinor = "10000
 test("T6.4: the report sums adjustments per code, drops cancelled orders and can show real payments only", async () => {
   await orderWith({ code: "SPRING5", type: "campaign", amount: "5000", quantity: 2, totalMinor: "190000" });
   await orderWith({ code: "SPRING5", type: "campaign", amount: "2500", totalMinor: "47500", mode: "demo" });
+  await orderWith({ code: "SPRING5", type: "campaign", amount: "1000", totalMinor: "19000", mode: "sandbox" }); // public demo purchase
   await orderWith({ code: "save20k", type: "code", amount: "20000", totalMinor: "80000" }); // promo codes are stored lowercase
   await orderWith({ code: "SPRING5", type: "campaign", amount: "9999", status: "cancelled" });
   const all = await discountReport(pool(), f.authorize, f.admin, {});
   assert.deepEqual(all.rows.map(r => [r.code, r.type, r.orders, r.items, r.revenueMinor, r.discountMinor]),
-    [["SPRING5", "campaign", 2, 3, "237500", "7500"], ["SAVE20K", "code", 1, 1, "80000", "20000"]]);
+    [["SPRING5", "campaign", 3, 4, "256500", "8500"], ["SAVE20K", "code", 1, 1, "80000", "20000"]]);
   const real = await discountReport(pool(), f.authorize, f.admin, { realOnly: true });
   assert.deepEqual(real.rows.map(r => [r.code, r.orders, r.discountMinor]), [["SPRING5", 1, "5000"], ["SAVE20K", 1, "20000"]]);
   const none = await discountReport(pool(), f.authorize, f.admin, { from: new Date(Date.now() + 86400000).toISOString() });

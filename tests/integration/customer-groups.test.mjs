@@ -59,8 +59,10 @@ test("auto group by total spent", async () => {
 });
 
 test("demo, cancelled and refunded orders do not count", async () => {
-  const demo = await customer("Demo"), cancelled = await customer("Cancelled"), refunded = await customer("Refunded");
+  const demo = await customer("Demo"), cancelled = await customer("Cancelled"), refunded = await customer("Refunded"), sandbox = await customer("Sandbox");
   await order(demo, { item: band, totalMinor: "90000000", mode: "demo" });
+  // "sandbox" is the public demo purchase (D03a, no money taken): it never counts either.
+  await order(sandbox, { item: band, totalMinor: "90000000", mode: "sandbox" });
   await order(cancelled, { item: band, totalMinor: "90000000", status: "cancelled" });
   await order(refunded, { item: band, totalMinor: "90000000", payment: "refunded" });
   const g = await group("Over 800k", "auto", { minSpentMinor: "80000000" });
