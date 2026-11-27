@@ -61,7 +61,7 @@ test("a discount saved in the admin becomes a promotion checkout can apply",asyn
   assert.equal(list.find(d=>d.code==="WINTER10").value,10); assert.equal(list.find(d=>d.code==="MINUS5000").value,5000);
 });
 
-test("SKU-scoped discounts link variants; unknown SKUs and category scope are refused clearly",async()=>{
+test("SKU-scoped discounts link variants; unknown SKUs and unknown categories are refused clearly",async()=>{
   const cms=(await import("../../src/server/cms/service.ts")).createCMSService({pool:database.pool,authorize});
   const p=await cms.save("products",admin,{name:"Promo watch",sku:"PROMO-SKU-1",price:"10000",status:"published",description:"x"});
   const promos=await admin_();
@@ -69,6 +69,7 @@ test("SKU-scoped discounts link variants; unknown SKUs and category scope are re
   assert.equal(scoped.applyType,"skus"); assert.deepEqual(scoped.targetSkus,["PROMO-SKU-1"]);
   assert.equal((await q("SELECT count(*)::int AS n FROM promotion_variants WHERE promotion_id=$1",[scoped.id])).rows[0].n,1);
   await assert.rejects(promos.save(admin,discount({code:"NOSUCH",applyType:"skus",targetSkus:["DOES-NOT-EXIST"]})),e=>e.status===400&&/DOES-NOT-EXIST/.test(e.message));
+  // 0034: categories exist now; an unknown category is refused clearly.
   await assert.rejects(promos.save(admin,discount({code:"BYCAT",applyType:"categories",targetCategories:["Smartwatches"]})),e=>e.status===400&&/categor/i.test(e.message));
   void p;
 });
@@ -106,4 +107,40 @@ test("delete archives the code (promotions are commerce history): checkout refus
 test("only staff with catalog permissions can read or change discounts",async()=>{
   const promos=await admin_();
   await assert.rejects(promos.list(new Headers()),e=>e.status===401);
+});
+
+// Owner 2026-11-27 (plan 2026-11-27-variant-photos-discounts-groups-xl, T6.2): codes target categories, whole products
+// and single SKUs, can be limited to chosen customers and groups, and never reuse an automatic campaign's code.
+test("T6.2: category, product and SKU targets and the customer restriction round-trip",async()=>{
+  const parent=randomUUID(),child=randomUUID();
+  await q("INSERT INTO categories(id,key,name) VALUES($1,'pa-parent','Parent')",[parent]);
+  await q("INSERT INTO categories(id,key,name,parent_id) VALUES($1,'pa-child','Child',$2)",[child,parent]);
+  const promos=await admin_();
+  const byCat=await promos.save(admin,discount({code:"CATS",applyType:"categories",targetCategories:[parent]}));
+  assert.equal(byCat.applyType,"categories");assert.deepEqual(byCat.targetCategories,[parent]);
+  assert.equal((await q("SELECT scope FROM promotions WHERE id=$1",[byCat.id])).rows[0].scope,"categories");
+  const cms=(await import("../../src/server/cms/service.ts")).createCMSService({pool:database.pool,authorize});
+  await cms.save("products",admin,{name:"Target watch",sku:"TARGET-SKU-1",price:"10000",status:"published",description:"x"});
+  await cms.save("products",admin,{name:"Other watch",sku:"TARGET-SKU-2",price:"10000",status:"published",description:"x"});
+  const whole=(await q("SELECT product_id FROM product_variants WHERE sku='TARGET-SKU-1'")).rows[0].product_id;
+  const single=(await q("SELECT id FROM product_variants WHERE sku='TARGET-SKU-2'")).rows[0].id;
+  const byProduct=await promos.save(admin,discount({code:"PRODS",applyType:"products",productIds:[whole],variantIds:[single]}));
+  assert.equal(byProduct.applyType,"products");assert.deepEqual(byProduct.productIds,[whole]);assert.deepEqual(byProduct.variantIds,[single]);
+  assert.equal((await q("SELECT scope FROM promotions WHERE id=$1",[byProduct.id])).rows[0].scope,"variants");
+  await assert.rejects(promos.save(admin,discount({code:"EMPTYPRODS",applyType:"products",productIds:[],variantIds:[]})),e=>e.status===400);
+  const buyer=randomUUID(),group=randomUUID();
+  await q("INSERT INTO users(id,name,email,phone_number,phone_number_verified) VALUES($1,'Chosen Buyer','chosen@example.invalid','+77015550000',true)",[buyer]);
+  await q("INSERT INTO customer_groups(id,name,kind) VALUES($1,'VIP','manual')",[group]);
+  const vip=await promos.save(admin,discount({code:"VIPONLY",customerIds:[buyer],groupIds:[group],isStackable:true}));
+  assert.deepEqual(vip.customerIds,[buyer]);assert.deepEqual(vip.groupIds,[group]);assert.equal(vip.isStackable,true);
+  assert.deepEqual(vip.customers,[{userId:buyer,name:"Chosen Buyer",phone:"+77015550000"}]);assert.deepEqual(vip.groups,[{id:group,name:"VIP"}]);
+  assert.equal((await q("SELECT customer_restricted FROM promotions WHERE id=$1",[vip.id])).rows[0].customer_restricted,true);
+  const open=await promos.save(admin,{...discount({code:"VIPONLY",customerIds:[],groupIds:[]}),id:vip.id,version:vip.version});
+  assert.equal((await q("SELECT customer_restricted FROM promotions WHERE id=$1",[open.id])).rows[0].customer_restricted,false);
+  assert.equal((await q("SELECT count(*)::int AS n FROM promotion_customers WHERE promotion_id=$1",[open.id])).rows[0].n,0);
+});
+
+test("T6.2: a promo code cannot reuse an automatic campaign's code",async()=>{
+  await q("INSERT INTO price_adjustment_rules(id,name,code,kind,percentage_bps) VALUES($1,'Spring','spring5','percentage',500)",[randomUUID()]);
+  await assert.rejects((await admin_()).save(admin,discount({code:"SPRING5"})),e=>e.status===409&&/campaign/i.test(e.message));
 });
