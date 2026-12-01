@@ -10,6 +10,7 @@ import { getCompareItems } from "@/lib/compare/server";
 import { buildPdfModel } from "@/lib/compare/pdf/model";
 import { loadPdfImage } from "@/lib/compare/pdf/images";
 import { renderComparePdf } from "@/lib/compare/pdf/render";
+import { comparePdfGate } from "@/lib/compare/pdf/gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,16 +29,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const tc = await getTranslations({ locale: lang, namespace: "Compare" });
   const groups = buildCompareRows(items.map((item) => item.content), tc("specs"));
   const model = buildPdfModel({ items, groups, locale: lang, onlyDifferences: query.get(COMPARE_DIFF_PARAM) === "1", now: new Date() });
-  const images = await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL)));
   const labels = { title: tc("title"), pricesAsOf: tc("pdfPricesAsOf", { date: model.pricesAsOf }), footer: tc("pdfFooter"), scan: tc("pdfScan") };
 
-  let pdf: Buffer;
+  const started = Date.now();
+  let pdf: Buffer | null;
   try {
-    pdf = await renderComparePdf(model, labels, images);
+    // One render at a time (see gate.ts); photos are loaded inside the slot so a queued request holds no buffers.
+    pdf = await comparePdfGate.run(async () => renderComparePdf(model, labels, await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL)))));
   } catch (error) {
     console.error("[compare-pdf] render failed", { items: items.length, error: error instanceof Error ? error.message : String(error) });
     return new NextResponse("The PDF could not be created. Please try again.", { status: 500, headers: { "Cache-Control": "no-store" } });
   }
+  if (!pdf) return new NextResponse("Busy, please try again in a few seconds.", { status: 503, headers: { "Retry-After": "10", "Cache-Control": "no-store" } });
+  console.info("[compare-pdf] rendered", { locale: lang, items: items.length, rows: groups.reduce((n, group) => n + group.rows.length, 0), bytes: pdf.length, ms: Date.now() - started });
   return new NextResponse(new Uint8Array(pdf), {
     status: 200,
     headers: {

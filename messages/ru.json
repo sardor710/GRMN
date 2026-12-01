@@ -333,7 +333,9 @@
     "downloadPdf": "Скачать PDF",
     "pdfPricesAsOf": "Цены на {date}",
     "pdfFooter": "Это сравнение онлайн",
-    "pdfScan": "Сканируйте, чтобы открыть"
+    "pdfScan": "Сканируйте, чтобы открыть",
+    "pdfPreparing": "Готовим PDF…",
+    "pdfError": "Не удалось создать PDF. Попробуйте ещё раз."
   },
   "CompareBar": {
     "region": "Сравнение",

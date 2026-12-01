@@ -354,3 +354,18 @@ test("Download PDF links to the PDF route with the compared items, following Sho
   const empty = setup();
   assert.equal(pdfLinks(empty.fixture.render(props({ items: [] }))).length, 0);
 });
+
+test("Download PDF click fetches the PDF route instead of navigating (so the button can show progress)", async () => {
+  const calls = [];
+  const router = { push() {}, replace() {}, refresh() {} };
+  const fixture = componentFixture("src/components/CompareTool.tsx", {
+    fetcher: async (url) => { calls.push(url); return new Response("busy", { status: 503 }); },
+    modules: { "next/navigation": { useRouter: () => router, usePathname: () => "/en/compare", useSearchParams: () => new URLSearchParams("item=fenix-8~F8-47&item=band~B-1") }, "@/lib/compare/compare-items": compareItems },
+  });
+  const [link] = nodes(fixture.render(props())).filter((n) => n.type === "a" && n.props?.["data-compare-pdf"] !== undefined);
+  assert.equal(link.props.rel, "nofollow");
+  let prevented = false;
+  await link.props.onClick({ preventDefault: () => { prevented = true; } });
+  assert.ok(prevented);
+  assert.deepEqual(calls, ["/en/compare/pdf?item=fenix-8~F8-47&item=band"]);
+});

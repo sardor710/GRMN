@@ -333,7 +333,9 @@
     "downloadPdf": "Download PDF",
     "pdfPricesAsOf": "Prices as of {date}",
     "pdfFooter": "View this comparison online",
-    "pdfScan": "Scan to open"
+    "pdfScan": "Scan to open",
+    "pdfPreparing": "Preparing PDF…",
+    "pdfError": "The PDF could not be created. Please try again."
   },
   "CompareBar": {
     "region": "Comparison",

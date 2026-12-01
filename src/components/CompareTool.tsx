@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
@@ -86,6 +86,27 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
   const hasItems = items.length > 0;
   const pdfQuery = compareSearch(refs, { onlyDifferences: diff });
   const pdfHref = `${pathname}/pdf${pdfQuery ? `?${pdfQuery}` : ""}`;
+  const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
+  const downloadPdf = async (event: MouseEvent<HTMLAnchorElement>) => {
+    if (typeof fetch !== "function" || typeof URL.createObjectURL !== "function") return; // the plain link downloads
+    event.preventDefault();
+    if (pdfState === "busy") return;
+    setPdfState("busy");
+    try {
+      const response = await fetch(pdfHref, { headers: { Accept: "application/pdf" } });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) throw new Error(String(response.status));
+      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "garmin-compare.pdf";
+      const url = URL.createObjectURL(await response.blob());
+      const link = Object.assign(document.createElement("a"), { href: url, download: name });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setPdfState("idle");
+    } catch {
+      setPdfState("error");
+    }
+  };
 
   // Garmin's compact column bar: once the column cards scroll out of view a fixed bar repeats each column's image,
   // name and size. It is aria-hidden (the real header stays in the DOM) and follows the table's horizontal scroll.
@@ -393,11 +414,15 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
                     <input type="checkbox" className="g-checkbox" checked={diff} onChange={(event) => toggleDiff(event.target.checked)} />
                     {t("onlyDifferences")}
                   </label>
-                  {/* Plan 2026-12-01: the same columns (and diff) as a server-built PDF; a plain download, not a page. */}
-                  <a href={pdfHref} download data-compare-pdf="" className="g-btn g-btn--secondary g-btn--sm inline-flex items-center gap-2">
-                    <Download aria-hidden="true" className="h-4 w-4" />
-                    {t("downloadPdf")}
-                  </a>
+                  {/* Plan 2026-12-01: the same columns (and diff) as a server-built PDF. Without JS a plain download;
+                      with JS fetched here, so the button can say it is working (a long PDF takes seconds). */}
+                  <span className="inline-flex flex-col items-end gap-1">
+                    <a href={pdfHref} download rel="nofollow" data-compare-pdf="" aria-busy={pdfState === "busy"} onClick={downloadPdf} className={`g-btn g-btn--secondary g-btn--sm inline-flex items-center gap-2 ${pdfState === "busy" ? "pointer-events-none opacity-60" : ""}`}>
+                      <Download aria-hidden="true" className="h-4 w-4" />
+                      {pdfState === "busy" ? t("pdfPreparing") : t("downloadPdf")}
+                    </a>
+                    {pdfState === "error" && <span role="alert" className="text-[12px] leading-[18px] text-garmin-text-muted">{t("pdfError")}</span>}
+                  </span>
                 </div>
               )}
             </div>

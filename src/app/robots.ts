@@ -16,12 +16,14 @@ export default function robots(): MetadataRoute.Robots {
           "/account",
           "/*/cart",
           "/*/account",
+          // Plan 2026-12-01: the comparison PDF download (seconds of CPU per hit, no search value).
+          "/*/compare/pdf",
         ],
       },
       {
         userAgent: "Googlebot",
         allow: "/",
-        disallow: ["/admin/", "/api/admin/"],
+        disallow: ["/admin/", "/api/admin/", "/*/compare/pdf"],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

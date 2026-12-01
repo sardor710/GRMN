@@ -333,7 +333,9 @@
     "downloadPdf": "PDF жүктеу",
     "pdfPricesAsOf": "Бағалар {date} күнгі",
     "pdfFooter": "Бұл салыстыруды онлайн қарау",
-    "pdfScan": "Ашу үшін сканерлеңіз"
+    "pdfScan": "Ашу үшін сканерлеңіз",
+    "pdfPreparing": "PDF дайындалуда…",
+    "pdfError": "PDF жасалмады. Қайталап көріңіз."
   },
   "CompareBar": {
     "region": "Салыстыру",

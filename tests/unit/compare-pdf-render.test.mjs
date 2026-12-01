@@ -63,6 +63,9 @@ test("two products: a valid PDF with exactly the two columns, ₸-free en price 
   assert.doesNotMatch(first.text, /Forerunner 3/);
   assert.match(first.text, /KZT 100,000\.00/);
   assert.match(first.text, /Prices as of 1 December 2026/);
+  // The footer shows the readable page address; the link and QR carry the full one.
+  assert.match(first.text, /garmin\.2well\.cloud\/en\/compare/);
+  assert.doesNotMatch(first.text, /item=/);
   assert.doesNotMatch(first.text, /\$|Shop|Return to shopping|Add to|Show only differences/);
   // Two photos + the QR.
   assert.equal(first.images, 3);
