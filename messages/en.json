@@ -329,7 +329,11 @@
     "empty": "There are no products to compare yet. Add up to {max} products to compare their specs side by side.",
     "emptyLink": "Shop smartwatches",
     "sizeLabelColumn": "Size for {name}, column {position}",
-    "noDifferences": "No differences between these products."
+    "noDifferences": "No differences between these products.",
+    "downloadPdf": "Download PDF",
+    "pdfPricesAsOf": "Prices as of {date}",
+    "pdfFooter": "View this comparison online",
+    "pdfScan": "Scan to open"
   },
   "CompareBar": {
     "region": "Comparison",

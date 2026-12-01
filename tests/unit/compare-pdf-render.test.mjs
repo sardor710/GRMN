@@ -1,0 +1,99 @@
+// Plan 2026-12-01 (compare PDF) M2: the rendered PDF, read back with pdfjs — tailored columns, ₸ prices and the
+// date line, no site chrome, Kazakh letters, and on EVERY page a link to the same comparison plus the QR image.
+import test from "node:test";
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { buildCompareRows } from "../../src/lib/compare/compare-items.ts";
+import { buildPdfModel } from "../../src/lib/compare/pdf/model.ts";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { loadPdfImage, normalizePdfImage } from "../../src/lib/compare/pdf/images.ts";
+
+const SITE = "https://garmin.2well.cloud";
+const NOW = new Date("2026-12-01T09:00:00Z");
+const LABELS = { title: "Product Comparison", pricesAsOf: "Prices as of 1 December 2026", footer: "View this comparison online", scan: "Scan to open" };
+
+function item(n, groups) {
+  return {
+    productId: `p${n}`, sku: `S${n}`, name: `Forerunner ${n}`, image: "", price: { minor: String(n * 10000000) },
+    variants: [], content: { specs: [], specGroups: groups },
+  };
+}
+function specs(n, rows) {
+  return [{ title: "General", items: Array.from({ length: rows }, (_, r) => ({ label: `Spec ${r}`, value: `Value ${r}-${n % 2}` })) }];
+}
+function model(count, { rows = 6, locale = "en" } = {}) {
+  const items = Array.from({ length: count }, (_, i) => item(i + 1, specs(i + 1, rows)));
+  return buildPdfModel({ items, groups: buildCompareRows(items.map((i) => i.content), "Specs"), locale, onlyDifferences: false, now: NOW, siteUrl: SITE });
+}
+async function photo() {
+  return sharp({ create: { width: 400, height: 300, channels: 3, background: "#3366aa" } }).jpeg().toBuffer();
+}
+
+// react-pdf runs in a child process without --conditions=react-server (see tests/helpers/render-compare-pdf.mjs).
+async function renderComparePdf(model, labels, images) {
+  const child = promisify(execFile)(process.execPath, [new URL("../helpers/render-compare-pdf.mjs", import.meta.url).pathname], { maxBuffer: 64 * 1024 * 1024 });
+  child.child.stdin.end(JSON.stringify({ model, labels, images: images.map((b) => (b ? b.toString("base64") : null)) }));
+  const { stdout } = await child;
+  return Buffer.from(stdout, "base64");
+}
+
+async function read(bytes) {
+  const doc = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, isEvalSupported: false }).promise;
+  const pages = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const text = (await page.getTextContent()).items.map((i) => i.str).join(" ");
+    const links = (await page.getAnnotations()).filter((a) => a.subtype === "Link").map((a) => a.url);
+    const ops = await page.getOperatorList();
+    const images = ops.fnArray.filter((fn) => fn === OPS.paintImageXObject).length;
+    pages.push({ text, links, images });
+  }
+  return pages;
+}
+
+test("two products: a valid PDF with exactly the two columns, ₸-free en price in KZT, date line, no site chrome", async () => {
+  const m = model(2);
+  const bytes = await renderComparePdf(m, LABELS, [await photo(), await photo()]);
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  const [first] = await read(bytes);
+  assert.match(first.text, /Forerunner 1/);
+  assert.match(first.text, /Forerunner 2/);
+  assert.doesNotMatch(first.text, /Forerunner 3/);
+  assert.match(first.text, /KZT 100,000\.00/);
+  assert.match(first.text, /Prices as of 1 December 2026/);
+  assert.doesNotMatch(first.text, /\$|Shop|Return to shopping|Add to|Show only differences/);
+  // Two photos + the QR.
+  assert.equal(first.images, 3);
+});
+
+test("five products with many rows: several pages, each with the link to the same comparison and the QR", async () => {
+  const m = model(5, { rows: 60 });
+  assert.equal(m.orientation, "landscape");
+  const pages = await read(await renderComparePdf(m, LABELS, [null, null, null, null, null]));
+  assert.ok(pages.length >= 2, `pages: ${pages.length}`);
+  for (const [i, page] of pages.entries()) {
+    assert.ok(page.links.length >= 1 && page.links.every((url) => url === m.url), `page ${i + 1} links: ${page.links}`);
+    assert.equal(page.images, 1, `page ${i + 1}: only the QR image (photos are grey boxes here)`);
+    assert.match(page.text, new RegExp(`${i + 1} / ${pages.length}`));
+  }
+  assert.equal(m.url, `${SITE}/en/compare?item=p1~S1&item=p2~S2&item=p3~S3&item=p4~S4&item=p5~S5`);
+});
+
+test("Kazakh text keeps its letters", async () => {
+  const m = model(2, { locale: "kk" });
+  m.groups[0].title = "Қосымша ақпарат";
+  m.columns[0].name = "Әдемі сағат Үлгі";
+  const [first] = await read(await renderComparePdf(m, { ...LABELS, title: "Өнімдерді салыстыру" }, [null, null]));
+  for (const word of ["Қосымша", "Әдемі", "Өнімдерді", "₸"]) assert.ok(first.text.includes(word), `${word} in ${first.text.slice(0, 200)}`);
+});
+
+test("photos: webp becomes jpeg, a missing photo gives null, paths cannot leave public/", async () => {
+  const webp = await sharp({ create: { width: 50, height: 50, channels: 4, background: "#00000000" } }).webp().toBuffer();
+  const out = await normalizePdfImage(webp);
+  assert.ok(out && out[0] === 0xff && out[1] === 0xd8, "jpeg");
+  assert.equal(await loadPdfImage("/images/does-not-exist.jpg", "http://127.0.0.1:9"), null);
+  assert.equal(await loadPdfImage("/../package.json", "http://127.0.0.1:9"), null);
+  assert.equal(await loadPdfImage("", "http://127.0.0.1:9"), null);
+});
