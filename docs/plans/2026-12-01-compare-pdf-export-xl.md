@@ -1,0 +1,147 @@
+# Compare page — Download PDF — XL Plan
+
+> Managed by `/vibe`. This file is the single spec and progress tracker. Execute with `superpowers:executing-plans`. Update the markers and Progress block on every state change.
+
+## Progress
+| Status | Wave | Done | Last updated | Next action |
+|---|---|---|---|---|
+| Executing | 1 | 0/16 | 2026-12-01 | M1 layout model (TDD) |
+
+Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
+Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
+
+## 1. Requirement
+- **Goal:** a customer on `/compare` taps **Download PDF** and gets a beautiful, shareable comparison file of exactly the products they are comparing.
+- **Why (owner):** "so they will have beautiful comparison file" — a clean branded document a customer can keep, forward or print.
+- **Deliverables:**
+  1. A "Download PDF" button on the compare page (shown only when ≥1 product is compared). It must not appear inside the PDF.
+  2. A server route that builds the PDF from the same data as the page: `/[lang]/compare/pdf?item=…[&diff=1]` → `application/pdf`, `Content-Disposition: attachment`.
+  3. PDF layout:
+     - **Garmin logo** (the same vector logo as the site header) at the top.
+     - **No website chrome:** no header/menu, footer, Shop/Add/remove buttons, search, "+" tile or grey placeholder slots.
+     - **Columns = products compared:** 2 products → 2 columns, 3 → 3, etc. (the site always draws 5 slots; the PDF does not).
+     - Per product: photo, name, variant/SKU, **price in ₸** (sale/original price as on the page; never `$`).
+     - A small **"Prices as of <date>"** line (owner chose prices + date line).
+     - The spec groups and rows; if `diff=1` (Differences only) is on, only the differing rows.
+     - **Every page:** a small watermark-style **clickable link** to the same comparison at the bottom, and a **QR code at bottom right** that opens the same comparison.
+- **Constraints:**
+  - Built server-side with `@react-pdf/renderer` (vector PDF, selectable text, clickable links) + a QR library; no headless Chrome, no Docker/server changes (owner picked option 1).
+  - EN / RU / KZ: the PDF uses the page's language; an embedded font with Cyrillic + Kazakh letters.
+  - Prices only ₸/KZT, never `$` (owner rule). A legacy price with no KZT rate shows the page's own "price unavailable" treatment, never a guessed number.
+  - Images: react-pdf embeds only JPG/PNG. Live catalog images are JPG/PNG; WebP/AVIF uploads are converted (or skipped with a neutral placeholder) — never a broken PDF.
+  - Link/QR target = canonical absolute URL on `NEXT_PUBLIC_SITE_URL` (garmin.2well.cloud), with the locale prefix, `item=` list and `diff=1` if on; no search text.
+  - Built on the live branch `legal-pages` (d283199); deploy only on the owner's "deploy" (always run compose from /home/nick/GRMN).
+- **Non-goals:** emailing the PDF; customising the PDF (choosing rows); PDF for pages other than compare; changes to the on-screen compare layout beyond the button.
+- **Assumptions (my calls, owner may correct):**
+  - The PDF language = current page language; file name like `garmin-compare-<date>.pdf`.
+  - Page size A4; portrait for 1–3 products, landscape for 4–5 so columns stay readable.
+  - Products the server could not read (`unavailable`) are left out of the PDF.
+  - The route is not indexed (`noindex`) and not added to the sitemap.
+- **Open questions:** none blocking.
+
+## 2. Acceptance
+| ID | Criterion (verifiable) | Mode | Check |
+|---|---|---|---|
+| A1 | Route returns a valid PDF (`%PDF-` header, `application/pdf`, attachment) for 1, 2 and 5 items, and a clean 400/redirect for 0 items | auto | integration/unit test + `curl -I` on staging |
+| A2 | PDF with 2 products has exactly 2 product columns (no empty cells) | auto | test extracts PDF text / layout widths; manual screenshot |
+| A3 | Every page carries the link annotation to the same compare URL and a QR whose decoded text equals that URL | auto | test reads PDF link annotations per page; QR decoded from a rendered page image |
+| A4 | Garmin logo present; no header/footer/menu/button text (e.g. "Shop", "Add", "Return to shopping") | auto + manual | text extraction negative check; visual review |
+| A5 | Prices in ₸ with "Prices as of" date line; no `$` anywhere | auto | text extraction |
+| A6 | RU and KZ PDFs render Cyrillic/Kazakh letters (no tofu/blank) | manual + auto | text extraction contains e.g. "Ә/Қ/Ү"; rendered page image review |
+| A7 | `diff=1` leaves only differing rows | auto | unit test against `isDifferentRow` |
+| A8 | Button on the page downloads the file; button is not in the PDF | manual | headless browser (tools/browser) click + download |
+| A9 | Typecheck, unit, integration tests and production build pass | auto | `npx tsc --noEmit`, `npm test`, `npm run test:integration`, docker build |
+
+Manual spot checks: open 2-, 3- and 5-product PDFs (EN, RU, KZ) as page images and judge "beautiful": aligned columns, readable specs, logo crisp, link + QR on every page, nothing cut off across page breaks.
+
+## 3. Anti-drift
+- **Primary objective:** a customer gets a good-looking, correct, tailored comparison PDF in one tap, with a link/QR back to the same comparison.
+- **Proxy signals (not success by themselves):** "route returns 200", "tests pass", "PDF opens". Success needs the rendered pages looked at, in all three languages, with 2 and 5 products.
+- **Intended scope:** compare page button + PDF route + PDF document component + font/logo/QR assets + tests. Nothing else on the site changes.
+- **Completion target:** full delivery on a branch off `legal-pages`, verified on staging; production deploy only after the owner says "deploy".
+
+## 4. Modules and skill map
+**Architecture:** a GET route handler builds the PDF on the server with `@react-pdf/renderer` from `getCompareItems` + `buildCompareRows` (the same reads as the page). Pure layout logic (columns, orientation, URL, rows, prices) lives in a plain `.ts` module so `node --test` can test it. The react-pdf document is a `.tsx` component. Images are fetched and normalised to PNG/JPEG with `sharp` (already in node_modules via Next). Fonts are Roboto TTF (Apache-2.0) in `public/fonts/pdf/`, which the Dockerfile already copies.
+**Tech:** Next 16.2.1 route handler, React 19.2.4, `@react-pdf/renderer` ^4.9, `qrcode` ^1.5, `sharp`. Dev only: `pdfjs-dist` for tests.
+
+| Module | Outcome | Skill / agent (role) | Write scope | Depends on |
+|---|---|---|---|---|
+| M1 Layout logic | Pure, tested model of what the PDF shows | `superpowers:test-driven-development` (owner) | `src/lib/compare/pdf/model.ts`, `tests/unit/compare-pdf-model.test.mjs` | – |
+| M2 PDF document + route | `/[lang]/compare/pdf` returns the PDF | agent_direct (lead), `superpowers:systematic-debugging` (support if react-pdf/Next bundling breaks) | `src/lib/compare/pdf/*`, `src/app/[lang]/compare/pdf/route.ts`, `public/fonts/pdf/`, `package.json`, `next.config.ts`, `messages/*.json` | M1 |
+| M3 Button | "Download PDF" button on the page | `frontend-developer` practices (agent_direct, lead) | `src/components/CompareTool.tsx`, `tests/unit/compare-tool.test.mjs`, `messages/*.json` | M2 |
+| M4 Verify + review | Evidence: PDFs looked at in EN/RU/KZ with 2/3/5 items, QR decoded, review done | `evidence-collector` practices (lead) + `code-reviewer` agent (verifier) | scratchpad only (+ fixes) | M3 |
+
+Gaps: none. Waves are serial (each module feeds the next, and M2 and M3 both touch `messages/*.json`):
+- Wave 1: M1 · Wave 2: M2 · Wave 3: M3 · Wave 4: M4
+
+## Global constraints
+- Prices only ₸/KZT via `formatKzt` (`src/lib/money.ts`); never `$`. Unconverted legacy price → `formatUnconverted` (number with no sign), exactly as the page does. `null` price → "—".
+- The PDF has no site chrome. Allowed text: logo, title, product names/variant labels, prices, "Prices as of", spec groups/rows, footer link.
+- Link/QR URL = `localizedUrl("/compare", locale)` + `?` + `compareSearch(items, { onlyDifferences })` (no `q=`). Absolute, on SITE_URL.
+- Maximum 5 items (`COMPARE_MAX_ITEMS`); 0 readable items → 303 redirect to the compare page (same query).
+- Branch `compare-pdf` off `legal-pages` d283199, in worktree /home/nick/worktrees/grmn-discounts-photos.
+
+## Review focus
+1. A product image that is WebP/AVIF, 404s or times out → the PDF still renders, with a neutral grey box. Tested in M2 (`loadPdfImage`).
+2. A very long spec value or many rows → rows wrap and break across pages; the header row of product names repeats on each page (`fixed`). Checked in M4 with the 5-item EN PDF.
+3. A query with 6+ `item=` values or junk → the same parsing as the page (`parseCompareItems`, max 5). Tested in M1.
+4. Kazakh letters (Ә Ғ Қ Ң Ө Ұ Ү Һ І) render. Tested in M2 (pdfjs text contains "Қ" for a kk fixture) and looked at in M4.
+5. An item whose read failed (`unavailable`) → left out, and the PDF still renders with the rest. Tested in M2.
+
+## 5. Tasks
+### M1 — Layout model (wave 1, owner: `superpowers:test-driven-development`)
+Files: create `src/lib/compare/pdf/model.ts`, `tests/unit/compare-pdf-model.test.mjs`.
+Produces:
+```ts
+export interface PdfColumn { name: string; variantLabel: string | null; image: string; price: string; original: string | null }
+export interface PdfModel { orientation: "portrait" | "landscape"; columns: PdfColumn[]; groups: CompareGroup[]; url: string; fileName: string; pricesAsOf: string }
+export function buildPdfModel(input: { items: CompareItem[]; groups: CompareGroup[]; locale: Locale; onlyDifferences: boolean; now: Date; siteUrl?: string }): PdfModel
+export function pdfOrientation(count: number): "portrait" | "landscape"   // ≤3 portrait, 4–5 landscape
+export function pdfFileName(now: Date): string                            // "garmin-compare-2026-12-01.pdf" (UTC+5 Almaty date)
+```
+- [ ] Write failing tests: orientation 1/2/3 → portrait, 4/5 → landscape; 2 items → `columns.length === 2` and every row in `groups` has `values.length === 2`; `onlyDifferences` keeps only `isDifferentRow` rows and drops empty groups; `url === "https://garmin.2well.cloud/ru/compare?item=a~A1&item=b~B1&diff=1"` for ru + diff (kk → `/kz/`); prices: `{minor:"40000000"}` ru → contains "₸", en → "KZT", never "$"; with `compareAt` higher → `original` set; unconverted → no currency sign; `pricesAsOf` is a localized date string; variant label taken from `item.variants` for the chosen sku, null when no variants. — verify: `node --conditions=react-server --test tests/unit/compare-pdf-model.test.mjs` FAILS (module missing)
+- [ ] Implement `model.ts` (pure; imports only `compare-items`, `money`, `i18n/seo-core`). — verify: same command PASSES
+- [ ] Commit `feat(compare-pdf): layout model`
+
+### M2 — PDF document + route (wave 2, owner: lead)
+Files: create `src/lib/compare/pdf/ComparePdfDocument.tsx`, `src/lib/compare/pdf/images.ts`, `src/lib/compare/pdf/render.ts`, `src/app/[lang]/compare/pdf/route.ts`, `public/fonts/pdf/Roboto-{Regular,Medium,Bold}.ttf` + `LICENSE`, `tests/integration/compare-pdf.test.mjs`. Modify `package.json`, `next.config.ts` (add `serverExternalPackages: ["@react-pdf/renderer"]` if the build needs it), `messages/{en,ru,kk}.json` (`Compare.pdfPricesAsOf`, `Compare.pdfFooter`, `Compare.pdfScan`).
+Interfaces: `loadPdfImage(src: string, origin: string): Promise<Buffer | null>` (relative → read `public/` file first, else fetch `origin+src`; absolute → fetch with 5 s timeout; JPEG/PNG passed through; else `sharp(...).png()`; any failure → null). `renderComparePdf(model: PdfModel, labels: { pricesAsOf: string; footer: string; scan: string }): Promise<Buffer>`.
+- [ ] `npm i @react-pdf/renderer@^4.9 qrcode@^1.5 && npm i -D pdfjs-dist @types/qrcode`; download Roboto TTF from google/fonts (apache/roboto static) into `public/fonts/pdf/`. — verify: `npm ls @react-pdf/renderer qrcode` ok, TTFs contain the glyph "Қ" (fontkit check)
+- [ ] Write failing integration test `compare-pdf.test.mjs`: render a 2-item model and a 5-item model via `renderComparePdf`; with pdfjs assert: starts with `%PDF-`; page 1 text has the product names, "₸" and the pricesAsOf line, no "$", no "Shop"/"Return to shopping"/"Add"; **every** page has a Link annotation whose `url` equals `model.url`; every page has one image XObject more than the product photos on it (the QR); kk model text contains "Қ"; image loader returns null for a 404 URL and a webp buffer becomes PNG. — verify: `node --conditions=react-server --test tests/integration/compare-pdf.test.mjs` FAILS
+- [ ] Implement `ComparePdfDocument.tsx`: A4 page in `model.orientation`; `fixed` top bar with the Garmin logo (`<Svg><Path d={GARMIN_LOGO_PATH}>` from `src/components/icons.tsx`, black) + title; `fixed` product header row (photo, name, variant, price, struck original); spec groups as tables (group title band, label cell spanning full width above the values like the site, then N equal value columns); `fixed` footer: light-grey link text (`<Link src={url}>`) left, QR (`qrcode.toDataURL(url, { margin: 0 })`, 56 pt) bottom right, page number "n / N". Style: Roboto, black/greys, thin #dcdcdc rules, Garmin-clean. — verify: test PASSES
+- [ ] Implement `route.ts` `GET` (runtime nodejs, dynamic): `initPageLocale`-equivalent locale from params; `parseCompareItems(searchParams)`, `getCompareItems`, `buildCompareRows(..., tc("specs"))`, `buildPdfModel`, `renderComparePdf`; 0 items → 303 to `/{lang}/compare?{same query}`; response headers `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="<fileName>"`, `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`. — verify: `npm run dev`, `curl -s -D- "localhost:3000/en/compare/pdf?item=<a>&item=<b>" -o /tmp/x.pdf` → 200 + `%PDF-`; with no items → 303
+- [ ] `npm run typecheck && npm run lint` clean; commit `feat(compare-pdf): server-built comparison PDF`
+
+### M3 — Button (wave 3, owner: lead)
+Files: modify `src/components/CompareTool.tsx`, `messages/{en,ru,kk}.json` (`Compare.downloadPdf`: "Download PDF" / "Скачать PDF" / "PDF жүктеу"), `tests/unit/compare-tool.test.mjs`.
+- [ ] Failing test in `compare-tool.test.mjs`: with 2 items the tool renders a link `data-compare-pdf` whose href is `/en/compare/pdf?item=fenix-8~F8-47&item=band~B-1` (plus `&diff=1` when the differences toggle is on) and `download` attribute; with 0 items no such link. — verify: `npm run test:unit` FAILS on that test
+- [ ] Add the link next to the "Show only differences" control, styled as the site's outline button (`g-btn`), download icon from lucide; href built with `compareSearch(items, { onlyDifferences })` and the current locale path. — verify: test PASSES, `npm run test:unit` all green
+- [ ] Commit `feat(compare-pdf): download button`
+
+### M4 — Verify + review (wave 4, verifier: `code-reviewer` agent)
+- [ ] Full checks: `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run test:integration` (needs local DB as before), `npm run check:boundaries`. Record counts.
+- [ ] Build app image `grmn:<commit>` (2well origin + Yandex build args, as in memory) and run it on staging (`grmn-staging`, 127.0.0.1:58444 Host staging.grmn.internal). Download PDFs for 2, 3, 5 items × en/ru/kz (+ diff=1 once) into the scratchpad.
+- [ ] Render every page to PNG with pdfjs in Playwright (`/home/nick/tools/browser`), look at each image; decode the QR on each page with `jsqr` and compare with the URL. Click the button in the browser and confirm a download arrives.
+- [ ] Dispatch `code-reviewer` on `git diff d283199..HEAD`; fix confirmed findings (one repair per finding), rerun checks.
+- [ ] Fill Result, stop staging, report to the owner. No production deploy without "deploy".
+
+## 6. Verification
+`npm run typecheck` · `npm run lint` · `npm run test:unit` · `npm run test:integration` · `npm run check:boundaries` · docker build of the app image · staging download of 2/3/5-item PDFs in en/ru/kz with page images reviewed and QR decoded on every page.
+
+## 7. Rollback
+All changes are additive on branch `compare-pdf`. Code: `git reset --hard d283199` on that branch only. Production (after a deploy): `switch-version.sh d283199` (no migration, nothing stored). Staging: point back to the previous env file. Unrelated dirty files elsewhere (`/home/nick/GRMN` plan file, `.claude/worktrees/`) are not touched.
+
+## Blockers
+| Task | Reason | Question / needed | Since |
+|---|---|---|---|
+
+## Revisions
+- 2026-12-01: requirement drafted (owner: prices + date line; option 1 server-built PDF).
+- 2026-12-01: requirement approved by owner; plan drafted.
+- 2026-12-01: plan approved by owner; executing on branch `compare-pdf`.
+
+## Result
+Delivered: · Checks run: · Gaps: · Follow-ups:
+
+## Handoff
+Requirement approved; plan drafted, awaiting owner approval. Work goes on a new branch off `legal-pages` (live d283199) in worktree /home/nick/worktrees/grmn-discounts-photos. Next: Stage 4 plan (modules, tasks, waves).
