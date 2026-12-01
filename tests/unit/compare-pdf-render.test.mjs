@@ -106,3 +106,22 @@ test("photos: a malformed path never throws", async () => {
   assert.equal(await loadPdfImage("/uploads/%E0%A4%A.webp", "http://127.0.0.1:9"), null);
   assert.equal(await loadPdfImage("/uploads/../../etc/passwd", "http://127.0.0.1:9"), null);
 });
+
+test("photos: /uploads/... is read from UPLOAD_DIR on disk, without any network fetch", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const dir = await mkdtemp(path.join(tmpdir(), "pdf-uploads-"));
+  const saved = process.env.UPLOAD_DIR;
+  try {
+    await mkdir(path.join(dir, "products", "x"), { recursive: true });
+    await writeFile(path.join(dir, "products", "x", "a.webp"), await sharp({ create: { width: 40, height: 40, channels: 3, background: "#ff0000" } }).webp().toBuffer());
+    process.env.UPLOAD_DIR = dir;
+    // Origin is unreachable (port 9): only the disk read can succeed.
+    const out = await loadPdfImage("/uploads/products/x/a.webp", "http://127.0.0.1:9");
+    assert.ok(out && out[0] === 0xff && out[1] === 0xd8, "jpeg from disk");
+  } finally {
+    if (saved === undefined) delete process.env.UPLOAD_DIR; else process.env.UPLOAD_DIR = saved;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
