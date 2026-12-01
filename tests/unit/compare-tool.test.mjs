@@ -336,3 +336,21 @@ test("a product whose read failed stays in the stored selection (the page passes
   fixture.effects.forEach((effect) => effect());
   assert.deepEqual(stored.items, [{ productId: "down", sku: "D-1" }]);
 });
+
+// Plan 2026-12-01 (compare PDF) M3: the Download PDF button sends the same columns (and diff) to /{lang}/compare/pdf.
+test("Download PDF links to the PDF route with the compared items, following Show only differences", () => {
+  const pdfLinks = (tree) => nodes(tree).filter((n) => n.type === "a" && n.props?.["data-compare-pdf"] !== undefined);
+  const { fixture } = setup("item=fenix-8~F8-47&item=band~B-1");
+  let [link] = pdfLinks(fixture.render(props()));
+  assert.ok(link, "button rendered");
+  assert.equal(link.props.href, "/en/compare/pdf?item=fenix-8~F8-47&item=band");
+  assert.ok("download" in link.props);
+  assert.match(nodeText(link), /Download PDF/);
+
+  const withDiff = setup("item=fenix-8~F8-47&item=band~B-1&diff=1");
+  [link] = pdfLinks(withDiff.fixture.render(props()));
+  assert.equal(link.props.href, "/en/compare/pdf?item=fenix-8~F8-47&item=band&diff=1");
+
+  const empty = setup();
+  assert.equal(pdfLinks(empty.fixture.render(props({ items: [] }))).length, 0);
+});

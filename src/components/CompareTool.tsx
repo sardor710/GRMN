@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { Download } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAppLocale } from "@/i18n/useAppLocale";
 import { Price } from "@/components/ui/price";
@@ -83,6 +84,8 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
 
   const refs = items.map(refOf);
   const hasItems = items.length > 0;
+  const pdfQuery = compareSearch(refs, { onlyDifferences: diff });
+  const pdfHref = `${pathname}/pdf${pdfQuery ? `?${pdfQuery}` : ""}`;
 
   // Garmin's compact column bar: once the column cards scroll out of view a fixed bar repeats each column's image,
   // name and size. It is aria-hidden (the real header stays in the DOM) and follows the table's horizontal scroll.
@@ -385,11 +388,16 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
             <div className="bg-white py-4">
               <div ref={cardsRef} className={`${grid} gap-4`}>{slots}</div>
               {hasItems && (
-                <div className={`pt-4 ${PINNED}`}>
+                <div className={`flex flex-wrap items-center justify-between gap-3 pt-4 ${PINNED}`}>
                   <label className="inline-flex cursor-pointer items-center gap-[5.6px] py-2 text-[16px] leading-4">
                     <input type="checkbox" className="g-checkbox" checked={diff} onChange={(event) => toggleDiff(event.target.checked)} />
                     {t("onlyDifferences")}
                   </label>
+                  {/* Plan 2026-12-01: the same columns (and diff) as a server-built PDF; a plain download, not a page. */}
+                  <a href={pdfHref} download data-compare-pdf="" className="g-btn g-btn--secondary g-btn--sm inline-flex items-center gap-2">
+                    <Download aria-hidden="true" className="h-4 w-4" />
+                    {t("downloadPdf")}
+                  </a>
                 </div>
               )}
             </div>
