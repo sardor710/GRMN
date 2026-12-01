@@ -3,6 +3,7 @@
 // a white JPEG with sharp. Anything that goes wrong returns null: the PDF then shows a grey box, never fails.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { resolveUploadFile } from "../../media/storage.js";
 
 const FETCH_TIMEOUT_MS = 5_000;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -18,11 +19,22 @@ function isPng(bytes: Uint8Array): boolean {
 
 /** A site path inside public/ ("/images/x.jpg"), or null when the path would leave it or does not exist. */
 async function readPublicFile(src: string, publicDir: string): Promise<Buffer | null> {
-  const pathname = decodeURIComponent(src.split(/[?#]/)[0] ?? "");
-  const file = path.resolve(publicDir, `.${pathname}`);
-  if (!file.startsWith(publicDir + path.sep)) return null;
   try {
+    const pathname = decodeURIComponent(src.split(/[?#]/)[0] ?? "");
+    const file = path.resolve(publicDir, `.${pathname}`);
+    if (!file.startsWith(publicDir + path.sep)) return null;
     return await readFile(file);
+  } catch {
+    return null;
+  }
+}
+
+/** "/uploads/a/b.webp" from UPLOAD_DIR (admin uploads live there, not in public/), as /uploads/... serves it. */
+async function readUploadFile(src: string): Promise<Buffer | null> {
+  try {
+    const segments = (src.split(/[?#]/)[0] ?? "").replace(/^\/uploads\//, "").split("/").filter(Boolean);
+    const file = resolveUploadFile(segments);
+    return file ? await readFile(file) : null;
   } catch {
     return null;
   }
@@ -62,8 +74,13 @@ export async function normalizePdfImage(bytes: Buffer): Promise<Buffer | null> {
  */
 export async function loadPdfImage(src: string, origin: string, publicDir = path.join(process.cwd(), "public")): Promise<Buffer | null> {
   if (!src) return null;
-  let bytes: Buffer | null = null;
-  if (/^https?:\/\//i.test(src)) bytes = await fetchBytes(src);
-  else if (src.startsWith("/") && !src.startsWith("//")) bytes = (await readPublicFile(src, publicDir)) ?? (await fetchBytes(`${origin}${src}`));
-  return bytes ? normalizePdfImage(bytes) : null;
+  try {
+    let bytes: Buffer | null = null;
+    if (/^https?:\/\//i.test(src)) bytes = await fetchBytes(src);
+    else if (src.startsWith("/uploads/")) bytes = (await readUploadFile(src)) ?? (await fetchBytes(`${origin}${src}`));
+    else if (src.startsWith("/") && !src.startsWith("//")) bytes = (await readPublicFile(src, publicDir)) ?? (await fetchBytes(`${origin}${src}`));
+    return bytes ? await normalizePdfImage(bytes) : null;
+  } catch {
+    return null;
+  }
 }

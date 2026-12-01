@@ -7,7 +7,10 @@ export interface PdfGate {
   run<T>(job: () => Promise<T>): Promise<T | null>;
 }
 
-export function createPdfGate({ concurrency, queue }: { concurrency: number; queue: number }): PdfGate {
+/** Thrown when a job outlives the gate's deadline; its slot is freed so a hung render cannot block the feature. */
+export class PdfGateTimeout extends Error {}
+
+export function createPdfGate({ concurrency, queue, timeoutMs = 0 }: { concurrency: number; queue: number; timeoutMs?: number }): PdfGate {
   let running = 0;
   const waiting: (() => void)[] = [];
   const release = () => {
@@ -26,9 +29,13 @@ export function createPdfGate({ concurrency, queue }: { concurrency: number; que
       } else {
         running += 1;
       }
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        return await job();
+        if (!timeoutMs) return await job();
+        const deadline = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new PdfGateTimeout(`PDF job exceeded ${timeoutMs} ms`)), timeoutMs); });
+        return await Promise.race([job(), deadline]);
       } finally {
+        if (timer) clearTimeout(timer);
         release();
       }
     },
@@ -39,4 +46,4 @@ export function createPdfGate({ concurrency, queue }: { concurrency: number; que
  * The process-wide gate for /{lang}/compare/pdf: one render at a time, two waiting. The longest PDF (five products,
  * RU/KZ, ~580 rows) takes ~12 s, so the last in line still answers before nginx's 60 s proxy timeout.
  */
-export const comparePdfGate = createPdfGate({ concurrency: 1, queue: 2 });
+export const comparePdfGate = createPdfGate({ concurrency: 1, queue: 2, timeoutMs: 30_000 });

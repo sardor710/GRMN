@@ -100,3 +100,9 @@ test("photos: webp becomes jpeg, a missing photo gives null, paths cannot leave 
   assert.equal(await loadPdfImage("/../package.json", "http://127.0.0.1:9"), null);
   assert.equal(await loadPdfImage("", "http://127.0.0.1:9"), null);
 });
+
+test("photos: a malformed path never throws", async () => {
+  assert.equal(await loadPdfImage("/images/100%.jpg", "http://127.0.0.1:9"), null);
+  assert.equal(await loadPdfImage("/uploads/%E0%A4%A.webp", "http://127.0.0.1:9"), null);
+  assert.equal(await loadPdfImage("/uploads/../../etc/passwd", "http://127.0.0.1:9"), null);
+});

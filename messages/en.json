@@ -335,7 +335,8 @@
     "pdfFooter": "View this comparison online",
     "pdfScan": "Scan to open",
     "pdfPreparing": "Preparing PDF…",
-    "pdfError": "The PDF could not be created. Please try again."
+    "pdfError": "The PDF could not be created. Please try again.",
+    "pdfBusy": "Many PDFs are being prepared right now. Please try again in a few seconds."
   },
   "CompareBar": {
     "region": "Comparison",

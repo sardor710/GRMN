@@ -12,6 +12,28 @@ import { loadPdfImage } from "@/lib/compare/pdf/images";
 import { renderComparePdf } from "@/lib/compare/pdf/render";
 import { comparePdfGate } from "@/lib/compare/pdf/gate";
 
+/** Repeat downloads of the same comparison (same language, same Almaty day) cost no render for a few minutes. */
+const CACHE_TTL_MS = 5 * 60_000;
+const CACHE_MAX_BYTES = 20 * 1024 * 1024;
+const cache = new Map<string, { pdf: Buffer; expires: number }>();
+function cached(key: string): Buffer | null {
+  const hit = cache.get(key);
+  if (!hit) return null;
+  if (hit.expires > Date.now()) return hit.pdf;
+  cache.delete(key);
+  return null;
+}
+function remember(key: string, pdf: Buffer): void {
+  cache.set(key, { pdf, expires: Date.now() + CACHE_TTL_MS });
+  let total = [...cache.values()].reduce((n, entry) => n + entry.pdf.length, 0);
+  // Map order is insertion order: drop the oldest until the cache fits.
+  for (const [oldKey, entry] of cache) {
+    if (total <= CACHE_MAX_BYTES) break;
+    cache.delete(oldKey);
+    total -= entry.pdf.length;
+  }
+}
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -32,14 +54,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const labels = { title: tc("title"), pricesAsOf: tc("pdfPricesAsOf", { date: model.pricesAsOf }), footer: tc("pdfFooter"), scan: tc("pdfScan") };
 
   const started = Date.now();
-  let pdf: Buffer | null;
-  try {
+  // model.url holds the locale, the resolved items and diff; the file name holds the day (prices as of).
+  const cacheKey = `${model.url}|${model.fileName}`;
+  let pdf: Buffer | null = cached(cacheKey);
+  if (!pdf) try {
     // One render at a time (see gate.ts); photos are loaded inside the slot so a queued request holds no buffers.
     pdf = await comparePdfGate.run(async () => {
       // A visitor who gave up while queued (closed the tab, proxy timeout) costs no render.
       if (request.signal.aborted) return null;
-      return renderComparePdf(model, labels, await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL))));
+      return renderComparePdf(model, labels, await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL).catch(() => null))));
     });
+    if (pdf) remember(cacheKey, pdf);
   } catch (error) {
     console.error("[compare-pdf] render failed", { items: items.length, error: error instanceof Error ? error.message : String(error) });
     return new NextResponse("The PDF could not be created. Please try again.", { status: 500, headers: { "Cache-Control": "no-store" } });

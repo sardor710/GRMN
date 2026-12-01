@@ -26,3 +26,9 @@ test("a failing job frees its slot and rethrows", async () => {
   await assert.rejects(gate.run(async () => { throw new Error("boom"); }), /boom/);
   assert.equal(await gate.run(async () => 1), 1);
 });
+
+test("a job past the deadline frees the slot", async () => {
+  const gate = createPdfGate({ concurrency: 1, queue: 1, timeoutMs: 30 });
+  await assert.rejects(gate.run(() => new Promise(() => {})), /exceeded 30 ms/);
+  assert.equal(await gate.run(async () => "next"), "next");
+});

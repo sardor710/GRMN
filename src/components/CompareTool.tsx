@@ -86,7 +86,7 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
   const hasItems = items.length > 0;
   const pdfQuery = compareSearch(refs, { onlyDifferences: diff });
   const pdfHref = `${pathname}/pdf${pdfQuery ? `?${pdfQuery}` : ""}`;
-  const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
+  const [pdfState, setPdfState] = useState<"idle" | "busy" | "error" | "full">("idle");
   const downloadPdf = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (typeof fetch !== "function" || typeof URL.createObjectURL !== "function") return; // the plain link downloads
     event.preventDefault();
@@ -94,6 +94,10 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
     setPdfState("busy");
     try {
       const response = await fetch(pdfHref, { headers: { Accept: "application/pdf" } });
+      if (response.status === 503) {
+        setPdfState("full");
+        return;
+      }
       if (!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) throw new Error(String(response.status));
       const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "garmin-compare.pdf";
       const url = URL.createObjectURL(await response.blob());
@@ -421,7 +425,9 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
                       <Download aria-hidden="true" className="h-4 w-4" />
                       {pdfState === "busy" ? t("pdfPreparing") : t("downloadPdf")}
                     </a>
-                    {pdfState === "error" && <span role="alert" className="text-[12px] leading-[18px] text-garmin-text-muted">{t("pdfError")}</span>}
+                    {/* Screen readers hear the progress; the link's own label change is not announced. */}
+                    <span role="status" className="sr-only">{pdfState === "busy" ? t("pdfPreparing") : ""}</span>
+                    {(pdfState === "error" || pdfState === "full") && <span role="alert" className="text-[12px] leading-[18px] text-garmin-text-muted">{t(pdfState === "full" ? "pdfBusy" : "pdfError")}</span>}
                   </span>
                 </div>
               )}
