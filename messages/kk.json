@@ -331,7 +331,7 @@
     "sizeLabelColumn": "Өлшемі: {name}, {position}-баған",
     "noDifferences": "Бұл тауарлардың арасында айырмашылық жоқ.",
     "downloadPdf": "PDF жүктеу",
-    "pdfPricesAsOf": "Бағалар {date} күнгі",
+    "pdfPricesAsOf": "Бағалар күні: {date}",
     "pdfFooter": "Бұл салыстыруды онлайн қарау",
     "pdfScan": "Ашу үшін сканерлеңіз",
     "pdfPreparing": "PDF дайындалуда…",

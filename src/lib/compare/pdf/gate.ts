@@ -35,5 +35,8 @@ export function createPdfGate({ concurrency, queue }: { concurrency: number; que
   };
 }
 
-/** The process-wide gate for /{lang}/compare/pdf: one render at a time, four waiting. */
-export const comparePdfGate = createPdfGate({ concurrency: 1, queue: 4 });
+/**
+ * The process-wide gate for /{lang}/compare/pdf: one render at a time, two waiting. The longest PDF (five products,
+ * RU/KZ, ~580 rows) takes ~12 s, so the last in line still answers before nginx's 60 s proxy timeout.
+ */
+export const comparePdfGate = createPdfGate({ concurrency: 1, queue: 2 });

@@ -35,7 +35,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let pdf: Buffer | null;
   try {
     // One render at a time (see gate.ts); photos are loaded inside the slot so a queued request holds no buffers.
-    pdf = await comparePdfGate.run(async () => renderComparePdf(model, labels, await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL)))));
+    pdf = await comparePdfGate.run(async () => {
+      // A visitor who gave up while queued (closed the tab, proxy timeout) costs no render.
+      if (request.signal.aborted) return null;
+      return renderComparePdf(model, labels, await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL))));
+    });
   } catch (error) {
     console.error("[compare-pdf] render failed", { items: items.length, error: error instanceof Error ? error.message : String(error) });
     return new NextResponse("The PDF could not be created. Please try again.", { status: 500, headers: { "Cache-Control": "no-store" } });
