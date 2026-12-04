@@ -153,31 +153,58 @@ export async function translateRecord(input: {
 
 const LANGUAGE: Record<MachineLocale, string> = { ru: "Russian", kk: "Kazakh (written in the Kazakh Cyrillic alphabet only; never Latin or Turkish letters)" };
 
-/** OpenRouter chat-completions model. Errors carry the HTTP status only, never the key. */
-export function openRouterModel(config: { apiKey: string; model: string; fetch?: typeof fetch; timeoutMs?: number }): TranslationModel {
+export interface OpenRouterConfig { apiKey: string; model: string; fetch?: typeof fetch; timeoutMs?: number }
+export interface ChatMessage { role: "system" | "user"; content: string }
+/** One chat call: messages in, the answer's text out. Injected everywhere so tests never reach OpenRouter. */
+export type ChatFunction = (messages: ChatMessage[]) => Promise<string>;
+
+/** True for OpenRouter's daily-limit error (the caller stops instead of retrying). */
+export const isDailyLimitError = (error: unknown): boolean => error instanceof Error && /^Translation service daily limit/.test(error.message);
+
+/**
+ * One OpenRouter chat-completions call (JSON answer requested). Errors carry the HTTP status and OpenRouter's
+ * own short explanation only, never the request or the key; a timeout surfaces as AbortError/TimeoutError.
+ */
+export async function openRouterChat(config: OpenRouterConfig, messages: ChatMessage[]): Promise<string> {
   const request = config.fetch ?? fetch;
+  const response = await request("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST", signal: AbortSignal.timeout(config.timeoutMs ?? 40_000),
+    headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}`, "x-title": "GRMN store admin" },
+    body: JSON.stringify({ model: config.model, temperature: 0.2, response_format: { type: "json_object" }, messages }),
+  });
+  if (!response.ok) {
+    // OpenRouter explains limits in plain words (for example the free-models-per-day limit); pass
+    // that on, but never the request or the key.
+    const detail = await response.json().catch(() => null) as { error?: { message?: string; metadata?: { limit_source?: string; headers?: Record<string, string> } } } | null;
+    const reset = Number(detail?.error?.metadata?.headers?.["X-RateLimit-Reset"]);
+    if (response.status === 429 && detail?.error?.metadata?.limit_source?.includes("daily"))
+      throw new Error(`Translation service daily limit reached${Number.isFinite(reset) ? ` (resets ${new Date(reset).toISOString().replace("T", " ").slice(0, 16)} UTC)` : ""}: add credits on openrouter.ai to raise it`);
+    throw new Error(`Translation service answered ${response.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : ""}`);
+  }
+  const data = await response.json() as { choices?: { message?: { content?: string } }[] };
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+/** OPENROUTER_MODEL, or the default free model. */
+export const openRouterModelName = (env: Readonly<Record<string, string | undefined>> = process.env): string => env.OPENROUTER_MODEL?.trim() || "nvidia/nemotron-3.5-super-vl:free";
+
+/** The chat function for the configured OpenRouter key and model, or null when no key is set. */
+export function openRouterChatFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): { chat: ChatFunction; model: string } | null {
+  const apiKey = env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) return null;
+  const model = openRouterModelName(env);
+  return { chat: messages => openRouterChat({ apiKey, model }, messages), model };
+}
+
+/** OpenRouter chat-completions model. Errors carry the HTTP status only, never the key. */
+export function openRouterModel(config: OpenRouterConfig): TranslationModel {
   return {
     async complete({ locale, segments }) {
       const system = `You translate an online store's product and content text from English to ${LANGUAGE[locale]}. ` +
         "Keep brand and product names (Garmin, fēnix, MARQ, Venu, Forerunner, Instinct, inReach, Connect IQ, Garmin Pay), model and part numbers, units and numbers unchanged. " +
         "Translate naturally for shoppers. Answer with one JSON object only: the same keys, each value the translation of that key's text.";
-      const response = await request("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST", signal: AbortSignal.timeout(config.timeoutMs ?? 40_000),
-        headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}`, "x-title": "GRMN store admin" },
-        body: JSON.stringify({ model: config.model, temperature: 0.2, response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(segments) }] }),
-      });
-      if (!response.ok) {
-        // OpenRouter explains limits in plain words (for example the free-models-per-day limit); pass
-        // that on, but never the request or the key.
-        const detail = await response.json().catch(() => null) as { error?: { message?: string; metadata?: { limit_source?: string; headers?: Record<string, string> } } } | null;
-        const reset = Number(detail?.error?.metadata?.headers?.["X-RateLimit-Reset"]);
-        if (response.status === 429 && detail?.error?.metadata?.limit_source?.includes("daily"))
-          throw new Error(`Translation service daily limit reached${Number.isFinite(reset) ? ` (resets ${new Date(reset).toISOString().replace("T", " ").slice(0, 16)} UTC)` : ""}: add credits on openrouter.ai to raise it`);
-        throw new Error(`Translation service answered ${response.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : ""}`);
-      }
       // (A timeout surfaces as AbortError/TimeoutError and is reported as a retryable 503.)
-      const data = await response.json() as { choices?: { message?: { content?: string } }[] };
-      const content = data.choices?.[0]?.message?.content ?? "";
+      const content = await openRouterChat(config, [{ role: "system", content: system }, { role: "user", content: JSON.stringify(segments) }]);
       const json = content.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
       const start = json.indexOf("{"), end = json.lastIndexOf("}");
       try { const parsed = JSON.parse(json.slice(start, end + 1)); return isObject(parsed) ? Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === "string")) as Record<string, string> : {}; }
@@ -188,7 +215,7 @@ export function openRouterModel(config: { apiKey: string; model: string; fetch?:
 
 export function translationModelFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): TranslationModel | null {
   const apiKey = env.OPENROUTER_API_KEY?.trim();
-  return apiKey ? openRouterModel({ apiKey, model: env.OPENROUTER_MODEL?.trim() || "nvidia/nemotron-3.5-super-vl:free" }) : null;
+  return apiKey ? openRouterModel({ apiKey, model: openRouterModelName(env) }) : null;
 }
 
 /**
