@@ -1235,5 +1235,15 @@
     "phone": "Phone",
     "email": "E-mail",
     "hours": "Opening hours"
+  },
+  "SearchPage": {
+    "metaTitle": "Search | Garmin",
+    "title": "Search results for “{query}”",
+    "count": "{count, plural, one {# result} other {# results}}",
+    "categories": "Matching categories",
+    "empty": "No results for “{query}”. Check the spelling or try a shorter search.",
+    "didYouMean": "Did you mean",
+    "prompt": "Type a product name in the search box to see results.",
+    "warming": "Search is starting. Please try again in a moment."
   }
 }

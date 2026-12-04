@@ -70,7 +70,7 @@ function CheckMark() {
  * holding the 56px black "+" control; a chosen card is white with a 2px black outline and shows ✓ "Added". The
  * control is a sibling of the product link, never inside it, so it cannot navigate.
  */
-export function ProductCard({ product, compare }: { product: Product; compare?: ProductCardCompare }) {
+export function ProductCard({ product, compare, href }: { product: Product; compare?: ProductCardCompare; href?: string }) {
   const t = useTranslations("ProductCard");
   const badgeText = useTranslations("ProductBadge");
   const tc = useTranslations("CompareBar");
@@ -124,7 +124,7 @@ export function ProductCard({ product, compare }: { product: Product; compare?: 
   if (!compare) {
     return (
       <Link
-        href={productPath(product.productCode ?? product.id)}
+        href={href ?? productPath(product.productCode ?? product.id)}
         data-product-card
         className="relative block h-full text-left text-garmin-card-text shadow-garmin-card transition-colors duration-200 hover:text-garmin-black-hover"
       >
@@ -169,7 +169,7 @@ export function ProductCard({ product, compare }: { product: Product; compare?: 
           </span>
         </button>
       </div>
-      <Link href={productPath(product.productCode ?? product.id)} className="relative flex flex-1 flex-col transition-colors duration-200 hover:text-garmin-black-hover">
+      <Link href={href ?? productPath(product.productCode ?? product.id)} className="relative flex flex-1 flex-col transition-colors duration-200 hover:text-garmin-black-hover">
         {body}
       </Link>
     </div>
