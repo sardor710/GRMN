@@ -106,6 +106,19 @@ test("search-words endpoint: bad body 400, over 16 KB 413, no key 503, unparsabl
   assert.equal(down.status, 503);
 });
 
+test("search-words endpoint: any other failure of the model call (network, bug in the client) is a 503 that names the AI service", async () => {
+  for (const error of [new TypeError("fetch failed"), new Error("boom"), new SyntaxError("Unexpected token < in JSON")]) {
+    const response = await call(await handlerWith(stub(error)), { headers: fx.admin });
+    assert.equal(response.status, 503, error.message);
+    const json = await response.json();
+    assert.equal(json.error.code, "DEPENDENCY_UNAVAILABLE");
+    assert.doesNotMatch(json.error.message, /boom|fetch failed|Unexpected token/, "internal details stay out of the answer");
+    assert.match(json.error.message, /AI service/, "names the AI service, not authentication");
+  }
+  // Validation still answers 400 before the model is called.
+  assert.equal((await call(await handlerWith(stub(new Error("boom"))), { headers: fx.admin, payload: { family: "x" } })).status, 400);
+});
+
 // Backfill core (scripts/ops/backfill-search-words.mjs wraps it): published products with no words, one model call
 // each (paced), written only while the row still has none; stops on the daily limit. A stub chat stands in for the model.
 test("backfill: dry run proposes and writes nothing; apply writes empties only, never overwrites, stops on the daily limit", async () => {
