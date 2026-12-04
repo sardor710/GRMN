@@ -140,4 +140,18 @@ test("an aborted render rejects, stops the worker, and the next render still wor
   await assert.rejects(renderComparePdf(model(2), LABELS, [null, null], { signal: AbortSignal.abort(new Error("already")) }), /already/);
 });
 
+test("a render started the moment another is aborted is not failed by the old worker's exit", async () => {
+  for (let round = 0; round < 3; round++) {
+    const controller = new AbortController();
+    const slow = renderComparePdf(model(5, { rows: 200 }), LABELS, [null, null, null, null, null], { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    controller.abort(new Error("deadline"));
+    // Posted before the old worker has finished terminating (as the gate does when it frees the slot).
+    const next = renderComparePdf(model(2), LABELS, [null, null]);
+    await assert.rejects(slow, /deadline/);
+    const bytes = await next;
+    assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  }
+});
+
 test.after(() => stopPdfWorker());

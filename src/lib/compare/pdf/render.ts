@@ -51,46 +51,45 @@ interface Pending {
   reject: (error: Error) => void;
 }
 type Reply = { id: number; pdf?: Uint8Array; error?: string };
-
-let worker: Worker | null = null;
-let nextId = 1;
-const pending = new Map<number, Pending>();
-
-function failAll(error: Error): void {
-  for (const job of pending.values()) job.reject(error);
-  pending.clear();
+/** A worker and the jobs in flight in it: when it dies, only its own jobs fail (not the next worker's). */
+interface PdfWorker {
+  thread: Worker;
+  jobs: Map<number, Pending>;
 }
 
-function getWorker(): Worker {
-  if (worker) return worker;
+let current: PdfWorker | null = null;
+let nextId = 1;
+
+function getWorker(): PdfWorker {
+  if (current) return current;
   // execArgv []: no --conditions=react-server in the worker (react-pdf needs the client React build).
-  const started = new Worker(WORKER_FILE, { execArgv: [], resourceLimits: { maxOldGenerationSizeMb: 512 } });
-  started.on("message", ({ id, pdf, error }: Reply) => {
-    const job = pending.get(id);
+  const thread = new Worker(WORKER_FILE, { execArgv: [], resourceLimits: { maxOldGenerationSizeMb: 512 } });
+  const self: PdfWorker = { thread, jobs: new Map() };
+  const fail = (error: Error) => {
+    if (current === self) current = null;
+    for (const job of self.jobs.values()) job.reject(error);
+    self.jobs.clear();
+  };
+  thread.on("message", ({ id, pdf, error }: Reply) => {
+    const job = self.jobs.get(id);
     if (!job) return;
-    pending.delete(id);
-    if (pending.size === 0) started.unref();
+    self.jobs.delete(id);
+    if (self.jobs.size === 0) thread.unref();
     if (pdf) job.resolve(Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength));
     else job.reject(new Error(error ?? "PDF render failed"));
   });
-  started.on("error", (error) => {
-    if (worker === started) worker = null;
-    failAll(error);
-  });
-  started.on("exit", (code) => {
-    if (worker === started) worker = null;
-    failAll(new Error(`PDF worker exited (${code})`));
-  });
-  started.unref();
-  worker = started;
-  return started;
+  thread.on("error", fail);
+  thread.on("exit", (code) => fail(new Error(`PDF worker exited (${code})`)));
+  thread.unref();
+  current = self;
+  return self;
 }
 
 /** Stops the worker (and any render in it); the next render starts a new one. */
 export async function stopPdfWorker(): Promise<void> {
-  const current = worker;
-  worker = null;
-  if (current) await current.terminate();
+  const stopping = current;
+  current = null;
+  if (stopping) await stopping.thread.terminate();
 }
 
 /** The finished PDF bytes, rendered in the worker thread. */
@@ -101,18 +100,20 @@ export async function renderComparePdf(model: PdfModel, labels: PdfLabels, image
   const id = nextId++;
   return new Promise<Buffer>((resolve, reject) => {
     const onAbort = () => {
-      pending.delete(id);
+      target.jobs.delete(id);
       reject(signal?.reason instanceof Error ? signal.reason : new Error("PDF render aborted"));
-      // The worker is still busy with this job: stop it so the CPU is really freed.
-      if (worker === target) void stopPdfWorker();
+      // The worker is still busy with this job: stop it so the CPU is really freed. A render that starts right
+      // after gets a new worker; this one's exit fails only its own (already removed) jobs.
+      if (current === target) current = null;
+      void target.thread.terminate();
     };
     const done = () => signal?.removeEventListener("abort", onAbort);
-    pending.set(id, {
+    target.jobs.set(id, {
       resolve: (pdf) => { done(); resolve(pdf); },
       reject: (error) => { done(); reject(error); },
     });
     signal?.addEventListener("abort", onAbort, { once: true });
-    target.ref();
-    target.postMessage({ id, job: { model, labels, images: images.map((image) => (image ? new Uint8Array(image) : null)), qr, logoPath: GARMIN_LOGO_PATH, fontDir } });
+    target.thread.ref();
+    target.thread.postMessage({ id, job: { model, labels, images: images.map((image) => (image ? new Uint8Array(image) : null)), qr, logoPath: GARMIN_LOGO_PATH, fontDir } });
   });
 }
