@@ -1,0 +1,4711 @@
+[
+  {
+    "productId": "1132094",
+    "productCode": "1132094",
+    "kind": "device",
+    "names": {
+      "en": "HRM-Fit™",
+      "ru": "HRM-Fit™",
+      "kk": "HRM-Fit™"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "heart-rate-monitors",
+        "names": {
+          "en": "Heart Rate Monitors",
+          "ru": "Heart Rate Monitors",
+          "kk": "Heart Rate Monitors"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-13314-00",
+        "labels": [],
+        "amountMinor": 7499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13314-00/2026/8d272af4-bf74-4df2-82f4-ce3e3e8f57a8.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1191149",
+    "productCode": "1191149",
+    "kind": "device",
+    "names": {
+      "en": "Garmin Tacx Nēra Smart Trainer",
+      "ru": "Garmin Tacx Nēra Smart Trainer",
+      "kk": "Garmin Tacx Nēra Smart Trainer"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "sports-fitness",
+        "names": {
+          "en": "Sports & Fitness",
+          "ru": "Sports & Fitness",
+          "kk": "Sports & Fitness"
+        }
+      },
+      {
+        "slug": "sports-fitness-tacx-indoor-cycling",
+        "names": {
+          "en": "Tacx® Indoor Cycling",
+          "ru": "Tacx® Indoor Cycling",
+          "kk": "Tacx® Indoor Cycling"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02418-60",
+        "labels": [],
+        "amountMinor": 49999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02418-60/2026/a5e048ec-bf9b-4bcd-8a86-6944df890bb8.jpg"
+      },
+      {
+        "sku": "010-04825-60",
+        "labels": [
+          "Zwift Cog and Click"
+        ],
+        "amountMinor": 49999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02418-60/2026/646f3764-e87f-407c-a403-a6c9ac187eb3.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1196650",
+    "productCode": "1196650",
+    "kind": "device",
+    "names": {
+      "en": "Lily 2 Active",
+      "ru": "Garmin Lily 2 Active",
+      "kk": "Garmin Lily 2 Active"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Смарт-часы",
+          "kk": "Смарт-сағаттар"
+        }
+      },
+      {
+        "slug": "smartwatches-health-fitness-tracking",
+        "names": {
+          "en": "Health & Fitness Tracking",
+          "ru": "Здоровье и фитнес-трекинг",
+          "kk": "Денсаулық пен фитнес-трекинг"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02839-00",
+        "labels": [
+          "Cream Gold with Coconut Silicone Band"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": 12499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/e77ec026-894c-4d42-ab4f-574a91a33178.jpg"
+      },
+      {
+        "sku": "010-02839-01",
+        "labels": [
+          "Metallic Lilac with Lilac Silicone Band"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": 12499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/40c9833f-538f-483d-a821-f2b5503caadd.jpg"
+      },
+      {
+        "sku": "010-02839-02",
+        "labels": [
+          "Cream Gold with Tan Leather Band",
+          "Classic"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/f3e3df18-14cf-4dfa-b68a-7ebe29e43003.jpg"
+      },
+      {
+        "sku": "010-02839-03",
+        "labels": [
+          "Dark Bronze with Mulberry Leather Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/64af4408-a728-4964-b8bf-2e7a48195145.jpg"
+      },
+      {
+        "sku": "010-02839-14",
+        "labels": [
+          "Cream Gold with Coffee Nylon Band",
+          "Classic"
+        ],
+        "amountMinor": 11499500,
+        "compareAtMinor": 13999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/136a3c7e-acdc-4a86-abdb-b93f960d414f.jpg"
+      },
+      {
+        "sku": "010-02839-15",
+        "labels": [
+          "Silver with Sage Gray Nylon Band",
+          "Classic"
+        ],
+        "amountMinor": 11499500,
+        "compareAtMinor": 13999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/f819983d-9af0-4188-bdb1-f08d24b16642.jpg"
+      },
+      {
+        "sku": "010-02891-00",
+        "labels": [
+          "Lunar Gold with Bone Silicone Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/63152e67-def7-4e0e-991b-fea1c88d16ba.jpg"
+      },
+      {
+        "sku": "010-02891-01",
+        "labels": [
+          "Silver with Purple Jasmine Silicone Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/224995a5-7f32-43b4-b718-d63d056d28f3.jpg"
+      },
+      {
+        "sku": "010-02891-02",
+        "labels": [
+          "Jasper Green with Jasper Green Silicone Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02891-02/2026/20386dc8-1ed7-44d0-b3cc-cfc48d745e59.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1228171",
+    "productCode": "1228171",
+    "kind": "device",
+    "names": {
+      "en": "fēnix 8",
+      "ru": "fēnix 8",
+      "kk": "fēnix 8"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Смарт-часы",
+          "kk": "Смарт-сағаттар"
+        }
+      },
+      {
+        "slug": "smartwatches-adventure",
+        "names": {
+          "en": "Adventure",
+          "ru": "Приключения",
+          "kk": "Саяхат"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02903-10",
+        "labels": [
+          "43 mm",
+          "Sapphire, Soft Gold with Fog Gray/Dark Sandstone Silicone Band",
+          "AMOLED",
+          "Sapphire",
+          "Soft Gold with Fog Gray"
+        ],
+        "amountMinor": 37499500,
+        "compareAtMinor": 49999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/bcde9342-609e-4753-9536-379d02fbc4cf.jpg"
+      },
+      {
+        "sku": "010-02903-20",
+        "labels": [
+          "43 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "AMOLED",
+          "Sapphire",
+          "Carbon Gray DLC Titanium"
+        ],
+        "amountMinor": 37499500,
+        "compareAtMinor": 49999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/c27dc0bf-4bb9-4ad7-bc92-c1531933e0da.jpg"
+      },
+      {
+        "sku": "010-02904-10",
+        "labels": [
+          "47 mm",
+          "Sapphire, Titanium with Spark Orange/Graphite Silicone Band",
+          "AMOLED",
+          "Sapphire",
+          "Titanium with Spark"
+        ],
+        "amountMinor": 37499500,
+        "compareAtMinor": 49999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/bb1fc34f-d879-4dbe-b10d-b1da294a7666.jpg"
+      },
+      {
+        "sku": "010-02904-20",
+        "labels": [
+          "47 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "AMOLED",
+          "Sapphire",
+          "Carbon Gray DLC Titanium"
+        ],
+        "amountMinor": 37499500,
+        "compareAtMinor": 49999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/0c9649fb-d5d4-4cd9-b441-49e18ad42e68.jpg"
+      },
+      {
+        "sku": "010-02905-10",
+        "labels": [
+          "51 mm",
+          "Sapphire, Titanium with Spark Orange/Graphite Silicone Band",
+          "AMOLED",
+          "Sapphire",
+          "Titanium with Spark"
+        ],
+        "amountMinor": 42499500,
+        "compareAtMinor": 54999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/d9122a70-49c2-478d-8ae1-f93df5382e69.jpg"
+      },
+      {
+        "sku": "010-02905-20",
+        "labels": [
+          "51 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "AMOLED",
+          "Sapphire",
+          "Carbon Gray DLC Titanium"
+        ],
+        "amountMinor": 42499500,
+        "compareAtMinor": 54999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/2173e222-adc4-47e6-929b-87e4dbfeaefc.jpg"
+      },
+      {
+        "sku": "010-02906-10",
+        "labels": [
+          "47 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "Solar",
+          "Sapphire",
+          "Carbon Gray DLC Titanium"
+        ],
+        "amountMinor": 37499500,
+        "compareAtMinor": 49999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/1f78c3c7-718f-49ac-a1a3-5e204d1d3fd8.jpg"
+      },
+      {
+        "sku": "010-02906-20",
+        "labels": [
+          "47 mm",
+          "Sapphire, Titanium with Amp Yellow/Graphite Silicone Band",
+          "Solar",
+          "Sapphire",
+          "Titanium with Amp Yellow"
+        ],
+        "amountMinor": 37499500,
+        "compareAtMinor": 49999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/25ab8f02-0db6-4415-b92e-721809f2c49b.jpg"
+      },
+      {
+        "sku": "010-02907-10",
+        "labels": [
+          "51 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "Solar",
+          "Sapphire",
+          "Carbon Gray DLC Titanium"
+        ],
+        "amountMinor": 42499500,
+        "compareAtMinor": 54999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/d2cb19bc-f7e4-461e-b580-2c852bd62745.jpg"
+      },
+      {
+        "sku": "010-02907-20",
+        "labels": [
+          "51 mm",
+          "Sapphire, Titanium with Amp Yellow/Graphite Silicone Band",
+          "Solar",
+          "Sapphire",
+          "Titanium with Amp Yellow"
+        ],
+        "amountMinor": 42499500,
+        "compareAtMinor": 54999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/a258994b-efe5-49de-a1a7-891f35d2625e.jpg"
+      },
+      {
+        "sku": "010-03025-03",
+        "labels": [
+          "47 mm",
+          "Slate Gray Steel with Black Silicone Band"
+        ],
+        "amountMinor": 39999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/b1dbdfcc-5024-413b-94a6-7ad6c9bee033.jpg"
+      },
+      {
+        "sku": "010-03198-00",
+        "labels": [
+          "47 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "Pro",
+          "AMOLED",
+          "Sapphire",
+          "Carbon Gray DLC"
+        ],
+        "amountMinor": 42499500,
+        "compareAtMinor": 54999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/76f171e2-6fe7-4980-a225-c20e519b1782.jpg"
+      },
+      {
+        "sku": "010-03198-10",
+        "labels": [
+          "47 mm",
+          "Sapphire, Titanium with Graphite/Black Silicone Band",
+          "Pro",
+          "AMOLED",
+          "Sapphire",
+          "Titanium"
+        ],
+        "amountMinor": 42499500,
+        "compareAtMinor": 54999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/0daceee2-d23f-46a2-9064-2b1819553b8d.jpg"
+      },
+      {
+        "sku": "010-03199-00",
+        "labels": [
+          "51 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "Pro",
+          "AMOLED",
+          "Sapphire",
+          "Carbon Gray DLC"
+        ],
+        "amountMinor": 47499500,
+        "compareAtMinor": 59999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/be797013-f76f-4a0a-a38a-8dcbf6ec0c0b.jpg"
+      },
+      {
+        "sku": "010-03199-10",
+        "labels": [
+          "51 mm",
+          "Sapphire, Titanium with Graphite/Black Silicone Band",
+          "Pro",
+          "AMOLED",
+          "Sapphire",
+          "Titanium"
+        ],
+        "amountMinor": 47499500,
+        "compareAtMinor": 59999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/24c5719c-2533-462e-8eff-963c9cd0f186.jpg"
+      },
+      {
+        "sku": "010-03380-00",
+        "labels": [
+          "51 mm",
+          "Sapphire, Carbon Gray DLC Titanium with Black/Pebble Gray Silicone Band",
+          "Sapphire",
+          "Carbon Gray DLC Titanium"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": 79999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02905-20/2026/05052e6f-ab96-4f10-bba2-997ebba0a8fd.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1462801",
+    "productCode": "1462801",
+    "kind": "device",
+    "names": {
+      "en": "Forerunner 970",
+      "ru": "Forerunner 970",
+      "kk": "Forerunner 970"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Смарт-часы",
+          "kk": "Смарт-сағаттар"
+        }
+      },
+      {
+        "slug": "smartwatches-running",
+        "names": {
+          "en": "Running",
+          "ru": "Бег",
+          "kk": "Жүгіру"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02969-00",
+        "labels": [
+          "Carbon Gray DLC Titanium with Black Case and Black/Translucent Whitestone Band",
+          "Carbon Gray DLC Titanium with Black Case",
+          "Титан с DLC-покрытием цвета Carbon Gray, черным корпусом и ремешком Black/Translucent Whitestone",
+          "Көмір сұр DLC титан, қара корпуспен және қара/мөлдір ақ тас (Whitestone) білезікпен"
+        ],
+        "amountMinor": 32499500,
+        "compareAtMinor": 37499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02969-02/2026/3f62439e-c95c-4854-b5f5-3e68d3effe8f.jpg"
+      },
+      {
+        "sku": "010-02969-01",
+        "labels": [
+          "Titanium with Whitestone Case and Whitestone/Translucent Amp Yellow Band",
+          "Titanium with Whitestone Case",
+          "Титан с корпусом Whitestone и ремешком Whitestone/Translucent Amp Yellow",
+          "Титан, ақ тас (Whitestone) корпуспен және ақ тас/мөлдір күлгін сары (Amp Yellow) білезікпен"
+        ],
+        "amountMinor": 32499500,
+        "compareAtMinor": 37499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02969-02/2026/ca3a40e1-6811-4fb2-b1bf-5ee69249f0c5.jpg"
+      },
+      {
+        "sku": "010-02969-02",
+        "labels": [
+          "Soft Gold Titanium with French Gray Case and French Gray/Translucent Indigo Band",
+          "Soft Gold Titanium with French Gray Case",
+          "Титан цвета Soft Gold с корпусом French Gray и ремешком French Gray/Translucent Indigo",
+          "Жұмсақ алтын титан, француз сұр (French Gray) корпуспен және француз сұр/мөлдір индиго білезікпен"
+        ],
+        "amountMinor": 32499500,
+        "compareAtMinor": 37499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02969-02/2026/fbda0cd4-5293-47f3-8a34-b9ec2acb00e9.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1463821",
+    "productCode": "1463821",
+    "kind": "device",
+    "names": {
+      "en": "Forerunner 570",
+      "ru": "Forerunner 570",
+      "kk": "Forerunner 570"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Smartwatches",
+          "kk": "Smartwatches"
+        }
+      },
+      {
+        "slug": "smartwatches-running",
+        "names": {
+          "en": "Running",
+          "ru": "Running",
+          "kk": "Running"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02970-00",
+        "labels": [
+          "42 mm",
+          "Slate Gray Aluminum with Translucent Black/Black Band",
+          "Slate Gray Aluminum with Translucent"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02970-02/2026/13539b64-8ec2-4310-8575-e2f730c47ee1.jpg"
+      },
+      {
+        "sku": "010-02970-01",
+        "labels": [
+          "42 mm",
+          "Cloud Blue Aluminum with Translucent Whitestone/Cloud Blue Band",
+          "Cloud Blue Aluminum with Translucent"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02970-02/2026/8a4a5592-403e-4c5c-aa97-4128e19d1023.jpg"
+      },
+      {
+        "sku": "010-02970-02",
+        "labels": [
+          "42 mm",
+          "Raspberry Aluminum with Translucent Bone/Mango Band",
+          "Raspberry Aluminum with Translucent"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02970-02/2026/12c09f4f-d04b-44b9-856c-fe7487fe4c7a.jpg"
+      },
+      {
+        "sku": "010-02971-00",
+        "labels": [
+          "47 mm",
+          "Slate Gray Aluminum with Translucent Black/Black Band",
+          "Slate Gray Aluminum with Translucent"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02970-02/2026/fd24bd88-4644-4954-9747-8cd9b1c7be89.jpg"
+      },
+      {
+        "sku": "010-02971-01",
+        "labels": [
+          "47 mm",
+          "Amp Yellow Aluminum with Translucent Whitestone/Turquoise Band",
+          "Amp Yellow Aluminum with Translucent"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02970-02/2026/dffb55d4-04e2-4a58-bdb2-d26dd85c3ff1.jpg"
+      },
+      {
+        "sku": "010-02971-02",
+        "labels": [
+          "47 mm",
+          "Indigo Aluminum with Translucent Imperial Purple/Indigo Band",
+          "Indigo Aluminum with Translucent"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02970-02/2026/8b14220b-c516-4b67-9a7f-6968f64d4d4c.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1473393",
+    "productCode": "1473393",
+    "kind": "device",
+    "names": {
+      "en": "Garmin HRM 600 Sensor",
+      "ru": "Garmin HRM 600 Sensor",
+      "kk": "Garmin HRM 600 Sensor"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "heart-rate-monitors",
+        "names": {
+          "en": "Heart Rate Monitors",
+          "ru": "Heart Rate Monitors",
+          "kk": "Heart Rate Monitors"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-13383-00",
+        "labels": [
+          "M—XL"
+        ],
+        "amountMinor": 8499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13383-01/2026/3de39697-7714-4909-97b0-bf05de146108.jpg"
+      },
+      {
+        "sku": "010-13383-01",
+        "labels": [
+          "XS—S"
+        ],
+        "amountMinor": 8499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13383-01/2026/973dbf55-cfe7-4adf-9f10-646bdf89a159.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1510465",
+    "productCode": "1510465",
+    "kind": "device",
+    "names": {
+      "en": "Venu X1",
+      "ru": "Venu X1",
+      "kk": "Venu X1"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "sports-fitness",
+        "names": {
+          "en": "Sports & Fitness",
+          "ru": "Sports & Fitness",
+          "kk": "Sports & Fitness"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02980-00",
+        "labels": [
+          "Black with Slate Titanium Caseback and Black ComfortFit Nylon Band",
+          "Black with Slate Titanium Caseback and Black"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": 34999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02980-00/2026/02cac23b-1df7-4356-a3a8-10835b986324.jpg"
+      },
+      {
+        "sku": "010-02980-01",
+        "labels": [
+          "Moss with Titanium Caseback and Moss ComfortFit Nylon Band",
+          "Moss with Titanium Caseback and Moss ComfortFit"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": 34999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02980-00/2026/01f26da1-99b3-4b1e-b230-fee2cc8ac9db.jpg"
+      },
+      {
+        "sku": "010-02980-08",
+        "labels": [
+          "Soft Gold with Titanium Caseback and French Gray Nylon Band",
+          "Soft Gold with Titanium Caseback and French Gray"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": 34999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02980-00/2026/bfebce54-db09-49aa-badf-5fc9f3c3e27c.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1530957",
+    "productCode": "1530957",
+    "kind": "device",
+    "names": {
+      "en": "Garmin HRM 200 Sensor",
+      "ru": "Garmin HRM 200 Sensor",
+      "kk": "Garmin HRM 200 Sensor"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "heart-rate-monitors",
+        "names": {
+          "en": "Heart Rate Monitors",
+          "ru": "Heart Rate Monitors",
+          "kk": "Heart Rate Monitors"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-13388-00",
+        "labels": [
+          "M—XL"
+        ],
+        "amountMinor": 3999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13388-01/2026/41939b32-4c6c-4bc4-9846-2057cf0a414f.jpg"
+      },
+      {
+        "sku": "010-13388-01",
+        "labels": [
+          "XS—S"
+        ],
+        "amountMinor": 3999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13388-01/2026/daebf747-01fd-43f4-868b-83d731c93dfb.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1555457",
+    "productCode": "1555457",
+    "kind": "device",
+    "names": {
+      "en": "vívoactive 6",
+      "ru": "vívoactive 6",
+      "kk": "vívoactive 6"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "sports-fitness",
+        "names": {
+          "en": "Sports & Fitness",
+          "ru": "Sports & Fitness",
+          "kk": "Sports & Fitness"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02985-00",
+        "labels": [
+          "Slate with Black Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/d68f2275-bb50-4f85-9ff1-d648fc7c1b77.jpg"
+      },
+      {
+        "sku": "010-02985-01",
+        "labels": [
+          "Lunar Gold with Bone Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/316ac41d-7579-4f77-8b69-9347f7f556cc.jpg"
+      },
+      {
+        "sku": "010-02985-02",
+        "labels": [
+          "Metallic Jasper Green with Jasper Green Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/ff0278f6-c1cf-4d93-ab81-149eb1c2e722.jpg"
+      },
+      {
+        "sku": "010-02985-03",
+        "labels": [
+          "Metallic Pink Dawn with Pink Dawn Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/d691618b-ebc7-44ca-9d80-87bf6d0d6e0b.jpg"
+      },
+      {
+        "sku": "010-02985-04",
+        "labels": [
+          "Slate with Pebble Gray Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/6c370cff-00c4-4dd6-8cb5-13d2073a05a3.jpg"
+      },
+      {
+        "sku": "010-02985-05",
+        "labels": [
+          "Metallic Pink Dawn with Bone Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/fbc6f134-bbb4-4863-b5f9-724909e5edd2.jpg"
+      },
+      {
+        "sku": "010-02985-06",
+        "labels": [
+          "Cream Gold with French Gray Band"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02985-01/2026/1c32a048-f9b4-44b6-a2a8-1b6c3d44b983.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1613801",
+    "productCode": "1613801",
+    "kind": "device",
+    "names": {
+      "en": "Venu 4",
+      "ru": "Garmin Venu 4",
+      "kk": "Garmin Venu 4"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Смарт-часы",
+          "kk": "Смарт-сағаттар"
+        }
+      },
+      {
+        "slug": "smartwatches-health-fitness-tracking",
+        "names": {
+          "en": "Health & Fitness Tracking",
+          "ru": "Здоровье и фитнес-трекинг",
+          "kk": "Денсаулық пен фитнес-трекинг"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-03013-00",
+        "labels": [
+          "41 mm",
+          "Lunar Gold with Bone Silicone Band"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/0802c8f9-0589-47c3-b4a3-648bce91dff3.jpg"
+      },
+      {
+        "sku": "010-03013-01",
+        "labels": [
+          "41 mm",
+          "Silver with Periwinkle Silicone Band"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/802a0058-4022-4b6e-89a5-0e1c56e9a520.jpg"
+      },
+      {
+        "sku": "010-03013-02",
+        "labels": [
+          "41 mm",
+          "Slate with Black Silicone Band"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/df0b4232-2d36-4ae3-9330-f62b111f5b33.jpg"
+      },
+      {
+        "sku": "010-03013-03",
+        "labels": [
+          "41 mm",
+          "Lunar Gold with Bone Silicone Band and Light Sand Leather Band",
+          "Lunar Gold with Bone Silicone Band and Light"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": 29999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/eb088f10-8ccd-44fb-ae37-d2d2ecd742b0.jpg"
+      },
+      {
+        "sku": "010-03014-00",
+        "labels": [
+          "45 mm",
+          "Slate with Black Silicone Band"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/9b0d8ea0-d86a-462f-b609-a05fa2041fad.jpg"
+      },
+      {
+        "sku": "010-03014-01",
+        "labels": [
+          "45 mm",
+          "Silver with Silver Gray Silicone Band"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/3a3fe84d-cf4c-4e68-aa66-6e37f2902d5d.jpg"
+      },
+      {
+        "sku": "010-03014-02",
+        "labels": [
+          "45 mm",
+          "Silver with Citron Silicone band"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": 27499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/15f17622-66ed-4ec0-aa12-1e1f9c56e41c.jpg"
+      },
+      {
+        "sku": "010-03014-03",
+        "labels": [
+          "45 mm",
+          "Slate with Black Silicone Band and Brown Leather Band",
+          "Slate with Black Silicone Band and Brown"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": 29999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03013-00/2026/1d40158d-f331-4c42-8119-08d6630a8571.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1800201",
+    "productCode": "1800201",
+    "kind": "device",
+    "names": {
+      "en": "Garmin Instinct Crossover AMOLED",
+      "ru": "Смарт-часы Garmin Instinct Crossover AMOLED",
+      "kk": "Garmin Instinct Crossover AMOLED"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "outdoor-recreation",
+        "names": {
+          "en": "Outdoor Recreation",
+          "ru": "Активный отдых",
+          "kk": "Outdoor Recreation"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02730-10",
+        "labels": [
+          "Black",
+          "Solar",
+          "Tactical"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03398-00/2026/f4a8252c-1a3a-45b3-b49d-99523bfefa70.jpg"
+      },
+      {
+        "sku": "010-02730-13",
+        "labels": [
+          "Black",
+          "Standard"
+        ],
+        "amountMinor": 19999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03398-00/2026/07cb383e-0fb3-41ce-83f9-e73dc682b89c.jpg"
+      },
+      {
+        "sku": "010-02730-133",
+        "labels": [
+          "Graphite",
+          "Solar"
+        ],
+        "amountMinor": 22499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03398-00/2026/d31a43b2-cc58-47f4-a349-3b4f18cf41c6.jpg"
+      },
+      {
+        "sku": "010-03398-01",
+        "labels": [
+          "Charcoal"
+        ],
+        "amountMinor": 27499500,
+        "compareAtMinor": 32499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03398-00/2026/ad560b33-e58a-4c21-90cb-38bd9f402d58.jpg"
+      },
+      {
+        "sku": "010-03398-02",
+        "labels": [
+          "Bronze/Sunburst"
+        ],
+        "amountMinor": 27499500,
+        "compareAtMinor": 32499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03398-00/2026/d2c62b4e-80fa-46ad-942e-de2dd4ba26c0.jpg"
+      },
+      {
+        "sku": "010-03398-10",
+        "labels": [
+          "Black",
+          "AMOLED",
+          "Tactical"
+        ],
+        "amountMinor": 32499500,
+        "compareAtMinor": 37499500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-03398-00/2026/d220a05d-5cd6-4619-acbe-f08e7de6354d.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1941179",
+    "productCode": "1941179",
+    "kind": "device",
+    "names": {
+      "en": "Forerunner 70",
+      "ru": "Смарт-часы Garmin Forerunner 70",
+      "kk": "Смарт-сағат Garmin Forerunner 70"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Смарт-часы",
+          "kk": "Смарт-сағаттар"
+        }
+      },
+      {
+        "slug": "smartwatches-running",
+        "names": {
+          "en": "Running",
+          "ru": "Бег",
+          "kk": "Жүгіру"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-03920-00",
+        "labels": [
+          "Black with Black/Amp Yellow Band",
+          "Black with Black/Amp",
+          "Чёрный с чёрным/неоново-жёлтым ремешком",
+          "Қара, қара/Амп сары білезікпен"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": 14999500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/8979f48b-f1cb-4bdb-8aa7-b0a075ab94b3.jpg"
+      },
+      {
+        "sku": "010-03920-01",
+        "labels": [
+          "Whitestone with Whitestone/Cloud Blue Band",
+          "Whitestone with",
+          "Белый с белым/небесно-голубым ремешком",
+          "Ақ тас, ақ тас/Бұлтты көк білезікпен"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/7bc75667-2300-4156-9e30-ee82f3a5a8e1.jpg"
+      },
+      {
+        "sku": "010-03920-10",
+        "labels": [
+          "Black with Black/Amp Yellow Band",
+          "Black with Black/Amp",
+          "Чёрный с чёрным/неоново-жёлтым ремешком",
+          "Қара, қара/Амп сары білезікпен"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 17499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/2880bdb5-324f-4b7c-a242-681822979f78.jpg"
+      },
+      {
+        "sku": "010-03920-11",
+        "labels": [
+          "Whitestone with Whitestone/Cloud Blue Band",
+          "Whitestone with",
+          "Белый с белым/небесно-голубым ремешком",
+          "Ақ тас, ақ тас/Бұлтты көк білезікпен"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 17499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/4f9d6511-c30a-428e-adf2-0c333c2ff6fb.jpg"
+      },
+      {
+        "sku": "010-03920-12",
+        "labels": [
+          "Teal Green with Teal Green/Citron Band",
+          "Бирюзово-зелёный с бирюзово-зелёным/цитроновым ремешком",
+          "Көгілдір жасыл, көгілдір жасыл/Цитрон білезікпен"
+        ],
+        "amountMinor": 17499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/61624ae8-3036-42e3-a5f3-8bb1335aeadc.jpg"
+      },
+      {
+        "sku": "010-03920-13",
+        "labels": [
+          "Red Pink with Red Pink/Mango Band",
+          "Красно-розовый с красно-розовым/манговым ремешком",
+          "Қызыл қызғылт, қызыл қызғылт/Манго білезікпен"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 17499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/46a98dff-efd5-4ef9-8e80-2a662a734147.jpg"
+      },
+      {
+        "sku": "010-04307-00",
+        "labels": [
+          "Black",
+          "Чёрный",
+          "Қара"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/f11e75ce-6a9a-4750-bfa8-8825ed26e1a5.jpg"
+      },
+      {
+        "sku": "010-04307-01",
+        "labels": [
+          "Whitestone",
+          "Белый",
+          "Ақ тас"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": 12499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/41f6e972-3a4d-4bc3-bef6-0e280320f8b3.jpg"
+      },
+      {
+        "sku": "010-04307-02",
+        "labels": [
+          "Citron",
+          "Цитроновый",
+          "Цитрон"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": 12499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/4c144e08-b133-4b8b-9e12-e666332258ea.jpg"
+      },
+      {
+        "sku": "010-04307-03",
+        "labels": [
+          "Cool Lavender",
+          "Холодный лавандовый",
+          "Салқын лаванда"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/7decc4cf-dd95-4dd0-a452-04adbfbf89e6.jpg"
+      },
+      {
+        "sku": "010-04307-04",
+        "labels": [
+          "Soft Pink",
+          "Нежно-розовый",
+          "Жұмсақ қызғылт"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/c4ded662-5710-480e-9b60-799d4a23896b.jpg"
+      },
+      {
+        "sku": "010-04307-05",
+        "labels": [
+          "Tidal Blue",
+          "Приливной синий",
+          "Толқынды көк"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04307-00/2026/348af8f4-ba36-4df9-90d8-c3db124ceb1c.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1953727",
+    "productCode": "1953727",
+    "kind": "device",
+    "names": {
+      "en": "fēnix 9 Pro",
+      "ru": "Смарт-часы Garmin fēnix 9 Pro",
+      "kk": "Смарт-сағат Garmin fēnix 9 Pro"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Смарт-часы",
+          "kk": "Смарт-сағаттар"
+        }
+      },
+      {
+        "slug": "smartwatches-adventure",
+        "names": {
+          "en": "Adventure",
+          "ru": "Приключения",
+          "kk": "Саяхат"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-04335-00",
+        "labels": [
+          "43 mm",
+          "Shell Pink",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/929cfdd3-2501-49d0-8acd-9e64a61fc7a4.jpg"
+      },
+      {
+        "sku": "010-04335-05",
+        "labels": [
+          "43 mm",
+          "Shell Pink"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/26f8782a-347c-4f54-a2bb-6fbafaf889dc.jpg"
+      },
+      {
+        "sku": "010-04335-10",
+        "labels": [
+          "43 mm",
+          "Black",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 62499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/c518d8e4-60fc-4688-9725-9a49c959709f.jpg"
+      },
+      {
+        "sku": "010-04335-15",
+        "labels": [
+          "43 mm",
+          "Black"
+        ],
+        "amountMinor": 57499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/1674dd10-c678-4b05-8c6d-c68c0719db0e.jpg"
+      },
+      {
+        "sku": "010-04335-20",
+        "labels": [
+          "43 mm",
+          "Cream",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 62499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/344598b7-9f68-4b9c-ba3a-0232facd39dc.jpg"
+      },
+      {
+        "sku": "010-04335-25",
+        "labels": [
+          "43 mm",
+          "Cream"
+        ],
+        "amountMinor": 57499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/5e4d5215-99f0-4036-8815-da17efbb866e.jpg"
+      },
+      {
+        "sku": "010-04335-40",
+        "labels": [
+          "43 mm",
+          "Bone",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 67499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/4b5bf06f-0dd9-4b3c-95cf-eb79df7418b6.jpg"
+      },
+      {
+        "sku": "010-04335-80",
+        "labels": [
+          "43 mm",
+          "Light Gray",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/3b88e40b-0020-44b3-a201-cd4fcb3c44f7.jpg"
+      },
+      {
+        "sku": "010-04335-85",
+        "labels": [
+          "43 mm",
+          "Light Gray",
+          "Light"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/0c8188ab-2fd6-4f11-9721-67e40a31165a.jpg"
+      },
+      {
+        "sku": "010-04336-00",
+        "labels": [
+          "47 mm",
+          "Autumn Orange",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/00505e53-cf7d-49eb-918d-954ad1491e95.jpg"
+      },
+      {
+        "sku": "010-04336-05",
+        "labels": [
+          "47 mm",
+          "Autumn Orange"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/4dd08001-425d-42f2-833c-90767f627787.jpg"
+      },
+      {
+        "sku": "010-04336-10",
+        "labels": [
+          "47 mm",
+          "Black",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 62499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/82809e5f-86e7-40e6-9098-c2f8aaecd288.jpg"
+      },
+      {
+        "sku": "010-04336-15",
+        "labels": [
+          "47 mm",
+          "Black"
+        ],
+        "amountMinor": 57499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/d36149df-fe40-44c1-867e-9bc02a8b22d5.jpg"
+      },
+      {
+        "sku": "010-04336-20",
+        "labels": [
+          "47 mm",
+          "Dark Gray",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/6d96f8b7-c1bf-41c9-a7b5-91da2d273a27.jpg"
+      },
+      {
+        "sku": "010-04336-25",
+        "labels": [
+          "47 mm",
+          "Dark Gray",
+          "Dark"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/d50f4dec-69db-4a1e-8a4c-20bef584464d.jpg"
+      },
+      {
+        "sku": "010-04336-40",
+        "labels": [
+          "47 mm",
+          "Brown",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 64999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/2df8c097-91f4-48c1-8c7d-d9aee34a3b21.jpg"
+      },
+      {
+        "sku": "010-04337-00",
+        "labels": [
+          "51 mm",
+          "Autumn Orange",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 64999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/98964b85-5b53-4710-9c0d-edcac75cdb24.jpg"
+      },
+      {
+        "sku": "010-04337-05",
+        "labels": [
+          "51 mm",
+          "Autumn Orange"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/5eb67e0d-a100-4534-aec3-d208afeb6c8b.jpg"
+      },
+      {
+        "sku": "010-04337-10",
+        "labels": [
+          "51 mm",
+          "Black",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 67499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/6a60cee3-7397-4df5-806c-ef63b5c03778.jpg"
+      },
+      {
+        "sku": "010-04337-15",
+        "labels": [
+          "51 mm",
+          "Black"
+        ],
+        "amountMinor": 62499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/2999a1d9-5a7a-4701-ae34-e343b195ff0a.jpg"
+      },
+      {
+        "sku": "010-04337-20",
+        "labels": [
+          "51 mm",
+          "Dark Gray",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 64999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/bea9b72c-600f-4b1b-b344-0057aeee333c.jpg"
+      },
+      {
+        "sku": "010-04337-25",
+        "labels": [
+          "51 mm",
+          "Dark Gray",
+          "Dark"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/482ab5f1-d9b5-46cf-971e-c9ca1b5da43b.jpg"
+      },
+      {
+        "sku": "010-04337-40",
+        "labels": [
+          "51 mm",
+          "Brown",
+          "inReach Connectivity"
+        ],
+        "amountMinor": 69999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/5d155709-f6ab-4d4b-86f5-89f652264ced.jpg"
+      },
+      {
+        "sku": "010-04338-00",
+        "labels": [
+          "47 mm",
+          "Dark Gray",
+          "Pro",
+          "Solar"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/5d8a918c-df46-4556-a052-241aabb447d5.jpg"
+      },
+      {
+        "sku": "010-04338-05",
+        "labels": [
+          "47 mm",
+          "Dark Gray",
+          "Pro",
+          "Solar"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/ef69a8bf-659a-48b4-b4e1-0a1210daedb8.jpg"
+      },
+      {
+        "sku": "010-04339-00",
+        "labels": [
+          "51 mm",
+          "Dark Gray",
+          "Pro",
+          "Solar"
+        ],
+        "amountMinor": 64999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/4db61065-0246-4da3-84c2-9ac280747345.jpg"
+      },
+      {
+        "sku": "010-04339-05",
+        "labels": [
+          "51 mm",
+          "Dark Gray",
+          "Pro",
+          "Solar"
+        ],
+        "amountMinor": 59999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/a20bf597-8f94-4781-a56b-5853b1f37718.jpg"
+      },
+      {
+        "sku": "010-04761-00",
+        "labels": [
+          "43 mm",
+          "Light Gray",
+          "Light"
+        ],
+        "amountMinor": 49999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/af450564-8cdb-44e7-98bc-12d3cbcf8adc.jpg"
+      },
+      {
+        "sku": "010-04761-10",
+        "labels": [
+          "43 mm",
+          "Dark Gray"
+        ],
+        "amountMinor": 49999500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/a80e421a-a036-4212-a416-8f3ec4a4f6d9.jpg"
+      },
+      {
+        "sku": "010-04762-00",
+        "labels": [
+          "47 mm",
+          "Dark Gray",
+          "Dark"
+        ],
+        "amountMinor": 49999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/5470e7ad-e6e7-41cc-86a5-3da9f06db17a.jpg"
+      },
+      {
+        "sku": "010-04762-10",
+        "labels": [
+          "47 mm",
+          "Black"
+        ],
+        "amountMinor": 52499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/d9c01b1f-40f5-4341-9503-5add89bb2dda.jpg"
+      },
+      {
+        "sku": "010-04763-00",
+        "labels": [
+          "51 mm",
+          "Dark Gray",
+          "Dark"
+        ],
+        "amountMinor": 54999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/58f924d2-3133-450b-b41e-e43818155e04.jpg"
+      },
+      {
+        "sku": "010-04763-10",
+        "labels": [
+          "51 mm",
+          "Black"
+        ],
+        "amountMinor": 57499500,
+        "compareAtMinor": null,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04336-00/2026/f5cbee9f-6cab-4c05-a351-a529a0992ff9.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1962389",
+    "productCode": "1962389",
+    "kind": "device",
+    "names": {
+      "en": "Garmin MARQ Adventurer (Gen 3) Smartwatch",
+      "ru": "Garmin MARQ Adventurer (Gen 3) Smartwatch",
+      "kk": "Garmin MARQ Adventurer (Gen 3) Smartwatch"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Smartwatches",
+          "kk": "Smartwatches"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-04549-00",
+        "labels": [],
+        "amountMinor": 135000000,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04549-00/2026/b1dcdd7f-05ea-4699-8e4f-011baca07c6c.jpg"
+      },
+      {
+        "sku": "010-04549-10",
+        "labels": [
+          "Athlete"
+        ],
+        "amountMinor": 125000000,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04549-00/2026/d12e9bf0-acfc-42c2-9f01-392b6eb7eb02.jpg"
+      },
+      {
+        "sku": "010-04549-20",
+        "labels": [
+          "Aviator"
+        ],
+        "amountMinor": 155000000,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04549-00/2026/d6fe7bd5-adf3-458f-b677-cbbb7e13cd0d.jpg"
+      },
+      {
+        "sku": "010-04549-30",
+        "labels": [
+          "Commander"
+        ],
+        "amountMinor": 155000000,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04549-00/2026/0b71361e-22fd-4604-a6a8-0cce27e9741e.jpg"
+      },
+      {
+        "sku": "010-04549-40",
+        "labels": [
+          "Diver"
+        ],
+        "amountMinor": 155000000,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04549-00/2026/466d2682-a60d-461d-8832-4fec85c83aef.jpg"
+      },
+      {
+        "sku": "010-04549-50",
+        "labels": [
+          "Golfer"
+        ],
+        "amountMinor": 140000000,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04549-00/2026/418b0234-4142-437d-9317-97838a932346.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "1989182",
+    "productCode": "1989182",
+    "kind": "device",
+    "names": {
+      "en": "Garmin CIRQA Smart Band",
+      "ru": "Garmin CIRQA Smart Band",
+      "kk": "Garmin CIRQA Smart Band"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "sports-fitness",
+        "names": {
+          "en": "Sports & Fitness",
+          "ru": "Sports & Fitness",
+          "kk": "Sports & Fitness"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-04675-00",
+        "labels": [
+          "L—XL",
+          "Black"
+        ],
+        "amountMinor": 9999000,
+        "compareAtMinor": 9999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/c8c77ceb-c77b-453f-b537-0eeacb84de20.webp"
+      },
+      {
+        "sku": "010-04675-01",
+        "labels": [
+          "L—XL",
+          "French Gray"
+        ],
+        "amountMinor": 9999000,
+        "compareAtMinor": 9999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/72ea1303-438b-47fc-8884-4f0f0e2aa002.jpg"
+      },
+      {
+        "sku": "010-04675-02",
+        "labels": [
+          "L—XL",
+          "Mauve"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/22c9c34c-529b-438a-bfe3-31821e887992.jpg"
+      },
+      {
+        "sku": "010-04675-03",
+        "labels": [
+          "L—XL",
+          "Captain Blue"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/47bca52d-080c-4fa3-81b6-fc94292f86b9.jpg"
+      },
+      {
+        "sku": "010-04675-10",
+        "labels": [
+          "S—M",
+          "Black"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/7672e205-87d2-41c4-b3d0-d23340ae6b78.jpg"
+      },
+      {
+        "sku": "010-04675-11",
+        "labels": [
+          "S—M",
+          "French Gray"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/1643519f-3ad5-4d99-97ae-df7546c1c033.jpg"
+      },
+      {
+        "sku": "010-04675-12",
+        "labels": [
+          "S—M",
+          "Mauve"
+        ],
+        "amountMinor": 9999000,
+        "compareAtMinor": 9999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/6de7f239-9d74-498d-a294-680ddf639ae2.jpg"
+      },
+      {
+        "sku": "010-04675-13",
+        "labels": [
+          "S—M",
+          "Captain Blue"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04675-00/2026/b2d158fc-d75a-40bb-9c96-dae656ff9c5a.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "2032078",
+    "productCode": "2032078",
+    "kind": "device",
+    "names": {
+      "en": "Enduro™ 4",
+      "ru": "Enduro™ 4",
+      "kk": "Enduro™ 4"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "outdoor-recreation",
+        "names": {
+          "en": "Outdoor Recreation",
+          "ru": "Outdoor Recreation",
+          "kk": "Outdoor Recreation"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-04799-0",
+        "labels": [],
+        "amountMinor": 44999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-04799-00/2026/be01fc86-2eec-4d4b-9e0b-02907ebf2d7d.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "552261",
+    "productCode": "552261",
+    "kind": "accessory",
+    "names": {
+      "en": "QuickFit 20",
+      "ru": "QuickFit 20",
+      "kk": "QuickFit 20"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "bands",
+        "names": {
+          "en": "Bands",
+          "ru": "Bands",
+          "kk": "Bands"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-12874-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Heathered Black Nylon with Rose Gold Hardware"
+        ],
+        "amountMinor": 7499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/1c5b4173-2e9a-4350-9e83-6a83e7660855.jpg"
+      },
+      {
+        "sku": "010-12876-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Shale Gray Suede Leather"
+        ],
+        "amountMinor": 7499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/7f6a220b-f0e1-4403-a0d5-b2066edb9ab7.jpg"
+      },
+      {
+        "sku": "010-12942-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black Silicone (Large)"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/5b6d16f3-9a9d-4f5d-a5b8-c7dbbd5c0240.jpg"
+      },
+      {
+        "sku": "010-13027-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Tundra Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/804a5ee5-77e4-4625-9207-59ae7aa80d1e.jpg"
+      },
+      {
+        "sku": "010-13028-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/dda4d6f0-186b-4fc8-af3a-9fe29117c637.jpg"
+      },
+      {
+        "sku": "010-13029-00",
+        "labels": [
+          "Blue, Green",
+          "Sea Foam (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/3703f703-6cd7-4e3c-929d-e68b860b0e83.jpg"
+      },
+      {
+        "sku": "010-13102-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "Black Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/de01c0eb-7d9f-4f29-bd7b-4f820614fc55.jpg"
+      },
+      {
+        "sku": "010-13102-01",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/8eb543ce-912b-4c38-bf8d-1d3e5989f7cc.jpg"
+      },
+      {
+        "sku": "010-13102-02",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Flame Red Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/da791426-b4c1-4e1f-aa35-8a35487f1e0f.jpg"
+      },
+      {
+        "sku": "010-13102-04",
+        "labels": [
+          "Black, Brown, Gray",
+          "Light Sand Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/97bc9c96-e68b-462c-8549-95a2fc87f867.jpg"
+      },
+      {
+        "sku": "010-13102-05",
+        "labels": [
+          "Blue, Green",
+          "Blue",
+          "Green",
+          "Aqua Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/14ec52ab-29e3-4f3d-ad43-c13c2d0be3dc.jpg"
+      },
+      {
+        "sku": "010-13102-08",
+        "labels": [
+          "Beige, Cream, White",
+          "Limestone Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/d5946a67-c82b-4e6b-92f9-42c554693e65.jpg"
+      },
+      {
+        "sku": "010-13102-10",
+        "labels": [
+          "Black, Brown, Gray",
+          "Shale Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/d03493a8-4720-4173-a2d5-dde5a43f68ed.jpg"
+      },
+      {
+        "sku": "010-13279-03",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Electric Lime Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/a48213b1-03aa-4c32-8455-b0b69d2b5947.jpg"
+      },
+      {
+        "sku": "010-13279-04",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Flame Red/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/40e33053-0749-4667-824e-b2de09b07976.jpg"
+      },
+      {
+        "sku": "010-13279-05",
+        "labels": [
+          "Black, Brown, Gray",
+          "Light Sand/Deep Orchid Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/c5cf5df1-ff21-4d84-bb4d-6f98c2159056.jpg"
+      },
+      {
+        "sku": "010-13279-06",
+        "labels": [
+          "Pink, Purple",
+          "Deep Orchid/Light Sand Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/712d5491-d7f7-45bb-acfa-af04c2e237e9.jpg"
+      },
+      {
+        "sku": "010-13279-07",
+        "labels": [
+          "Beige, Cream, White",
+          "Whitestone/Aqua Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/dd3cc2fe-828e-4331-bca2-3f254dd2e485.jpg"
+      },
+      {
+        "sku": "010-13306-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fabric",
+          "Black",
+          "Brown",
+          "Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/64261a88-4529-4e59-be9b-7e664e98178d.jpg"
+      },
+      {
+        "sku": "010-13306-01",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fabric",
+          "Black",
+          "Brown",
+          "Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/85178fef-84ea-43ac-815e-b1231b80dcda.jpg"
+      },
+      {
+        "sku": "010-13306-02",
+        "labels": [
+          "Pink, Purple",
+          "Fabric",
+          "Pink",
+          "Purple",
+          "Deep Orchid"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/bff26c60-f25f-4335-9101-a816c2e4e22a.jpg"
+      },
+      {
+        "sku": "010-13358-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fog Gray Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/83550b02-d147-44b1-8911-0304bbe5d8b1.jpg"
+      },
+      {
+        "sku": "010-13359-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "French Gray Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/6d1ee966-15e4-445b-b10a-97f1774ee046.jpg"
+      },
+      {
+        "sku": "010-13391-01",
+        "labels": [
+          "Beige, Cream, White",
+          "Whitestone Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/a8f4991a-b785-41f7-b3b0-99361b08006d.jpg"
+      },
+      {
+        "sku": "010-13391-02",
+        "labels": [
+          "Blue, Green",
+          "Willow/Fog Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/d0227a33-6e0a-4ded-a3a1-18a1ea52d7f7.jpg"
+      },
+      {
+        "sku": "010-13391-03",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fog Gray/Lavender Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/e5e3c212-4fae-40fc-acb9-4d8f99348af8.jpg"
+      },
+      {
+        "sku": "010-13391-04",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Merlot/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/16cbbe29-186d-4eea-9ade-746174e6def9.jpg"
+      },
+      {
+        "sku": "010-13391-05",
+        "labels": [
+          "Pink, Purple",
+          "Dust Rose/Fog Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/3d8acb64-1520-4e80-a3d1-4d74b61b25a5.jpg"
+      },
+      {
+        "sku": "010-13391-06",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fog Gray/Dark Sandstone Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/f337de15-ba3a-43d5-a78a-7fd99a717e4f.jpg"
+      },
+      {
+        "sku": "010-14409-00",
+        "labels": [
+          "Pink, Purple",
+          "Pink Aurora Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/6f2e0468-5606-4fd5-9b6e-acb8d8699cae.jpg"
+      },
+      {
+        "sku": "010-14410-00",
+        "labels": [
+          "Pink, Purple",
+          "Blueberry Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/85424f54-f39d-4cf4-ab84-8772bc70f7d2.jpg"
+      },
+      {
+        "sku": "010-14411-00",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Citron Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/50e9a396-364a-4036-83be-91d9d405ecb6.jpg"
+      },
+      {
+        "sku": "010-14412-00",
+        "labels": [
+          "Blue, Green",
+          "Turquoise Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/95e6bf53-d179-472e-8210-d776791fe57e.jpg"
+      },
+      {
+        "sku": "010-14501-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "Pebble Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/208ba2c1-45ec-4d07-8211-791c0f87693a.jpg"
+      },
+      {
+        "sku": "010-14501-01",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "French Gray/Blush Pink ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/4a4cd594-41a9-477f-8f44-eb8d1110be1b.jpg"
+      },
+      {
+        "sku": "010-14501-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "Pebble Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/e7905ea8-6487-4ebe-a66f-57fee125136f.jpg"
+      },
+      {
+        "sku": "010-14501-03",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fabric",
+          "Short",
+          "French Gray/Blush"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/68dc9ef2-a8ea-4023-a7fd-8e29b6a10fd5.jpg"
+      },
+      {
+        "sku": "010-14506-00",
+        "labels": [
+          "Beige, Cream, White",
+          "Whitestone/Ice Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/e3cb549a-f73a-4c28-ab42-e6303d156d35.jpg"
+      },
+      {
+        "sku": "010-14506-01",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Citron/Willow Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/d922cee3-4588-47be-b3d4-5cff617b14b7.jpg"
+      },
+      {
+        "sku": "010-14506-02",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Dark Cherry/Dust Rose Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/b93ebec6-c345-4d21-9f92-97c00a740d71.jpg"
+      },
+      {
+        "sku": "010-14506-03",
+        "labels": [
+          "Pink, Purple",
+          "Shell Pink/Autumn Orange Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/8664c0a8-952e-4870-9341-2f7729b83048.jpg"
+      },
+      {
+        "sku": "010-14506-04",
+        "labels": [
+          "Beige, Cream, White",
+          "Cream/French Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/1af70086-cd40-4f10-9000-52402d66d36b.jpg"
+      },
+      {
+        "sku": "010-14506-10",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "Black ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/b1e17a10-bbec-4b4c-bc7e-0a2d9d7aca14.jpg"
+      },
+      {
+        "sku": "010-14506-11",
+        "labels": [
+          "Pink, Purple",
+          "Short",
+          "Shell Pink ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/24c8539a-a858-4096-ad28-34e914593db8.jpg"
+      },
+      {
+        "sku": "010-14506-12",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "French Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/ca3396e4-b607-4c52-a415-50f59272cd46.jpg"
+      },
+      {
+        "sku": "010-14506-13",
+        "labels": [
+          "Blue, Green",
+          "Short",
+          "Coastal Blue ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/365a8dd4-e7e2-4a94-a50b-e2a5c5a32466.jpg"
+      },
+      {
+        "sku": "010-14506-14",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "Black ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/c45dc8d6-2913-4cf7-b8c0-fe1a6daa2ba6.jpg"
+      },
+      {
+        "sku": "010-14506-15",
+        "labels": [
+          "Pink, Purple",
+          "Long",
+          "Shell Pink ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/abb91d0a-9611-41a3-8ee4-c22721887671.jpg"
+      },
+      {
+        "sku": "010-14506-16",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "French Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/93c3a5b8-a86b-40de-af1e-2ff75520f229.jpg"
+      },
+      {
+        "sku": "010-14506-17",
+        "labels": [
+          "Blue, Green",
+          "Long",
+          "Coastal Blue ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/807f75b7-902f-47f7-90f2-85993f553b4b.jpg"
+      },
+      {
+        "sku": "010-14506-18",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "Olive Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/f392e311-889b-47a1-9e61-745fcf8ef7f3.jpg"
+      },
+      {
+        "sku": "010-14506-19",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "Olive Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/5874722e-f75f-47fd-94e6-fb6995ad9b2e.jpg"
+      },
+      {
+        "sku": "010-14506-20",
+        "labels": [
+          "Black, Brown, Gray",
+          "Leather",
+          "Bone Leather"
+        ],
+        "amountMinor": 7499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14506-00/2026/f0cfe320-0738-4ff1-94d8-c3e4b4bda3c8.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "552881",
+    "productCode": "552881",
+    "kind": "accessory",
+    "names": {
+      "en": "Quick Release",
+      "ru": "Quick Release",
+      "kk": "Quick Release"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "bands",
+        "names": {
+          "en": "Bands",
+          "ru": "Bands",
+          "kk": "Bands"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-11251-1W",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Silicone",
+          "Berry Silicone Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/421df034-8436-42cd-836a-8f9089648f6c.jpg"
+      },
+      {
+        "sku": "010-11251-9P",
+        "labels": [
+          "Black, Brown, Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/ba82c559-e281-4d5b-a0dc-2cf33da75a57.jpg"
+      },
+      {
+        "sku": "010-11251-9R",
+        "labels": [
+          "Blue, Green",
+          "Silicone",
+          "Blue",
+          "Green",
+          "Aqua"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/ab4a82cc-fb2a-4162-b26e-32eaffd4ea69.jpg"
+      },
+      {
+        "sku": "010-11251-AG",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Slate Gray Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/cb2a8236-7981-40cf-a285-93834f3598aa.jpg"
+      },
+      {
+        "sku": "010-11251-AH",
+        "labels": [
+          "Black, Brown, Gray",
+          "Mist Gray/Whitestone Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/92d5d229-3b59-49d3-882e-a49e66f33324.jpg"
+      },
+      {
+        "sku": "010-11251-AJ",
+        "labels": [
+          "Blue, Green",
+          "Turquoise/Aqua Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/d6194524-52d9-4f7a-a2fe-1cf821aefa95.jpg"
+      },
+      {
+        "sku": "010-11251-AK",
+        "labels": [
+          "Pink, Purple",
+          "Berry/Lilac Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/54915390-1a23-46cb-aca3-d12179221132.jpg"
+      },
+      {
+        "sku": "010-11251-AL",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Amp Yellow/Black Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/0166c4f9-b6a2-4e6f-977d-a50720820037.jpg"
+      },
+      {
+        "sku": "010-11251-AQ",
+        "labels": [
+          "Black, Brown, Gray",
+          "Translucent Black/Black with Slate Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/d8f72440-e923-495d-a0f4-ec5d201a4e5a.jpg"
+      },
+      {
+        "sku": "010-11251-AR",
+        "labels": [
+          "Beige, Cream, White",
+          "Silicone",
+          "Translucent"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/d8ab1ce1-1521-4b23-88b0-25f77774d4c0.jpg"
+      },
+      {
+        "sku": "010-11251-AS",
+        "labels": [
+          "Beige, Cream, White",
+          "Translucent Bone/Mango with Silver Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/5b010ab3-8bb6-4996-a82a-427c69338d80.jpg"
+      },
+      {
+        "sku": "010-11251-B6",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Amp Yellow"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/70533562-04ad-4593-aa83-622b1c7e284a.jpg"
+      },
+      {
+        "sku": "010-11251-B7",
+        "labels": [
+          "Beige, Cream, White",
+          "Whitestone/Cloud Blue"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/c35294f7-3975-45b7-90e8-bc3c293317ad.jpg"
+      },
+      {
+        "sku": "010-11251-B8",
+        "labels": [
+          "Blue, Green",
+          "Teal Green/Citron"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/8daccdc2-eed7-4db6-b6dd-049d66e4071b.jpg"
+      },
+      {
+        "sku": "010-11251-B9",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Red Pink/Mango"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/9a7f4942-5878-4cf9-8810-b05ca07ba691.jpg"
+      },
+      {
+        "sku": "010-11251-BA",
+        "labels": [
+          "Black, Brown, Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/cbce5a05-fb5e-45a9-b698-9e0ee4d6eb96.jpg"
+      },
+      {
+        "sku": "010-11251-BB",
+        "labels": [
+          "Beige, Cream, White",
+          "Silicone",
+          "Whitestone"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/cc08be28-8218-4001-ba46-5126e29afbf0.jpg"
+      },
+      {
+        "sku": "010-11251-BC",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Silicone",
+          "Citron"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/ddbbeb0b-407c-42a2-a5a7-a5b68692849b.jpg"
+      },
+      {
+        "sku": "010-11251-BD",
+        "labels": [
+          "Pink, Purple",
+          "Silicone",
+          "Cool Lavender"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/55431ecd-2e79-42d7-a038-281a2776c20d.jpg"
+      },
+      {
+        "sku": "010-11251-BE",
+        "labels": [
+          "Pink, Purple",
+          "Pink",
+          "Purple",
+          "Soft Pink"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/0369f87d-031b-4cc7-9fc7-f5b0d36fc222.jpg"
+      },
+      {
+        "sku": "010-11251-BF",
+        "labels": [
+          "Blue, Green",
+          "Blue",
+          "Green",
+          "Tidal Blue"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/26aabd2d-9fb5-412e-ba26-ca3ca738edfe.jpg"
+      },
+      {
+        "sku": "010-12691-0A",
+        "labels": [
+          "Black, Brown, Gray",
+          "Tan Italian Leather with Silver Hardware"
+        ],
+        "amountMinor": 3499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/f3b5583f-5719-4d31-844d-b412c6b10680.jpg"
+      },
+      {
+        "sku": "010-12691-0B",
+        "labels": [
+          "Beige, Cream, White",
+          "Leather",
+          "White Italian Leather"
+        ],
+        "amountMinor": 3499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/c75dc54f-be48-4f2d-83aa-c12db967247f.jpg"
+      },
+      {
+        "sku": "010-12924-10",
+        "labels": [
+          "Beige, Cream, White",
+          "White with Rose Gold Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/c9c4b387-1b8c-4eba-913e-63425e8f21a4.jpg"
+      },
+      {
+        "sku": "010-12924-11",
+        "labels": [
+          "Blue, Green",
+          "Moss with Silver Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/02030119-b00e-4e7b-a210-d53c8f707822.jpg"
+      },
+      {
+        "sku": "010-12924-12",
+        "labels": [
+          "Pink, Purple",
+          "Fabric",
+          "Blush Pink Woven Nylon"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/fdbadb67-4980-4fa2-bb94-b54952371f50.jpg"
+      },
+      {
+        "sku": "010-12924-13",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black Pepper Woven Nylon with Slate Hardware"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/781da123-fa63-4897-980e-0effe14c05c1.jpg"
+      },
+      {
+        "sku": "010-12924-80",
+        "labels": [
+          "Beige, Cream, White"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/2cdef35c-738a-420e-bf11-952d8cd71191.jpg"
+      },
+      {
+        "sku": "010-12924-81",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "Cocoa"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/9801ed7a-2480-4398-8d72-8db2f769d821.jpg"
+      },
+      {
+        "sku": "010-12924-82",
+        "labels": [
+          "Blue, Green",
+          "Blue",
+          "Green",
+          "Cool Mint"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/e3d12da2-7939-459f-b7ef-5df7ade0067a.jpg"
+      },
+      {
+        "sku": "010-12924-86",
+        "labels": [
+          "Black, Brown, Gray",
+          "Mist Gray Silicone Band"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/344ca1aa-60c9-4cd3-9288-f85f60d2fdb4.jpg"
+      },
+      {
+        "sku": "010-12932-11",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black with Slate Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/3f4cfcf3-b4bd-487c-a6c1-d023d414ba94.jpg"
+      },
+      {
+        "sku": "010-12932-30",
+        "labels": [
+          "Black, Brown, Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/350dc6ec-3c7c-4f3d-a575-600e8aad8086.jpg"
+      },
+      {
+        "sku": "010-12932-31",
+        "labels": [
+          "Beige, Cream, White"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/d0f0180b-c7a3-419b-ae4f-6c6ed8a3156a.jpg"
+      },
+      {
+        "sku": "010-12932-32",
+        "labels": [
+          "Blue, Green",
+          "Silicone",
+          "Captain Blue"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/25b84bce-34bd-48c3-a388-c3e39b80af30.jpg"
+      },
+      {
+        "sku": "010-12932-33",
+        "labels": [
+          "Pink, Purple",
+          "Silicone",
+          "Pink",
+          "Purple",
+          "Orchid"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/863e662d-0826-4ec6-83cd-6bcb9138a90d.jpg"
+      },
+      {
+        "sku": "010-12932-53",
+        "labels": [
+          "Beige, Cream, White",
+          "Ivory with Cream Gold Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/968ae753-9167-48fa-9df0-979b402374dc.jpg"
+      },
+      {
+        "sku": "010-12932-62",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black Leather with Brushed Slate Hardware"
+        ],
+        "amountMinor": 3499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/6e579a5a-3341-4446-b315-fd0eef4786a9.jpg"
+      },
+      {
+        "sku": "010-12932-64",
+        "labels": [
+          "Black, Brown, Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/5df5d3e0-1dc9-4ffc-a88d-bf431bcd9839.jpg"
+      },
+      {
+        "sku": "010-12932-65",
+        "labels": [
+          "Beige, Cream, White",
+          "Silicone",
+          "Bone"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/fa957cad-aaee-4874-9256-b8b1b0b9d699.jpg"
+      },
+      {
+        "sku": "010-12932-66",
+        "labels": [
+          "Blue, Green",
+          "Silicone",
+          "Jasper Green"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/f3e5c6d1-8037-4fd8-a2e5-865da399a7f3.jpg"
+      },
+      {
+        "sku": "010-12932-67",
+        "labels": [
+          "Pink, Purple",
+          "Pink",
+          "Purple",
+          "Pink Dawn"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/f4aa179a-1166-473e-9011-55c352f47e5c.jpg"
+      },
+      {
+        "sku": "010-12932-68",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "Pebble Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/3482aa99-e423-4571-b349-02e381c5a9cf.jpg"
+      },
+      {
+        "sku": "010-12932-69",
+        "labels": [
+          "Beige, Cream, White",
+          "Bone /Pink Dawn"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/052b5a42-2d5c-4b3b-aab8-5dfcdc6ce05b.jpg"
+      },
+      {
+        "sku": "010-12932-70",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "010-12932-70"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/0b23d5a4-4122-491a-a2cf-0cb5f2a8d43c.jpg"
+      },
+      {
+        "sku": "010-13021-01",
+        "labels": [
+          "Beige, Cream, White",
+          "Silicone",
+          "White"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/0d31999a-0a42-4fa2-991b-29967d32d519.jpg"
+      },
+      {
+        "sku": "010-13021-03",
+        "labels": [
+          "Black, Brown, Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/46b288a0-e26b-4d62-9dba-693ecd8e04f0.jpg"
+      },
+      {
+        "sku": "010-13021-07",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "French Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/a9c62c2b-8cee-4afc-a35b-2184985655a9.jpg"
+      },
+      {
+        "sku": "010-13076-01",
+        "labels": [
+          "Blue, Green",
+          "Granite Blue with Black Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/aff8821b-cf81-480f-babc-2d766bb12e6d.jpg"
+      },
+      {
+        "sku": "010-13076-02",
+        "labels": [
+          "Beige, Cream, White",
+          "White with Black Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/7b076aef-35bb-4099-9f0f-586b78169e42.jpg"
+      },
+      {
+        "sku": "010-13114-01",
+        "labels": [
+          "Beige, Cream, White",
+          "White with Polished Silver Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/c5007d91-dca5-4a67-a6cb-084fa0d7f6c0.jpg"
+      },
+      {
+        "sku": "010-13114-02",
+        "labels": [
+          "Beige, Cream, White",
+          "Light Sand with Rose Gold Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/737be66b-44ff-426a-8b51-ac0593c5205e.jpg"
+      },
+      {
+        "sku": "010-13439-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black with Black Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/f373481f-80db-446f-a72d-61c8b1c66a63.jpg"
+      },
+      {
+        "sku": "010-13439-01",
+        "labels": [
+          "Blue, Green",
+          "Twilight with Black Hardware"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/27a71c03-871d-43a0-92d4-5e3fc6f2e52e.jpg"
+      },
+      {
+        "sku": "010-13440-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black ComfortFit Nylon"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/683375d2-f501-4754-a3e1-446efdbbfd28.jpg"
+      },
+      {
+        "sku": "010-13440-01",
+        "labels": [
+          "Beige, Cream, White",
+          "Ivory ComfortFit Nylon"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/d4bee41b-310b-4be4-9655-5aec2f7cc4b9.jpg"
+      },
+      {
+        "sku": "010-13900-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Azure ComfortFit Fabric"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/9e3c02ca-2e65-470a-ae68-5d3cf103010c.jpg"
+      },
+      {
+        "sku": "010-13900-10",
+        "labels": [
+          "Pink, Purple",
+          "Lilac ComfortFit Fabric"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/81568be1-50a0-43d3-9708-43ebe7d219ea.jpg"
+      },
+      {
+        "sku": "010-14400-03",
+        "labels": [
+          "Blue, Green",
+          "Citron/Cloud Blue ComfortFit Fabric"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/5482b390-4693-4e95-8600-1fe6925c9e1b.jpg"
+      },
+      {
+        "sku": "010-14400-04",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Coral/Red Pink ComfortFit Fabric"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/5a9cbe55-003d-4009-8d20-8d2e3c532ed5.jpg"
+      },
+      {
+        "sku": "010-14400-05",
+        "labels": [
+          "Pink, Purple",
+          "Coral/Pink Dawn ComfortFit Fabric"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/c91b5bbf-c870-4107-bbd9-43e52f740155.jpg"
+      },
+      {
+        "sku": "010-14400-06",
+        "labels": [
+          "Black, Brown, Gray",
+          "Slate Gray/Black ComfortFit Fabric"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-12932-53/2026/67c3b53b-6cd0-4e3e-9e69-97304617d6d9.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "553030",
+    "productCode": "553030",
+    "kind": "accessory",
+    "names": {
+      "en": "QuickFit 22",
+      "ru": "QuickFit 22",
+      "kk": "QuickFit 22"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "bands",
+        "names": {
+          "en": "Bands",
+          "ru": "Bands",
+          "kk": "Bands"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-12738-02",
+        "labels": [
+          "Blue, Green",
+          "Jacquard-weave Nylon Strap",
+          "Indigo"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/94c0ca92-2af2-42b8-a9ba-07cb09e238dd.jpg"
+      },
+      {
+        "sku": "010-12738-03",
+        "labels": [
+          "Black, Brown, Gray",
+          "Jacquard-weave Nylon Strap",
+          "Heathered Black"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/9276d255-8f7c-4c2a-a867-13c4a2eeedfc.jpg"
+      },
+      {
+        "sku": "010-12738-19",
+        "labels": [
+          "Black, Brown, Gray",
+          "Leather",
+          "Black",
+          "Brown",
+          "Gray"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/604133bd-4a1f-49ae-be81-2dcd6e371dd4.jpg"
+      },
+      {
+        "sku": "010-12738-21",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fabric",
+          "Black"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/d7dcf052-bb36-4b12-acdc-d34624f0f823.jpg"
+      },
+      {
+        "sku": "010-12738-22",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Jacquard-weave Nylon Strap",
+          "Red"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/7481a940-1124-4ea5-942c-e6780ea0fb7d.jpg"
+      },
+      {
+        "sku": "010-12740-01",
+        "labels": [
+          "Black, Brown, Gray",
+          "Leather",
+          "Black Leather"
+        ],
+        "amountMinor": 7499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/3ccf62db-c74a-493a-bba4-e513129390df.jpg"
+      },
+      {
+        "sku": "010-12740-03",
+        "labels": [
+          "Blue, Green",
+          "Cyan Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/80ee003c-cd61-44d8-906e-58ec3a9d2044.jpg"
+      },
+      {
+        "sku": "010-12863-01",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Ember Orange Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/906d7979-cfdc-4bfb-bae3-ae4a16af5e72.jpg"
+      },
+      {
+        "sku": "010-12863-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Dark Sandstone Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/188e14ce-3b03-403d-aaa6-b75604908945.jpg"
+      },
+      {
+        "sku": "010-12863-03",
+        "labels": [
+          "Blue, Green",
+          "Lakeside Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/3f401506-b4a3-439f-aa95-d0e5e612b972.jpg"
+      },
+      {
+        "sku": "010-12863-04",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Amp Yellow Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/f144b8ea-60a7-4714-ae6c-606ed95eec5f.jpg"
+      },
+      {
+        "sku": "010-12863-08",
+        "labels": [
+          "Black, Brown, Gray",
+          "Vented Titanium Bracelet"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/cd94b024-24ea-43fa-8ed6-05f07faeb9bb.jpg"
+      },
+      {
+        "sku": "010-12863-09",
+        "labels": [
+          "Black, Brown, Gray",
+          "Titanium",
+          "Vented Titanium Bracelet"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/706f5244-2b98-4af0-aa05-2903752546ac.jpg"
+      },
+      {
+        "sku": "010-12863-22",
+        "labels": [
+          "Black, Brown, Gray",
+          "Slate Gray Silicone with Black Hardware"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/079bf9bd-ff40-4129-a36a-8c1c0305776d.jpg"
+      },
+      {
+        "sku": "010-12901-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black with Black Stainless Steel Hardware"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/c6d2325c-b31e-4019-b7bc-e00f13f52520.jpg"
+      },
+      {
+        "sku": "010-12901-01",
+        "labels": [
+          "Beige, Cream, White",
+          "White with Black Stainless Steel Hardware"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/bc9dad61-a818-4d1d-ad79-bcb29594654e.jpg"
+      },
+      {
+        "sku": "010-12901-02",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Laser Red with Black Stainless Steel Hardware"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/70b5a0d6-27b2-46b4-bc3b-926996cb5df4.jpg"
+      },
+      {
+        "sku": "010-13008-00",
+        "labels": [
+          "Blue, Green",
+          "Jacquard-weave Nylon Strap",
+          "Pine Green"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/82acf944-e170-49e5-8600-2a69045be2ab.jpg"
+      },
+      {
+        "sku": "010-13111-03",
+        "labels": [
+          "Blue, Green",
+          "Blue",
+          "Green",
+          "Moss Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/6b59667a-e044-4a43-ac76-ca6f4e1a71bf.jpg"
+      },
+      {
+        "sku": "010-13111-04",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Flame Red Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/12b0dbe6-3a11-4548-9c77-7a32fe7c3191.jpg"
+      },
+      {
+        "sku": "010-13111-05",
+        "labels": [
+          "Blue, Green",
+          "Granite Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/7f69bc36-f291-4a9c-8c4c-99be7fe66e94.jpg"
+      },
+      {
+        "sku": "010-13111-30",
+        "labels": [
+          "Blue, Green",
+          "Silicone",
+          "Cirrus Blue with Black"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/e7d2d8f9-ec55-4c14-b055-a6e6c6a2e447.jpg"
+      },
+      {
+        "sku": "010-13111-31",
+        "labels": [
+          "Blue, Green",
+          "Silicone",
+          "Captain Blue with Black"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/559d6511-4c42-40fd-be5d-9b93231e90cd.jpg"
+      },
+      {
+        "sku": "010-13113-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Slate Gray Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/cb85d212-e22d-4aa6-8743-573f2105fef6.jpg"
+      },
+      {
+        "sku": "010-13113-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/ad65eeb3-39a8-4917-9067-12f7320990ce.jpg"
+      },
+      {
+        "sku": "010-13113-03",
+        "labels": [
+          "Black, Brown, Gray",
+          "Powder Gray Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/425a7134-7d0f-4831-af3b-1a6997e2cb0e.jpg"
+      },
+      {
+        "sku": "010-13123-00",
+        "labels": [
+          "Beige, Cream, White",
+          "Carrera White Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/3ba34951-d19c-44e8-9a2d-e6e84f8c045e.jpg"
+      },
+      {
+        "sku": "010-13225-09",
+        "labels": [
+          "Black, Brown, Gray",
+          "Leather/FKM Hybrid Strap",
+          "Black/Green"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/a6f8ce58-73f9-400a-873d-e1970028f29d.jpg"
+      },
+      {
+        "sku": "010-13225-10",
+        "labels": [
+          "Blue, Green",
+          "Striped Jacquard-weave Nylon Strap",
+          "Indigo"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/466d9bfd-8ef9-4098-88b5-48ca361a2cdc.jpg"
+      },
+      {
+        "sku": "010-13280-01",
+        "labels": [
+          "Beige, Cream, White",
+          "Whitestone Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/0d2009b6-a20c-4c5a-9052-3daf746125c0.jpg"
+      },
+      {
+        "sku": "010-13280-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fog Gray/Ember Orange Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/e1880b3c-c2b4-454c-b8c3-eab9379176cb.jpg"
+      },
+      {
+        "sku": "010-13280-04",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Flame Red/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/3410c649-9a25-4cc1-989a-8c972bf58f06.jpg"
+      },
+      {
+        "sku": "010-13280-05",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Cirrus Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/c7d0984f-63f0-463e-b6ad-69ed9fc5bf22.jpg"
+      },
+      {
+        "sku": "010-13280-06",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Flame Red Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/7a19b526-e371-41dc-a37b-991fec250608.jpg"
+      },
+      {
+        "sku": "010-13280-07",
+        "labels": [
+          "Blue, Green",
+          "Moss/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/bf4461ac-1e39-40e1-b285-a86597e2876c.jpg"
+      },
+      {
+        "sku": "010-13280-08",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fog Gray/Moss Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/dc296440-1509-4fc2-b4b8-34b939d13624.jpg"
+      },
+      {
+        "sku": "010-13306-10",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fabric",
+          "Black"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/0a440681-5fcd-4d42-9a83-8ca98f0d6941.jpg"
+      },
+      {
+        "sku": "010-13306-11",
+        "labels": [
+          "Black, Brown, Gray",
+          "Fabric",
+          "Black",
+          "Brown",
+          "Gray"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/a1e179fd-c925-4b14-bdea-0476e20708ae.jpg"
+      },
+      {
+        "sku": "010-13306-12",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Fabric",
+          "Flame Red"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/843019bb-3030-4c75-9ae7-d62f10c55be5.jpg"
+      },
+      {
+        "sku": "010-13306-13",
+        "labels": [
+          "Blue, Green",
+          "Fabric",
+          "Blue",
+          "Green",
+          "Granite Blue"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/d870c491-af71-4f0e-abc9-a4def9d8ed7a.jpg"
+      },
+      {
+        "sku": "010-13306-14",
+        "labels": [
+          "Blue, Green",
+          "Fabric",
+          "Blue",
+          "Green",
+          "Moss"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/74fd37ff-e50b-4fcb-9d9f-35040ddc8c8d.jpg"
+      },
+      {
+        "sku": "010-13306-15",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Fabric",
+          "Amp Yellow"
+        ],
+        "amountMinor": 1999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/52f1f8e6-2cfd-48fc-89dc-e8fb38c0ea2c.jpg"
+      },
+      {
+        "sku": "010-13357-00",
+        "labels": [
+          "Blue, Green",
+          "Azure Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/a8bac1b6-4045-427e-9968-23235df01758.jpg"
+      },
+      {
+        "sku": "010-13392-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Pebble Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/6c1d4723-5134-4d69-a311-816e4dbbe80a.jpg"
+      },
+      {
+        "sku": "010-13392-01",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Spark Orange/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/984a32d0-e544-4fa4-9e51-063da5667489.jpg"
+      },
+      {
+        "sku": "010-13392-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "Black Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/4b65ef1d-e3ca-4048-9ab4-889c20ff4f3f.jpg"
+      },
+      {
+        "sku": "010-13392-03",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Autumn/Pebble Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/e4616a90-97ed-4243-bfc4-01071e799240.jpg"
+      },
+      {
+        "sku": "010-13392-04",
+        "labels": [
+          "Blue, Green",
+          "Willow/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/af619183-c79d-4701-86ed-ce6641b28b92.jpg"
+      },
+      {
+        "sku": "010-13392-05",
+        "labels": [
+          "Black, Brown, Gray",
+          "Graphite/Spark Orange Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/03f7c716-f808-450d-bc4a-af731eb62ec0.jpg"
+      },
+      {
+        "sku": "010-13392-06",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Marsala/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/7164b64e-f7be-492e-bb14-05fac046e9f2.jpg"
+      },
+      {
+        "sku": "010-13392-07",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silicone",
+          "Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/27cb5e64-1e5f-4906-b09a-5dd373998917.jpg"
+      },
+      {
+        "sku": "010-13392-08",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Amp Yellow/Graphite Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/1a017a2e-bb03-467e-b784-24c7e50bb946.jpg"
+      },
+      {
+        "sku": "010-13392-09",
+        "labels": [
+          "Black, Brown, Gray",
+          "Black/Pilot Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/39df0be3-05b3-4d8a-bf62-3b3999fedee5.jpg"
+      },
+      {
+        "sku": "010-13392-10",
+        "labels": [
+          "Black, Brown, Gray",
+          "Graphite/Black Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/f3fd84b3-6df5-4bf7-8587-ccf6baac3524.jpg"
+      },
+      {
+        "sku": "010-13403-00",
+        "labels": [
+          "Pink, Purple",
+          "Shell Pink Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/81ff6297-fb6a-4723-8338-ca42092f6ab1.jpg"
+      },
+      {
+        "sku": "010-13989-00",
+        "labels": [
+          "Blue, Green",
+          "Captain Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/d85a3f03-da49-4186-a591-89f902d9ea6f.jpg"
+      },
+      {
+        "sku": "010-14409-01",
+        "labels": [
+          "Pink, Purple",
+          "Pink Aurora Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/874cff0b-c21f-4683-86f3-b6bb67df3c49.jpg"
+      },
+      {
+        "sku": "010-14410-01",
+        "labels": [
+          "Pink, Purple",
+          "Blueberry Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/20179daa-64ed-4763-b5a4-2a07b060b307.jpg"
+      },
+      {
+        "sku": "010-14411-01",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Citron Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/e1fde212-e5dc-4023-801e-dd6ff8d5873f.jpg"
+      },
+      {
+        "sku": "010-14412-01",
+        "labels": [
+          "Blue, Green",
+          "Turquoise Silicone (3-piece Dive Set)"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/5c43a549-9186-48b7-8cc3-6479c5009180.jpg"
+      },
+      {
+        "sku": "010-14500-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "Black"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/3fba3585-211a-4e02-93fa-0c8cb6adabb5.jpg"
+      },
+      {
+        "sku": "010-14500-01",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "Fog Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/30f38f8c-80ad-4e9e-9437-34b95f662a3d.jpg"
+      },
+      {
+        "sku": "010-14500-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "Black"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/6a4e6815-45d6-4d07-b452-7ee3fff7def9.jpg"
+      },
+      {
+        "sku": "010-14500-03",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "Fog Gray ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/98e11ed7-8230-4607-8448-c19e385dca5d.jpg"
+      },
+      {
+        "sku": "010-14507-00",
+        "labels": [
+          "Blue, Green",
+          "Tidal Blue/Ice Blue Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/371d5a96-9c25-42ea-bb1d-79515c9f5765.jpg"
+      },
+      {
+        "sku": "010-14507-01",
+        "labels": [
+          "Blue, Green",
+          "Olive Drab/Citron Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/8d1fccd3-2c80-4be8-895d-4b3faa2cd124.jpg"
+      },
+      {
+        "sku": "010-14507-02",
+        "labels": [
+          "Black, Brown, Gray",
+          "Silver Gray/Yellow Flare Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/43e08b22-a083-4d48-98bb-69323e2ded6e.jpg"
+      },
+      {
+        "sku": "010-14507-03",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Autumn Orange/Spark Orange Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/ab817468-0f03-49ab-a9b8-6505509b11aa.jpg"
+      },
+      {
+        "sku": "010-14507-10",
+        "labels": [
+          "Black, Brown, Gray",
+          "Short",
+          "Black"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/ac41fb83-373d-4f65-99cb-3713ff0c28ab.jpg"
+      },
+      {
+        "sku": "010-14507-11",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Short",
+          "Autumn Orange ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/07932438-4f37-4fc8-8527-a5dba0e485fa.jpg"
+      },
+      {
+        "sku": "010-14507-12",
+        "labels": [
+          "Blue, Green",
+          "Short",
+          "Dark Olive ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/74e59cad-f700-41ac-a83b-8ab88bf26531.jpg"
+      },
+      {
+        "sku": "010-14507-13",
+        "labels": [
+          "Blue, Green",
+          "Short",
+          "Blue Granite ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/a2f53ac4-79ac-4317-9491-1d78401c5435.jpg"
+      },
+      {
+        "sku": "010-14507-14",
+        "labels": [
+          "Black, Brown, Gray",
+          "Long",
+          "Black"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/4cbc462c-53c1-4ca6-aceb-cee142a32863.jpg"
+      },
+      {
+        "sku": "010-14507-15",
+        "labels": [
+          "Orange, Red, Yellow",
+          "Long",
+          "Autumn Orange ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/22c3dacc-c17b-4082-bbf1-a0238e9297b2.jpg"
+      },
+      {
+        "sku": "010-14507-16",
+        "labels": [
+          "Blue, Green",
+          "Long",
+          "Drab Green ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/367309bb-b538-4dbc-8d2a-3b82b74dc508.jpg"
+      },
+      {
+        "sku": "010-14507-17",
+        "labels": [
+          "Blue, Green",
+          "Long",
+          "Blue Granite ComfortFit Fabric"
+        ],
+        "amountMinor": 2999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/7ae72c8f-9aef-4e0f-820e-cd77f4483257.jpg"
+      },
+      {
+        "sku": "010-14507-20",
+        "labels": [
+          "Black, Brown, Gray",
+          "Leather",
+          "Walnut Leather"
+        ],
+        "amountMinor": 7499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/03ef4f98-5a56-4a26-8808-c1c8b4687b82.jpg"
+      },
+      {
+        "sku": "010-14509-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Pebble Gray/Silver Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/61010438-8b6f-40d0-b0cc-288d8495a8b4.jpg"
+      },
+      {
+        "sku": "010-14559-00",
+        "labels": [
+          "Black, Brown, Gray",
+          "Pebble Gray Silicone"
+        ],
+        "amountMinor": 2499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-14507-00/2026/809618c9-831b-4abd-ad36-5268636c58b9.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "610842",
+    "productCode": "610842",
+    "kind": "accessory",
+    "names": {
+      "en": "QuickFit 22",
+      "ru": "QuickFit 22",
+      "kk": "QuickFit 22"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "marq-straps-bracelets",
+        "names": {
+          "en": "MARQ Straps & Bracelets",
+          "ru": "MARQ Straps & Bracelets",
+          "kk": "MARQ Straps & Bracelets"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-12738-021",
+        "labels": [
+          "Jacquard-weave Nylon Strap – Indigo",
+          "Jacquard-weave Nylon Strap",
+          "Indigo"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/b781f345-e06a-4c5a-82f9-6540ea217779.jpg"
+      },
+      {
+        "sku": "010-12738-031",
+        "labels": [
+          "Jacquard-weave Nylon Strap – Heathered Black",
+          "Jacquard-weave Nylon Strap",
+          "Heathered Black"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/58fe0b38-6323-4cb6-8561-49287e159715.jpg"
+      },
+      {
+        "sku": "010-12738-191",
+        "labels": [
+          "Black",
+          "Leather"
+        ],
+        "amountMinor": 9999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/7a6abec7-b18b-4b75-a6bf-3d0e25e9b755.jpg"
+      },
+      {
+        "sku": "010-12738-211",
+        "labels": [
+          "Black",
+          "Fabric"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/6e9f8fb7-3d8d-4835-82af-62c9f8caf650.jpg"
+      },
+      {
+        "sku": "010-12738-221",
+        "labels": [
+          "Jacquard-weave Nylon Strap – Red",
+          "Jacquard-weave Nylon Strap",
+          "Red"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/82d7050a-5c61-498f-87b2-f019fea52c41.jpg"
+      },
+      {
+        "sku": "010-13008-001",
+        "labels": [
+          "Jacquard-weave Nylon Strap – Pine Green",
+          "Jacquard-weave Nylon Strap",
+          "Pine Green"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/853a2800-b5fe-4907-9b47-3760475c3495.jpg"
+      },
+      {
+        "sku": "010-13225-001",
+        "labels": [
+          "Black Silicone Strap",
+          "Silicone"
+        ],
+        "amountMinor": 6499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/91d2d67e-a344-4e4e-a060-897aca34de07.jpg"
+      },
+      {
+        "sku": "010-13225-011",
+        "labels": [
+          "Pine Green Silicone Strap"
+        ],
+        "amountMinor": 6499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/9c54b83e-10f2-44dc-b1e1-0da3d26d2b15.jpg"
+      },
+      {
+        "sku": "010-13225-021",
+        "labels": [
+          "Navy Silicone Strap",
+          "Silicone"
+        ],
+        "amountMinor": 6499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/a8b451f7-862e-4671-9f7e-4aecaee3ac8a.jpg"
+      },
+      {
+        "sku": "010-13225-031",
+        "labels": [
+          "Plasma Red Silicone Strap"
+        ],
+        "amountMinor": 6499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/3af4da69-8423-4be1-b750-1c08969358d0.jpg"
+      },
+      {
+        "sku": "010-13225-041",
+        "labels": [
+          "Spark Orange Silicone Strap"
+        ],
+        "amountMinor": 6499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/fa23961a-f151-44f0-accb-77cce77f813e.jpg"
+      },
+      {
+        "sku": "010-13225-091",
+        "labels": [
+          "Leather/FKM Hybrid Strap, Black/Green",
+          "Leather/FKM Hybrid Strap",
+          "Black/Green"
+        ],
+        "amountMinor": 12499500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/dd4e9027-cbc0-4403-9de6-5af22ead77fb.jpg"
+      },
+      {
+        "sku": "010-13225-101",
+        "labels": [
+          "Striped Jacquard-weave Nylon Strap, Indigo",
+          "Striped Jacquard-weave Nylon Strap",
+          "Indigo"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/a5eedb11-c2c0-43e2-85a5-8031927b85f3.jpg"
+      },
+      {
+        "sku": "010-13225-121",
+        "labels": [
+          "Swept-Link Titanium Bracelet"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-13225-12/2026/4acc6d5f-eb1c-4e5f-ad44-0928a675878d.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "690887",
+    "productCode": "690887",
+    "kind": "device",
+    "names": {
+      "en": "Garmin Tacx FLUX 2 Smart Trainer",
+      "ru": "Garmin Tacx FLUX 2 Smart Trainer",
+      "kk": "Garmin Tacx FLUX 2 Smart Trainer"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "sports-fitness",
+        "names": {
+          "en": "Sports & Fitness",
+          "ru": "Sports & Fitness",
+          "kk": "Sports & Fitness"
+        }
+      },
+      {
+        "slug": "sports-fitness-tacx-indoor-cycling",
+        "names": {
+          "en": "Tacx® Indoor Cycling",
+          "ru": "Tacx® Indoor Cycling",
+          "kk": "Tacx® Indoor Cycling"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-BLACK",
+        "labels": [
+          "Black"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      },
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-BLUE",
+        "labels": [
+          "Blue"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/79e6154e-7937-4216-b7a5-90e0b6f8c9f8.jpg"
+      },
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-ORANGE",
+        "labels": [
+          "Orange"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      },
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-SHIMANO-BLACK",
+        "labels": [
+          "Black",
+          "Shimano"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      },
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-SHIMANO-BLUE",
+        "labels": [
+          "Blue",
+          "Shimano"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      },
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-SHIMANO-GREEN",
+        "labels": [
+          "Green",
+          "Shimano"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      },
+      {
+        "sku": "T2980-60-TACX-FLUX-2-SMART-TRAINER-SHIMANO-ORANGE",
+        "labels": [
+          "Orange",
+          "Shimano"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": null,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      },
+      {
+        "sku": "T2980.60",
+        "labels": [
+          "Green"
+        ],
+        "amountMinor": 24999500,
+        "compareAtMinor": 34999500,
+        "available": true,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/T298060/2026/2a960006-0548-4974-ada0-02d3a59122d3.jpg"
+      }
+    ]
+  },
+  {
+    "productId": "886785",
+    "productCode": "886785",
+    "kind": "device",
+    "names": {
+      "en": "Forerunner 265",
+      "ru": "Forerunner 265",
+      "kk": "Forerunner 265"
+    },
+    "family": null,
+    "categories": [
+      {
+        "slug": "smartwatches",
+        "names": {
+          "en": "Smartwatches",
+          "ru": "Smartwatches",
+          "kk": "Smartwatches"
+        }
+      },
+      {
+        "slug": "smartwatches-running",
+        "names": {
+          "en": "Running",
+          "ru": "Running",
+          "kk": "Running"
+        }
+      }
+    ],
+    "words": {
+      "en": [],
+      "ru": [],
+      "kk": []
+    },
+    "variants": [
+      {
+        "sku": "010-02810-00",
+        "labels": [
+          "46 mm",
+          "Black Bezel and Case with Black/Powder Gray Silicone Band",
+          "Black Bezel and Case with Black"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 22499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02810-01/2026/eaee5ee3-8efe-4f30-b572-c2ec2920c513.jpg"
+      },
+      {
+        "sku": "010-02810-01",
+        "labels": [
+          "46 mm",
+          "Black Bezel with Whitestone Case and Whitestone/Tidal Blue Silicone Band",
+          "Black Bezel with Whitestone Case"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 22499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02810-01/2026/9eefa978-eb2f-49d2-8805-48fed6cce1e2.jpg"
+      },
+      {
+        "sku": "010-02810-02",
+        "labels": [
+          "46 mm",
+          "Black Bezel with Aqua Case and Aqua/Black Silicone Band",
+          "Black Bezel with Aqua Case and Aqua"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 22499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02810-01/2026/8d3a5122-a46b-4885-a0a2-2e056dce02ad.jpg"
+      },
+      {
+        "sku": "010-02810-03",
+        "labels": [
+          "42 mm",
+          "Black Bezel and Case with Black/Amp Yellow Silicone Band",
+          "Black Bezel and Case with Black/Amp"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 22499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02810-01/2026/4f743fb4-28a4-4e81-89f1-0ff391e0962d.jpg"
+      },
+      {
+        "sku": "010-02810-04",
+        "labels": [
+          "42 mm",
+          "Black Bezel with Whitestone Case and Whitestone/Neo Tropic Silicone Band",
+          "Black Bezel with Whitestone Case"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 22499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02810-01/2026/6f92a663-762d-4283-abef-15d44b7740a0.jpg"
+      },
+      {
+        "sku": "010-02810-05",
+        "labels": [
+          "42 mm",
+          "Black Bezel with Light Pink Case and Light Pink/Whitestone Silicone Band",
+          "Black Bezel with Light Pink Case"
+        ],
+        "amountMinor": 14999500,
+        "compareAtMinor": 22499500,
+        "available": false,
+        "image": "https://garmin.2well.cloud/uploads/products/garmin/010-02810-01/2026/4f1321e5-d00e-4e15-a1fb-8359c427873b.jpg"
+      }
+    ]
+  }
+]
