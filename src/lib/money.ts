@@ -27,7 +27,7 @@ export function minorToMajor(amount: string): string {
  */
 export function groupMinor(minor: string, intlLocale: string): string {
   const [whole, cents] = minorToMajor(minor).split(".");
-  const parts = new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(BigInt(whole));
+  const parts = new Intl.NumberFormat(intlLocale === "kk-KZ" ? "ru-KZ" : intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(BigInt(whole));
   return parts.map(part => (part.type === "fraction" ? cents : part.value.replace(SPACE_LIKE, NBSP))).join("");
 }
 
@@ -76,7 +76,8 @@ export function formatUnconverted(amount: KztAmount, locale: string): string {
  * ICU versions differ in the KZT token ("KZT" or "₸"), in its position and in the space they use (U+00A0 or
  * U+202F). So only the digits, group and decimal symbols come from Intl (formatToParts of the plain number,
  * every separator normalised to U+00A0) and the currency part is pinned per locale: "KZT 1,350,000.00" for
- * en, "1 350 000,00 ₸" for ru and kk, always joined with U+00A0.
+ * en, "1 350 000,00 ₸" for ru and kk, always joined with U+00A0. Kazakh digits come from ru-KZ (CLDR gives kk
+ * the same symbols): browsers without kk number data fall back to English digits ("324,995.00 ₸", staging S3).
  */
 function formatAmount(amount: KztAmount, locale: string, currency: boolean): string {
   const minor = toMinor(amount);
@@ -84,7 +85,7 @@ function formatAmount(amount: KztAmount, locale: string, currency: boolean): str
   const negative = minor.startsWith("-");
   const [whole, cents] = minorToMajor(negative ? minor.slice(1) : minor).split(".");
   const intlLocale = kztIntlLocale(locale);
-  const parts = new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true }).formatToParts(BigInt(whole));
+  const parts = new Intl.NumberFormat(intlLocale === "kk-KZ" ? "ru-KZ" : intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true }).formatToParts(BigInt(whole));
   const number = parts.map(part => (part.type === "fraction" ? cents : part.value.replace(SPACE_LIKE, NBSP))).join("");
   const text = !currency ? number : intlLocale === "en-KZ" ? "KZT" + NBSP + number : number + NBSP + "₸";
   return negative ? "-" + text : text;

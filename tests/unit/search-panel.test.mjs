@@ -299,3 +299,15 @@ test("Escape while an IME composes does not close the header search", async () =
   assert.match(handler[1], /isComposing/);
   assert.match(handler[1], /229/);
 });
+
+test("staging S3: dropdown prices use the card's formatter for the same locale (kk 324 995,00 ₸; en/ru unchanged)", () => {
+  const N = " ";
+  const hit = { productCode: "2001", sku: null, name: "fēnix 8", image: null, amountMinor: 32499500, compareAtMinor: 37499500, available: true, kind: "device" };
+  const expected = { kk: [`324${N}995,00${N}₸`, `374${N}995,00${N}₸`], ru: [`324${N}995,00${N}₸`, `374${N}995,00${N}₸`], en: [`KZT${N}324,995.00`, `KZT${N}374,995.00`] };
+  for (const [locale, [price, was]] of Object.entries(expected)) {
+    const text = nodeText(mountPanel(response("fen", [hit]), { locale }).render());
+    assert.ok(text.includes(price), `${locale}: ${text}`);
+    assert.ok(text.includes(was), `${locale} compare-at`);
+    assert.equal(price, money.formatKzt({ minor: hit.amountMinor }, locale), "same string as Price/ProductCard");
+  }
+});

@@ -43,6 +43,25 @@ test("the output never depends on the ICU currency token or its space", () => {
   for (const locale of ["en", "ru", "kk"]) assert.doesNotMatch(formatKzt({ major: 1350000 }, locale), /[ \u202f\u2009]/, locale);
 });
 
+test("staging S3: a browser without Kazakh number data still prints kk prices the card's way (324 995,00 ₸)", () => {
+  // Chromium builds without kk ICU data fall back to English digits for "kk-KZ": the /kz header dropdown printed
+  // "324,995.00 ₸" while the server-rendered card printed "324 995,00 ₸".
+  const Original = Intl.NumberFormat;
+  Intl.NumberFormat = function (locale, options = {}) {
+    return new Original(String(locale).startsWith("kk") ? "en-US" : locale, options);
+  };
+  let kk, ru, en;
+  try {
+    kk = formatKzt({ minor: "32499500" }, "kk");
+    ru = formatKzt({ minor: "32499500" }, "ru");
+    en = formatKzt({ minor: "32499500" }, "en");
+  } finally { Intl.NumberFormat = Original; }
+  assert.equal(kk, `324${N}995,00${N}₸`);
+  assert.equal(kk, formatKzt({ minor: "32499500" }, "kk"), "identical to the full-ICU (server/card) string");
+  assert.equal(ru, `324${N}995,00${N}₸`);
+  assert.equal(en, `KZT${N}324,995.00`);
+});
+
 test("two decimals always, never dropped", () => {
   assert.equal(formatKzt({ major: 5 }, "ru"), `5,00${N}₸`);
   assert.equal(formatKzt({ minor: "5" }, "ru"), `0,05${N}₸`);
