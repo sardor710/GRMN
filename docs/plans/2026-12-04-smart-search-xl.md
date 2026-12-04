@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2 | 11/26 | 2026-12-04 | M3 index store + API |
+| Executing | 2 | 15/26 | 2026-12-04 | M4 header dropdown |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -269,11 +269,11 @@ Rules (the algorithm the tests do not fully determine):
 - the variant image with the same rule as `imageSQL` in `src/server/catalog/service.ts` (variant media first, then product media).
 
 `kind` reuses the existing device rule: `resolveSerialRequirements(db, productIds)` from `src/server/fulfillment/serial-policy.ts`. A serial-required product is a `"device"`, any other is an `"accessory"`. That covers the product setting, categories and the legacy category fallback, so no new rule is invented.
-- [ ] Integration test `tests/integration/search-index.test.mjs`: seed via `startCatalogFixture` (a device with 2 options × 2 values, an accessory, a draft product), then `loadSearchDocs`:
+- [x] Integration test `tests/integration/search-index.test.mjs`: seed via `startCatalogFixture` (a device with 2 options × 2 values, an accessory, a draft product), then `loadSearchDocs`:
   - returns 2 docs with the right `kind`;
   - variant labels include the option labels;
   - the draft is excluded.
-- Pass. Commit.
+- Pass. Commit. *(a226db5)*
 
 **T3.2 Store** `src/server/search/index-store.ts`:
 - State (index, built-at, stale flag, in-flight promise) lives on `globalThis.__grmnSearchIndex`, not in module `let`s. Next can bundle the admin catalogue route, `/api/search` and `/search` separately, and a module-level variable would not be shared, so an admin save would not invalidate the API's copy.
@@ -281,25 +281,25 @@ Rules (the algorithm the tests do not fully determine):
 - `invalidateSearchIndex(): void` marks it stale, so the next `getSearchIndex` awaits a fresh build.
 - If a build fails with no previous index, throw `AuthFailure("SEARCH_WARMING", 503, …)`. If one fails after a good index, keep serving the old one and `console.error` once per minute.
 - Call `invalidateSearchIndex()` after a successful commit in `src/server/cms/catalog-service.ts`: `saveProduct`, `quickEditVariant`, `deleteVariant`, `restock` and the category write methods. Bulk product actions, the Garmin import and inventory/order stock changes rely on the 60 s refresh (stated in the store's header comment).
-- [ ] Integration tests (Review Focus 4 and 5):
+- [x] Integration tests (Review Focus 4 and 5):
   - unpublish a product via `saveProduct` → the next `getSearchIndex()` search no longer returns it;
   - a loader that throws on first build → 503 SEARCH_WARMING;
   - a loader that throws after a good build → the old results are still served.
-- Pass. Commit.
+- Pass. Commit. *(a013b41; invalidation after COMMIT; generation counter)*
 
 **T3.3 API** `src/app/api/search/route.ts` `GET`, handler `handleSearchRequest` in `src/server/search/runtime.ts`:
 - Params `q` (trimmed, sliced to 100), `lang` ∈ en|ru|kk (default en), `limit` 1–8 (default 6).
 - A per-process in-memory rate limit of 120 requests/minute per `trustedClientAddress(headers)` → 429. No DB write per keystroke.
 - Response `SearchResponse` JSON with `Cache-Control: public, max-age=30`. Empty `q` → an empty response with 200.
-- [ ] Integration tests:
+- [x] Integration tests:
   - `q=fenix` → hits;
   - `q=` → 200 empty;
   - `q` with 500 characters → 200;
   - `lang=xx` → 400;
   - the 121st request in a minute from the same address → 429.
-- Pass. Commit.
+- Pass. Commit. *(8372801, 06b4966, c642eae campaign price = card; search-index 17/17, catalog/campaign 107/107)*
 
-**T3.4 Verifier:** a timing script `scripts/perf/search-bench.mjs` sends 200 mixed queries to a running server and prints p50/p95 of the server time (header `Server-Timing: search;dur=…` added by the handler). Target p95 < 50 ms (A6).
+**T3.4 Verifier:** a timing script `scripts/perf/search-bench.mjs` sends 200 mixed queries to a running server and prints p50/p95 of the server time (header `Server-Timing: search;dur=…` added by the handler). Target p95 < 50 ms (A6). *(d3a5b5e script; stub-server p95 1.4 ms; real run on staging in M6)*
 
 ### M4 — Header predictions (wave 2, owner: `frontend-developer`)
 
