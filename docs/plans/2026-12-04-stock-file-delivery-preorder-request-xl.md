@@ -49,9 +49,9 @@ Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` b
 - Per variant setting **Request only** (overrides stock and pre-order). Product page shows **Request** instead of Add to cart.
 - Signed-in customer: one click. Guest: name + phone. Then popup: "Thank you! We will contact you to clarify details, price and delivery time." (EN/RU/KZ). Telegram owner group gets an alert.
 - Admin ▸ Orders gets a **Requests** view: customer, phone, product/variant, date, status (new / contacted / confirmed / declined).
-- Staff enter **agreed unit price (₸)**, **quantity**, **delivery time text** → **Confirm** → an awaiting-payment order with a unique payment link `/<lang>/pay/<token>` valid **72 h**, shown on the request and order card with **Copy**.
-- Pay page: item, agreed price, delivery time, delivery/pickup choice (+ address), **Pay** (demo provider today; Freedom Pay later replaces the provider, not the link flow). Paid → normal confirmed order in the board's New column.
-- After 72 h: link shows "expired", the unpaid order is cancelled automatically; staff can **Make new link** (new 72 h order/link).
+- Staff enter **agreed unit price (₸)**, **quantity**, **delivery time text** → **Confirm** → a unique payment link `/<lang>/pay/<token>` valid **72 h**, shown on the request card (Orders ▸ Requests) with **Copy**. *(Revision pending owner OK: no unpaid order is created at Confirm; the order appears on the board once paid.)*
+- Pay page: item, agreed price, qty, delivery time, expiry → **Continue to checkout** → normal checkout (delivery/pickup, address, delivery fee, demo payment; Freedom Pay later replaces the provider, not the link flow). Paid → normal confirmed order in the board's New column; request shows the order number.
+- After 72 h: link shows "expired" (no order exists to cancel); staff can **Make new link**.
 - No email sending (none exists); staff copy and send the link manually.
 
 **Deliverables:** code on branch `preorder-request-stock`, migration 0037 (additive), unit/integration tests, EN/RU/KZ texts, staging verification with screenshots, this plan updated.
@@ -74,8 +74,8 @@ Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` b
 | A5 | Menu panel bottom ≥100 px above viewport bottom at 1366×768 and 1920×1080; veil hover closes it | auto+manual | Playwright screenshot script |
 | A6 | Pre-order: 0 stock + allowed → Pre-order button, checkout succeeds, order in Pre-orders column; limit reached → disabled; server rejects over-limit even if UI bypassed | auto | integration test |
 | A7 | Stock received with outstanding pre-orders → storefront availability excludes owed units | auto | integration test |
-| A8 | Request: guest submit stored + Telegram outbox event; staff confirm → order pending_payment with agreed price + token expiring 72 h; pay page demo-pays → confirmed | auto | integration test |
-| A9 | Expired link (>72 h) shows expired and order is cancelled; new link works | auto | integration test with clock override |
+| A8 | Request: guest submit stored + Telegram outbox event; staff confirm → offer token expiring 72 h; offer → cart at agreed price → demo checkout → paid order on board, request `paid` with order id | auto | integration test |
+| A9 | Expired link (>72 h) shows expired and cannot add to cart; Make new link works, old token dead | auto | integration test with clock override |
 | A10 | Existing behaviour intact | auto | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` |
 
 Manual spot checks (staging, screenshots): admin product editor delivery + pre-order + request fields; stock upload preview; product page buttons in EN/RU/KZ; request popup; Requests view with Copy link; pay page; menu at desktop size.
@@ -87,8 +87,8 @@ Manual spot checks (staging, screenshots): admin product editor delivery + pre-o
 - **Completion target:** full delivery of F1–F5 on staging, ready for owner's "deploy".
 
 ### Approaches considered (build choice — owner handed the how; my pick marked)
-1. **Request storage** — (a) **new `purchase_requests` table; Confirm creates a real order** with staff-set price ✅ (orders keep their snapshot guards; requests that never convert don't pollute orders/board); (b) new order status `requested` (would loosen order guards and every order query).
-2. **Payment link** — **reuse `order_access_tokens` with new scope `payment`, 72 h expiry** ✅ vs. a separate links table (duplicate of existing HMAC token machinery).
+1. **Request storage** — (a) **new `purchase_requests` table holding the request and its 72 h offer; the paid order comes from the normal checkout** ✅ (board treats orders without a checkout attempt as legacy, `board.ts:22`; orders keep their snapshot guards); (b) staff-built unpaid order at Confirm (would bypass checkout, land in archive); (c) new order status `requested` (loosens order guards everywhere).
+2. **Payment link** — **offer token hash stored on `purchase_requests`, 72 h expiry** ✅ vs. `order_access_tokens` (needs an order, which doesn't exist before payment).
 3. **Pre-order accounting** — **count outstanding pre-order units from order lines and subtract from availability** ✅; reservations can't be used because the ledger enforces reserved ≤ on hand.
 4. **Excel** — add the `exceljs` (MIT) library for .xlsx read/write ✅ vs. hand-written XML zip (fragile reading of real Excel files).
 5. **Delivery** — two columns on products (`delivery_mode`, `delivery_fee_minor`) read by the existing quote code ✅ vs. shipping-policy bands per product (overkill).
@@ -140,7 +140,7 @@ Review focus (each line gets its test in the owning task):
 - [ ] **Task 1: migration 0037.** Columns:
   - `products.delivery_mode text not null default 'free' check in ('free','fixed')` and `products.delivery_fee_minor bigint null`, with a check that the fee is > 0 when mode is fixed and null when free.
   - `product_variants.preorder_enabled boolean not null default false`, `product_variants.preorder_limit integer null check >= 0`, `product_variants.request_only boolean not null default false`.
-  - `order_items.supply text not null default 'stock' check in ('stock','preorder','request')` and `order_items.allocated_at timestamptz null`.
+  - `order_items.supply text not null default 'stock' check in ('stock','preorder','request')` (written at insert only — order_items is snapshot-guarded after sealing, `drizzle/0002:426`; "allocated" = an `inventory_allocations` row exists for the item, no new column).
   - `cart_items.offer_id uuid null`.
   - New table `purchase_requests`: id, variant_id fk, product_id, user_id null, contact_name, contact_phone (E.164 check), status `new|contacted|offered|paid|declined`, staff_note, offer_unit_price_minor, offer_quantity (1–99), offer_delivery_text (≤200), offer_token_hash unique (sha256 hex), offer_expires_at, offer_created_by, order_id null fk, version, created_at, updated_at; index (status, created_at desc).
   - Update `order_access_tokens` check? **No:** offers use their own hash column.
@@ -178,12 +178,15 @@ Review focus (each line gets its test in the owning task):
   - Limit counted over non-cancelled unallocated preorder items.
   - Receive 5 with 2 outstanding → catalog availability free = 3.
   - Lower limit to 1 → `preorderRemaining` = 0 (not negative).
-- [ ] **Task 11:** SQL helper `OUTSTANDING_SQL` (sum of `order_items.quantity` where supply in ('preorder','request') and `allocated_at` null and order not cancelled) in `src/server/inventory/outstanding.ts`. Use it in `stateSQL` and in the free-stock lateral joins of `catalog/service.ts`, `cart/service.ts` and `pricing/quote.ts` (free := on_hand − reserved − outstanding).
-  - Availability gains `"preorder"` and `"preorder_full"` (src/contracts/commerce.ts), and the DTO gains `preorderRemaining: number | null`.
-- [ ] **Task 12:** cart add/set accepts a pre-order line when free = 0 and remaining ≥ qty; the quote accepts pre-order lines without a stock check; checkout writes `supply`; `reserveStock` gets only stock lines (an order with none skips the reservation); `consumeReservation` matches only `supply='stock'` items; the payment capture path with no reservation and only non-stock items captures cleanly. Existing checkout/payments/reservations tests pass.
-- [ ] **Task 13:** `allocateUnstockedItems(client, {orderId, actorUserId}) → {allocated:number}` in `src/server/inventory/reservations.ts`. It locks balances, requires free ≥ qty per item (else `INSUFFICIENT_STOCK`), then writes a reservation header (status consumed), line, allocation, a `reserve` movement and a `consume` movement, and sets `allocated_at`. Test in `preorder.test.mjs`: ledger reconciles (`reconcileStock` drift = []).
-- [ ] **Task 14:** board: stage `preorder` (paid orders with any unallocated non-stock item) shown as a **Pre-orders** column before New; the card has an **Allocate stock** button → `POST /api/admin/orders` action `allocate` → Task 13; Pack is disabled until allocated. Extend `order-board.test.mjs`.
-- [ ] **Task 15:** editor variant columns **Pre-order** (tick + limit) and **Request only** (tick), plus an "apply to all variants" bulk action in `VariantsTable.tsx`, saved through `catalog-write.ts`; PDP button states: Add to cart / Pre-order / Pre-order full / Request (EN/RU/KZ). `npm run test:cms-ui` passes. Commit.
+- [ ] **Task 11:** SQL helper `OUTSTANDING_SQL` (sum of `order_items.quantity` where supply in ('preorder','request') and no `inventory_allocations` row for the item and order not cancelled/refunded) in `src/server/inventory/outstanding.ts`. Use it in `stateSQL` and in the free-stock lateral joins of `catalog/service.ts`, `cart/service.ts` and `pricing/quote.ts` (free := on_hand − reserved − outstanding).
+  - Availability gains `"preorder"`, `"preorder_full"` and `"request"` (src/contracts/commerce.ts); DTO gains `preorderRemaining: number | null`. A variant with **no balance row** (never stocked, `known=0`) counts as free = 0, so pre-order/request work for it.
+  - Grep every consumer of Availability / `=== "available"` (`variant-availability.ts`, listing + search cards, `json-ld.ts`, `/feeds/google`, compare): JSON-LD/feed map `preorder` → `PreOrder`/`preorder`, `request`/`preorder_full` → `OutOfStock`/`out_of_stock`.
+  - `reserveStock` (`reservations.ts:108`) subtracts outstanding too, so owed units can't be reserved by a new stock order (A7 at checkout, not only in the quote).
+  - Verify: `node --test tests/integration/preorder.test.mjs` (availability cases) + `npm run typecheck`.
+- [ ] **Task 12:** pre-order limit check runs under `SELECT … FOR UPDATE` on the `product_variants` row at checkout (concurrent case in Task 10: two checkouts for the last unit → one `PREORDER_LIMIT`). Cart add/set accepts a pre-order line when free = 0 and remaining ≥ qty; the quote accepts pre-order lines without a stock check; checkout writes `supply`; `reserveStock` gets only stock lines (an order with none skips the reservation); `consumeReservation` matches only `supply='stock'` items; the payment capture path with no reservation and only non-stock items captures cleanly. Check `expireUnpaidOrders` (`payments/service.ts:587`), the hold condition (`checkout/service.ts:114`) and `pay_by` (`:394`), which all key off an active reservation: a non-stock-only unpaid order gets a hold window from `MANUAL_HOLD_HOURS`/attempt time instead of being swept or miscounted. Verify: `node --test tests/integration/{preorder,checkout,payments,inventory-reservations,demo-checkout}.test.mjs` pass.
+- [ ] **Task 13:** `allocateUnstockedItems(client, {orderId, actorUserId}) → {allocated:number}` in `src/server/inventory/reservations.ts`. It locks balances, requires **raw** `on_hand − reserved` ≥ qty per item (NOT minus outstanding, or an item blocks its own allocation; else `INSUFFICIENT_STOCK`), then writes a reservation header (status consumed), line, allocation, a `reserve` movement and a `consume` movement, and sets `allocated_at`. Test in `preorder.test.mjs`: ledger reconciles (`reconcileStock` drift = []).
+- [ ] **Task 14:** board: stage `preorder` (paid orders with any unallocated non-stock item) shown as a **Pre-orders** column before New; the card has an **Allocate stock** button → `POST /api/admin/orders` action `allocate` → Task 13; Pack is disabled until allocated. Verify: extended `node --test tests/integration/order-board.test.mjs` passes.
+- [ ] **Task 15:** editor variant columns **Pre-order** (tick + limit) and **Request only** (tick), plus an "apply to all variants" bulk action in `VariantsTable.tsx`, saved through `catalog-write.ts`; PDP button states: Add to cart / Pre-order / Pre-order full / Request (EN/RU/KZ). Verify: `npm run test:cms-ui` passes + `npm run typecheck`. Commit.
 
 ### M6 — Request (wave 4)
 - [ ] **Task 16: integration test** `tests/integration/purchase-requests.test.mjs` (A8/A9/review focus 3, 5) for the service `src/server/requests/service.ts`:
@@ -194,16 +197,19 @@ Review focus (each line gets its test in the owning task):
   - After demo checkout, the request becomes `paid` with `order_id`, and item supply = `request`.
   - `renewOffer` → new token, old token dead.
   - `declineRequest`.
+  - Guest cart merged on sign-in keeps `offer_id`; no coupon or campaign discount applies on top of the agreed price.
+  - Variant with no balance row and (if owner says so) no catalog price can still be requested and bought through the offer.
 - [ ] **Task 17:** implement the service, the quote price override for `cart_items.offer_id` (valid only while the offer is unexpired and the request is `offered`), and the checkout hook marking the request paid. Then the routes:
   - `POST /api/requests` (rate-limited like cart, guest name+phone validated E.164)
   - `GET /api/requests/offer/<token>`
   - `POST /api/requests/offer/<token>/cart`
   - `GET|POST /api/admin/requests` (list, contacted, offer, renew, decline)
-- [ ] **Task 18:** Telegram: `request.created` and `request.paid` alerts through `order-notifications.ts` (same group, link to the admin request).
+  - Verify: `node --test tests/integration/purchase-requests.test.mjs` passes.
+- [ ] **Task 18:** Telegram: `request.created` and `request.paid` alerts through `order-notifications.ts` (same group, link to the admin request). Verify: unit test with a fake sender sees both messages.
 - [ ] **Task 19:** storefront:
   - The Request button opens a dialog. Signed-in users confirm; guests enter name + phone. The thank-you text is "We will contact you to clarify details, price and delivery time" (EN/RU/KZ).
-  - Page `src/app/[lang]/pay/[token]/page.tsx`: item, photo, agreed price ₸, qty, delivery time text, expiry time, **Continue to checkout**; expired/declined states.
-- [ ] **Task 20:** admin: an Orders ▸ **Requests** tab (`src/app/admin/orders/_components/requests/RequestsScreen.tsx`) with a status filter and a card holding customer, phone (tel: link), product/variant, note, an offer form (price, qty, delivery text), the link with **Copy** and an expiry countdown, Make new link, Decline, and the paid order number link. Commit.
+  - Page `src/app/[lang]/pay/[token]/page.tsx`: item, photo, agreed price ₸, qty, delivery time text, expiry time, **Continue to checkout**; expired/declined states. Verify: `npm run build` + Playwright screenshot of the dialog and pay page (EN/RU).
+- [ ] **Task 20:** admin: an Orders ▸ **Requests** tab (`src/app/admin/orders/_components/requests/RequestsScreen.tsx`) with a status filter and a card holding customer, phone (tel: link), product/variant, note, an offer form (price, qty, delivery text), the link with **Copy** and an expiry countdown, Make new link, Decline, and the paid order number link. Verify: `npm run typecheck` + Playwright screenshot of the Requests tab. Commit.
 
 ### M7 — Verify (wave 5)
 - [ ] **Task 21:** `npm run lint && npm run typecheck && npm test && npm run build` all green; record counts.
@@ -230,4 +236,4 @@ Review focus (each line gets its test in the owning task):
 Delivered: – · Checks run: – · Gaps: – · Follow-ups: Freedom Pay provider; email sending of offer links.
 
 ## Handoff
-Branch `preorder-request-stock` in worktree `/home/nick/worktrees/grmn-discounts-photos` (off live 6f2e625). Plan drafted, awaiting owner approval; nothing built yet. Next: Wave 1 (Task 1 migration ‖ Tasks 2–6 stock file in its own worktree).
+Branch `preorder-request-stock` in worktree `/home/nick/worktrees/grmn-discounts-photos` (off live 6f2e625). Plan drafted, awaiting owner approval; nothing built yet. Open owner questions at plan approval: request flow revision (order appears after payment) and whether request-only models carry a price. Next: Wave 1 (Task 1 migration ‖ Tasks 2–6 stock file in its own worktree).
