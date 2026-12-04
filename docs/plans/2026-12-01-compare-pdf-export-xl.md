@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done | 5 | 20/20 | 2026-12-04 | Waiting for owner's "deploy" (image grmn:f6a4c0a) |
+| Done | 5 | 20/20 | 2026-12-04 | Deployed to production 2026-12-04 (grmn:f6a4c0a); rollback switch-version.sh d283199 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -153,7 +153,7 @@ All changes are additive on branch `compare-pdf`. Code: `git reset --hard d28319
 ## Result
 Delivered: Download PDF button on /{lang}/compare (en/ru/kz) → GET /{lang}/compare/pdf: Garmin logo, only compared products (2 → 2 columns), photos, ₸ prices + "Prices as of" date, diff filter carried over, link + QR to the same comparison on every page, no site chrome; rendered in a worker thread (site stays fast), one render at a time + 5 min cache + 30 s deadline that stops the worker.
 Checks run: unit 803/0, integration 729/729, legacy 351/351, typecheck, lint, boundaries; staging grmn:f6a4c0a: QR/link on every page of 2–5 product PDFs in all languages, page timings during renders.
-Gaps: none for the request. Not deployed (needs owner's "deploy").
+Gaps: none for the request. DEPLOYED 2026-12-04 on owner's "deploy": live grmn:f6a4c0a / grmn-ops:f6a4c0a (env bak production.env.bak-d283199-pre-compare-pdf, dump predeploy-compare-pdf-d283199.dump); live checks: en-3 16/16, ru-5 42/42, kz-2-diff 4/4 pages QR+link, no $, pages 0.08–0.43 s during a 12.4 s render.
 Follow-ups: RU/KZ catalog spec labels don't match across some products (~583 rows vs 388 EN), same on the web compare page.
 
 ## Handoff
