@@ -314,8 +314,8 @@ export default function FulfillmentScreen() {
                         </button>
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f0] px-3 py-2">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            {order.stage === "new" && <PaymentPill pill={order.paymentPill} />}
-                            {order.stage !== "new" && order.paymentPill !== "paid" && <PaymentPill pill={order.paymentPill} />}
+                            {(order.stage === "new" || order.stage === "preorder") && <PaymentPill pill={order.paymentPill} />}
+                            {order.stage !== "new" && order.stage !== "preorder" && order.paymentPill !== "paid" && <PaymentPill pill={order.paymentPill} />}
                             {order.fulfillmentMethod === "pickup" && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-white">{order.stage === "new" ? "Pickup" : stageLabel(order)}</span>}
                             {isDemoMode(order.paymentMode) && <span className="rounded-full border border-[#d9d9d9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#555]">Demo</span>}
                             {order.fulfillmentStatus === "exception" && <span className="rounded-full bg-[#fee2e2] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#991b1b]">Exception</span>}
@@ -390,7 +390,7 @@ export default function FulfillmentScreen() {
 
                   {detail.stage === "preorder" && detail.paymentPill === "paid" && detail.status === "confirmed" && (
                     <div aria-label="Allocate stock" className="flex flex-wrap items-center justify-between gap-3 border border-[#fdba74] bg-[#fff7ed] p-3">
-                      <p className="text-sm text-[#9a3412]">Paid pre-order. When the stock has arrived, allocate it to this order; then it moves to New and can be packed.</p>
+                      <p className="text-sm text-[#9a3412]">Paid pre-order or request. When the stock has arrived, allocate it to this order; then it moves to New and can be packed.</p>
                       <Button type="button" disabled={busy} onClick={() => void post({ action: "allocate_stock", orderId: detail.id, expectedOrderVersion: detail.version }, false)}>Allocate stock</Button>
                     </div>
                   )}

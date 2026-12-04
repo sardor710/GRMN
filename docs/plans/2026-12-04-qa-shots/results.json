@@ -1,0 +1,107 @@
+[
+  {
+    "name": "request PDP shows Price on request",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "request PDP has no tenge price",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "request PDP shows Request button",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "request dialog thank-you",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "RU: Цена по запросу + Запросить",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "preorder PDP shows Pre-order button",
+    "ok": false,
+    "detail": ""
+  },
+  {
+    "name": "preorder note",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "free delivery line",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "fixed delivery line shows the fee",
+    "ok": true,
+    "detail": "Delivery: KZT 3,000.00"
+  },
+  {
+    "name": "Requests tab lists the request",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "payment link shown with Copy",
+    "ok": true,
+    "detail": "http://localhost:3218/ru/pay/…"
+  },
+  {
+    "name": "pay page shows agreed price and delivery time",
+    "ok": true,
+    "detail": "Ваше предложение | QA Request Model |  | Black |  | Артикул: QA-REQUEST |  | Согласованная цена | 450 000,00 ₸ | Количество | 1 | Срок доставки | 10–14 days |  | Предложение действует до 8"
+  },
+  {
+    "name": "cart shows the offer at the agreed price",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "offer checkout confirmed (demo)",
+    "ok": true,
+    "detail": "{\"shipping\":\"0\",\"total\":\"45000000\",\"status\":\"confirmed\",\"orderNumber\":\"GRM-1000008\"}"
+  },
+  {
+    "name": "pre-order added to cart",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "pre-order checkout confirmed (demo)",
+    "ok": true,
+    "detail": "{\"lines\":1,\"status\":\"confirmed\",\"orderNumber\":\"GRM-1000009\"}"
+  },
+  {
+    "name": "board shows Pre-orders column with the order",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "stock preview lists changes and unknown SKU",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "stock applied summary",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "after allocate: pre-order moved to New (request orders still wait for stock)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "request shows its paid order",
+    "ok": true,
+    "detail": ""
+  }
+]

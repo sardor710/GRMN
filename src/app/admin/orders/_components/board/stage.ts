@@ -7,7 +7,7 @@ export type NextAction = "pack" | "ship" | "deliver" | "pick_up";
 export type BoardPeriod = "all" | "today" | "week" | "7d" | "30d" | "month" | "custom";
 
 export const BOARD_COLUMNS: readonly { stage: BoardStage; label: string; hint: string }[] = [
-  { stage: "preorder", label: "Pre-orders", hint: "Paid, waiting for stock (Allocate stock)" },
+  { stage: "preorder", label: "Pre-orders", hint: "Pre-orders and requests: paid, waiting for stock (Allocate stock)" },
   { stage: "new", label: "New", hint: "Placed, waiting to be packed" },
   { stage: "packed", label: "Packed", hint: "Serials recorded, ready to ship" },
   { stage: "shipped", label: "Shipped", hint: "On the way to the customer" },

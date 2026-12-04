@@ -43,6 +43,7 @@ const CLIENT_NAMESPACES: readonly string[] = [
   "ProductCard",
   "ProductTabs",
   "ProductTop",
+  "RequestDialog",
   // Live search results page (search bar + results that follow the words).
   "SearchPage",
 ];
