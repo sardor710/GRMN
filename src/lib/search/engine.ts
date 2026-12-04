@@ -314,17 +314,20 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
     };
   });
 
+  // Hit names first, but families whose key starts with the query keep up to two of the five slots.
+  const queryKey = tokens.map((t) => t.key).join("");
+  const families: string[] = [];
+  for (const product of index.products) {
+    if (families.length >= 2) break;
+    const family = product.doc.family;
+    if (family && product.familyKey?.startsWith(queryKey) && !families.includes(family)) families.push(family);
+  }
   const completions: string[] = [];
   for (const { name } of scored) {
-    if (completions.length >= MAX_COMPLETIONS) break;
-    if (!completions.includes(name)) completions.push(name);
+    if (completions.length >= MAX_COMPLETIONS - families.length) break;
+    if (!completions.includes(name) && !families.includes(name)) completions.push(name);
   }
-  const queryKey = tokens.map((t) => t.key).join("");
-  for (const product of index.products) {
-    if (completions.length >= MAX_COMPLETIONS) break;
-    const family = product.doc.family;
-    if (family && product.familyKey?.startsWith(queryKey) && !completions.includes(family)) completions.push(family);
-  }
+  completions.push(...families);
 
   const categories: { slug: string; name: string }[] = [];
   for (const cat of index.categories) {

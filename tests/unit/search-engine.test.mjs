@@ -46,6 +46,9 @@ test("A2: one row per product; option words pick a variant, absent options do no
     assert.ok(hit.sku, q);
     assert.ok(variant(FENIX9PRO, hit.sku).labels.includes("43 mm"), `${q}: ${hit.sku}`);
   }
+  const solar = hitFor("fenix 9 pro amoled solar", FENIX9PRO);
+  assert.ok(solar.sku, "amoled solar picks a variant");
+  assert.ok(variant(FENIX9PRO, solar.sku).labels.includes("Solar"), solar.sku);
   assert.equal(hitFor("fenix 9 pro 42mm", FENIX9PRO).sku, null);
   assert.equal(hitFor("fenix 9 pro", FENIX9PRO).sku, null);
 
@@ -113,6 +116,27 @@ test("completions for a prefix list fēnix model names (≤ 5, distinct)", () =>
   assert.ok(completions.length <= 5);
   assert.equal(new Set(completions).size, completions.length);
   assert.equal(search("fen", "ru").completions.includes(byCode.get(FENIX9PRO).names.ru), true);
+});
+
+test("family: matches as a field and completes a prefix even when names fill the list (synthetic docs)", () => {
+  const doc = (code, name, family, kind = "device") => ({
+    productId: code,
+    productCode: code,
+    kind,
+    names: { en: name, ru: name, kk: name },
+    family,
+    categories: [],
+    words: { en: [], ru: [], kk: [] },
+    variants: [{ sku: `${code}-1`, labels: [], amountMinor: 100, compareAtMinor: null, available: true, image: null }],
+  });
+  const idx = buildSearchIndex([
+    doc("a1", "Alpha 1", "fēnix"),
+    ...["Fenway", "Fenrir", "Fennel", "Fender", "Fenland", "Fenton"].map((n, i) => doc(`f${i}`, n, null)),
+  ]);
+  assert.deepEqual(searchIndex(idx, "fenix", "en", 8).hits.map((h) => h.productCode), ["a1"]);
+  const { completions } = searchIndex(idx, "fen", "en", 8);
+  assert.ok(completions.includes("fēnix"), completions.join(" | "));
+  assert.ok(completions.length <= 5);
 });
 
 test("categories whose names match every query word (≤ 3, localized)", () => {
