@@ -1,0 +1,336 @@
+// Smart search engine: an in-memory index over `SearchDoc`s and a spelling-tolerant, script-agnostic matcher.
+// Pure TypeScript: no database, no React. Every query and index token goes normalize → latin → key, so the same
+// algorithm serves English, Russian and Kazakh input. One hit per product; option words pick the variant.
+import type { SearchDoc, SearchHit, SearchLocale, SearchResponse } from "../../contracts/search.ts";
+import { STOP, editDistance, key, latin, normalize } from "./normalize.ts";
+
+const MAX_QUERY_CHARS = 100;
+const MAX_COMPLETIONS = 5;
+const MAX_CATEGORIES = 3;
+
+// Field bits and weights.
+const NAME = 1;
+const FAMILY = 2;
+const WORDS = 4;
+const CATEGORY = 8;
+const LABEL = 16;
+const PRODUCT_FIELDS = NAME | FAMILY | WORDS;
+const FIELD_WEIGHTS: [number, number][] = [
+  [NAME, 3],
+  [FAMILY, 2],
+  [WORDS, 2],
+  [CATEGORY, 1],
+  [LABEL, 1],
+];
+
+const EXACT = 1;
+const PREFIX = 0.8;
+const TYPO = 0.6;
+
+const STOP_KEYS = new Set([...STOP].map((w) => key(latin(w))));
+const DIGITS = /\d/;
+const NUMBER = /^\d+$/;
+
+type TokenKind = "word" | "model" | "detail";
+interface QueryToken {
+  key: string;
+  kind: TokenKind;
+  stop: boolean;
+}
+
+/** Keys of a text, with a unit "mm" bound to the number before it ("43 мм" → "43mm"). */
+function keysOf(text: string): string[] {
+  const out: string[] = [];
+  for (const token of normalize(text)) {
+    const k = key(latin(token));
+    if (!k) continue;
+    if (k === "mm" && out.length && NUMBER.test(out[out.length - 1])) out[out.length - 1] += "mm";
+    else out.push(k);
+  }
+  return out;
+}
+
+const compact = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+interface IndexedVariant {
+  labelIds: number[];
+}
+
+interface IndexedProduct {
+  doc: SearchDoc;
+  /** Name keys per locale, stop words dropped, for the "query is a prefix of the name" bonus. */
+  nameKeys: string[][];
+  variants: IndexedVariant[];
+  /** Available first, then cheapest. */
+  defaultVariant: number;
+  /** Lower-cased family keys joined, for family completions. */
+  familyKey: string | null;
+}
+
+interface IndexedCategory {
+  slug: string;
+  names: Record<SearchLocale, string>;
+  ids: Set<number>;
+}
+
+export interface SearchIndex {
+  products: IndexedProduct[];
+  vocab: string[];
+  vocabIds: Map<string, number>;
+  vocabHasDigit: boolean[];
+  /** Per vocab id: product indexes and the field bits where the key occurs. */
+  postings: { products: number[]; masks: number[] }[];
+  categories: IndexedCategory[];
+  skus: Map<string, [number, number]>;
+  codes: Map<string, number>;
+}
+
+function pickDefault(doc: SearchDoc): number {
+  let best = -1;
+  doc.variants.forEach((v, i) => {
+    if (best < 0) best = i;
+    const b = doc.variants[best];
+    if ((v.available && !b.available) || (v.available === b.available && v.amountMinor < b.amountMinor)) best = i;
+  });
+  return best;
+}
+
+export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
+  const vocab: string[] = [];
+  const vocabIds = new Map<string, number>();
+  const vocabHasDigit: boolean[] = [];
+  const postings: { products: number[]; masks: number[] }[] = [];
+  const idOf = (k: string): number => {
+    let id = vocabIds.get(k);
+    if (id === undefined) {
+      id = vocab.length;
+      vocab.push(k);
+      vocabIds.set(k, id);
+      vocabHasDigit.push(DIGITS.test(k));
+      postings.push({ products: [], masks: [] });
+    }
+    return id;
+  };
+  const categories = new Map<string, IndexedCategory>();
+  const skus = new Map<string, [number, number]>();
+  const codes = new Map<string, number>();
+  const locales: SearchLocale[] = ["en", "ru", "kk"];
+
+  const products = docs.map((doc, p): IndexedProduct => {
+    const masks = new Map<number, number>();
+    const add = (text: string | null | undefined, bit: number): number[] => {
+      if (!text) return [];
+      return keysOf(text).map((k) => {
+        const id = idOf(k);
+        masks.set(id, (masks.get(id) ?? 0) | bit);
+        return id;
+      });
+    };
+    for (const locale of locales) add(doc.names[locale], NAME);
+    add(doc.family, FAMILY);
+    for (const locale of locales) for (const w of doc.words[locale] ?? []) add(w, WORDS);
+    for (const cat of doc.categories) {
+      const ids = locales.flatMap((locale) => add(cat.names[locale], CATEGORY));
+      const known = categories.get(cat.slug);
+      if (known) for (const id of ids) known.ids.add(id);
+      else categories.set(cat.slug, { slug: cat.slug, names: cat.names, ids: new Set(ids) });
+    }
+    const variants = doc.variants.map((v, vi): IndexedVariant => {
+      skus.set(compact(v.sku), [p, vi]);
+      return { labelIds: [...new Set(v.labels.flatMap((l) => add(l, LABEL)))] };
+    });
+    for (const [id, mask] of masks) {
+      postings[id].products.push(p);
+      postings[id].masks.push(mask);
+    }
+    codes.set(compact(doc.productCode), p);
+    return {
+      doc,
+      nameKeys: locales.map((locale) => keysOf(doc.names[locale] ?? "").filter((k) => !STOP_KEYS.has(k))),
+      variants,
+      defaultVariant: pickDefault(doc),
+      familyKey: doc.family ? keysOf(doc.family).join("") : null,
+    };
+  });
+
+  return { products, vocab, vocabIds, vocabHasDigit, postings, categories: [...categories.values()], skus, codes };
+}
+
+function queryTokens(query: string): QueryToken[] {
+  const tokens: QueryToken[] = keysOf(query).map((k) => ({
+    key: k,
+    kind: NUMBER.test(k) ? "model" : /^\d+mm$/.test(k) ? "detail" : "word",
+    stop: STOP_KEYS.has(k),
+  }));
+  // Stop words are optional, unless they are all there is.
+  return tokens.every((t) => t.stop) ? tokens.map((t) => ({ ...t, stop: false })) : tokens.filter((t) => !t.stop);
+}
+
+/** Match value of one query token against every vocabulary key: vocab id → 1 / 0.8 / 0.6. */
+function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean): Map<number, number> {
+  const out = new Map<number, number>();
+  const q = token.key;
+  const exact = index.vocabIds.get(q);
+  if (exact !== undefined) out.set(exact, EXACT);
+  if (token.kind !== "word") return out; // numbers only match exactly
+  const prefixOk = isLast || q.length >= 3;
+  const typoOk = q.length >= 4 && !DIGITS.test(q);
+  if (!prefixOk && !typoOk) return out;
+  const { vocab, vocabHasDigit } = index;
+  for (let id = 0; id < vocab.length; id++) {
+    if (id === exact) continue;
+    const v = vocab[id];
+    if (prefixOk && v.length > q.length && v.startsWith(q)) {
+      out.set(id, PREFIX);
+      continue;
+    }
+    if (!typoOk || vocabHasDigit[id]) continue;
+    const max = Math.max(q.length, v.length) >= 8 ? 2 : 1;
+    if (Math.abs(v.length - q.length) > max || v.length < 4) continue;
+    if (editDistance(q, v, max) <= max) out.set(id, TYPO);
+  }
+  return out;
+}
+
+/** True when the query keys, in order, start the name keys (the last query key may be a prefix). */
+function isNamePrefix(tokens: QueryToken[], nameKeys: string[]): boolean {
+  if (!tokens.length || tokens.length > nameKeys.length) return false;
+  return tokens.every((t, i) => (i === tokens.length - 1 && t.kind === "word" ? nameKeys[i].startsWith(t.key) : nameKeys[i] === t.key));
+}
+
+const empty = (query: string): SearchResponse => ({ query, hits: [], completions: [], categories: [] });
+
+export function searchIndex(index: SearchIndex, query: string, locale: SearchLocale, limit: number): SearchResponse {
+  const text = (query ?? "").slice(0, MAX_QUERY_CHARS).trim();
+  const tokens = queryTokens(text);
+  const max = Math.max(0, Math.floor(limit));
+  if (!tokens.length || !max) return empty(text);
+
+  const matches = tokens.map((t, i) => matchVocab(index, t, i === tokens.length - 1));
+  const n = tokens.length;
+  const needed = Math.ceil(0.6 * n);
+
+  // Per product and query token: best weighted value, and which fields matched.
+  const best = new Map<number, Float64Array>();
+  const fields = new Map<number, Int32Array>();
+  matches.forEach((m, qi) => {
+    for (const [id, value] of m) {
+      const post = index.postings[id];
+      for (let k = 0; k < post.products.length; k++) {
+        const p = post.products[k];
+        const mask = post.masks[k];
+        let b = best.get(p);
+        let f = fields.get(p);
+        if (!b || !f) {
+          b = new Float64Array(n);
+          f = new Int32Array(n);
+          best.set(p, b);
+          fields.set(p, f);
+        }
+        f[qi] |= mask;
+        for (const [bit, weight] of FIELD_WEIGHTS) if (mask & bit && weight * value > b[qi]) b[qi] = weight * value;
+      }
+    }
+  });
+
+  // SKU or product code typed exactly.
+  const typed = compact(text);
+  const skuHit = typed.length >= 4 ? index.skus.get(typed) : undefined;
+  const codeHit = typed.length >= 4 ? index.codes.get(typed) : undefined;
+
+  const scored: { p: number; score: number; sku: string | null; variant: number; name: string }[] = [];
+  const consider = (p: number) => {
+    const product = index.products[p];
+    const doc = product.doc;
+    const b = best.get(p) ?? new Float64Array(n);
+    const f = fields.get(p) ?? new Int32Array(n);
+    const exactSku = skuHit && skuHit[0] === p ? skuHit[1] : -1;
+    const exactCode = codeHit === p;
+    if (exactSku < 0 && !exactCode) {
+      let matched = 0;
+      for (let qi = 0; qi < n; qi++) {
+        if (tokens[qi].kind === "model" && !(f[qi] & PRODUCT_FIELDS)) return;
+        if (f[qi]) matched++;
+      }
+      if (matched < needed) return;
+    }
+
+    let variant = product.defaultVariant;
+    let sku: string | null = null;
+    if (exactSku >= 0) {
+      variant = exactSku;
+      sku = doc.variants[exactSku].sku;
+    } else {
+      // Tokens matched by option labels only steer the variant pick.
+      const labelOnly: number[] = [];
+      for (let qi = 0; qi < n; qi++) if (f[qi] === LABEL) labelOnly.push(qi);
+      if (labelOnly.length) {
+        let bestCount = 0;
+        product.variants.forEach((v, vi) => {
+          let count = 0;
+          for (const qi of labelOnly) if (v.labelIds.some((id) => matches[qi].has(id))) count++;
+          if (!count) return;
+          const cur = doc.variants[vi];
+          const prev = bestCount ? doc.variants[variant] : null;
+          if (
+            count > bestCount ||
+            (prev && count === bestCount && ((cur.available && !prev.available) || (cur.available === prev.available && cur.amountMinor < prev.amountMinor)))
+          ) {
+            bestCount = count;
+            variant = vi;
+          }
+        });
+        if (bestCount > 0) sku = doc.variants[variant].sku;
+        else variant = product.defaultVariant;
+      }
+    }
+
+    let score = 0;
+    for (let qi = 0; qi < n; qi++) score += b[qi];
+    if (product.nameKeys.some((keys) => isNamePrefix(tokens, keys))) score += 2;
+    if (doc.kind === "device") score += 1.5;
+    if (doc.variants.some((v) => v.available)) score += 0.5;
+    if (exactSku >= 0 || exactCode) score += 10;
+    scored.push({ p, score, sku, variant, name: doc.names[locale] ?? doc.names.en });
+  };
+  for (const p of best.keys()) consider(p);
+  if (skuHit && !best.has(skuHit[0])) consider(skuHit[0]);
+  if (codeHit !== undefined && !best.has(codeHit) && codeHit !== skuHit?.[0]) consider(codeHit);
+
+  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+  const hits: SearchHit[] = scored.slice(0, max).map(({ p, sku, variant, name }) => {
+    const doc = index.products[p].doc;
+    const v = doc.variants[variant];
+    return {
+      productCode: doc.productCode,
+      sku,
+      name,
+      image: v?.image ?? null,
+      amountMinor: v?.amountMinor ?? 0,
+      compareAtMinor: v?.compareAtMinor ?? null,
+      available: v?.available ?? false,
+      kind: doc.kind,
+    };
+  });
+
+  const completions: string[] = [];
+  for (const { name } of scored) {
+    if (completions.length >= MAX_COMPLETIONS) break;
+    if (!completions.includes(name)) completions.push(name);
+  }
+  const queryKey = tokens.map((t) => t.key).join("");
+  for (const product of index.products) {
+    if (completions.length >= MAX_COMPLETIONS) break;
+    const family = product.doc.family;
+    if (family && product.familyKey?.startsWith(queryKey) && !completions.includes(family)) completions.push(family);
+  }
+
+  const categories: { slug: string; name: string }[] = [];
+  for (const cat of index.categories) {
+    if (categories.length >= MAX_CATEGORIES) break;
+    if (matches.every((m) => [...cat.ids].some((id) => m.has(id)))) categories.push({ slug: cat.slug, name: cat.names[locale] ?? cat.names.en });
+  }
+
+  return { query: text, hits, completions, categories };
+}
