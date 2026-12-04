@@ -389,3 +389,44 @@ test("m5: a single word must match a product field, not only an option label by 
   assert.ok(search("dark", "en", 48).hits.length > 0);
   assert.ok(search("bands").hits.length > 0);
 });
+
+// Staging repair (real DB copy, real AI words): display names carry ®/™, families are set, and the AI put band /
+// strap / charger words on watches. This copy reproduces that shape (words reconstructed from the staging report).
+const LILY = "1196650";
+const QF22 = "553030";
+const QF22STRAPS = "610842";
+const FR265 = "886785";
+const STAGING = {
+  [FENIX9PRO]: { name: "fēnix® 9 Pro", family: "fēnix 9", words: { en: ["fenix 9 pro", "running watch", "smartwatch"], ru: ["феникс 9 про", "часы для бега", "умные часы"], kk: ["феникс", "жүгіруге арналған сағат"] } },
+  [FENIX8]: { name: "fēnix® 8", family: "fēnix 8", words: { en: ["fenix 8", "running watch", "smartwatch"], ru: ["феникс 8", "часы для бега", "умные часы"], kk: ["феникс 8"] } },
+  [FR970]: { name: "Forerunner® 970", family: "Forerunner 970", words: { en: ["fr970", "running watch"], ru: ["форераннер 970", "часы для бега"], kk: ["жүгіруге арналған сағат"] } },
+  [INSTINCT]: { name: "Instinct® Crossover AMOLED", family: "Instinct Crossover", words: { en: ["instinct"], ru: ["инстинкт"], kk: [] } },
+  [LILY]: { name: "Lily® 2 Active", family: null, words: { en: ["lily 2 active", "watch band", "strap", "silicone band", "smartwatch"], ru: ["лили 2 актив", "ремешок", "силиконовый ремешок", "зарядка", "умные часы"], kk: ["лили", "сағат бауы", "зарядтағыш", "смарт сағат"] } },
+  [MARQ]: { name: "MARQ® Adventurer (Gen 3)", family: "MARQ Adventurer (Gen 3)", words: { en: ["marq", "strap", "luxury watch"], ru: ["марк", "ремешок", "умные часы"], kk: ["сағат бауы"] } },
+  [VENUX1]: { name: "Venu® X1", family: null, words: { en: ["venu x1", "strap"], ru: ["вену х1", "ремешок", "умные часы"], kk: ["сағат бауы"] } },
+  [VIVOACTIVE6]: { name: "vívoactive® 6", family: null, words: { en: ["vivoactive 6", "strap"], ru: ["вивоактив 6", "ремешок"], kk: ["сағат бауы"] } },
+  [FR265]: { name: "Forerunner® 265", family: "Forerunner 265", words: { en: ["fr265", "strap", "running watch"], ru: ["форераннер 265", "ремешок", "часы для бега"], kk: ["сағат бауы"] } },
+  [QF22]: { name: "QuickFit® 22 Watch Bands", family: "QuickFit 22 Watch Bands", words: { en: ["quickfit 22", "watch band", "strap", "garmin band"], ru: ["ремешок для часов", "ремешок гармин", "сменный ремешок"], kk: ["сағат бауы", "білезік"] } },
+  [QF22STRAPS]: { name: "QuickFit® 22 Watch Straps", family: "QuickFit 22 Watch Straps", words: { en: ["marq strap"], ru: ["ремешок марк"], kk: ["сағат бауы"] } },
+};
+const stagingDocs = docs.map((d) => {
+  const s = STAGING[d.productCode];
+  return s ? { ...d, names: { en: s.name, ru: s.name, kk: s.name }, family: s.family, words: s.words } : d;
+});
+const stagingIndex = buildSearchIndex(stagingDocs);
+const skind = (code) => byCode.get(code).kind;
+const ssearch = (q, locale = "en", limit = 8) => searchIndex(stagingIndex, q, locale, limit);
+
+test("staging S2: completions never repeat a name that differs only by ®/™ or spacing; series families stay", () => {
+  const norm = (s) => s.toLowerCase().replace(/[®™©\s]/gu, "").normalize("NFD").replace(/\p{M}/gu, "");
+  for (const [q, locale] of [["fenix", "en"], ["феникс", "ru"], ["forerunner 97", "en"], ["quick fit 22", "en"], ["fenix 9", "en"], ["marq", "en"], ["инстинкт", "ru"]]) {
+    const { completions } = ssearch(q, locale);
+    assert.equal(new Set(completions.map(norm)).size, completions.length, `${q}: ${completions.join(" | ")}`);
+    assert.ok(completions.length <= 5);
+  }
+  const fenix = ssearch("fenix").completions;
+  assert.ok(fenix.includes("fēnix® 8") && fenix.includes("fēnix® 9 Pro"), fenix.join(" | "));
+  assert.ok(!fenix.includes("fēnix 8"), "the family equal to a name is dropped, the name wins");
+  assert.ok(fenix.includes("fēnix 9"), "a series family that is only a prefix of a name stays");
+  assert.deepEqual(ssearch("forerunner 97").completions, ["Forerunner® 970"]);
+});

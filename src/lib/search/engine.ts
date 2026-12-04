@@ -432,20 +432,29 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
     };
   });
 
-  // Hit names first, but families whose key starts with the query keep up to two of the five slots.
+  // Hit names first, but families whose key starts with the query keep up to two of the five slots. Entries that
+  // differ only by ®/™, case, diacritics or spacing are one completion: the product's own name wins, and a family
+  // equal to a listed name gives its slot back ("fēnix 8" under "fēnix® 8"; "fēnix 9" beside "fēnix® 9 Pro" stays).
   const queryKey = tokens.map((t) => t.key).join("");
-  const families: string[] = [];
+  const norm = (text: string) => keysOf(text).join("");
+  const families: { text: string; key: string }[] = [];
   for (const product of index.products) {
     if (families.length >= 2) break;
     const family = product.doc.family;
-    if (family && product.familyKey?.startsWith(queryKey) && !families.includes(family)) families.push(family);
+    if (family && product.familyKey?.startsWith(queryKey) && !families.some((f) => f.key === norm(family))) families.push({ text: family, key: norm(family) });
   }
   const completions: string[] = [];
+  const seen = new Set<string>();
   for (const { name } of scored) {
     if (completions.length >= MAX_COMPLETIONS - families.length) break;
-    if (!completions.includes(name) && !families.includes(name)) completions.push(name);
+    const k = norm(name);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    completions.push(name);
+    const dup = families.findIndex((f) => f.key === k);
+    if (dup >= 0) families.splice(dup, 1);
   }
-  completions.push(...families);
+  completions.push(...families.map((f) => f.text));
 
   const categories = matchedCategories.slice(0, MAX_CATEGORIES).map((cat) => ({ slug: cat.slug, name: cat.names[locale] ?? cat.names.en }));
 
