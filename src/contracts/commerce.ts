@@ -41,7 +41,9 @@ export interface PriceCampaignDTO {
   savingMinor: string;
 }
 
-export type Availability = "available" | "out_of_stock" | "unavailable";
+/** 0037: "preorder" = sellable at zero stock (full payment), "preorder_full" = the pre-order limit is reached,
+ * "request" = request-only model (Request button, no price, no cart). */
+export type Availability = "available" | "out_of_stock" | "unavailable" | "preorder" | "preorder_full" | "request";
 
 export interface MediaDTO {
   url: string;
@@ -528,7 +530,8 @@ export interface ApiErrorResponse {
 }
 
 // Task 16A staff fulfillment DTOs (served only under /api/admin/orders).
-export type FulfillmentBlock = "LEGACY_ORDER" | "ORDER_NOT_PAID" | "FULFILLMENT_EXCEPTION" | "ORDER_NOT_SHIPPABLE";
+/** 0037: AWAITING_STOCK = pre-order/request lines not yet served from stock (Allocate stock first). */
+export type FulfillmentBlock = "LEGACY_ORDER" | "ORDER_NOT_PAID" | "FULFILLMENT_EXCEPTION" | "ORDER_NOT_SHIPPABLE" | "AWAITING_STOCK";
 export interface ShipmentDTO {
   id: string;
   status: "draft" | "ready" | "dispatched" | "delivered" | "cancelled";
@@ -558,7 +561,8 @@ export interface AdminOrderSummaryDTO {
   itemsCount: number;
   contactName: string;
   /** Owner 2026-11-25 board: column, next-day archive, payment pill, imported flag, first item names, last delivery. */
-  stage: "new" | "packed" | "shipped" | "delivered";
+  /** 0037: "preorder" = paid, waiting for stock to serve its pre-order/request lines (before New). */
+  stage: "preorder" | "new" | "packed" | "shipped" | "delivered";
   /** 0033 (owner 2026-11-26): pickup orders go New → Ready for pickup (packed) → Picked up (delivered). */
   fulfillmentMethod: "delivery" | "pickup";
   archived: boolean;

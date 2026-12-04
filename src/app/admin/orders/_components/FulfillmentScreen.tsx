@@ -31,6 +31,7 @@ const REASONS: Record<string, string> = {
   ORDER_NOT_PAID: "Not paid yet: the order can be packed once the payment arrives.",
   FULFILLMENT_EXCEPTION: "Fulfillment exception: this order must not ship.",
   ORDER_NOT_SHIPPABLE: "This order cannot ship in its current state.",
+  AWAITING_STOCK: "Pre-ordered items are not in stock yet. When the stock has arrived (receive it or upload the stock file), press Allocate stock.",
 };
 /** Minor-unit KZT through the shared money formatter ("KZT 8,415.00"): BigInt-exact, no float division. */
 const kzt = (amountMinor: string) => formatKzt({ minor: amountMinor }, "en");
@@ -47,8 +48,8 @@ function minorKzt(value: string): string | null {
   const minor = BigInt(match[1]) * BigInt(100) + BigInt((match[2] ?? "").padEnd(2, "0") || "0");
   return minor > BigInt(0) ? minor.toString() : null;
 }
-const STAGE_LABEL: Record<BoardStage, string> = { new: "New", packed: "Packed", shipped: "Shipped", delivered: "Delivered" };
-const STAGE_TONE: Record<BoardStage, string> = { new: "bg-[#f2f2f2] text-black", packed: "bg-[#e8f1f8] text-[#0d5a8c]", shipped: "bg-[#eef6ff] text-[#1e3a8a]", delivered: "bg-[#ecfdf3] text-[#166534]" };
+const STAGE_LABEL: Record<BoardStage, string> = { preorder: "Pre-order", new: "New", packed: "Packed", shipped: "Shipped", delivered: "Delivered" };
+const STAGE_TONE: Record<BoardStage, string> = { preorder: "bg-[#fff7ed] text-[#9a3412]", new: "bg-[#f2f2f2] text-black", packed: "bg-[#e8f1f8] text-[#0d5a8c]", shipped: "bg-[#eef6ff] text-[#1e3a8a]", delivered: "bg-[#ecfdf3] text-[#166534]" };
 const controlField = "h-10 border border-garmin-control bg-white px-3 text-sm text-black focus:border-black focus:outline-none";
 
 /** Payment pill: amber while waiting, green tick once paid, red when it failed or was refunded. */
@@ -220,6 +221,8 @@ export default function FulfillmentScreen() {
   const showBoard = layout === "board" && view === "active" && !search;
   const readyShipment = detail?.shipments.find(shipment => shipment.status === "ready") ?? null;
   const dispatchedShipment = detail?.shipments.find(shipment => shipment.status === "dispatched") ?? null;
+  // 0037: the Pre-orders column only shows while some order waits for stock.
+  const boardColumns = BOARD_COLUMNS.filter(column => column.stage !== "preorder" || (counts?.preorder ?? 0) > 0 || !!orders?.some(order => order.stage === "preorder"));
   const canPack = !!detail && detail.fulfillable.allowed && detail.items.some(item => item.remaining > 0);
   const itemLine = (order: AdminOrderSummaryDTO) => { const names = order.itemNames ?? []; return names.join(", ") + (order.itemsCount > names.length && names.length ? ` +${order.itemsCount - names.length} more` : ""); };
 
@@ -272,8 +275,8 @@ export default function FulfillmentScreen() {
       {search && <p className="text-sm text-muted-foreground">Results for “{search}” in active and archived orders. <button type="button" className="underline" onClick={() => { setSearch(""); setSearchText(""); }}>Clear search</button></p>}
 
       {orders === null ? <p className="py-10 text-center text-sm text-muted-foreground">Loading orders…</p> : showBoard ? (
-        <section aria-label="Order board" className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible">
-          {BOARD_COLUMNS.map(column => {
+        <section aria-label="Order board" className={`-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2 lg:grid ${boardColumns.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"} lg:overflow-visible`}>
+          {boardColumns.map(column => {
             const cards = orders.filter(order => (order.stage ?? "new") === column.stage);
             const dragged = orders.find(order => order.id === dragging);
             const droppable = !!dragged && canDrop(dragged, column.stage);
@@ -380,8 +383,14 @@ export default function FulfillmentScreen() {
               {detail && (
                 <>
                   <p className="text-sm text-muted-foreground">{detail.contactName} · placed {formatDate(detail.placedAt)} · <span className="font-bold text-black tabular-nums">{kzt(detail.total.amountMinor)}</span></p>
-                  {!detail.fulfillable.allowed && detail.fulfillable.reason && detail.stage === "new" && detail.status !== "cancelled" && <p className="border border-[#fde68a] bg-[#fffbeb] p-2.5 text-sm text-[#92400e]">{REASONS[detail.fulfillable.reason]}</p>}
+                  {!detail.fulfillable.allowed && detail.fulfillable.reason && (detail.stage === "new" || detail.stage === "preorder") && detail.status !== "cancelled" && <p className="border border-[#fde68a] bg-[#fffbeb] p-2.5 text-sm text-[#92400e]">{REASONS[detail.fulfillable.reason]}</p>}
 
+                  {detail.stage === "preorder" && detail.paymentPill === "paid" && detail.status === "confirmed" && (
+                    <div aria-label="Allocate stock" className="flex flex-wrap items-center justify-between gap-3 border border-[#fdba74] bg-[#fff7ed] p-3">
+                      <p className="text-sm text-[#9a3412]">Paid pre-order. When the stock has arrived, allocate it to this order; then it moves to New and can be packed.</p>
+                      <Button type="button" disabled={busy} onClick={() => void post({ action: "allocate_stock", orderId: detail.id, expectedOrderVersion: detail.version }, false)}>Allocate stock</Button>
+                    </div>
+                  )}
                   {canPack && (focus === "pack" || !readyShipment) && <PackPanel key={`pack-${detail.id}-${detail.version}`} detail={detail} busy={busy} error={actionError} post={body => post(body)} />}
                   {readyShipment && detail.fulfillmentMethod === "pickup" && <PickUpPanel shipment={readyShipment} busy={busy || !detail.fulfillable.allowed} post={body => post(body)} />}
                   {readyShipment && detail.fulfillmentMethod !== "pickup" && <ShipPanel key={`ship-${readyShipment.id}-${readyShipment.version}`} shipment={readyShipment} busy={busy || !detail.fulfillable.allowed} post={body => post(body)} />}

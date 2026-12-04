@@ -8,6 +8,7 @@ import { allocate, percentageHalfUp, percentageOf, usdMinorFromKzt } from "./mon
 import { bestCampaign, expandCategoryIds, loadActiveCampaigns, targetMatches, type Target } from "./campaigns.ts";
 import { isPromotionCustomer } from "../customers/groups.ts";
 import { deliveryCharge, type DeliveryLine } from "./delivery.ts";
+import { BALANCE_LATERAL, preorderRemaining, sellState } from "../inventory/outstanding.ts";
 
 // Task 13B. Server quotes: every amount is recomputed here from the active KZT prices, admin
 // markdown rules, at most one coupon code, and the store's active tax and shipping policy
@@ -21,6 +22,7 @@ type Queryable = Pick<PoolClient, "query">;
 
 const fail = (code: string, status: number, message: string): never => { throw new AuthFailure(code, status, message); };
 const stale = (): never => fail("QUOTE_STALE", 409, "Prices or policies changed; request a new quote");
+const unquotable = (): never => fail("CART_NOT_QUOTABLE", 409, "Some items are unavailable in the requested quantity; review your cart");
 const kzt = (amount: bigint): Money => ({ amountMinor: amount.toString(), currency: "KZT" });
 
 /** 0033: `pickup` = the customer collects the order at this store (no shipping charge). */
@@ -28,7 +30,7 @@ export interface DeliverySnapshot extends DeliveryAddress { addressId?: string; 
 export interface QuoteRequest { market: string; displayCurrency: DisplayCurrency; couponCode: string | null; delivery: DeliverySnapshot }
 export interface QuoteCart { cartId: string; cartVersion: number; userId: string | null; /** A checkout attempt whose own coupon hold must not count against it (revalidation on retry). */ checkoutAttemptId?: string }
 
-interface OfferRow { id: string; product_id: string; price_id: string | null; price_version: number | null; amount: string | null; offered: boolean; known: number; free: number; categories: string[]; delivery_mode: "free" | "fixed"; delivery_fee: string | null }
+interface OfferRow { id: string; product_id: string; price_id: string | null; price_version: number | null; amount: string | null; offered: boolean; known: number; free: number; categories: string[]; delivery_mode: "free" | "fixed"; delivery_fee: string | null; preorder_used: number; preorder_enabled: boolean; preorder_limit: number | null; request_only: boolean }
 interface PromotionRow { id: string; version: number; kind: "fixed" | "percentage"; fixed: string | null; bps: number | null; scope: "all" | "categories" | "variants"; stackable: boolean; variants: string[]; products: string[]; categories: string[];
   code: string; status: string; live: boolean; minimum: string; usage_limit: number | null; per_customer_limit: number | null; legacy_used: number; used_total: number; used_by_user: number; customer_restricted: boolean }
 /** 0034: the automatic campaign that priced a line (one per line). */
@@ -38,7 +40,10 @@ interface PricedLine {
   variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number;
   baseUnit: bigint; markdownUnit: bigint; unit: bigint; markdownRules: string[]; campaign: LineCampaign | null;
   discount: bigint; tax: bigint; includedTax: bigint;
+  /** 0037: 'stock' lines are reserved at checkout; 'preorder'/'request' lines are served from stock later. */
+  supply: LineSupply;
 }
+export type LineSupply = "stock" | "preorder" | "request";
 export interface PricedCart {
   lines: PricedLine[]; subtotal: bigint; discount: bigint; shipping: bigint; tax: bigint; includedTax: bigint; total: bigint;
   coupon: { promotionId: string; code: string; version: number; discountMinor: string } | null;
@@ -56,11 +61,11 @@ export interface PricedCart {
 
 const OFFERS_SQL = `SELECT v.id,v.product_id,pr.id AS price_id,pr.version AS price_version,pr.amount_minor::text AS amount,
  (p.status='published' AND v.status='active' AND NOT EXISTS(SELECT 1 FROM product_options po WHERE po.product_id=p.id AND NOT EXISTS(SELECT 1 FROM variant_option_values vo WHERE vo.variant_id=v.id AND vo.option_id=po.id))) AS offered,
- balance.known,balance.free,p.delivery_mode,p.delivery_fee_minor::text AS delivery_fee,
+ balance.known,balance.free,balance.preorder_used,v.preorder_enabled,v.preorder_limit,v.request_only,p.delivery_mode,p.delivery_fee_minor::text AS delivery_fee,
  COALESCE((SELECT array_agg(pc.category_id::text ORDER BY pc.category_id) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS categories
  FROM product_variants v JOIN products p ON p.id=v.product_id
  LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2
- CROSS JOIN LATERAL (SELECT count(*)::int AS known,COALESCE(sum(ib.on_hand-ib.reserved),0)::int AS free FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) balance
+ ${BALANCE_LATERAL}
  WHERE v.id=ANY($1::uuid[])`;
 
 // Usage counts are advisory here (early feedback); the atomic check is the redemption trigger at
@@ -92,9 +97,13 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
   const deliveryLines: DeliveryLine[] = [];
   const lines: (PricedLine & { categories: string[] })[] = items.map(item => {
     const offer = offers.get(item.variant_id);
-    if (!offer || !offer.offered || offer.amount === null || offer.price_id === null || offer.known === 0 || offer.free < item.quantity)
-      fail("CART_NOT_QUOTABLE", 409, "Some items are unavailable in the requested quantity; review your cart");
+    if (!offer || !offer.offered || offer.amount === null || offer.price_id === null) unquotable();
     const o = offer as OfferRow, baseUnit = BigInt(o.amount as string);
+    // 0037: stock when free stock covers the line; at zero stock a pre-order within the open places; request-only
+    // models are bought only through a staff offer (Task 17).
+    const state = sellState({ requestOnly: o.request_only, preorderEnabled: o.preorder_enabled, preorderLimit: o.preorder_limit, preorderUsed: o.preorder_used, known: o.known, free: o.free });
+    const supply: LineSupply = state === "available" && o.free >= item.quantity ? "stock"
+      : state === "preorder" && item.quantity <= preorderRemaining({ preorderLimit: o.preorder_limit, preorderUsed: o.preorder_used }) ? "preorder" : unquotable();
     deliveryLines.push({ mode: o.delivery_mode, feeMinor: o.delivery_fee === null ? null : BigInt(o.delivery_fee), quantity: item.quantity });
     const best = bestCampaign(campaigns, { variantId: item.variant_id, productId: o.product_id, categories: o.categories }, baseUnit);
     const markdownUnit = best ? best.offMinor : ZERO;
@@ -104,7 +113,7 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
       variantId: item.variant_id, productId: o.product_id, quantity: item.quantity, priceId: o.price_id as string, priceVersion: o.price_version as number,
       baseUnit, markdownUnit, unit: baseUnit - markdownUnit, markdownRules,
       campaign: best ? { id: best.campaign.id, version: best.campaign.version, code: best.campaign.code, name: best.campaign.name } : null,
-      discount: ZERO, tax: ZERO, includedTax: ZERO, categories: o.categories,
+      discount: ZERO, tax: ZERO, includedTax: ZERO, categories: o.categories, supply,
     };
   });
   const net = (line: PricedLine) => line.unit * BigInt(line.quantity) - line.discount;
@@ -224,7 +233,7 @@ interface QuoteRow {
   id: string; cart_id: string; cart_version: number; display_currency: DisplayCurrency; lines_snapshot: StoredLine[]; policy_versions: StoredPolicies;
   usd_snapshot: PricedCart["usd"]; subtotal_minor: string; discount_minor: string; shipping_minor: string; tax_minor: string; total_minor: string; expires_at: Date;
 }
-interface StoredLine { variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number; baseUnitMinor: string; markdownUnitMinor: string; unitMinor: string; markdownRules: string[]; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; campaign?: LineCampaign }
+interface StoredLine { variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number; baseUnitMinor: string; markdownUnitMinor: string; unitMinor: string; markdownRules: string[]; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; campaign?: LineCampaign; supply?: LineSupply }
 type StoredPolicies = PricedCart["policyVersions"] & PricedCart["policies"] & { coupon: PricedCart["coupon"]; request: Omit<QuoteRequest, "delivery"> };
 
 function storedLines(priced: PricedCart): StoredLine[] {
@@ -235,6 +244,8 @@ function storedLines(priced: PricedCart): StoredLine[] {
     totalMinor: (line.unit * BigInt(line.quantity) - line.discount + line.tax).toString(),
     // Only present when a campaign priced the line, so quotes stored before 0034 still compare equal.
     ...(line.campaign ? { campaign: line.campaign } : {}),
+    // 0037: only non-stock lines carry their supply, so stock-only quotes stored before 0037 still compare equal.
+    ...(line.supply !== "stock" ? { supply: line.supply } : {}),
   }));
 }
 

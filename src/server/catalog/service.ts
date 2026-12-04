@@ -19,6 +19,7 @@ import { compatibleAccessories, compatibleDevices, primaryCategoryPath } from ".
 import { sanitizeOverviewHtml } from "../../lib/import/garmin-parse.ts";
 import { variantOptionValues, type EditorOption, type OptionLabelOverlay } from "../../lib/catalog/variant-labels.ts";
 import { bestCampaign, loadActiveCampaigns, type Campaign } from "../pricing/campaigns.ts";
+import { BALANCE_LATERAL, SELL_STATE_SQL } from "../inventory/outstanding.ts";
 
 /** String-valued entries of a JSON object (translation maps such as optionNames / valueLabels). */
 type PriceContext={campaigns:readonly Campaign[];productId:string;categories:string[]};
@@ -78,11 +79,12 @@ export const imageSQL = `SELECT jsonb_build_object('url',COALESCE(m.source_path,
 // A count comparison instead of NOT EXISTS was measured slower: ~1.17 s vs ~0.78 s for a price sort.)
 export const eligibleFrom = (stock: boolean) => `FROM product_variants v
  JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$1${stock ? `
- CROSS JOIN LATERAL (SELECT count(*) AS known,COALESCE(sum(ib.on_hand-ib.reserved),0) AS free FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) balance` : ""}
+ ${BALANCE_LATERAL}` : ""}
  WHERE v.product_id=p.id AND v.status='active' AND NOT EXISTS(SELECT 1 FROM product_options po WHERE po.product_id=p.id AND NOT EXISTS(SELECT 1 FROM variant_option_values vo WHERE vo.variant_id=v.id AND vo.option_id=po.id))`;
 // The same variants with their stock state.
 export const variantsFrom = eligibleFrom(true);
-export const stateSQL = `(CASE WHEN balance.known=0 THEN 'unavailable' WHEN balance.free>0 THEN 'available' ELSE 'out_of_stock' END)`;
+// 0037: free stock is net of outstanding pre-order/request units; request-only and pre-order states (SELL_STATE_SQL).
+export const stateSQL = SELL_STATE_SQL;
 // Classification keys of product `p`; `eligible` computes one only when a filter needs it.
 export const keySQL = {
   category_keys: `CASE WHEN p.legacy_content ? 'category' THEN ARRAY[trim(both '-' from regexp_replace(lower(p.legacy_content->>'category'),'[^[:alnum:]]+','-','g'))] ELSE ARRAY(SELECT c.key FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=p.id AND NOT c.archived) END`,
@@ -115,7 +117,9 @@ const pageColumns = `p.id,p.public_key,p.product_code,p.name,p.description,p.fam
  offers.variants,chosen.offer,
  COALESCE((SELECT array_agg(pc.category_id::text ORDER BY pc.category_id) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS category_ids,
  CASE WHEN jsonb_typeof(p.legacy_content->'options')='array' THEN p.legacy_content->'options' END AS editor_options,
- CASE WHEN offers.variants @> '[{"availability":"available"}]' THEN 'available' WHEN offers.variants @> '[{"availability":"unavailable"}]' THEN 'unavailable' ELSE 'out_of_stock' END AS availability`;
+ CASE WHEN offers.variants @> '[{"availability":"available"}]' THEN 'available' WHEN offers.variants @> '[{"availability":"preorder"}]' THEN 'preorder'
+  WHEN offers.variants @> '[{"availability":"request"}]' THEN 'request' WHEN offers.variants @> '[{"availability":"unavailable"}]' THEN 'unavailable'
+  WHEN offers.variants @> '[{"availability":"preorder_full"}]' THEN 'preorder_full' ELSE 'out_of_stock' END AS availability`;
 // Built only for the selected rows (`selected`): every eligible variant with options, stock state and gallery, and the chosen offer.
 const offersSQL = `JOIN products p ON p.id=selected.id
  JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',v.id,'sku',v.sku,'barcode',v.barcode,'name',v.name,'isDefault',v.is_default,'amount',pr.amount_minor::text,'compare',pr.compare_at_minor::text,
@@ -124,7 +128,7 @@ const offersSQL = `JOIN products p ON p.id=selected.id
  'availability',${stateSQL},
  'gallery',CASE WHEN EXISTS(SELECT 1 FROM product_media pm WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL)) THEN COALESCE((SELECT jsonb_agg(im.image) FROM (${imageSQL}) im),'[]') ELSE CASE WHEN p.legacy_content->>'image' IS NOT NULL THEN jsonb_build_array(jsonb_build_object('url',p.legacy_content->>'image','alt',p.name)) ELSE '[]' END END
  ) ORDER BY v.is_default DESC,v.id) AS variants ${variantsFrom}) offers ON offers.variants IS NOT NULL
- CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
+ CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'availability'='preorder') DESC,(item->>'availability'='request'),(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
 
 /**
  * 0034: the selling and struck price of one variant (minor units as strings) under the best active automatic campaign:

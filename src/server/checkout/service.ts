@@ -17,6 +17,7 @@ import { availablePaymentMethods, demoCheckoutEnabled } from "../payments/demo-m
 import { assertDemoPurchaseActor } from "../payments/sandbox.ts";
 import { confirmDemoCapture } from "../payments/service.ts";
 import { DEFAULT_DEMO_ORDER_LIMIT, readDemoOrderLimit } from "../config/env.ts";
+import { outstandingSQL } from "../inventory/outstanding.ts";
 
 // Task 14A. Idempotent checkout inside the exact plan Section 6 boundary, in ONE short
 // transaction with no network call: claim the idempotency key (checkout_attempts), lock the cart
@@ -55,7 +56,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 /** `staff`: the signed-in principal holds staff permissions (decides demo purchases under the production override). */
 export interface CheckoutActor { userId: string | null; guestTokenHash: string | null; staff?: boolean }
-interface StoredLine { variantId: string; productId: string; quantity: number; unitMinor: string; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; baseUnitMinor: string; markdownRules: string[]; campaign?: { id: string; version: number; code: string | null; name: string } }
+interface StoredLine { variantId: string; productId: string; quantity: number; unitMinor: string; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; baseUnitMinor: string; markdownRules: string[]; supply?: "stock" | "preorder" | "request"; campaign?: { id: string; version: number; code: string | null; name: string } }
 interface QuoteSnapshot {
   delivery_snapshot: DeliverySnapshot; lines_snapshot: StoredLine[]; policy_versions: Record<string, unknown> & { coupon: { code: string; promotionId: string } | null; shippingPolicy: Record<string, unknown> };
   usd_snapshot: Record<string, unknown> | null; subtotal_minor: string; discount_minor: string; shipping_minor: string; tax_minor: string; total_minor: string;
@@ -276,7 +277,10 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
       : undefined;
     const hold = holdSeconds === undefined ? {} : { holdSeconds };
     const couponHold = await reserveCouponQuota(client, { checkoutAttemptId: attemptId, ...hold });
-    const reservation = await reserveStock(client, { checkoutAttemptId: attemptId, ...hold, lines: quote.lines_snapshot.map(line => ({ variantId: line.variantId, quantity: line.quantity })) });
+    // 0037: pre-order lines respect the variant's limit under a row lock (two checkouts can't both take the last place).
+    await enforcePreorderLimits(client, quote.lines_snapshot);
+    // Only stock lines are held; an order of only pre-order/request lines gets an empty hold (same expiry and capture path).
+    const reservation = await reserveStock(client, { checkoutAttemptId: attemptId, ...hold, lines: quote.lines_snapshot.filter(line => (line.supply ?? "stock") === "stock").map(line => ({ variantId: line.variantId, quantity: line.quantity })) });
 
     // 4. The immutable order snapshot.
     const delivery = quote.delivery_snapshot, orderId = randomUUID();
@@ -299,10 +303,10 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
     for (const line of quote.lines_snapshot) {
       const variant = variants.get(line.variantId) ?? stale(), itemId = randomUUID();
       await client.query(
-        `INSERT INTO order_items(id,order_id,product_id,variant_id,product_key,sku,name,options,quantity,unit_price_minor,discount_minor,tax_minor,total_minor)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        `INSERT INTO order_items(id,order_id,product_id,variant_id,product_key,sku,name,options,quantity,unit_price_minor,discount_minor,tax_minor,total_minor,supply)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [itemId, orderId, line.productId, line.variantId, variant.public_key, variant.sku, variant.name, JSON.stringify({ variant: variant.variant_name }),
-          line.quantity, line.unitMinor, line.discountMinor, line.taxMinor, line.totalMinor]);
+          line.quantity, line.unitMinor, line.discountMinor, line.taxMinor, line.totalMinor, line.supply ?? "stock"]);
       if (BigInt(line.discountMinor) > BigInt(0) && coupon) await client.query(
         "INSERT INTO order_adjustments(id,order_id,order_item_id,kind,code,label,amount_minor,source_snapshot) VALUES($1,$2,$3,'discount',$4,$5,$6,$7)",
         [randomUUID(), orderId, itemId, coupon.code, `Promo code ${coupon.code}`, line.discountMinor, JSON.stringify({ ...coupon, type: "code" })]);
@@ -382,6 +386,21 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
     console.error("Demo capture failed after checkout", placed.orderId, typeof code === "string" ? code : "UNKNOWN");
   }
   return result(pool, secret, scope, placed.orderId, placed.replayed);
+}
+
+/** 0037: locks each pre-ordered variant, then checks outstanding pre-order units + this order's ≤ the limit. */
+async function enforcePreorderLimits(client: PoolClient, lines: readonly { variantId: string; quantity: number; supply?: string }[]): Promise<void> {
+  const wanted = lines.filter(line => line.supply === "preorder");
+  if (!wanted.length) return;
+  const rows = (await client.query<{ id: string; preorder_enabled: boolean; preorder_limit: number | null }>(
+    "SELECT id,preorder_enabled,preorder_limit FROM product_variants WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE", [wanted.map(line => line.variantId)])).rows;
+  for (const line of wanted) {
+    const row = rows.find(candidate => candidate.id === line.variantId);
+    if (!row?.preorder_enabled) stale();
+    if (row!.preorder_limit === null) continue;
+    const used = (await client.query<{ n: number }>(`SELECT ${outstandingSQL("$1::uuid", ["preorder"])} AS n`, [line.variantId])).rows[0].n;
+    if (used + line.quantity > row!.preorder_limit) throw new AuthFailure("PREORDER_LIMIT", 409, "Not enough pre-order places left for this quantity");
+  }
 }
 
 /** Order status for polling: the owning session, or a guest's status token. Anything else is 404. */

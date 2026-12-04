@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AuthFailure } from "../auth/config.ts";
 import { mainLocation } from "./service.ts";
+import { outstandingSQL } from "./outstanding.ts";
 
 // Task 11B. Checkout holds on the 11A ledger. A reservation is a header plus immutable lines;
 // every hold, consumption and release is one stock_movements row per line, deduplicated by the
@@ -36,7 +37,7 @@ const insufficient = (): never => fail("INSUFFICIENT_STOCK", 409, "Not enough st
 
 const reserveInput = z.strictObject({
   checkoutAttemptId: z.string().regex(UUID),
-  lines: z.array(z.strictObject({ variantId: z.string().regex(UUID), quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY) })).min(1).max(MAX_LINES)
+  lines: z.array(z.strictObject({ variantId: z.string().regex(UUID), quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY) })).min(0).max(MAX_LINES)
     .refine(lines => new Set(lines.map(line => line.variantId.toLowerCase())).size === lines.length),
   holdSeconds: z.number().int().min(60).max(MAX_HOLD_SECONDS).optional(),
 });
@@ -103,9 +104,12 @@ export async function reserveStock(client: PoolClient, input: unknown): Promise<
   const locationId = await mainLocation(client);
   const variantIds = [...requested.keys()].sort();
   const balances = await lockBalances(client, locationId, variantIds);
+  // 0037: units owed to pre-order and request orders are not free for a new stock order (they are served first).
+  const owed = variantIds.length ? new Map((await client.query<{ id: string; units: number }>(
+    `SELECT v.id,${outstandingSQL("v.id")} AS units FROM product_variants v WHERE v.id=ANY($1::uuid[])`, [variantIds])).rows.map(row => [row.id, row.units])) : new Map<string, number>();
   for (const variantId of variantIds) {
     const row = balances.get(variantId);
-    if (!row || row.on_hand - row.reserved < requested.get(variantId)!) insufficient();
+    if (!row || row.on_hand - row.reserved - (owed.get(variantId) ?? 0) < requested.get(variantId)!) insufficient();
   }
   const reservationId = randomUUID();
   const expiresAt = (await client.query<{ expires_at: Date }>(
@@ -146,7 +150,8 @@ export async function consumeReservation(client: PoolClient, input: unknown): Pr
   if (!order) notFound();
   if (order!.checkout_attempt_id !== header.checkout_attempt_id || (header.order_id !== null && header.order_id !== command.orderId)) fail("RESERVATION_CONFLICT", 409, "This reservation belongs to another order");
   const lines = await readLines(client, header.id);
-  const items = (await client.query<{ id: string; variant_id: string | null; quantity: number }>("SELECT id,variant_id,quantity FROM order_items WHERE order_id=$1", [command.orderId])).rows;
+  // 0037: only stock lines were held; pre-order and request lines are allocated by staff later (allocateUnstockedItems).
+  const items = (await client.query<{ id: string; variant_id: string | null; quantity: number }>("SELECT id,variant_id,quantity FROM order_items WHERE order_id=$1 AND supply='stock'", [command.orderId])).rows;
   // One-to-one: every order item is a reserved line of the same variant and quantity, and every
   // line is an order item. An item without a variant cannot be held, so it cannot be consumed (review I2).
   if (items.length !== lines.length) fail("ALLOCATION_MISMATCH", 409, "The order items do not match the reserved stock");
@@ -258,4 +263,51 @@ export async function withInventoryTransaction<T>(pool: Pool, work: (client: Poo
     options.onRetry?.({ attempt, code });
     await sleep(baseDelayMs * 2 ** (attempt - 1) * (1 + Math.random()));
   }
+}
+
+export interface UnstockedAllocationDTO { orderId: string; allocated: number; allocations: AllocationDTO[] }
+
+/**
+ * 0037 (plan F4/F5): serves a paid order's pre-order and request lines from stock that has arrived. Every line without
+ * an allocation gets a reserve + consume pair in one new reservation of the order's checkout attempt, so the ledger keeps
+ * reserved ≤ on hand and the shipment code finds ordinary paid allocations. Needs the raw free stock (on hand − reserved;
+ * NOT minus outstanding, which counts these very lines). All or nothing: any short line refuses the whole call.
+ */
+export async function allocateUnstockedItems(client: PoolClient, input: { orderId: string; actorUserId?: string | null }): Promise<UnstockedAllocationDTO> {
+  if (!UUID.test(input.orderId)) fail("INVALID_INPUT", 400, "Invalid or unknown fields");
+  const order = (await client.query<{ checkout_attempt_id: string | null; order_status: string; payment_status: string }>(
+    "SELECT checkout_attempt_id,order_status,payment_status FROM orders WHERE id=$1 FOR UPDATE", [input.orderId])).rows[0] ?? notFound();
+  if (!order!.checkout_attempt_id || order!.order_status !== "confirmed" || !["paid", "partially_refunded"].includes(order!.payment_status)) fail("ORDER_NOT_PAID", 409, "Only a paid, confirmed order can be served from stock");
+  const items = (await client.query<{ id: string; variant_id: string; quantity: number }>(
+    `SELECT oi.id,oi.variant_id,oi.quantity FROM order_items oi WHERE oi.order_id=$1 AND oi.supply IN ('preorder','request') AND oi.variant_id IS NOT NULL
+     AND NOT EXISTS(SELECT 1 FROM inventory_allocations ia WHERE ia.order_item_id=oi.id) ORDER BY oi.variant_id,oi.id`, [input.orderId])).rows;
+  if (!items.length) return { orderId: input.orderId, allocated: 0, allocations: [] };
+  const locationId = await mainLocation(client);
+  const needed = new Map<string, number>();
+  for (const item of items) needed.set(item.variant_id, (needed.get(item.variant_id) ?? 0) + item.quantity);
+  const balances = await lockBalances(client, locationId, [...needed.keys()].sort());
+  for (const [variantId, quantity] of needed) {
+    const row = balances.get(variantId);
+    if (!row || row.on_hand - row.reserved < quantity) insufficient();
+  }
+  const reservationId = randomUUID();
+  await client.query("INSERT INTO inventory_reservations(id,checkout_attempt_id,order_id,expires_at) VALUES($1,$2,$3,now()+interval '15 minutes')", [reservationId, order!.checkout_attempt_id, input.orderId]);
+  const lines: { lineId: string; item: (typeof items)[number] }[] = [];
+  for (const item of items) {
+    const lineId = randomUUID();
+    await client.query("INSERT INTO reservation_lines(id,reservation_id,variant_id,location_id,quantity) VALUES($1,$2,$3,$4,$5)", [lineId, reservationId, item.variant_id, locationId, item.quantity]);
+    await client.query("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference,reservation_line_id,actor_user_id,occurred_at) VALUES($1,$2,$3,0,$4,'reserve',$5,$6,$7,$8,clock_timestamp())",
+      [randomUUID(), item.variant_id, locationId, item.quantity, `reserve:${lineId}`, `allocation:${input.orderId}`, lineId, input.actorUserId ?? null]);
+    lines.push({ lineId, item });
+  }
+  await client.query("UPDATE inventory_reservations SET status='consumed',ended_at=now(),version=version+1 WHERE id=$1", [reservationId]);
+  const allocations: AllocationDTO[] = [];
+  for (const { lineId, item } of lines) {
+    const allocationId = randomUUID();
+    await client.query("INSERT INTO inventory_allocations(id,order_item_id,variant_id,location_id,reservation_line_id,quantity) VALUES($1,$2,$3,$4,$5,$6)", [allocationId, item.id, item.variant_id, locationId, lineId, item.quantity]);
+    await client.query("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference,reservation_line_id,allocation_id,actor_user_id,occurred_at) VALUES($1,$2,$3,$4,$4,'consume',$5,$6,$7,$8,$9,clock_timestamp())",
+      [randomUUID(), item.variant_id, locationId, -item.quantity, `consume:${lineId}`, `order:${input.orderId}`, lineId, allocationId, input.actorUserId ?? null]);
+    allocations.push({ allocationId, reservationLineId: lineId, orderItemId: item.id, variantId: item.variant_id, quantity: item.quantity });
+  }
+  return { orderId: input.orderId, allocated: allocations.length, allocations };
 }

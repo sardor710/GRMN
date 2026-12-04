@@ -7,10 +7,10 @@ import "server-only";
 //   Computed in the query, so there is no nightly job to fail.
 // - Periods use the order date (placed_at, else created_at) in Asia/Almaty; weeks start on Monday.
 
-export type BoardStage = "new" | "packed" | "shipped" | "delivered";
+export type BoardStage = "preorder" | "new" | "packed" | "shipped" | "delivered";
 export type BoardPeriod = "all" | "today" | "week" | "7d" | "30d" | "month" | "custom";
 export type PaymentPill = "awaiting" | "paid" | "problem";
-export const BOARD_STAGES = ["new", "packed", "shipped", "delivered"] as const satisfies readonly BoardStage[];
+export const BOARD_STAGES = ["preorder", "new", "packed", "shipped", "delivered"] as const satisfies readonly BoardStage[];
 export const BOARD_PERIODS = ["all", "today", "week", "7d", "30d", "month", "custom"] as const satisfies readonly BoardPeriod[];
 export const STORE_TIME_ZONE = "Asia/Almaty";
 
@@ -27,7 +27,9 @@ const RETURNED = `(EXISTS (SELECT 1 FROM ${SHIPPED_LINES}) AND NOT EXISTS (SELEC
   FROM return_items ri JOIN returns r ON r.id=ri.return_id WHERE ri.shipment_item_id=si.id AND r.status IN ('received','inspected','closed')),0)))`;
 export const ARCHIVED = `(${LEGACY} OR o.order_status IN ('cancelled','closed') OR o.payment_status='refunded'
   OR (o.fulfillment_status='delivered' AND ${DELIVERED_AT} < ${TODAY_START}) OR ${RETURNED})`;
-export const STAGE = `(CASE o.fulfillment_status WHEN 'processing' THEN 'packed' WHEN 'partially_shipped' THEN 'shipped' WHEN 'shipped' THEN 'shipped' WHEN 'delivered' THEN 'delivered' ELSE 'new' END)`;
+/** 0037: an unfulfilled order with pre-order/request lines not yet served from stock (no allocation row). */
+export const AWAITING_STOCK = `EXISTS (SELECT 1 FROM order_items ai WHERE ai.order_id=o.id AND ai.supply IN ('preorder','request') AND NOT EXISTS (SELECT 1 FROM inventory_allocations ia WHERE ia.order_item_id=ai.id))`;
+export const STAGE = `(CASE o.fulfillment_status WHEN 'processing' THEN 'packed' WHEN 'partially_shipped' THEN 'shipped' WHEN 'shipped' THEN 'shipped' WHEN 'delivered' THEN 'delivered' ELSE CASE WHEN ${AWAITING_STOCK} THEN 'preorder' ELSE 'new' END END)`;
 const PAYMENT = `(CASE WHEN ${CAPTURED} AND o.payment_status IN ('paid','partially_refunded') THEN 'paid' WHEN o.payment_status IN ('failed','refunded') THEN 'problem' ELSE 'awaiting' END)`;
 
 /** Extra columns every board row and the order detail carry. */

@@ -17,6 +17,7 @@ import { checkKzAddress, DELIVERY_COUNTRY } from "../account/address-rules.ts";
 import { findKzCityAnywhere, resolveKzRegion } from "../../lib/kz-regions.ts";
 import { pickupSnapshotOf } from "../../lib/pickup.ts";
 import { readStorePickup } from "../settings/service.ts";
+import { BALANCE_LATERAL, preorderRemaining, sellState } from "../inventory/outstanding.ts";
 
 // Server carts (Task 13A). A guest cart is opened only by a random capability held in an HttpOnly
 // cookie; only its HMAC digest is stored. A signed-in shopper always uses the account cart, and the
@@ -34,6 +35,16 @@ export const PRODUCT_KEY = /^[^\s/?#\\]{1,200}$/u;
 const invalid = (message = "Invalid or unknown fields"): never => { throw new AuthFailure("INVALID_INPUT", 400, message); };
 const unavailable = (): never => { throw new AuthFailure("NOT_FOUND", 404, "This product is not available"); };
 const outOfStock = (): never => { throw new AuthFailure("OUT_OF_STOCK", 409, "Not enough stock for this quantity"); };
+const requestOnly = (): never => { throw new AuthFailure("REQUEST_ONLY", 409, "This model is sold on request; send a request instead"); };
+const preorderLimit = (): never => { throw new AuthFailure("PREORDER_LIMIT", 409, "Not enough pre-order places left for this quantity"); };
+/** 0037: a stock line needs that much free stock; at zero stock a pre-order line needs that many open places. */
+function canHold(offer: { availability: Availability; free: number; preorderRemaining: number }, quantity: number): void {
+  if (offer.availability === "request") requestOnly();
+  if (offer.availability === "available") { if (quantity > offer.free) outOfStock(); return; }
+  if (offer.availability === "preorder") { if (quantity > offer.preorderRemaining) preorderLimit(); return; }
+  if (offer.availability === "preorder_full") preorderLimit();
+  outOfStock();
+}
 const conflict = (): never => { throw new AuthFailure("VERSION_CONFLICT", 409, "Your cart changed; reload and try again"); };
 
 const version = z.number().int().min(0).max(2147483647);
@@ -77,7 +88,7 @@ export interface CartResult { cart: CartDTO; cookie?: CartCookie }
 type Notice = { code: CartNoticeCode; variantId: string };
 interface Actor { userId: string | null; staff?: boolean; token: string | null; tokenHash: string | null }
 interface CartRow { id: string; version: number; expires_at: Date }
-interface Offer { variantId: string; productKey: string; productCode: string; sku: string; name: string; variantName: string; image: string | null; amount: string | null; availability: Availability; free: number }
+interface Offer { variantId: string; productKey: string; productCode: string; sku: string; name: string; variantName: string; image: string | null; amount: string | null; availability: Availability; free: number; /** 0037: pre-order units still open. */ preorderRemaining: number }
 type Queryable = Pick<PoolClient, "query">;
 
 const money = (amountMinor: string | bigint): Money => ({ amountMinor: String(amountMinor), currency: "KZT" });
@@ -87,11 +98,11 @@ const money = (amountMinor: string | bigint): Money => ({ amountMinor: String(am
 const OFFER_SQL = `SELECT v.id,v.sku,v.name AS variant_name,p.public_key,p.product_code,p.name,p.id AS product_id,
  COALESCE((SELECT array_agg(pc.category_id::text) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS categories,
  CASE WHEN p.status='published' AND v.status='active' AND NOT EXISTS(SELECT 1 FROM product_options po WHERE po.product_id=p.id AND NOT EXISTS(SELECT 1 FROM variant_option_values vo WHERE vo.variant_id=v.id AND vo.option_id=po.id)) THEN pr.amount_minor::text END AS amount,
- balance.known,balance.free,
+ balance.known,balance.free,balance.preorder_used,v.preorder_enabled,v.preorder_limit,v.request_only,
  COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.legacy_content->>'image') AS image
  FROM product_variants v JOIN products p ON p.id=v.product_id
  LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2
- CROSS JOIN LATERAL (SELECT count(*)::int AS known,COALESCE(sum(ib.on_hand-ib.reserved),0)::int AS free FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) balance
+ ${BALANCE_LATERAL}
  WHERE v.id=ANY($1::uuid[])`;
 
 export interface CartServiceOptions {
@@ -169,7 +180,7 @@ export function createCartService({ database, secret, identify, market = "defaul
 
   async function offers(db: Queryable, variantIds: readonly string[]): Promise<Map<string, Offer>> {
     if (!variantIds.length) return new Map();
-    const rows = (await db.query<{ id: string; sku: string; variant_name: string; public_key: string; product_code: string; name: string; product_id: string; categories: string[]; amount: string | null; known: number; free: number; image: string | null }>(OFFER_SQL, [variantIds, market])).rows;
+    const rows = (await db.query<{ id: string; sku: string; variant_name: string; public_key: string; product_code: string; name: string; product_id: string; categories: string[]; amount: string | null; known: number; free: number; preorder_used: number; preorder_enabled: boolean; preorder_limit: number | null; request_only: boolean; image: string | null }>(OFFER_SQL, [variantIds, market])).rows;
     // 0034 (owner 2026-11-27): the cart shows the same automatic-campaign price as the product page and checkout.
     const campaigns = rows.some(row => row.amount !== null) ? await loadActiveCampaigns(db as PoolClient) : [];
     const priced = (row: (typeof rows)[number]) => {
@@ -179,7 +190,8 @@ export function createCartService({ database, secret, identify, market = "defaul
     };
     return new Map(rows.map(row => [row.id, {
       variantId: row.id, productKey: row.public_key, productCode: row.product_code, sku: row.sku, name: row.name, variantName: row.variant_name, image: publicImage(row.image), amount: priced(row), free: row.free,
-      availability: row.amount === null || row.known === 0 ? "unavailable" : row.free > 0 ? "available" : "out_of_stock",
+      preorderRemaining: preorderRemaining({ preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used }),
+      availability: row.amount === null ? "unavailable" : sellState({ requestOnly: row.request_only, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used, known: row.known, free: row.free }),
     } satisfies Offer]));
   }
   async function offerFor(db: Queryable, variantId: string): Promise<Offer> {
@@ -205,7 +217,7 @@ export function createCartService({ database, secret, identify, market = "defaul
       const changed = amount !== null && row.seen !== null && row.seen !== amount;
       if (availability === "unavailable") notice("item_unavailable", row.variant_id);
       if (changed) notice("price_changed", row.variant_id);
-      if (amount !== null && availability === "available") subtotal += BigInt(amount) * BigInt(row.quantity);
+      if (amount !== null && (availability === "available" || availability === "preorder")) subtotal += BigInt(amount) * BigInt(row.quantity);
       return {
         variantId: row.variant_id, productKey: offer?.productKey ?? "", productCode: offer?.productCode ?? "", sku: offer?.sku ?? "", name: offer?.name ?? "Unavailable product", variantName: offer?.variantName ?? "", image: offer?.image ?? null,
         quantity: row.quantity, unitPrice: amount === null ? null : money(amount), previousUnitPrice: changed ? money(row.seen as string) : null,
@@ -271,7 +283,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
         const next = (existing ?? 0) + command.quantity;
         if (next > MAX_LINE_QUANTITY) invalid(`At most ${MAX_LINE_QUANTITY} of one product per cart`);
-        if (offer.availability !== "available" || next > offer.free) outOfStock();
+        canHold(offer, next);
         if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
         await writeLine(client, cart.id, variantId, next, offer.amount);
       });
@@ -283,7 +295,7 @@ export function createCartService({ database, secret, identify, market = "defaul
       return mutate(headers, command.expectedCartVersion, command.quantity > 0, async (client, cart) => {
         if (command.quantity === 0) { await client.query("DELETE FROM cart_items WHERE cart_id=$1 AND variant_id=$2", [cart.id, variantId]); return; }
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
-        if (command.quantity > (existing ?? 0) && (offer.availability !== "available" || command.quantity > offer.free)) outOfStock();
+        if (command.quantity > (existing ?? 0)) canHold(offer, command.quantity);
         if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
         await writeLine(client, cart.id, variantId, command.quantity, offer.amount);
       });

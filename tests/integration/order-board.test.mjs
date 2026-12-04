@@ -37,7 +37,7 @@ async function product({price=10000,stock=10,serialPolicy="none",name}={}){
   await q("INSERT INTO product_variants(id,product_id,sku,name,is_default,status) VALUES($1,$2,$3,'Base',true,'active')",[variant,id,"AFTER-SKU-"+n]);
   await q("INSERT INTO prices(id,variant_id,amount_minor) VALUES($1,$2,$3)",[randomUUID(),variant,price]);
   await q("INSERT INTO inventory_balances(variant_id,location_id) VALUES($1,$2)",[variant,mainId]);
-  await q("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference) VALUES($1,$2,$3,$4,0,'opening',$5,'synthetic:fixture')",[randomUUID(),variant,mainId,stock,"opening-"+variant]);
+  if(stock)await q("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference) VALUES($1,$2,$3,$4,0,'opening',$5,'synthetic:fixture')",[randomUUID(),variant,mainId,stock,"opening-"+variant]);
   return{id,variant};
 }
 async function coupon(code){await q("INSERT INTO promotions(id,code,name,kind,percentage_bps,status,usage_limit,scope) VALUES($1,$2,$3,'percentage',1000,'active',50,'all')",[randomUUID(),code,"Coupon "+code]);}
@@ -553,4 +553,21 @@ test("a returned unit leaves My devices once the return is received",async()=>{
   assert.equal((await account.getOwnDevices(s.order.buyer.headers)).items.length,2,"still with the customer until received");
   await returnStep(created.return.id,"receive",{lines:[{returnItemId:created.return.items[0].id,receivedQuantity:1}]});
   assert.deepEqual((await account.getOwnDevices(s.order.buyer.headers)).items.map(d=>d.serial),[a]);
+});
+
+// 0037 (owner 2026-12-04, plan F4): a paid pre-order waits in the Pre-orders column; Pack is refused until staff
+// allocate the stock that arrived; then it is a New order like any other. Paid through the live webhook path.
+test("pre-order: Pre-orders column, pack refused, allocate stock, then New and packable",async()=>{
+  const p=await product({stock:0});await q("UPDATE product_variants SET preorder_enabled=true WHERE id=$1",[p.variant]);
+  const order=await paidOrder([[p.variant,1]]);
+  const stageOf=async()=>(await fulfillment.listOrders(support,{limit:200})).items.find(item=>item.id===order.orderId)?.stage;
+  assert.equal(await stageOf(),"preorder");
+  await rejectsWith(pack(order.orderId,[{orderItemId:order.item[p.variant],quantity:1}]),409,"AWAITING_STOCK");
+  await rejectsWith(fulfillment.allocateStock(fulfiller,{orderId:order.orderId,expectedOrderVersion:await version(order.orderId)}),409,"INSUFFICIENT_STOCK");
+  await q("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference) VALUES($1,$2,$3,1,0,'receive',$4,'synthetic:receive')",[randomUUID(),p.variant,mainId,"recv-"+randomUUID()]);
+  assert.deepEqual(await fulfillment.allocateStock(fulfiller,{orderId:order.orderId,expectedOrderVersion:await version(order.orderId)}),{orderId:order.orderId,allocated:1});
+  assert.equal(await stageOf(),"new");
+  const shipped=await pack(order.orderId,[{orderItemId:order.item[p.variant],quantity:1}]);
+  assert.equal(shipped.shipment.status,"ready");
+  assert.deepEqual(await balance(p.variant),{on_hand:0,reserved:0});
 });

@@ -11,7 +11,8 @@ import { withInventoryTransaction } from "../inventory/reservations.ts";
 import { readRefunds, readReturns } from "./aftersales.ts";
 import { DEFAULT_WARRANTY_MONTHS, resolveWarrantyMonths, setProductWarrantyMonths } from "./warranty.ts";
 import { resolveSerialRequirements, setProductSerialPolicy, type SerialDecision, type SerialPolicy } from "./serial-policy.ts";
-import { BOARD_COLUMNS, BOARD_PERIODS, BOARD_STAGES, boardWhere, STAGE, type BoardColumns, type BoardStage } from "./board.ts";
+import { AWAITING_STOCK, BOARD_COLUMNS, BOARD_PERIODS, BOARD_STAGES, boardWhere, STAGE, type BoardColumns, type BoardStage } from "./board.ts";
+import { allocateUnstockedItems } from "../inventory/reservations.ts";
 
 // Task 16A. Permissioned, versioned manual fulfillment (D04: staff ship themselves).
 //
@@ -73,6 +74,7 @@ const productSerialInput = z.strictObject({ productId: z.string().regex(UUID), p
 const productWarrantyInput = z.strictObject({ productId: z.string().regex(UUID), months: z.number().int().min(1).max(120).nullable() });
 /** 0033: `warranty.months` = the product's own setting (null = from categories); `effective` = what customers get. */
 export interface ProductSerialDTO { productId: string; policy: SerialPolicy | null; decision: SerialDecision; warranty: { months: number | null; effective: number } }
+const allocateInput = z.strictObject({ orderId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i), expectedOrderVersion: z.number().int().min(1) });
 const listInput = z.strictObject({
   fulfillmentStatus: z.enum(FULFILLMENT_STATUSES).optional(),
   // Task 3.3: "demo" lists only demo-checkout orders (to find and cancel stray ones), "live" only real ones.
@@ -112,9 +114,11 @@ export interface OrderRow {
   id: string; order_number: string; checkout_attempt_id: string | null; order_status: OrderStatus; payment_status: PaymentStatus; fulfillment_status: FulfillmentStatus;
   payment_mode: AdminOrderSummaryDTO["paymentMode"]; data_quality: "complete" | "legacy_incomplete"; version: number; captured: boolean;
   fulfillment_method: "delivery" | "pickup";
+  /** 0037: pre-order/request lines still wait for stock. */
+  awaiting_stock: boolean;
 }
 const ORDER_COLUMNS = "o.id,o.order_number,o.checkout_attempt_id,o.order_status,o.payment_status,o.fulfillment_status,o.payment_mode,o.data_quality,o.version,o.fulfillment_method," +
-  "EXISTS (SELECT 1 FROM payment_transactions t WHERE t.order_id=o.id AND t.kind='capture') AS captured";
+  "EXISTS (SELECT 1 FROM payment_transactions t WHERE t.order_id=o.id AND t.kind='capture') AS captured," + `${AWAITING_STOCK} AS awaiting_stock`;
 interface ShipmentRow {
   id: string; order_id: string; status: ShipmentStatus; version: number; carrier: string | null; tracking_reference: string | null; internal_notes: string | null;
   created_at: Date; dispatched_at: Date | null; delivered_at: Date | null;
@@ -125,18 +129,20 @@ export const isLegacy = (order: Pick<OrderRow, "data_quality" | "payment_mode" |
   order.data_quality !== "complete" || order.payment_mode === "legacy_unknown" || order.checkout_attempt_id === null;
 
 /** Why this order cannot ship now, or null when it can. */
-export function fulfillmentBlock(order: Pick<OrderRow, "data_quality" | "payment_mode" | "checkout_attempt_id" | "payment_status" | "captured" | "fulfillment_status" | "order_status">): FulfillmentBlock | null {
+export function fulfillmentBlock(order: Pick<OrderRow, "data_quality" | "payment_mode" | "checkout_attempt_id" | "payment_status" | "captured" | "fulfillment_status" | "order_status"> & Partial<Pick<OrderRow, "awaiting_stock">>): FulfillmentBlock | null {
   if (isLegacy(order)) return "LEGACY_ORDER";
   // Task 3.2 ("full demo"): a captured demo order is fulfilled like a paid one; D03a: so is a captured
   // sandbox (demo purchase) order, so staff can test fulfillment end to end. An uncaptured order never ships.
   if (!["live", "demo", "sandbox"].includes(order.payment_mode) || !order.captured || !["paid", "partially_refunded"].includes(order.payment_status)) return "ORDER_NOT_PAID";
   if (order.fulfillment_status === "exception") return "FULFILLMENT_EXCEPTION";
   if (order.order_status !== "confirmed") return "ORDER_NOT_SHIPPABLE";
+  if (order.awaiting_stock && order.fulfillment_status === "unfulfilled") return "AWAITING_STOCK";
   return null;
 }
 const BLOCK_MESSAGES: Record<FulfillmentBlock, string> = {
   LEGACY_ORDER: "Legacy summary orders cannot take item operations",
   ORDER_NOT_PAID: "Only paid orders can be fulfilled",
+  AWAITING_STOCK: "Pre-ordered items are not in stock yet: allocate stock first",
   FULFILLMENT_EXCEPTION: "This order has a fulfillment exception and must not ship",
   ORDER_NOT_SHIPPABLE: "This order cannot ship in its current state",
 };
@@ -327,7 +333,7 @@ export function createFulfillmentService({ pool, authorize }: Options) {
         const countArgs: unknown[] = [];
         const countWhere = shared(countArgs, false);
         const grouped = (await pool.query<{ stage: BoardStage; n: number }>(`SELECT ${STAGE} AS stage,count(*)::int AS n FROM orders o WHERE true${countWhere} GROUP BY 1`, countArgs)).rows;
-        counts = { new: 0, packed: 0, shipped: 0, delivered: 0 };
+        counts = { preorder: 0, new: 0, packed: 0, shipped: 0, delivered: 0 };
         for (const row of grouped) counts[row.stage] = row.n;
       }
       const page = rows.slice(0, limit), last = page[page.length - 1];
@@ -402,6 +408,23 @@ export function createFulfillmentService({ pool, authorize }: Options) {
     },
 
     /** Creates a ready shipment for quantities of the order's paid allocations. No stock movement. */
+    /** 0037: serves a paid order's pre-order/request lines from stock that has arrived (then it can be packed). */
+    async allocateStock(headers: Headers, input: unknown): Promise<{ orderId: string; allocated: number }> {
+      const principal = await authorize(headers, "orders:fulfill");
+      const command = parse(allocateInput, input);
+      return inTransaction(pool, async client => {
+        const order = await lockOrder(client, command.orderId);
+        if (order.version !== command.expectedOrderVersion) versionConflict();
+        const result = await allocateUnstockedItems(client, { orderId: order.id, actorUserId: principal.userId });
+        if (result.allocated) {
+          await client.query("UPDATE orders SET version=version+1 WHERE id=$1", [order.id]);
+          await client.query("INSERT INTO order_events(id,order_id,type,source,actor_user_id,dedupe_key,visibility,occurred_at,payload) VALUES($1,$2,'stock.allocated','staff',$3,$4,'internal',clock_timestamp(),$5)",
+            [randomUUID(), order.id, principal.userId, `stock-allocated:${randomUUID()}`, JSON.stringify({ items: result.allocations.map(a => ({ orderItemId: a.orderItemId, quantity: a.quantity })) })]);
+        }
+        return { orderId: order.id, allocated: result.allocated };
+      });
+    },
+
     async createShipment(headers: Headers, input: unknown): Promise<ShipmentResultDTO> {
       const principal = await authorize(headers, "orders:fulfill");
       const command = parse(createInput, input);

@@ -37,6 +37,7 @@ export function createFulfillmentHTTP(input: { service: FulfillmentService; afte
       if (!body || typeof body !== "object" || Array.isArray(body)) return bad();
       const { action, ...rest } = body as Record<string, unknown>;
       if (action === "create_shipment") return adminJSON(await service.createShipment(request.headers, rest));
+      if (action === "allocate_stock") return adminJSON(await service.allocateStock(request.headers, rest));
       if (action === "set_product_serial_policy") return adminJSON(await service.setProductSerial(request.headers, rest));
       if (action === "set_product_warranty") return adminJSON(await service.setProductWarranty(request.headers, rest));
       if (action === "dispatch" || action === "deliver" || action === "cancel" || action === "annotate" || action === "set_serials" || action === "pick_up") return adminJSON(await service.updateShipment(request.headers, body));
