@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Blocked | 4 | 14/16 | 2026-12-01 | Owner decision: approve M5 (render PDFs in a worker thread) before any deploy |
+| Executing | 5 | 14/20 | 2026-12-04 | M5: move the render into a worker thread, prove it in the standalone image, re-measure on staging |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -125,6 +125,12 @@ Files: modify `src/components/CompareTool.tsx`, `messages/{en,ru,kk}.json` (`Com
 - [x] (evidence: code-reviewer: no important bugs; fixed should-fix 1 bad % path, 2 /uploads read from UPLOAD_DIR (unit test with unreachable origin), 4 30 s deadline + 5 min/20 MB PDF cache, nits 6 busy message, 7 sr-only status; 3 sharp confirmed in image. e72187d on staging: repeat download 0.47 s identical bytes; en-3 p1 4 images (3 photos incl. /uploads Venu 4 + QR); en-3 16/16, kz-5 41/41, ru-2-diff 4/4 pages QR+link ok; integration 729/729, unit 798 pass 0 fail, boundaries pass) Dispatch `code-reviewer` on `git diff d283199..HEAD`; fix confirmed findings (one repair per finding), rerun checks.
 - [ ] Fill Result, stop staging, report to the owner. No production deploy without "deploy".
 
+### M5 — Render in a worker thread (wave 5, owner: lead; approved by owner 2026-12-04)
+- [ ] Move the react-pdf document into plain JS `src/lib/compare/pdf/document.mjs` (no TS, no logo/QR imports: both are passed in) and add the worker entry `src/lib/compare/pdf/worker.mjs`. `render.ts` becomes the main-thread client: QR made in the main thread, one long-lived worker (`execArgv: []`, so no react-server condition), jobs by id, ref'd only while busy, `AbortSignal` terminates the worker (a timed-out render really stops). Gate passes an AbortSignal that fires at its deadline.
+- [ ] Tests: render tests call `renderComparePdf` directly (child-process helper removed); new test: main event loop lag stays < 150 ms during a 5×60-row render; new test: an aborted render rejects and the next render still succeeds; gate test: signal fires on timeout.
+- [ ] Standalone: `outputFileTracingIncludes` for the route brings document.mjs + worker.mjs and @react-pdf/renderer with its deps into `.next/standalone`; prove by running the built standalone server and downloading a PDF.
+- [ ] Staging re-measure with grmn:<commit>: home page time while a 4–5 product RU PDF renders and during a burst (target: close to idle 0.3–0.6 s); QR/link sweep on one PDF per language; full checks.
+
 ## 6. Verification
 `npm run typecheck` · `npm run lint` · `npm run test:unit` · `npm run test:integration` · `npm run check:boundaries` · docker build of the app image · staging download of 2/3/5-item PDFs in en/ru/kz with page images reviewed and QR decoded on every page.
 
@@ -134,9 +140,10 @@ All changes are additive on branch `compare-pdf`. Code: `git reset --hard d28319
 ## Blockers
 | Task | Reason | Question / needed | Since |
 |---|---|---|---|
-| M4 | Measured on staging e72187d: while ONE PDF renders (4 products RU, 10.6 s) the home page took 9.2 s (idle 0.3 s); during a 5-request burst a compare page took 12.5 s. react-pdf layout effectively blocks the app's single Node process. Not safe to deploy as is. | Owner: approve M5 = render in a worker thread (main thread stays free), then re-measure | 2026-12-01 |
+| M4 | Measured on staging e72187d: while ONE PDF renders (4 products RU, 10.6 s) the home page took 9.2 s (idle 0.3 s); during a 5-request burst a compare page took 12.5 s. react-pdf layout effectively blocks the app's single Node process. Not safe to deploy as is. | Owner: approve M5 = render in a worker thread (main thread stays free), then re-measure — APPROVED 2026-12-04, being done in M5 | 2026-12-01 |
 
 ## Revisions
+- 2026-12-04: owner approved M5 ("yes, add the worker thread"): new module = worker thread for the PDF render.
 - 2026-12-01 (execution, no scope change): advisor review → measured stall, added render gate, busy button, robots/nofollow, wider label column, larger QR + short footer text; RU/KZ 5-item PDFs have ~580 rows vs 388 EN because some products' translated spec labels don't match (same on the web compare page; catalog data, not in scope).
 - 2026-12-01 (execution notes, no scope change): `npm i` replaced this worktree's tracked `node_modules` symlink (→ /home/nick/GRMN/node_modules) with a real folder; the shared folder is untouched and the symlink deletion is NOT committed.
 - 2026-12-01: requirement drafted (owner: prices + date line; option 1 server-built PDF).

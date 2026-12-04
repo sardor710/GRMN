@@ -32,3 +32,11 @@ test("a job past the deadline frees the slot", async () => {
   await assert.rejects(gate.run(() => new Promise(() => {})), /exceeded 30 ms/);
   assert.equal(await gate.run(async () => "next"), "next");
 });
+
+test("the job's signal aborts at the deadline (so a render can stop its worker)", async () => {
+  const gate = createPdfGate({ concurrency: 1, queue: 0, timeoutMs: 20 });
+  let seen;
+  await assert.rejects(gate.run((signal) => new Promise(() => { seen = signal; })), /exceeded 20 ms/);
+  assert.equal(seen.aborted, true);
+  assert.match(String(seen.reason?.message), /exceeded 20 ms/);
+});

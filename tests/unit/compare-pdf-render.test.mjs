@@ -6,9 +6,8 @@ import sharp from "sharp";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { buildCompareRows } from "../../src/lib/compare/compare-items.ts";
 import { buildPdfModel } from "../../src/lib/compare/pdf/model.ts";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { loadPdfImage, normalizePdfImage } from "../../src/lib/compare/pdf/images.ts";
+import { renderComparePdf, stopPdfWorker } from "../../src/lib/compare/pdf/render.ts";
 
 const SITE = "https://garmin.2well.cloud";
 const NOW = new Date("2026-12-01T09:00:00Z");
@@ -29,14 +28,6 @@ function model(count, { rows = 6, locale = "en" } = {}) {
 }
 async function photo() {
   return sharp({ create: { width: 400, height: 300, channels: 3, background: "#3366aa" } }).jpeg().toBuffer();
-}
-
-// react-pdf runs in a child process without --conditions=react-server (see tests/helpers/render-compare-pdf.mjs).
-async function renderComparePdf(model, labels, images) {
-  const child = promisify(execFile)(process.execPath, [new URL("../helpers/render-compare-pdf.mjs", import.meta.url).pathname], { maxBuffer: 64 * 1024 * 1024 });
-  child.child.stdin.end(JSON.stringify({ model, labels, images: images.map((b) => (b ? b.toString("base64") : null)) }));
-  const { stdout } = await child;
-  return Buffer.from(stdout, "base64");
 }
 
 async function read(bytes) {
@@ -125,3 +116,28 @@ test("photos: /uploads/... is read from UPLOAD_DIR on disk, without any network 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the render runs in a worker thread: the main event loop keeps ticking", async () => {
+  const m = model(5, { rows: 80 });
+  let ticks = 0;
+  const timer = setInterval(() => { ticks += 1; }, 10);
+  const started = performance.now();
+  const bytes = await renderComparePdf(m, LABELS, [null, null, null, null, null]);
+  clearInterval(timer);
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  const expected = Math.floor((performance.now() - started) / 10);
+  // Measured: the same layout in the main thread lets ~3 of 131 ticks through; in the worker ~130 of 167.
+  assert.ok(ticks >= expected * 0.5, `${ticks} of ${expected} 10 ms ticks ran during the render`);
+});
+
+test("an aborted render rejects, stops the worker, and the next render still works", async () => {
+  const controller = new AbortController();
+  const slow = renderComparePdf(model(5, { rows: 200 }), LABELS, [null, null, null, null, null], { signal: controller.signal });
+  setTimeout(() => controller.abort(new Error("deadline")), 50);
+  await assert.rejects(slow, /deadline/);
+  const bytes = await renderComparePdf(model(2), LABELS, [null, null]);
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  await assert.rejects(renderComparePdf(model(2), LABELS, [null, null], { signal: AbortSignal.abort(new Error("already")) }), /already/);
+});
+
+test.after(() => stopPdfWorker());

@@ -59,10 +59,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let pdf: Buffer | null = cached(cacheKey);
   if (!pdf) try {
     // One render at a time (see gate.ts); photos are loaded inside the slot so a queued request holds no buffers.
-    pdf = await comparePdfGate.run(async () => {
+    pdf = await comparePdfGate.run(async (signal) => {
       // A visitor who gave up while queued (closed the tab, proxy timeout) costs no render.
       if (request.signal.aborted) return null;
-      return renderComparePdf(model, labels, await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL).catch(() => null))));
+      const images = await Promise.all(model.columns.map((column) => loadPdfImage(column.image, SITE_URL).catch(() => null)));
+      // Rendered in a worker thread; the gate's deadline aborts it (and stops the worker).
+      return renderComparePdf(model, labels, images, { signal });
     });
     if (pdf) remember(cacheKey, pdf);
   } catch (error) {
