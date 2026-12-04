@@ -153,20 +153,24 @@ export async function translateRecord(input: {
 
 const LANGUAGE: Record<MachineLocale, string> = { ru: "Russian", kk: "Kazakh (written in the Kazakh Cyrillic alphabet only; never Latin or Turkish letters)" };
 
-export interface OpenRouterConfig { apiKey: string; model: string; fetch?: typeof fetch; timeoutMs?: number }
+export interface OpenRouterConfig {
+  apiKey: string; model: string; fetch?: typeof fetch; timeoutMs?: number;
+  /** Names the caller in error messages; default "Translation service" (the translate runtime matches that prefix). */
+  service?: string;
+}
 export interface ChatMessage { role: "system" | "user"; content: string }
 /** One chat call: messages in, the answer's text out. Injected everywhere so tests never reach OpenRouter. */
 export type ChatFunction = (messages: ChatMessage[]) => Promise<string>;
 
 /** True for OpenRouter's daily-limit error (the caller stops instead of retrying). */
-export const isDailyLimitError = (error: unknown): boolean => error instanceof Error && /^Translation service daily limit/.test(error.message);
+export const isDailyLimitError = (error: unknown): boolean => error instanceof Error && /^(Translation|AI) service daily limit/.test(error.message);
 
 /**
  * One OpenRouter chat-completions call (JSON answer requested). Errors carry the HTTP status and OpenRouter's
  * own short explanation only, never the request or the key; a timeout surfaces as AbortError/TimeoutError.
  */
 export async function openRouterChat(config: OpenRouterConfig, messages: ChatMessage[]): Promise<string> {
-  const request = config.fetch ?? fetch;
+  const request = config.fetch ?? fetch, service = config.service ?? "Translation service";
   const response = await request("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(config.timeoutMs ?? 40_000),
     headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}`, "x-title": "GRMN store admin" },
@@ -178,8 +182,8 @@ export async function openRouterChat(config: OpenRouterConfig, messages: ChatMes
     const detail = await response.json().catch(() => null) as { error?: { message?: string; metadata?: { limit_source?: string; headers?: Record<string, string> } } } | null;
     const reset = Number(detail?.error?.metadata?.headers?.["X-RateLimit-Reset"]);
     if (response.status === 429 && detail?.error?.metadata?.limit_source?.includes("daily"))
-      throw new Error(`Translation service daily limit reached${Number.isFinite(reset) ? ` (resets ${new Date(reset).toISOString().replace("T", " ").slice(0, 16)} UTC)` : ""}: add credits on openrouter.ai to raise it`);
-    throw new Error(`Translation service answered ${response.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : ""}`);
+      throw new Error(`${service} daily limit reached${Number.isFinite(reset) ? ` (resets ${new Date(reset).toISOString().replace("T", " ").slice(0, 16)} UTC)` : ""}: add credits on openrouter.ai to raise it`);
+    throw new Error(`${service} answered ${response.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : ""}`);
   }
   const data = await response.json() as { choices?: { message?: { content?: string } }[] };
   return data.choices?.[0]?.message?.content ?? "";
@@ -188,12 +192,12 @@ export async function openRouterChat(config: OpenRouterConfig, messages: ChatMes
 /** OPENROUTER_MODEL, or the default free model. */
 export const openRouterModelName = (env: Readonly<Record<string, string | undefined>> = process.env): string => env.OPENROUTER_MODEL?.trim() || "nvidia/nemotron-3.5-super-vl:free";
 
-/** The chat function for the configured OpenRouter key and model, or null when no key is set. */
+/** The chat function (errors say "AI service …") for the configured OpenRouter key and model, or null when no key is set. */
 export function openRouterChatFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): { chat: ChatFunction; model: string } | null {
   const apiKey = env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) return null;
   const model = openRouterModelName(env);
-  return { chat: messages => openRouterChat({ apiKey, model }, messages), model };
+  return { chat: messages => openRouterChat({ apiKey, model, service: "AI service" }, messages), model };
 }
 
 /** OpenRouter chat-completions model. Errors carry the HTTP status only, never the key. */

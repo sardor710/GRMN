@@ -74,4 +74,8 @@ test("openRouterChat keeps the request shape and the error mapping, never leakin
   const { isDailyLimitError } = await import("../../src/server/i18n/machine-translate.ts");
   assert.equal(isDailyLimitError(new Error("Translation service daily limit reached: x")), true);
   assert.equal(isDailyLimitError(new Error("Translation service answered 500")), false);
+  assert.equal(isDailyLimitError(new Error("AI service daily limit reached: x")), true);
+  // A service label names the caller in its errors (search words say "AI service"); translate keeps its wording.
+  await assert.rejects(openRouterChat({ apiKey: "sk-secret", model: "m", fetch: daily, service: "AI service" }, []), e => /^AI service daily limit reached \(resets/.test(e.message));
+  await assert.rejects(openRouterChat({ apiKey: "sk-secret", model: "m", fetch: status, service: "AI service" }, []), e => e.message === "AI service answered 500");
 });

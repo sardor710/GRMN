@@ -44,7 +44,7 @@ export function createSearchWordsHandler(deps: { runtime: AuthRuntime; baseURL: 
       if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) return adminJSON({ error: { code: "DEPENDENCY_UNAVAILABLE", message: "The AI service took too long. Press Generate again." } }, 503);
       if (error instanceof Error && error.message === "SEARCH_WORDS_UNPARSABLE") return adminJSON({ error: { code: "SEARCH_WORDS_UNPARSABLE", message: "The AI answer could not be read. Press Generate again." } }, 502);
       if (isDailyLimitError(error)) return adminJSON({ error: { code: "RATE_LIMITED", message: `${(error as Error).message}.` } }, 429);
-      if (error instanceof Error && /^Translation service/.test(error.message)) return adminJSON({ error: { code: "DEPENDENCY_UNAVAILABLE", message: `${error.message.replace(/^Translation service/, "The AI service")}. Try again in a minute.` } }, 503);
+      if (error instanceof Error && /^(Translation|AI) service/.test(error.message)) return adminJSON({ error: { code: "DEPENDENCY_UNAVAILABLE", message: `${error.message.replace(/^(Translation|AI) service/, "The AI service")}. Try again in a minute.` } }, 503);
       return authErrorResponse(error);
     }
   };

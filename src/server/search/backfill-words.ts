@@ -7,7 +7,7 @@ import { generateSearchWords } from "./generate-words.ts";
 // Smart search M2 (owner 2026-12-04): one-off backfill of AI search words for published products that have none.
 // Sequential and paced (one model call per second); a daily-limit answer stops the run; a product whose answer cannot
 // be read is counted and skipped. A word set is written only while the row still has no words, so words staff typed
-// meanwhile are never overwritten. scripts/ops/backfill-search-words.mjs parses the flags and wires the real model.
+// meanwhile are never overwritten, and the write bumps the product version so an editor opened earlier cannot wipe it. scripts/ops/backfill-search-words.mjs parses the flags and wires the real model.
 
 export interface BackfillProposal { productId: string; publicKey: string; name: string; words: SearchWords }
 export interface BackfillSummary {
@@ -57,7 +57,9 @@ export async function backfillSearchWords(deps: {
     summary.generated++;
     summary.proposals.push({ productId: row.id, publicKey: row.public_key, name: row.name, words });
     if (!apply) { log(`PROPOSE ${row.name}: ${JSON.stringify(words)}`); continue; }
-    const result = await pool.query("UPDATE products SET search_words=$1 WHERE id=$2 AND search_words='{}'", [JSON.stringify(words), row.id]);
+    // Bumps version and updated_at like an admin save (writeProduct), so an editor opened before the run gets the normal
+    // VERSION_CONFLICT on save instead of silently writing its empty words back.
+    const result = await pool.query("UPDATE products SET search_words=$1,version=version+1,updated_at=clock_timestamp() WHERE id=$2 AND search_words='{}'", [JSON.stringify(words), row.id]);
     if (result.rowCount) { summary.written++; log(`WRITE ${row.name}: ${JSON.stringify(words)}`); }
     else { summary.skipped++; log(`SKIP ${row.name}: it got search words meanwhile`); }
   }

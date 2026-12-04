@@ -98,11 +98,11 @@ test("search-words endpoint: bad body 400, over 16 KB 413, no key 503, unparsabl
   assert.equal(missing.status, 503); assert.equal((await missing.json()).error.code, "DEPENDENCY_UNAVAILABLE");
   const garbage = await call(await handlerWith(stub("I cannot help with that")), { headers: fx.admin });
   assert.equal(garbage.status, 502); assert.equal((await garbage.json()).error.code, "SEARCH_WORDS_UNPARSABLE");
-  const limited = await call(await handlerWith(stub(new Error("Translation service daily limit reached (resets 2026-12-05 00:00 UTC): add credits on openrouter.ai to raise it"))), { headers: fx.admin });
+  const limited = await call(await handlerWith(stub(new Error("AI service daily limit reached (resets 2026-12-05 00:00 UTC): add credits on openrouter.ai to raise it"))), { headers: fx.admin });
   assert.equal(limited.status, 429);
   const limitedBody = await limited.json();
-  assert.equal(limitedBody.error.code, "RATE_LIMITED"); assert.match(limitedBody.error.message, /daily limit reached \(resets 2026-12-05 00:00 UTC\)/);
-  const down = await call(await handlerWith(stub(new Error("Translation service answered 500"))), { headers: fx.admin });
+  assert.equal(limitedBody.error.code, "RATE_LIMITED"); assert.match(limitedBody.error.message, /^AI service daily limit reached \(resets 2026-12-05 00:00 UTC\)/);
+  const down = await call(await handlerWith(stub(new Error("AI service answered 500"))), { headers: fx.admin });
   assert.equal(down.status, 503);
 });
 
@@ -131,8 +131,17 @@ test("backfill: dry run proposes and writes nothing; apply writes empties only, 
   assert.ok(lines.some(line => line.includes(first.name)));
 
   // --limit 1 --apply: one product written.
+  // An editor opened before the backfill holds the old version: its save is a version conflict, not a silent wipe.
+  const target = (await fx.q("SELECT public_key FROM products WHERE status='published' AND search_words='{}'::jsonb ORDER BY created_at,id LIMIT 1")).rows[0].public_key;
+  const openedBefore = await fx.catalog.getProduct(fx.admin, target);
   const one = await backfillSearchWords({ pool: fx.database.pool, chat, apply: true, limit: 1, sleep });
   assert.equal(one.selected, 1); assert.equal(one.written, 1);
+  const afterBackfill = await fx.catalog.getProduct(fx.admin, target);
+  assert.equal(afterBackfill.version, openedBefore.version + 1, "the backfill bumps the product version");
+  assert.ok(afterBackfill.updatedAt > openedBefore.updatedAt, "and updated_at");
+  assert.deepEqual(afterBackfill.searchWords, { en: ["fenix", "smartwatch"], ru: ["феникс"] });
+  await assert.rejects(fx.catalog.saveProduct(fx.admin, { ...openedBefore, name: `${openedBefore.name} stale` }), e => e.status === 409 && e.code === "VERSION_CONFLICT");
+  assert.deepEqual((await fx.catalog.getProduct(fx.admin, target)).searchWords, { en: ["fenix", "smartwatch"], ru: ["феникс"] }, "the words survive the stale save");
   assert.equal((await fx.q("SELECT count(*)::int AS n FROM products WHERE status='published' AND search_words<>'{}'::jsonb AND public_key<>$1", [withWords.id])).rows[0].n, 1);
 
   // A row edited by staff while the run waits for the model is not overwritten.
@@ -145,7 +154,7 @@ test("backfill: dry run proposes and writes nothing; apply writes empties only, 
   // Daily limit: stops at once and reports how many were done; an unparsable answer is counted and the run goes on.
   for (let i = 0; i < 3; i++) await make();
   let calls = 0;
-  const flaky = async messages => { calls++; if (calls === 1) return "garbage"; if (calls === 2) return chat(messages); throw new Error("Translation service daily limit reached: add credits on openrouter.ai to raise it"); };
+  const flaky = async messages => { calls++; if (calls === 1) return "garbage"; if (calls === 2) return chat(messages); throw new Error("AI service daily limit reached: add credits on openrouter.ai to raise it"); };
   const limited = await backfillSearchWords({ pool: fx.database.pool, chat: flaky, apply: true, sleep });
   assert.equal(limited.failed, 1); assert.equal(limited.written, 1); assert.equal(limited.stoppedByDailyLimit, true);
   assert.equal(calls, 3, "no call after the daily limit");
