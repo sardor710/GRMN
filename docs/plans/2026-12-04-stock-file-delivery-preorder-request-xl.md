@@ -7,7 +7,7 @@ Repo: GRMN (garmin.2well.cloud). Worktree `/home/nick/worktrees/grmn-discounts-p
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Draft – plan | – | 0/24 | 2026-12-04 | Await plan approval |
+| Executing | 1 | 0/24 | 2026-12-04 | Wave 1: Task 1 (lead) ‖ Tasks 2–6 (agent) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -46,7 +46,7 @@ Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` b
 - No shipping date shown anywhere; staff tell the customer by phone.
 
 ### F5 — Request-only (per variant)
-- Per variant setting **Request only** (overrides stock and pre-order). Product page shows **Request** instead of Add to cart.
+- Per variant setting **Request only** (overrides stock and pre-order). Product page shows **Request** instead of Add to cart and **"Price on request"** instead of a price (owner 2026-12-04: request models have no price on the site; a request-only variant needs no catalog price).
 - Signed-in customer: one click. Guest: name + phone. Then popup: "Thank you! We will contact you to clarify details, price and delivery time." (EN/RU/KZ). Telegram owner group gets an alert.
 - Admin ▸ Orders gets a **Requests** view: customer, phone, product/variant, date, status (new / contacted / confirmed / declined).
 - Staff enter **agreed unit price (₸)**, **quantity**, **delivery time text** → **Confirm** → a unique payment link `/<lang>/pay/<token>` valid **72 h**, shown on the request card (Orders ▸ Requests) with **Copy**. *(Revision pending owner OK: no unpaid order is created at Confirm; the order appears on the board once paid.)*
@@ -198,7 +198,7 @@ Review focus (each line gets its test in the owning task):
   - `renewOffer` → new token, old token dead.
   - `declineRequest`.
   - Guest cart merged on sign-in keeps `offer_id`; no coupon or campaign discount applies on top of the agreed price.
-  - Variant with no balance row and (if owner says so) no catalog price can still be requested and bought through the offer.
+  - Variant with no balance row and no catalog price can still be requested and bought through the offer (owner: request models have no price).
 - [ ] **Task 17:** implement the service, the quote price override for `cart_items.offer_id` (valid only while the offer is unexpired and the request is `offered`), and the checkout hook marking the request paid. Then the routes:
   - `POST /api/requests` (rate-limited like cart, guest name+phone validated E.164)
   - `GET /api/requests/offer/<token>`
@@ -230,10 +230,11 @@ Review focus (each line gets its test in the owning task):
 
 ## Revisions
 - 2026-12-04: requirement approved by owner.
-- 2026-12-04: plan drafted. Request flow uses a 72 h **offer + normal checkout**, not an unpaid order (awaiting owner OK).
+- 2026-12-04: plan drafted. Request flow uses a 72 h **offer + normal checkout**, not an unpaid order.
+- 2026-12-04: owner approved the plan and the offer flow; request models have **no price** on the site → PDP shows "Price on request"; cart/quote/catalog must accept a request-only variant without an active price only through a valid offer (Tasks 11, 15, 17, 19).
 
 ## Result
 Delivered: – · Checks run: – · Gaps: – · Follow-ups: Freedom Pay provider; email sending of offer links.
 
 ## Handoff
-Branch `preorder-request-stock` in worktree `/home/nick/worktrees/grmn-discounts-photos` (off live 6f2e625). Plan drafted, awaiting owner approval; nothing built yet. Open owner questions at plan approval: request flow revision (order appears after payment) and whether request-only models carry a price. Next: Wave 1 (Task 1 migration ‖ Tasks 2–6 stock file in its own worktree).
+Branch `preorder-request-stock` in worktree `/home/nick/worktrees/grmn-discounts-photos` (off live 6f2e625). Plan drafted, awaiting owner approval; nothing built yet. Plan approved 2026-12-04 (offer flow OK; request models unpriced). Next: Wave 1 (Task 1 migration ‖ Tasks 2–6 stock file in its own worktree).
