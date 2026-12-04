@@ -42,6 +42,12 @@ test("phonetic fold: x, c, q, w, ph, y, ee and doubled letters", () => {
   assert.equal(key("mm"), "mm");
 });
 
+test("numbers are never folded: doubled digits stay (22 is not 2, 1100 is not 10)", () => {
+  assert.equal(key("22"), "22");
+  assert.equal(key("1100"), "1100");
+  assert.deepEqual(keys("QuickFit 22"), ["kuikfit", "22"]);
+});
+
 test("empty and punctuation-only input gives no tokens", () => {
   assert.deepEqual(normalize(""), []);
   assert.deepEqual(normalize("   "), []);

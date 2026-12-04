@@ -31,7 +31,7 @@ export function latin(token: string): string {
   return out;
 }
 
-/** Phonetic fold applied after `latin`: x→ks, c/q→k, w→v, ph→f, ee/y→i, doubled letters collapsed. "mm" stays "mm". */
+/** Phonetic fold applied after `latin`: x→ks, c/q→k, w→v, ph→f, ee/y→i, doubled letters (not digits) collapsed. "mm" stays "mm". */
 export function key(token: string): string {
   if (token === "mm") return "mm";
   return token
@@ -41,7 +41,7 @@ export function key(token: string): string {
     .replace(/w/g, "v")
     .replace(/ee/g, "i")
     .replace(/y/g, "i")
-    .replace(/(.)\1+/g, "$1");
+    .replace(/(\p{L})\1+/gu, "$1");
 }
 
 /**
