@@ -427,6 +427,11 @@
     "searchPlaceholder": "Поиск товаров",
     "closeSearch": "Закрыть поиск",
     "noResults": "Товары не найдены.",
+    "suggestions": "Подсказки",
+    "products": "Товары",
+    "categories": "Категории",
+    "seeAll": "Все результаты для «{query}»",
+    "outOfStock": "Нет в наличии",
     "takeover": "ПРАЗДНИЧНАЯ РАСПРОДАЖА",
     "nav": {
       "smartwatches": "Смарт-часы",

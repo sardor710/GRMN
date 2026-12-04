@@ -1,0 +1,151 @@
+/* Header search panel + predictions dropdown. Typography and colours follow HomeHeader.module.css. */
+.panel {
+  position: absolute;
+  top: 64px;
+  right: 0;
+  left: 0;
+  z-index: 999;
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px max(24px, calc((100vw - 1040px) / 2));
+  background: #fff;
+  border-top: 1px solid #d8d8d8;
+  border-bottom: 1px solid #d8d8d8;
+  color: #000;
+}
+
+.label { display: block; margin-bottom: 10px; font-size: 14px; font-weight: 500; letter-spacing: 0.64px; }
+.box { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid #aaa; }
+.box:focus-within { border-color: #000; }
+.box svg { width: 16px; height: 16px; flex: none; }
+.box input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 16px; }
+.box button { font-size: 26px; line-height: 1; }
+
+.dropdown { margin-top: 16px; }
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 32px;
+}
+
+/* Products take the full width when there are no suggestions or categories. */
+.columns > .products:only-child { grid-column: 1 / -1; }
+
+.side { display: flex; flex-direction: column; gap: 24px; }
+.group { display: flex; flex-direction: column; min-width: 0; }
+
+.heading {
+  margin-bottom: 8px;
+  color: #6b6b6b;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.64px;
+  text-transform: uppercase;
+}
+
+/* Active option: keyboard (aria-selected) and pointer share one look. */
+.suggestion,
+.product,
+.chip,
+.seeAll {
+  outline: none;
+}
+
+.suggestion {
+  display: block;
+  padding: 8px 10px;
+  margin: 0 -10px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0.4px;
+}
+.suggestion strong { font-weight: 700; }
+.suggestion[aria-selected="true"] { background: #f2f2f2; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid #aaa;
+  border-radius: 16px;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+}
+.chip[aria-selected="true"] { border-color: #000; background: #f2f2f2; }
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px;
+  margin: 0 -10px;
+}
+.product[aria-selected="true"] { background: #f2f2f2; }
+.product[aria-selected="true"] .productName { text-decoration: underline; }
+
+.thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  background: #f7f7f7;
+}
+.thumb img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+
+.productText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.productName {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 14px; line-height: 18px; }
+.amount { font-weight: 500; }
+.compareAt { color: #6b6b6b; font-size: 13px; }
+.stock { color: #6b6b6b; font-size: 12px; letter-spacing: 0.4px; }
+
+.footer {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e5e5e5;
+}
+
+.seeAll {
+  display: inline-block;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.64px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.seeAll[aria-selected="true"] { background: #f2f2f2; box-shadow: 0 0 0 6px #f2f2f2; }
+
+.empty { margin-top: 16px; font-size: 14px; }
+.empty p { margin-bottom: 4px; }
+
+@media (max-width: 1023.98px) {
+  .panel { padding: 20px 16px; }
+}
+
+/* < 768: one column — suggestions (and chips), then products. */
+@media (max-width: 767.98px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .product { padding: 8px 6px; margin: 0 -6px; }
+}
+
+@media (hover: hover) {
+  .suggestion:hover,
+  .product:hover { background: #f2f2f2; }
+  .chip:hover { border-color: #000; }
+}

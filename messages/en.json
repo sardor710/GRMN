@@ -427,6 +427,11 @@
     "searchPlaceholder": "Search products",
     "closeSearch": "Close search",
     "noResults": "No products found.",
+    "suggestions": "Suggestions",
+    "products": "Products",
+    "categories": "Categories",
+    "seeAll": "See all results for “{query}”",
+    "outOfStock": "Out of stock",
     "takeover": "HOLIDAY SALE",
     "nav": {
       "smartwatches": "Smartwatches",

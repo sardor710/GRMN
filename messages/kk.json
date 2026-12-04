@@ -427,6 +427,11 @@
     "searchPlaceholder": "Тауарларды іздеу",
     "closeSearch": "Іздеуді жабу",
     "noResults": "Тауарлар табылмады.",
+    "suggestions": "Ұсыныстар",
+    "products": "Тауарлар",
+    "categories": "Санаттар",
+    "seeAll": "«{query}» бойынша барлық нәтижелер",
+    "outOfStock": "Қоймада жоқ",
     "takeover": "МЕРЕКЕЛІК ЖЕҢІЛДІКТЕР",
     "nav": {
       "smartwatches": "Смарт-сағаттар",

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { megaNav, resolveMegaNav, takeoverBar, type NavItem } from "@/lib/homepage-nav";
 import { useMegaNav } from "./MegaNavProvider";
-import { homeFeaturedCards } from "@/lib/homepage-content";
 import { useCart } from "@/lib/cart";
 import { GarminDistributorLogo } from "@/components/icons";
 import {
@@ -20,6 +19,7 @@ import {
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import styles from "./HomeHeader.module.css";
 import { useLocalizeHref } from "@/i18n/useLocalizeHref";
+import { SearchPanel } from "@/components/search/SearchPanel";
 
 const HELP_HREF = "https://support.garmin.com/en-US/";
 
@@ -118,10 +118,6 @@ export function HomeHeader() {
       document.removeEventListener("pointerdown", onPointer);
     };
   }, []);
-
-  const suggestions = query.trim()
-    ? homeFeaturedCards.filter((card) => card.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 5)
-    : [];
 
   const closeMenus = () => {
     setOpenIndex(null);
@@ -300,28 +296,7 @@ export function HomeHeader() {
       )}
 
       {searchOpen && (
-        <div className={styles.searchPanel}>
-          <label htmlFor="home-search" className={styles.searchLabel}>{t("Header.searchHeading")}</label>
-          <div className={styles.searchBox}>
-            <GhSearchIcon />
-            <input
-              id="home-search"
-              ref={searchRef}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("Header.searchPlaceholder")}
-              autoComplete="off"
-            />
-            <button type="button" onClick={() => { setQuery(""); setSearchOpen(false); }} aria-label={t("Header.closeSearch")}>×</button>
-          </div>
-          {query.trim() && (
-            <div className={styles.searchResults}>
-              {suggestions.length ? suggestions.map((card) => (
-                <a key={card.title} href={localize(card.href)} onClick={() => setSearchOpen(false)}>{card.title}</a>
-              )) : <p>{t("Header.noResults")}</p>}
-            </div>
-          )}
-        </div>
+        <SearchPanel query={query} onQueryChange={setQuery} onClose={() => setSearchOpen(false)} inputRef={searchRef} />
       )}
     </header>
   );
