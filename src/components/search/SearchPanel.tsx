@@ -82,6 +82,8 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // An IME (Cyrillic/Kazakh layouts, Android keyboards) owns Enter and the arrows while it composes.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setActive(moveActive(current, options.length, event.key === "ArrowDown" ? 1 : -1));

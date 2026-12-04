@@ -164,7 +164,7 @@ function mountPanel(data, { locale = "ru", query = "fen" } = {}) {
   return { fixture, props, pushes, closes, queries, holder, render: () => fixture.render(props) };
 }
 
-const key = name => ({ key: name, preventDefault() {} });
+const key = (name, { composing = false, keyCode = 0 } = {}) => ({ key: name, keyCode, nativeEvent: { isComposing: composing }, preventDefault() {} });
 const input = tree => nodes(tree).find(node => node.type === "input");
 
 test("↓↓ Enter opens hit[1] on ru: /ru/p/<code>/<sku>", () => {
@@ -244,4 +244,21 @@ test("an active option does not carry over to a new result set; dropdown links d
   assert.equal(input(tree).props["aria-activedescendant"], undefined, "new results start with nothing active");
   input(tree).props.onKeyDown(key("Enter"));
   assert.deepEqual(panel.pushes, ["/ru/search?q=fen"]);
+});
+
+test("keys during IME composition (isComposing or keyCode 229) neither navigate nor move the active option", () => {
+  const panel = mountPanel(response("fen", HITS));
+  let tree = panel.render();
+  let prevented = false;
+  const composing = { ...key("Enter", { composing: true }), preventDefault() { prevented = true; } };
+  input(tree).props.onKeyDown(composing);
+  input(tree).props.onKeyDown(key("Enter", { keyCode: 229 }));
+  input(tree).props.onKeyDown(key("ArrowDown", { composing: true })); tree = panel.render();
+  input(tree).props.onKeyDown(key("ArrowDown", { keyCode: 229 })); tree = panel.render();
+  assert.deepEqual(panel.pushes, [], "a composition-committing Enter does not open the results page");
+  assert.equal(prevented, false, "the IME keeps its default handling");
+  assert.equal(input(tree).props["aria-activedescendant"], undefined, "arrows stay with the IME candidate list");
+  input(tree).props.onKeyDown(key("ArrowDown")); tree = panel.render();
+  input(tree).props.onKeyDown(key("Enter"));
+  assert.deepEqual(panel.pushes, ["/ru/p/1001"], "after composition the keys work again");
 });
