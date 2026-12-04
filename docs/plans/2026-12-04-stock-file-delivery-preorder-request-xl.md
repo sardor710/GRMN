@@ -1,0 +1,233 @@
+# Stock file, per-product delivery, menu fix, pre-order, request-only — XL Plan
+
+> Managed by `/vibe`. This file is the single spec and progress tracker. Execute with `superpowers:executing-plans`. Update the markers and Progress block on every state change.
+
+Repo: GRMN (garmin.2well.cloud). Worktree `/home/nick/worktrees/grmn-discounts-photos`, branch `preorder-request-stock` off live `6f2e625` (search-live-results). Production compose ALWAYS from `/home/nick/GRMN`. No deploy without the owner's "deploy".
+
+## Progress
+| Status | Wave | Done | Last updated | Next action |
+|---|---|---|---|---|
+| Draft – plan | – | 0/24 | 2026-12-04 | Await plan approval |
+
+Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
+Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
+
+## 1. Requirement
+
+**Goal:** five owner-requested store features so staff can bulk-set stock, charge delivery per product, sell items before stock arrives, and sell special-order models through a phone-then-pay flow; plus a usable desktop menu.
+
+### F1 — Stock file import/export (Admin ▸ Products)
+- Buttons **Download stock**, **Download template**, **Upload stock**.
+- Download: every SKU — columns `sku`, `qty`, `product` (name; ignored on upload). Template: `sku`, `qty` + one example row.
+- Formats: `.xlsx` and `.csv` both ways.
+- `qty` = new absolute on-hand amount at the main location ("set to 7").
+- Only SKUs listed in the file change; unlisted SKUs untouched. SKU match is case-insensitive (SKUs are unique by `lower(sku)`).
+- Upload shows a **preview** before saving: changes (old → new), unchanged rows, unknown SKUs, invalid qty (non-integer / negative), duplicate SKUs, qty below already-reserved units. Nothing saved until **Apply**; error rows are skipped, never guessed.
+- Every applied change goes through the stock ledger (`setStockFromSource`) and is visible in stock history; conflicting concurrent change → row reported, not overwritten.
+
+### F2 — Delivery line per product
+- Product editor gets **Delivery: Free | Fixed fee (₸ amount)**. Existing products default to **Free** (today's behaviour unchanged).
+- Cart contains any fixed-fee items → delivery = Σ (fixed fee × quantity) over those lines; free items in that cart cost nothing to deliver.
+- Cart has only free items → existing rule: free at/above the store minimum, otherwise the store's normal delivery fee.
+- Pickup → delivery 0.
+- Fee shown on the product page ("Delivery: 3 000 ₸" / "Free delivery from N ₸") and in cart/checkout totals. Prices only in ₸, never `$`.
+
+### F3 — Desktop header menu
+- Dropdown panel height capped at viewport − header − ~120 px gap; long content scrolls inside the panel.
+- Light dimmed veil over the page below the menu; pointer onto the veil or out of the menu closes it after ~150 ms (no flicker when crossing gaps).
+- Mobile menu unchanged.
+
+### F4 — Pre-order (per variant)
+- Per variant: **Allow pre-order** tick + **limit** (units).
+- Variant with free stock sells normally. At 0 free stock with pre-order allowed and limit not reached → button **Pre-order**; limit reached → **Pre-order full** (disabled).
+- Full payment at checkout (demo checkout today). Pre-order items can share a cart with in-stock items.
+- Orders containing pre-order lines go to a **Pre-orders** column on the order board; they can't be packed until stock covers them, then they move on as normal.
+- **Incoming stock serves pre-orders first:** shown availability = on hand − reserved − outstanding pre-order units.
+- No shipping date shown anywhere; staff tell the customer by phone.
+
+### F5 — Request-only (per variant)
+- Per variant setting **Request only** (overrides stock and pre-order). Product page shows **Request** instead of Add to cart.
+- Signed-in customer: one click. Guest: name + phone. Then popup: "Thank you! We will contact you to clarify details, price and delivery time." (EN/RU/KZ). Telegram owner group gets an alert.
+- Admin ▸ Orders gets a **Requests** view: customer, phone, product/variant, date, status (new / contacted / confirmed / declined).
+- Staff enter **agreed unit price (₸)**, **quantity**, **delivery time text** → **Confirm** → an awaiting-payment order with a unique payment link `/<lang>/pay/<token>` valid **72 h**, shown on the request and order card with **Copy**.
+- Pay page: item, agreed price, delivery time, delivery/pickup choice (+ address), **Pay** (demo provider today; Freedom Pay later replaces the provider, not the link flow). Paid → normal confirmed order in the board's New column.
+- After 72 h: link shows "expired", the unpaid order is cancelled automatically; staff can **Make new link** (new 72 h order/link).
+- No email sending (none exists); staff copy and send the link manually.
+
+**Deliverables:** code on branch `preorder-request-stock`, migration 0037 (additive), unit/integration tests, EN/RU/KZ texts, staging verification with screenshots, this plan updated.
+
+**Constraints:** additive migration only (older image must still run for rollback); customers never see `$`; no BIN/bank/IBAN/legal address; admin HTTP handlers use `requestURL()`; stock only changes through the inventory ledger; demo payment provider for now.
+
+**Non-goals:** Freedom Pay/Kaspi integration; email sending; shipping-date display; multi-location stock; weight-based delivery bands; deployment (separate "deploy" from owner).
+
+**Assumptions (my calls, owner may correct):** fixed fee counts per unit; CSV/XLSX uses the main stock location; request-only and pre-order are per variant with product-level "apply to all variants" shortcut in the editor; a request carries one variant (customer can send several requests).
+
+**Open questions:** none blocking.
+
+## 2. Acceptance
+| ID | Criterion (verifiable) | Mode | Check |
+|---|---|---|---|
+| A1 | Upload of a file with 2 of N SKUs changes exactly those 2 balances; all others unchanged; ledger rows written | auto | integration test `tests/integration/stock-file*.test.mjs` |
+| A2 | Preview flags unknown SKU, bad qty, duplicate, below-reserved; Apply skips them | auto | same test + unit parser test |
+| A3 | .xlsx and .csv round-trip (export → import without edits = 0 changes) | auto | unit test |
+| A4 | Delivery: fixed-only cart = Σ fee×qty; mixed fixed+free = Σ fixed; free-only below min = store fee, above = 0; pickup = 0 | auto | unit test on `src/server/pricing/quote.ts` |
+| A5 | Menu panel bottom ≥100 px above viewport bottom at 1366×768 and 1920×1080; veil hover closes it | auto+manual | Playwright screenshot script |
+| A6 | Pre-order: 0 stock + allowed → Pre-order button, checkout succeeds, order in Pre-orders column; limit reached → disabled; server rejects over-limit even if UI bypassed | auto | integration test |
+| A7 | Stock received with outstanding pre-orders → storefront availability excludes owed units | auto | integration test |
+| A8 | Request: guest submit stored + Telegram outbox event; staff confirm → order pending_payment with agreed price + token expiring 72 h; pay page demo-pays → confirmed | auto | integration test |
+| A9 | Expired link (>72 h) shows expired and order is cancelled; new link works | auto | integration test with clock override |
+| A10 | Existing behaviour intact | auto | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` |
+
+Manual spot checks (staging, screenshots): admin product editor delivery + pre-order + request fields; stock upload preview; product page buttons in EN/RU/KZ; request popup; Requests view with Copy link; pay page; menu at desktop size.
+
+## 3. Anti-drift
+- **Primary objective:** the owner can actually run each flow end-to-end in the admin and storefront on staging.
+- **Proxy signals (not success by themselves):** tests/build passing; migration applying; UI rendering without the flow being exercised.
+- **Intended scope:** F1–F5 as above; nothing else touched.
+- **Completion target:** full delivery of F1–F5 on staging, ready for owner's "deploy".
+
+### Approaches considered (build choice — owner handed the how; my pick marked)
+1. **Request storage** — (a) **new `purchase_requests` table; Confirm creates a real order** with staff-set price ✅ (orders keep their snapshot guards; requests that never convert don't pollute orders/board); (b) new order status `requested` (would loosen order guards and every order query).
+2. **Payment link** — **reuse `order_access_tokens` with new scope `payment`, 72 h expiry** ✅ vs. a separate links table (duplicate of existing HMAC token machinery).
+3. **Pre-order accounting** — **count outstanding pre-order units from order lines and subtract from availability** ✅; reservations can't be used because the ledger enforces reserved ≤ on hand.
+4. **Excel** — add the `exceljs` (MIT) library for .xlsx read/write ✅ vs. hand-written XML zip (fragile reading of real Excel files).
+5. **Delivery** — two columns on products (`delivery_mode`, `delivery_fee_minor`) read by the existing quote code ✅ vs. shipping-policy bands per product (overkill).
+
+## 4. Modules and skill map
+
+**Architecture (builder decisions, from section 3 approaches):**
+- One additive migration **0037_preorder-request-delivery** (Task 1) holds every schema change.
+- `order_items.supply` = `'stock' | 'preorder' | 'request'`. Only `stock` lines are reserved at checkout and consumed at payment. `preorder` and `request` lines are **allocated** from stock later by staff (Task 13) with a reserve+consume ledger pair, so the ledger rule `reserved ≤ on_hand` is never broken.
+- A cart line has the same rule. If a variant has free stock it is a stock line; if free = 0 and pre-order is allowed it is a pre-order line (the whole line, never split). If the quantity is above the free stock while free > 0, the existing OUT_OF_STOCK refusal stays.
+- **Request flow revision (builder call, to confirm with owner at plan approval):**
+  - Confirm creates a 72 h **offer** on the request (agreed price, qty, delivery-time text, token), not an unpaid order.
+  - The link `/<lang>/pay/<token>` shows the offer. "Continue to checkout" puts the variant at the agreed price into the visitor's cart, and the normal checkout follows (delivery or pickup, address, demo payment).
+  - The paid order lands on the board's New column like any other order.
+  - Expiry flips the offer to `expired`; there is no unpaid order to cancel. Staff can **Make new link**.
+  - Why: this reuses the whole checkout (address, delivery fee, pickup, guards) instead of building orders outside it.
+
+| Module | Outcome | Skill / agent (role) | Write scope | Depends on |
+|---|---|---|---|---|
+| M1 Schema | migration 0037 + drizzle schema | `superpowers:test-driven-development` (owner, agent_direct) | `src/server/db/schema/{catalog,commerce}.ts`, `drizzle/0037*`, `drizzle/meta/` | – |
+| M2 Stock file (F1) | xlsx/csv export, template, preview, apply | `superpowers:test-driven-development` (owner); `frontend-developer` (support, UI) | `src/server/inventory/stock-file.ts`, `src/app/api/admin/inventory/stock-file/`, `src/app/admin/products/_components/StockFileDialog.tsx`, `package.json` | – |
+| M3 Menu (F3) | capped panel + veil + close delay | `frontend-developer` (owner) | `src/components/home/HomeHeader.{tsx,module.css}` | – |
+| M4 Delivery (F2) | per-product fee in editor, quote, PDP | `superpowers:test-driven-development` (owner) | `src/server/pricing/quote.ts`, `src/server/cms/catalog-write.ts`, `src/components/admin/product-editor/*`, `src/components/ProductTop.tsx` | M1 |
+| M5 Pre-order (F4) | variant setting, cart/quote/checkout, allocation, board column, PDP button | `superpowers:test-driven-development` (owner) | `src/server/{catalog,cart,pricing,checkout,inventory,payments,fulfillment}/`, editor, `ProductTop.tsx`, board | M1, M4 |
+| M6 Request (F5) | request popup, Requests admin, offer link, pay page, Telegram | `superpowers:test-driven-development` (owner); `frontend-developer` (support) | `src/server/requests/`, `src/app/api/requests/`, `src/app/api/admin/requests/`, `src/app/[lang]/pay/`, `src/app/admin/orders/_components/requests/` | M5 |
+| M7 Verify | review + staging QA + screenshots | `code-reviewer` (verifier), `evidence-collector` (verifier), `superpowers:verification-before-completion` | `docs/plans/` only | M1–M6 |
+
+Gaps (no fitting skill): none.
+
+Waves (at most 2 parallel; each parallel agent works in its own worktree, and the lead merges):
+- Wave 1: M1 (lead) ‖ M2 (agent, worktree)
+- Wave 2: M3 (agent, worktree) ‖ M4 (lead)
+- Wave 3: M5 (lead)
+- Wave 4: M6 (lead)
+- Wave 5: M7
+
+## 5. Tasks
+
+Global constraints: no `$` shown to customers (₸ only); EN/RU/KZ copy for every new customer string (`src/server/i18n` dictionaries); admin handlers build URLs with `requestURL()`; additive migration only; staff mutations require the existing admin authorize + audit; Next 16 — read `node_modules/next/dist/docs/` for route handler/page conventions before adding routes.
+
+Review focus (each line gets its test in the owning task):
+1. Stock file saved from Excel with a BOM, `;` separators, or SKU cells typed as numbers (`0123` → 123) → still matched (Task 4).
+2. A pre-order bought, then the variant's limit lowered below outstanding → no negative "remaining", button shows full (Task 10).
+3. Request offer link opened twice or after the item went to normal stock → still the agreed price, at most the offered qty (Task 17).
+4. Cart mixing a pre-order line and a stock line where the stock reservation expires → the order isn't half-consumed (Task 12).
+5. Two staff click Confirm on the same request at once → one offer (Task 16).
+
+### M1 — Schema (wave 1)
+- [ ] **Task 1: migration 0037.** Columns:
+  - `products.delivery_mode text not null default 'free' check in ('free','fixed')` and `products.delivery_fee_minor bigint null`, with a check that the fee is > 0 when mode is fixed and null when free.
+  - `product_variants.preorder_enabled boolean not null default false`, `product_variants.preorder_limit integer null check >= 0`, `product_variants.request_only boolean not null default false`.
+  - `order_items.supply text not null default 'stock' check in ('stock','preorder','request')` and `order_items.allocated_at timestamptz null`.
+  - `cart_items.offer_id uuid null`.
+  - New table `purchase_requests`: id, variant_id fk, product_id, user_id null, contact_name, contact_phone (E.164 check), status `new|contacted|offered|paid|declined`, staff_note, offer_unit_price_minor, offer_quantity (1–99), offer_delivery_text (≤200), offer_token_hash unique (sha256 hex), offer_expires_at, offer_created_by, order_id null fk, version, created_at, updated_at; index (status, created_at desc).
+  - Update `order_access_tokens` check? **No:** offers use their own hash column.
+  - Grants for `grmn_app` follow the 0036 pattern.
+  - Verify: `npm run db:generate` produces no further diff; `node --test tests/integration/migration-0037.test.mjs` (new: applies on a copy, defaults correct, checks reject a fixed fee of 0 and a bad supply value) → pass. Commit.
+
+### M2 — Stock file (wave 1, parallel)
+- [ ] **Task 2:** add `exceljs` dependency; `npm ci` works; commit lockfile.
+- [ ] **Task 3: unit test** `tests/unit/stock-file.test.mjs` for `parseStockFile(bytes: Uint8Array, filename: string): { rows: {line:number; sku:string; qty:number|null; raw:string}[]; error?: string }` and `buildStockWorkbook(rows, format: 'xlsx'|'csv'): Uint8Array`.
+  - Cases: csv with `,`/`;`/BOM; xlsx; header aliases (`sku`/`SKU`/`артикул`, `qty`/`quantity`/`кол-во`); numeric SKU cell kept as text; empty rows skipped; qty `7`, `7.0` → 7, `-1` / `abc` / `1.5` → null with error; >5 000 rows → error.
+  - Round trip: build → parse gives the same rows.
+- [ ] **Task 4:** implement both in `src/server/inventory/stock-file.ts`; CSV cells go through `csvCell` (formula-injection guard) from `src/server/reports/exports.ts`; test passes.
+- [ ] **Task 5: integration test** `tests/integration/stock-file.test.mjs` for `previewStockFile(client, rows) → { changes:{variantId,sku,product,from,to}[]; unchanged:number; unknown:string[]; invalid:{line,raw,reason}[]; duplicates:string[]; belowReserved:{sku,reserved,to}[] }` and `applyStockFile(pool, rows, actorUserId) → { applied:number; conflicts:string[] }`.
+  - Asserts (A1/A2): 2 of 3 SKUs changed; the third untouched; ledger rows `source_reference='stock-file:<uuid>'`; case-insensitive match; duplicate → not applied.
+  - Uses `setStockFromSource` with `expectedOnHand` from the preview → conflict reported.
+- [ ] **Task 6:** routes `GET /api/admin/inventory/stock-file?format=xlsx|csv&template=1` and `POST /api/admin/inventory/stock-file` (multipart; `mode=preview|apply`; ≤2 MB), with the products-edit permission and an audit event; `StockFileDialog.tsx` on Admin ▸ Products with Download stock / Download template / Upload → preview table (changes, unknown, invalid, duplicates, below reserved) → Apply. Verify: integration test hits the handlers; `npm run typecheck`. Commit.
+
+### M3 — Menu (wave 2, parallel)
+- [ ] **Task 7:** in `HomeHeader.module.css` `.megaMenu { max-height: calc(100vh - 64px - 120px); overflow-y: auto }`; new `.menuVeil` (fixed, top = header bottom, `rgba(0,0,0,.25)`, z below panel), rendered while `openIndex !== null` on desktop; pointer enter on veil / leave on nav → close after 150 ms timer (cleared on re-enter). Playwright script `scripts/qa/menu-gap.mjs` (uses `/home/nick/tools/browser`) asserts panel bottom ≤ viewport − 100 at 1366×768 and 1920×1080, and that hovering the veil closes it within 400 ms (A5). Existing `tests/unit/header-*.test.mjs` pass. Commit.
+
+### M4 — Delivery (wave 2)
+- [ ] **Task 8: unit test** `tests/unit/delivery-fee.test.mjs` for pure `deliveryCharge(lines:{mode:'free'|'fixed'; feeMinor:bigint|null; quantity:number}[], opts:{pickup:boolean; goods:bigint; freeFrom:bigint|null; bandAmount:bigint}): bigint`.
+  - fixed 3000×2 + free → 6000; two fixed (3000, 5000) → 8000; free-only goods ≥ freeFrom → 0; free-only below → band; pickup → 0 (A4).
+- [ ] **Task 9:** implement `deliveryCharge` in `src/server/pricing/delivery.ts`. In `priceCart`, read `p.delivery_mode, p.delivery_fee_minor` in the offer query and use `deliveryCharge` for `shipping`; the policy snapshot gains `deliveryFees` per line so revalidation stays canonical. Then:
+  - Product editor: a Delivery field (Free / Fixed + ₸ amount) saved by `catalog-write.ts`.
+  - PDP line under the price: "Delivery: N ₸" or "Free delivery from N ₸" (EN/RU/KZ).
+  - Extend `tests/integration/checkout.test.mjs` with one fixed-fee order whose `orders.shipping_minor` = Σ fee×qty.
+  - Commit.
+
+### M5 — Pre-order (wave 3)
+- [ ] **Task 10: integration test** `tests/integration/preorder.test.mjs` (A6/A7/review focus 2, 4):
+  - 0 stock + enabled + limit 2 → cart add ok, line supply `preorder`.
+  - Qty 3 → `PREORDER_LIMIT`.
+  - Checkout + demo pay → order paid, item supply `preorder`, no reservation line for it, mixed cart stock line consumed.
+  - Limit counted over non-cancelled unallocated preorder items.
+  - Receive 5 with 2 outstanding → catalog availability free = 3.
+  - Lower limit to 1 → `preorderRemaining` = 0 (not negative).
+- [ ] **Task 11:** SQL helper `OUTSTANDING_SQL` (sum of `order_items.quantity` where supply in ('preorder','request') and `allocated_at` null and order not cancelled) in `src/server/inventory/outstanding.ts`. Use it in `stateSQL` and in the free-stock lateral joins of `catalog/service.ts`, `cart/service.ts` and `pricing/quote.ts` (free := on_hand − reserved − outstanding).
+  - Availability gains `"preorder"` and `"preorder_full"` (src/contracts/commerce.ts), and the DTO gains `preorderRemaining: number | null`.
+- [ ] **Task 12:** cart add/set accepts a pre-order line when free = 0 and remaining ≥ qty; the quote accepts pre-order lines without a stock check; checkout writes `supply`; `reserveStock` gets only stock lines (an order with none skips the reservation); `consumeReservation` matches only `supply='stock'` items; the payment capture path with no reservation and only non-stock items captures cleanly. Existing checkout/payments/reservations tests pass.
+- [ ] **Task 13:** `allocateUnstockedItems(client, {orderId, actorUserId}) → {allocated:number}` in `src/server/inventory/reservations.ts`. It locks balances, requires free ≥ qty per item (else `INSUFFICIENT_STOCK`), then writes a reservation header (status consumed), line, allocation, a `reserve` movement and a `consume` movement, and sets `allocated_at`. Test in `preorder.test.mjs`: ledger reconciles (`reconcileStock` drift = []).
+- [ ] **Task 14:** board: stage `preorder` (paid orders with any unallocated non-stock item) shown as a **Pre-orders** column before New; the card has an **Allocate stock** button → `POST /api/admin/orders` action `allocate` → Task 13; Pack is disabled until allocated. Extend `order-board.test.mjs`.
+- [ ] **Task 15:** editor variant columns **Pre-order** (tick + limit) and **Request only** (tick), plus an "apply to all variants" bulk action in `VariantsTable.tsx`, saved through `catalog-write.ts`; PDP button states: Add to cart / Pre-order / Pre-order full / Request (EN/RU/KZ). `npm run test:cms-ui` passes. Commit.
+
+### M6 — Request (wave 4)
+- [ ] **Task 16: integration test** `tests/integration/purchase-requests.test.mjs` (A8/A9/review focus 3, 5) for the service `src/server/requests/service.ts`:
+  - `createRequest(pool, actor, {variantId, name?, phone?})` stores the request; a non-request-only variant → 400; an outbox `request.created` event is written.
+  - `offerRequest(pool, staff, {requestId, unitPriceMinor, quantity, deliveryText, expectedVersion}) → {url, expiresAt}` gives a token valid 72 h; two concurrent calls → one wins, the other 409.
+  - `readOffer(pool, token, now)` returns `expired` after 72 h.
+  - `addOfferToCart(...)` puts the line in the cart with `offer_id`; the quote uses the agreed unit price; qty is capped at the offer.
+  - After demo checkout, the request becomes `paid` with `order_id`, and item supply = `request`.
+  - `renewOffer` → new token, old token dead.
+  - `declineRequest`.
+- [ ] **Task 17:** implement the service, the quote price override for `cart_items.offer_id` (valid only while the offer is unexpired and the request is `offered`), and the checkout hook marking the request paid. Then the routes:
+  - `POST /api/requests` (rate-limited like cart, guest name+phone validated E.164)
+  - `GET /api/requests/offer/<token>`
+  - `POST /api/requests/offer/<token>/cart`
+  - `GET|POST /api/admin/requests` (list, contacted, offer, renew, decline)
+- [ ] **Task 18:** Telegram: `request.created` and `request.paid` alerts through `order-notifications.ts` (same group, link to the admin request).
+- [ ] **Task 19:** storefront:
+  - The Request button opens a dialog. Signed-in users confirm; guests enter name + phone. The thank-you text is "We will contact you to clarify details, price and delivery time" (EN/RU/KZ).
+  - Page `src/app/[lang]/pay/[token]/page.tsx`: item, photo, agreed price ₸, qty, delivery time text, expiry time, **Continue to checkout**; expired/declined states.
+- [ ] **Task 20:** admin: an Orders ▸ **Requests** tab (`src/app/admin/orders/_components/requests/RequestsScreen.tsx`) with a status filter and a card holding customer, phone (tel: link), product/variant, note, an offer form (price, qty, delivery text), the link with **Copy** and an expiry countdown, Make new link, Decline, and the paid order number link. Commit.
+
+### M7 — Verify (wave 5)
+- [ ] **Task 21:** `npm run lint && npm run typecheck && npm test && npm run build` all green; record counts.
+- [ ] **Task 22:** `code-reviewer` subagent on `git diff 6f2e625...HEAD`; fix confirmed findings (≤1 repair round each).
+- [ ] **Task 23:** staging rehearsal: build images `grmn:<sha>`/`grmn-ops:<sha>`, restore a fresh prod dump into grmn-staging, migrate 0037, run the flows (stock file upload preview/apply, fixed delivery order, pre-order buy → allocate → pack, request → offer → pay page → demo pay → board, menu at 1366/1920) with `evidence-collector`; screenshots in `docs/plans/2026-12-04-…-shots/`. Staging staff MFA: use staging's existing MFA staff path or verify admin via integration tests if sign-in is blocked (note it honestly).
+- [ ] **Task 24:** fill Result + Handoff; stop staging; no deploy until the owner says "deploy".
+
+## 6. Verification
+- `npm run lint` · `npm run typecheck` · `npm test` (unit + integration + boundaries) · `npm run build` · `npm run test:cms-ui` (with the CMS_TEST_CHROME env from memory) · `node scripts/qa/menu-gap.mjs <url>` · staging walkthrough screenshots.
+
+## 7. Rollback
+- Code: branch only; live stays `6f2e625` until "deploy". After a deploy: `switch-version.sh 6f2e625`. 0037 is additive (defaults keep today's behaviour; old image ignores new columns/table).
+- A failed wave → `git reset` to the wave's start commit on this branch (only this run's commits).
+
+## Blockers
+| Task | Reason | Question / needed | Since |
+|---|---|---|---|
+
+## Revisions
+- 2026-12-04: requirement approved by owner.
+- 2026-12-04: plan drafted. Request flow uses a 72 h **offer + normal checkout**, not an unpaid order (awaiting owner OK).
+
+## Result
+Delivered: – · Checks run: – · Gaps: – · Follow-ups: Freedom Pay provider; email sending of offer links.
+
+## Handoff
+Branch `preorder-request-stock` in worktree `/home/nick/worktrees/grmn-discounts-photos` (off live 6f2e625). Plan drafted, awaiting owner approval; nothing built yet. Next: Wave 1 (Task 1 migration ‖ Tasks 2–6 stock file in its own worktree).
