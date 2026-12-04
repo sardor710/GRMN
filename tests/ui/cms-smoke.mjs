@@ -1962,10 +1962,10 @@ try{
     console.log("PASS variant-delete: bin on every variant row, the Gray variant removed and saved, its colour pruned, default kept");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=variant-delete): only the variant delete block ran.");
   }
-  if(onlySearchWords||!process.env.CMS_SMOKE_ONLY){
+  if(onlySearchWords){
     await searchWordsScenario({cms,headers,pool:database.pool,send,evaluate,navigate,text,click,receipt});
     console.log("PASS search-words: stored EN words shown, RU words typed and saved as a cleaned list, shown again after reopening; Generate present (not called)");
-    if(onlySearchWords)console.log("Browser smoke passed (CMS_SMOKE_ONLY=search-words): only the search words block ran.");
+    console.log("Browser smoke passed (CMS_SMOKE_ONLY=search-words): only the search words block ran.");
   }
   if(onlyVariantPhotos){
     await variantPhotosScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
@@ -2030,6 +2030,14 @@ try{
   if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
+  }
+  // Smart search M2: Search words tab (also CMS_SMOKE_ONLY=search-words, above). Last, so its fixture product does not
+  // change the product list counts the full suite checks.
+  if(!process.env.CMS_SMOKE_ONLY){
+    await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
+    await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
+    await searchWordsScenario({cms,headers,pool:database.pool,send,evaluate,navigate,text,click,receipt});
+    console.log("PASS search-words: stored EN words shown, RU words typed and saved as a cleaned list, shown again after reopening; Generate present (not called)");
   }
   if(onlyAdminShots){await adminShotsScenario({cms,headers,send,evaluate,navigate,text,click});console.log("Admin screenshots saved (CMS_SMOKE_ONLY=admin-shots).");}
 
