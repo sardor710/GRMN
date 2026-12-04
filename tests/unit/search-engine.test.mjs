@@ -355,3 +355,29 @@ test("I2: a 100-character, 14-junk-word query over 20× the fixture averages < 5
   const avg = (performance.now() - start) / 200;
   assert.ok(avg < 5, `average ${avg.toFixed(3)} ms`);
 });
+
+test("m1: a one-letter query word never picks a variant and never matches a category", () => {
+  for (const q of ["v", "w"]) for (const h of search(q, "en", 48).hits) assert.equal(h.sku, null, `${q}: ${h.name} ${h.sku}`);
+  for (const q of ["f", "s"]) assert.deepEqual(search(q).categories, [], q);
+  assert.deepEqual(search("running").categories[0], { slug: "smartwatches-running", name: "Running" });
+  // A bare size typed one digit at a time still steers ("fenix 9 pro 4" is covered above).
+  assert.ok(variant(FENIX9PRO, hitFor("fenix 9 pro 43", FENIX9PRO).sku).labels.includes("43 mm"));
+});
+
+test("m2: shopping words are optional; two words typed apart meet a joined name", () => {
+  for (const q of ["феникс купить", "fenix цена", "купить fenix 9 pro", "fenix price", "buy fenix", "fenix cost", "феникс стоимость", "феникс сатып алу", "феникс баға"]) {
+    assert.ok([FENIX9PRO, FENIX8].includes(codes(q)[0]), `${q}: ${codes(q)[0]}`);
+  }
+  assert.equal(codes("купить fenix 9 pro")[0], FENIX9PRO);
+  for (const q of ["quick fit 22", "квик фит 22", "квик фит", "quick fi"]) assert.match(byCode.get(codes(q)[0]).names.en, /QuickFit/, q);
+  assert.match(byCode.get(codes("quick fit 22")[0]).names.en, /QuickFit 22/);
+  assert.equal(codes("instinct crossover")[0], INSTINCT);
+  assert.equal(codes("vivo active 6")[0], VIVOACTIVE6);
+});
+
+test("m5: a single word must match a product field, not only an option label by a typo", () => {
+  assert.ok(!codes("tactix", "en", 48).includes(INSTINCT), codes("tactix", "en", 48).join(","));
+  assert.ok(codes("tactical", "en", 48).includes(INSTINCT));
+  assert.ok(search("dark", "en", 48).hits.length > 0);
+  assert.ok(search("bands").hits.length > 0);
+});

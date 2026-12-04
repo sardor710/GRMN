@@ -2,7 +2,7 @@
 // Pure TypeScript: no database, no React. Every query and index token goes normalize → latin → key, so the same
 // algorithm serves English, Russian and Kazakh input. One hit per product; option words pick the variant.
 import type { SearchDoc, SearchHit, SearchLocale, SearchResponse } from "../../contracts/search.ts";
-import { STOP, editDistance, key, latin, normalize } from "./normalize.ts";
+import { INTENT, STOP, editDistance, key, latin, normalize } from "./normalize.ts";
 
 const MAX_QUERY_CHARS = 100;
 const MAX_COMPLETIONS = 5;
@@ -31,6 +31,8 @@ const PREFIX = 0.8;
 const TYPO = 0.6;
 
 const STOP_KEYS = new Set([...STOP].map((w) => key(latin(w))));
+const INTENT_KEYS = new Set([...INTENT].map((w) => key(latin(w))));
+const KK_BUY = [key(latin("сатып")), key(latin("алу"))];
 const DIGITS = /\d/;
 const NUMBER = /^\d+$/;
 
@@ -176,12 +178,12 @@ function queryTokens(query: string, typing: boolean): QueryToken[] {
     keys.pop();
     keys[keys.length - 1] += "mm";
   }
-  const tokens: QueryToken[] = keys.map((k) => ({
+  const tokens: QueryToken[] = keys.map((k, i) => ({
     key: k,
     kind: NUMBER.test(k) ? "model" : /^\d+mm$/.test(k) ? "detail" : "word",
-    stop: STOP_KEYS.has(k),
+    stop: STOP_KEYS.has(k) || INTENT_KEYS.has(k) || (k === KK_BUY[1] && keys[i - 1] === KK_BUY[0]),
   }));
-  // Stop words are optional, unless they are all there is.
+  // Stop and shopping words are optional, unless they are all there is.
   return tokens.every((t) => t.stop) ? tokens.map((t) => ({ ...t, stop: false })) : tokens.filter((t) => !t.stop);
 }
 
@@ -277,8 +279,32 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
   const n = tokens.length;
   const needed = Math.ceil(0.6 * n);
 
-  // Categories whose names match every query token. Their products are boosted and the device boost is off.
-  const matchedCategories = index.categories.filter((cat) => matches.every((m) => [...cat.ids].some((id) => m.has(id))));
+  // Two query words typed apart may be one word of the catalogue ("quick fit" → QuickFit, "квик фит"): the joined key
+  // counts as an exact match of both.
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    if (tokens[i].kind !== "word" || tokens[i + 1].kind !== "word") continue;
+    const glued = key(tokens[i].key + tokens[i + 1].key);
+    const joined = index.vocabIds.get(glued);
+    if (joined !== undefined) {
+      matches[i].set(joined, EXACT);
+      matches[i + 1].set(joined, EXACT);
+    } else if (typing && i + 2 === tokens.length && glued.length >= 4) {
+      // Still typing the second word ("quick fi").
+      index.vocab.forEach((v, id) => {
+        if (v.length > glued.length && v.startsWith(glued)) {
+          matches[i].set(id, Math.max(matches[i].get(id) ?? 0, PREFIX));
+          matches[i + 1].set(id, Math.max(matches[i + 1].get(id) ?? 0, PREFIX));
+        }
+      });
+    }
+  }
+
+  // Categories whose names match every query token (one-letter tokens aside: "f" names no category). Their products
+  // are boosted and the device boost is off.
+  const categoryMatches = matches.filter((_, qi) => tokens[qi].key.length >= 2);
+  const matchedCategories = categoryMatches.length
+    ? index.categories.filter((cat) => categoryMatches.every((m) => [...cat.ids].some((id) => m.has(id))))
+    : [];
   const categoryQuery = matchedCategories.length > 0;
   const matchedSlugs = new Set(matchedCategories.map((c) => c.slug));
 
@@ -291,6 +317,8 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
       for (let k = 0; k < post.products.length; k++) {
         const p = post.products[k];
         const mask = post.masks[k];
+        // A one-word query needs more than an option label reached by a typo ("tactix" is not "Tactical").
+        if (n === 1 && value < PREFIX && mask === LABEL) continue;
         let b = best.get(p);
         let f = fields.get(p);
         if (!b || !f) {
@@ -339,7 +367,8 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
       if (f[qi]) matched++;
       // An option word steers the variant pick unless it is a word of the product's name or family ("Pro" of fēnix 9
       // Pro). Search words and category names that repeat it do not stop it ("fenix 8 solar" with "solar" in words).
-      if (f[qi] & LABEL && !(f[qi] & (NAME | FAMILY)) && steers(product, matches[qi])) pick[qi] = matches[qi];
+      // One-letter tokens never steer ("v" is not a choice of colour).
+      if (f[qi] & LABEL && !(f[qi] & (NAME | FAMILY)) && tokens[qi].key.length >= 2 && steers(product, matches[qi])) pick[qi] = matches[qi];
     }
     if (exactSku < 0 && !exactCode && matched < needed) return;
 

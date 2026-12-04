@@ -4,6 +4,12 @@
 /** Brand words: optional in a query, never required. */
 export const STOP: ReadonlySet<string> = new Set(["garmin", "гармин"]);
 
+/**
+ * Shopping words ("buy", "price" in EN/RU/KZ): optional in a query, never required. Unlike `STOP` they are not dropped
+ * from product names. Kazakh "сатып алу" (to buy) drops "алу" only right after "сатып".
+ */
+export const INTENT: ReadonlySet<string> = new Set(["купить", "цена", "стоимость", "buy", "price", "cost", "сатып", "баға"]);
+
 const CYRILLIC: Record<string, string> = {
   а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
   н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch",
