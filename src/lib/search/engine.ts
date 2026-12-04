@@ -81,6 +81,8 @@ export interface SearchIndex {
   vocab: string[];
   vocabIds: Map<string, number>;
   vocabHasDigit: boolean[];
+  /** Per vocab id: the key occurs in a name, family, category or label somewhere (not only in admin search words). */
+  vocabInCatalog: boolean[];
   /** Per vocab id: product indexes and the field bits where the key occurs. */
   postings: { products: number[]; masks: number[] }[];
   categories: IndexedCategory[];
@@ -102,6 +104,7 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
   const vocab: string[] = [];
   const vocabIds = new Map<string, number>();
   const vocabHasDigit: boolean[] = [];
+  const vocabInCatalog: boolean[] = [];
   const postings: { products: number[]; masks: number[] }[] = [];
   const idOf = (k: string): number => {
     let id = vocabIds.get(k);
@@ -110,6 +113,7 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
       vocab.push(k);
       vocabIds.set(k, id);
       vocabHasDigit.push(DIGITS.test(k));
+      vocabInCatalog.push(false);
       postings.push({ products: [], masks: [] });
     }
     return id;
@@ -126,6 +130,7 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
       return keysOf(text).map((k) => {
         const id = idOf(k);
         masks.set(id, (masks.get(id) ?? 0) | bit);
+        if (bit !== WORDS) vocabInCatalog[id] = true;
         return id;
       });
     };
@@ -158,7 +163,7 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
     };
   });
 
-  return { products, vocab, vocabIds, vocabHasDigit, postings, categories: [...categories.values()], skus, codes };
+  return { products, vocab, vocabIds, vocabHasDigit, vocabInCatalog, postings, categories: [...categories.values()], skus, codes };
 }
 
 function queryTokens(query: string, typing: boolean): QueryToken[] {
@@ -194,8 +199,10 @@ function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typi
   }
   if (token.kind !== "word") return out; // numbers only match exactly (or as the typed prefix above)
   const prefixOk = isLast || q.length >= 3;
-  // A word that exists as typed does not fan out to its typo neighbours ("marq" must not become "dark").
-  const typoOk = exact === undefined && q.length >= 4 && !DIGITS.test(q);
+  // A word that exists as typed in the catalogue (name, family, category, label) does not fan out to its typo neighbours
+  // ("marq" must not become "dark"). A key known only from search words does: one product's AI misspelling ("fenx",
+  // "forrunner") must not switch typo matching off for every other product.
+  const typoOk = (exact === undefined || !index.vocabInCatalog[exact]) && q.length >= 4 && !DIGITS.test(q);
   if (!prefixOk && !typoOk) return out;
   const { vocab, vocabHasDigit } = index;
   for (let id = 0; id < vocab.length; id++) {
@@ -235,6 +242,17 @@ function isNamePrefix(tokens: QueryToken[], nameKeys: string[], typing: boolean)
   return tokens.every((t, i) =>
     i === tokens.length - 1 && (t.kind === "word" || (t.kind === "model" && typing)) ? nameKeys[i].startsWith(t.key) : nameKeys[i] === t.key,
   );
+}
+
+/** True when the token's exact or prefix label matches cover some, but not all, of the product's variants. */
+function steers(product: IndexedProduct, m: Map<number, number>): boolean {
+  let some = false;
+  let all = true;
+  for (const v of product.variants) {
+    if (v.labelIds.some((id) => (m.get(id) ?? 0) >= PREFIX)) some = true;
+    else all = false;
+  }
+  return some && !all;
 }
 
 const empty = (query: string): SearchResponse => ({ query, hits: [], completions: [], categories: [] });
@@ -313,7 +331,9 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
         continue;
       }
       if (f[qi]) matched++;
-      if (f[qi] === LABEL) pick[qi] = matches[qi];
+      // An option word steers the variant pick unless it is a word of the product's name or family ("Pro" of fēnix 9
+      // Pro). Search words and category names that repeat it do not stop it ("fenix 8 solar" with "solar" in words).
+      if (f[qi] & LABEL && !(f[qi] & (NAME | FAMILY)) && steers(product, matches[qi])) pick[qi] = matches[qi];
     }
     if (exactSku < 0 && !exactCode && matched < needed) return;
 
@@ -323,7 +343,7 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
       variant = exactSku;
       sku = doc.variants[exactSku].sku;
     } else {
-      // Tokens matched by option labels only (and sizes typed without "mm") steer the variant pick.
+      // Option-word tokens (and sizes typed without "mm") steer the variant pick.
       const labelOnly: Map<number, number>[] = pick.filter((m): m is Map<number, number> => m !== null);
       if (labelOnly.length) {
         let bestCount = 0;

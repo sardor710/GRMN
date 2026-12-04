@@ -272,3 +272,54 @@ test("T1.4: 1,000 queries over 20× the fixture (~460 products / ~7,000 variants
   const avg = (performance.now() - start) / 1000;
   assert.ok(avg < 5, `average ${avg.toFixed(3)} ms`);
 });
+
+// Final review C1: AI search words (admin "Search words", generated per product) must not switch typo tolerance off for
+// other products, nor stop option words from picking a variant when the words repeat them.
+const SIBLING_WORDS = {
+  [FENIX9PRO]: {
+    en: ["fenix 9 pro", "fenix9pro", "fenx", "phoenix", "fenix 9 pro 43 mm", "amoled", "solar", "smartwatch", "gps watch"],
+    ru: ["феникс 9 про", "умные часы", "часы для бега", "ремешок"],
+    kk: ["феникс", "смарт сағат"],
+  },
+  [FENIX8]: { en: ["fenix 8", "fenix8", "fenics", "feniks", "amoled", "solar", "fenix 8 pro", "smartwatch"], ru: ["феникс 8", "смарт часы"], kk: ["феникс 8"] },
+  [FR970]: { en: ["forerunner 970", "fr970", "fr 970", "forrunner", "foreruner", "running watch"], ru: ["форераннер 970", "часы для бега"], kk: ["форераннер"] },
+};
+const wordsDocs = docs.map((d) => (SIBLING_WORDS[d.productCode] ? { ...d, words: SIBLING_WORDS[d.productCode] } : d));
+const wordsIndex = buildSearchIndex(wordsDocs);
+const wsearch = (q, locale = "en", limit = 8) => searchIndex(wordsIndex, q, locale, limit);
+const wcodes = (q, locale, limit) => wsearch(q, locale, limit).hits.map((h) => h.productCode);
+const whit = (q, code) => wsearch(q, "en", 48).hits.find((h) => h.productCode === code);
+
+test("C1a: one product's misspelt search word does not switch typo matching off for the others", () => {
+  assert.equal(wcodes("fenx 8")[0], FENIX8);
+  assert.equal(wcodes("forrunner 265")[0], "886785");
+  assert.equal(wcodes("forrunner 570")[0], FR570);
+  assert.equal(wcodes("forrunner 70")[0], FR70);
+  assert.equal(wcodes("forrunner 970")[0], FR970);
+  // A real name word still does not fan out to its typo neighbours.
+  for (const h of wsearch("marq", "en", 48).hits) if (h.productCode !== MARQ) assert.equal(h.sku, null, `${h.name} ${h.sku}`);
+});
+
+test("C1b: option words pick the variant even when the product's search words repeat them", () => {
+  const f43 = whit("fenix 9 pro 43mm", FENIX9PRO);
+  assert.ok(f43?.sku && variant(FENIX9PRO, f43.sku).labels.includes("43 mm"), f43?.sku);
+  for (const [q, label] of [["fenix 8 solar", "Solar"], ["fenix 8 amoled", "AMOLED"], ["fenix 8 pro", "Pro"]]) {
+    const hit = whit(q, FENIX8);
+    assert.ok(hit?.sku && variant(FENIX8, hit.sku).labels.includes(label), `${q}: ${hit?.sku}`);
+  }
+  const solar = whit("fenix 9 pro amoled solar", FENIX9PRO);
+  assert.ok(solar?.sku && variant(FENIX9PRO, solar.sku).labels.includes("Solar"), solar?.sku);
+  // A word of the product's name never steers ("Pro" is also a label on 4 of fēnix 9 Pro's 33 variants).
+  assert.equal(whit("fenix 9 pro", FENIX9PRO).sku, null);
+  assert.equal(whit("fenix 9 pro 42mm", FENIX9PRO).sku, null);
+  assert.equal(hitFor("fenix 9 pro", FENIX9PRO).sku, null);
+});
+
+test("C1: A1–A4 still hold with search words in the index", () => {
+  for (const q of ["fenix 9 pro", "fēnix 9 pro", "FENIX9 PRO", "феникс 9 про", "феникс 9 pro", "fenix 9 про"]) assert.equal(wcodes(q)[0], FENIX9PRO, q);
+  assert.equal(wcodes("fenix 9", "en", 48)[0], FENIX9PRO);
+  assert.ok(!wcodes("fenix 9", "en", 48).includes(FENIX8));
+  const fr970 = wcodes("forerunner 970", "en", 48);
+  assert.equal(fr970[0], FR970);
+  assert.ok(!fr970.includes(FR70) && !fr970.includes(FR570));
+});
