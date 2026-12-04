@@ -7,7 +7,7 @@ Repo: GRMN (garmin.2well.cloud). Worktree `/home/nick/worktrees/grmn-discounts-p
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 1 | 0/24 | 2026-12-04 | Wave 1: Task 1 (lead) ‖ Tasks 2–6 (agent) |
+| Executing | 1–2 | 1/24 | 2026-12-04 | M4 delivery (lead) while M2 agent runs; M3 after M2 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -137,7 +137,7 @@ Review focus (each line gets its test in the owning task):
 5. Two staff click Confirm on the same request at once → one offer (Task 16).
 
 ### M1 — Schema (wave 1)
-- [ ] **Task 1: migration 0037.** Columns:
+- [x] **Task 1: migration 0037.** Evidence: `396e2d4`; `node --test tests/integration/migration-0037.test.mjs` 5/5 pass; `npm run typecheck` clean. Hand-written SQL + journal idx 37 (repo has no snapshots after 0033, so `db:generate` isn't used). `order_items` has no `allocated_at` column (see Architecture). Columns:
   - `products.delivery_mode text not null default 'free' check in ('free','fixed')` and `products.delivery_fee_minor bigint null`, with a check that the fee is > 0 when mode is fixed and null when free.
   - `product_variants.preorder_enabled boolean not null default false`, `product_variants.preorder_limit integer null check >= 0`, `product_variants.request_only boolean not null default false`.
   - `order_items.supply text not null default 'stock' check in ('stock','preorder','request')` (written at insert only — order_items is snapshot-guarded after sealing, `drizzle/0002:426`; "allocated" = an `inventory_allocations` row exists for the item, no new column).
@@ -229,6 +229,8 @@ Review focus (each line gets its test in the owning task):
 |---|---|---|---|
 
 ## Revisions
+- 2026-12-04: incident — `node_modules` is a tracked symlink to /home/nick/GRMN/node_modules; the M2 agent's `npm ci` in a new worktree emptied the shared folder. Restored by a clean `npm ci` of this branch's lockfile in the scratchpad, moved into /home/nick/GRMN/node_modules (prod unaffected: runs from images). Rule: new worktrees must replace the symlink before installing; commit with explicit paths.
+- 2026-12-04: M4 started alongside M2 (still ≤2 units; M4 only needs M1).
 - 2026-12-04: requirement approved by owner.
 - 2026-12-04: plan drafted. Request flow uses a 72 h **offer + normal checkout**, not an unpaid order.
 - 2026-12-04: owner approved the plan and the offer flow; request models have **no price** on the site → PDP shows "Price on request"; cart/quote/catalog must accept a request-only variant without an active price only through a valid offer (Tasks 11, 15, 17, 19).
