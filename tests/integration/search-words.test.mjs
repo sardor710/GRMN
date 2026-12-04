@@ -105,3 +105,50 @@ test("search-words endpoint: bad body 400, over 16 KB 413, no key 503, unparsabl
   const down = await call(await handlerWith(stub(new Error("Translation service answered 500"))), { headers: fx.admin });
   assert.equal(down.status, 503);
 });
+
+// Backfill core (scripts/ops/backfill-search-words.mjs wraps it): published products with no words, one model call
+// each (paced), written only while the row still has none; stops on the daily limit. A stub chat stands in for the model.
+test("backfill: dry run proposes and writes nothing; apply writes empties only, never overwrites, stops on the daily limit", async () => {
+  const { backfillSearchWords } = await import("../../src/server/search/backfill-words.ts");
+  await fx.q("UPDATE products SET status='archived' WHERE status='published'"); // earlier tests' products stay out of the way
+  const make = async (extra = {}) => fx.catalog.saveProduct(fx.admin, deviceCommand(nextSerial(), extra));
+  const first = await make(), second = await make(), withWords = await make({ searchWords: { en: ["kept"] } }), draft = await make({ status: "draft" });
+  const prompts = [], slept = [];
+  const chat = async messages => { prompts.push(JSON.parse(messages[1].content)); return JSON.stringify({ en: ["fenix", "smartwatch"], ru: ["феникс"], kk: [] }); };
+  const sleep = async ms => { slept.push(ms); };
+  const lines = [];
+
+  const dry = await backfillSearchWords({ pool: fx.database.pool, chat, apply: false, sleep, log: line => lines.push(line) });
+  assert.equal(dry.selected, 2);
+  const ids = dry.proposals.map(p => p.publicKey).sort();
+  assert.ok(ids.includes(first.id) && ids.includes(second.id));
+  assert.ok(!ids.includes(withWords.id) && !ids.includes(draft.id), "products with words and unpublished products are skipped");
+  assert.equal(dry.written, 0);
+  assert.deepEqual(dry.proposals[0].words, { en: ["fenix", "smartwatch"], ru: ["феникс"] });
+  assert.match(prompts[0].name, /Synthetic fēnix/); assert.deepEqual(prompts[0].options.slice(0, 3), ["43 mm", "47 mm", "51 mm"]);
+  assert.deepEqual(slept, [1000], "one request per second");
+  assert.deepEqual((await fx.q("SELECT search_words FROM products WHERE public_key=$1", [first.id])).rows[0].search_words, {});
+  assert.ok(lines.some(line => line.includes(first.name)));
+
+  // --limit 1 --apply: one product written.
+  const one = await backfillSearchWords({ pool: fx.database.pool, chat, apply: true, limit: 1, sleep });
+  assert.equal(one.selected, 1); assert.equal(one.written, 1);
+  assert.equal((await fx.q("SELECT count(*)::int AS n FROM products WHERE status='published' AND search_words<>'{}'::jsonb AND public_key<>$1", [withWords.id])).rows[0].n, 1);
+
+  // A row edited by staff while the run waits for the model is not overwritten.
+  const remaining = (await fx.q("SELECT public_key FROM products WHERE status='published' AND search_words='{}'::jsonb ORDER BY created_at,id")).rows.map(r => r.public_key);
+  const racing = async messages => { await fx.q("UPDATE products SET search_words='{\"en\":[\"staff\"]}'::jsonb WHERE public_key=$1", [remaining[0]]); return chat(messages); };
+  const raced = await backfillSearchWords({ pool: fx.database.pool, chat: racing, apply: true, limit: 1, sleep });
+  assert.equal(raced.written, 0); assert.equal(raced.skipped, 1);
+  assert.deepEqual((await fx.q("SELECT search_words FROM products WHERE public_key=$1", [remaining[0]])).rows[0].search_words, { en: ["staff"] });
+
+  // Daily limit: stops at once and reports how many were done; an unparsable answer is counted and the run goes on.
+  for (let i = 0; i < 3; i++) await make();
+  let calls = 0;
+  const flaky = async messages => { calls++; if (calls === 1) return "garbage"; if (calls === 2) return chat(messages); throw new Error("Translation service daily limit reached: add credits on openrouter.ai to raise it"); };
+  const limited = await backfillSearchWords({ pool: fx.database.pool, chat: flaky, apply: true, sleep });
+  assert.equal(limited.failed, 1); assert.equal(limited.written, 1); assert.equal(limited.stoppedByDailyLimit, true);
+  assert.equal(calls, 3, "no call after the daily limit");
+  assert.ok(limited.selected >= 3);
+  assert.deepEqual((await fx.q("SELECT search_words FROM products WHERE public_key=$1", [withWords.id])).rows[0].search_words, { en: ["kept"] });
+});
