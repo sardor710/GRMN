@@ -417,6 +417,22 @@ const stagingIndex = buildSearchIndex(stagingDocs);
 const skind = (code) => byCode.get(code).kind;
 const ssearch = (q, locale = "en", limit = 8) => searchIndex(stagingIndex, q, locale, limit);
 
+test("staging S1: a strap query finds straps, not watches whose AI words mention straps", () => {
+  for (const [q, locale] of [["ремешок", "ru"], ["strap", "en"], ["сағат бауы", "kk"]]) {
+    const hits = ssearch(q, locale).hits;
+    assert.equal(hits[0]?.kind, "accessory", `${q}: ${hits.map((h) => h.name).join(" | ")}`);
+  }
+  // Device-first still holds where devices match by name.
+  const fenix = ssearch("fenix", "en", 48).hits;
+  assert.equal(fenix[0].kind, "device");
+  assert.equal(fenix[1].kind, "device");
+  const run = ssearch("часы для бега", "ru").hits;
+  assert.ok(run.length > 0);
+  for (const h of run) assert.equal(skind(h.productCode), "device", h.name);
+  // Label-only option queries keep their order (the boost is off only when every match is a search word).
+  assert.deepEqual(ssearch("solar", "en", 8).hits.map((h) => h.productCode), search("solar", "en", 8).hits.map((h) => h.productCode));
+});
+
 test("staging S2: completions never repeat a name that differs only by ®/™ or spacing; series families stay", () => {
   const norm = (s) => s.toLowerCase().replace(/[®™©\s]/gu, "").normalize("NFD").replace(/\p{M}/gu, "");
   for (const [q, locale] of [["fenix", "en"], ["феникс", "ru"], ["forerunner 97", "en"], ["quick fit 22", "en"], ["fenix 9", "en"], ["marq", "en"], ["инстинкт", "ru"]]) {

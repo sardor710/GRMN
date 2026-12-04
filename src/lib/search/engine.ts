@@ -311,6 +311,9 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
   // Per product and query token: best weighted value, and which fields matched.
   const best = new Map<number, Float64Array>();
   const fields = new Map<number, Int32Array>();
+  // Per product and query token: matched through a catalogue field (name, family, category, or a label exactly / as a
+  // prefix), not only through search words. An option label reached by a typo does not count.
+  const catalogHit = new Map<number, Uint8Array>();
   matches.forEach((m, qi) => {
     for (const [id, value] of m) {
       const post = index.postings[id];
@@ -328,6 +331,11 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
           fields.set(p, f);
         }
         f[qi] |= mask;
+        if (mask & ~WORDS & (value < PREFIX ? ~LABEL : ~0)) {
+          let c = catalogHit.get(p);
+          if (!c) catalogHit.set(p, (c = new Uint8Array(n)));
+          c[qi] = 1;
+        }
         for (const [bit, weight] of FIELD_WEIGHTS) if (mask & bit && weight * value > b[qi]) b[qi] = weight * value;
       }
     }
@@ -338,7 +346,7 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
   const skuHit = typed.length >= 4 ? index.skus.get(typed) : undefined;
   const codeHit = typed.length >= 4 ? index.codes.get(typed) : undefined;
 
-  const scored: { p: number; score: number; sku: string | null; variant: number; name: string }[] = [];
+  const scored: { p: number; score: number; sku: string | null; variant: number; name: string; wordsOnlyAccessory: boolean }[] = [];
   const consider = (p: number) => {
     const product = index.products[p];
     const doc = product.doc;
@@ -403,19 +411,27 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
 
     let score = sizeScore;
     for (let qi = 0; qi < n; qi++) score += b[qi];
+    // AI search words put "strap", "ремешок", "charger" on watches too (staging: "ремешок" listed only watches). So the
+    // device boost needs every matched query word to hit a catalogue field, and on a tie a product matched only through
+    // search words sorts accessory first.
+    const c = catalogHit.get(p);
+    const byWord = (qi: number) => f[qi] !== 0 && !c?.[qi] && pick[qi] !== sizes[qi];
+    const exact = exactSku >= 0 || exactCode;
+    const wordsOnly = !exact && !sizeScore && !c;
+    const deviceBoost = exact || (c !== undefined && !tokens.some((_, qi) => byWord(qi)));
     if (product.nameKeys.some((keys) => isNamePrefix(tokens, keys, typing))) score += 2;
     if (categoryQuery) {
       if ([...product.categorySlugs].some((slug) => matchedSlugs.has(slug))) score += 2;
-    } else if (doc.kind === "device") score += 1.5;
+    } else if (doc.kind === "device" && deviceBoost) score += 1.5;
     if (doc.variants.some((v) => v.available)) score += 0.5;
     if (exactSku >= 0 || exactCode) score += 10;
-    scored.push({ p, score, sku, variant, name: doc.names[locale] ?? doc.names.en });
+    scored.push({ p, score, sku, variant, name: doc.names[locale] ?? doc.names.en, wordsOnlyAccessory: wordsOnly && doc.kind === "accessory" });
   };
   for (const p of best.keys()) consider(p);
   if (skuHit && !best.has(skuHit[0])) consider(skuHit[0]);
   if (codeHit !== undefined && !best.has(codeHit) && codeHit !== skuHit?.[0]) consider(codeHit);
 
-  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  scored.sort((a, b) => b.score - a.score || Number(b.wordsOnlyAccessory) - Number(a.wordsOnlyAccessory) || a.name.localeCompare(b.name));
 
   const hits: SearchHit[] = scored.slice(0, max).map(({ p, sku, variant, name }) => {
     const doc = index.products[p].doc;
