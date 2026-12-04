@@ -31,11 +31,12 @@ export function latin(token: string): string {
   return out;
 }
 
-/** Phonetic fold applied after `latin`: x→ks, c/q→k, w→v, ph→f, ee/y→i, doubled letters (not digits) collapsed. "mm" stays "mm". */
+/** Phonetic fold applied after `latin`: qu→kv, x→ks, c/q→k, w→v, ph→f, ee/y→i, doubled letters (not digits) collapsed. "mm" stays "mm". */
 export function key(token: string): string {
   if (token === "mm") return "mm";
   return token
     .replace(/ph/g, "f")
+    .replace(/qu/g, "kv")
     .replace(/x/g, "ks")
     .replace(/[cq]/g, "k")
     .replace(/w/g, "v")

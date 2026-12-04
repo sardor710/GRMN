@@ -65,6 +65,9 @@ interface IndexedProduct {
   defaultVariant: number;
   /** Lower-cased family keys joined, for family completions. */
   familyKey: string | null;
+  categorySlugs: Set<string>;
+  /** Every variant label key of the product. */
+  labelIds: Set<number>;
 }
 
 interface IndexedCategory {
@@ -150,14 +153,22 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
       variants,
       defaultVariant: pickDefault(doc),
       familyKey: doc.family ? keysOf(doc.family).join("") : null,
+      categorySlugs: new Set(doc.categories.map((c) => c.slug)),
+      labelIds: new Set(variants.flatMap((v) => v.labelIds)),
     };
   });
 
   return { products, vocab, vocabIds, vocabHasDigit, postings, categories: [...categories.values()], skus, codes };
 }
 
-function queryTokens(query: string): QueryToken[] {
-  const tokens: QueryToken[] = keysOf(query).map((k) => ({
+function queryTokens(query: string, typing: boolean): QueryToken[] {
+  const keys = keysOf(query);
+  // "43m" while still typing is a partial "43mm".
+  if (typing && keys.length >= 2 && keys[keys.length - 1] === "m" && NUMBER.test(keys[keys.length - 2])) {
+    keys.pop();
+    keys[keys.length - 1] += "mm";
+  }
+  const tokens: QueryToken[] = keys.map((k) => ({
     key: k,
     kind: NUMBER.test(k) ? "model" : /^\d+mm$/.test(k) ? "detail" : "word",
     stop: STOP_KEYS.has(k),
@@ -183,7 +194,8 @@ function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typi
   }
   if (token.kind !== "word") return out; // numbers only match exactly (or as the typed prefix above)
   const prefixOk = isLast || q.length >= 3;
-  const typoOk = q.length >= 4 && !DIGITS.test(q);
+  // A word that exists as typed does not fan out to its typo neighbours ("marq" must not become "dark").
+  const typoOk = exact === undefined && q.length >= 4 && !DIGITS.test(q);
   if (!prefixOk && !typoOk) return out;
   const { vocab, vocabHasDigit } = index;
   for (let id = 0; id < vocab.length; id++) {
@@ -198,6 +210,22 @@ function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typi
     if (Math.abs(v.length - q.length) > max || v.length < 4) continue;
     if (editDistance(q, v, max) <= max) out.set(id, TYPO);
   }
+  return out;
+}
+
+/**
+ * Size labels ("43 mm" → "43mm") a bare number may stand for: the same number, or its prefix while still typing.
+ * Used only when the number is not a model number of the product ("fenix 9 pro 43").
+ */
+function matchSizes(index: SearchIndex, token: QueryToken, typing: boolean): Map<number, number> {
+  const out = new Map<number, number>();
+  if (token.kind !== "model") return out;
+  index.vocab.forEach((v, id) => {
+    const size = /^(\d+)mm$/.exec(v);
+    if (!size) return;
+    if (size[1] === token.key) out.set(id, EXACT);
+    else if (typing && size[1].startsWith(token.key)) out.set(id, PREFIX);
+  });
   return out;
 }
 
@@ -216,13 +244,19 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
   const text = raw.trim();
   // Still typing the last token: the query does not end with whitespace.
   const typing = !/\s$/u.test(raw);
-  const tokens = queryTokens(text);
+  const tokens = queryTokens(text, typing);
   const max = Math.max(0, Math.floor(limit));
   if (!tokens.length || !max) return empty(text);
 
   const matches = tokens.map((t, i) => matchVocab(index, t, i === tokens.length - 1, typing && i === tokens.length - 1));
+  const sizes = tokens.map((t, i) => matchSizes(index, t, typing && i === tokens.length - 1));
   const n = tokens.length;
   const needed = Math.ceil(0.6 * n);
+
+  // Categories whose names match every query token. Their products are boosted and the device boost is off.
+  const matchedCategories = index.categories.filter((cat) => matches.every((m) => [...cat.ids].some((id) => m.has(id))));
+  const categoryQuery = matchedCategories.length > 0;
+  const matchedSlugs = new Set(matchedCategories.map((c) => c.slug));
 
   // Per product and query token: best weighted value, and which fields matched.
   const best = new Map<number, Float64Array>();
@@ -260,14 +294,28 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
     const f = fields.get(p) ?? new Int32Array(n);
     const exactSku = skuHit && skuHit[0] === p ? skuHit[1] : -1;
     const exactCode = codeHit === p;
-    if (exactSku < 0 && !exactCode) {
-      let matched = 0;
-      for (let qi = 0; qi < n; qi++) {
-        if (tokens[qi].kind === "model" && !(f[qi] & PRODUCT_FIELDS)) return;
-        if (f[qi]) matched++;
+    // Per query token: the label keys that may pick a variant (exact or prefix only, never a typo).
+    const pick: (Map<number, number> | null)[] = new Array(n).fill(null);
+    let sizeScore = 0;
+    let matched = 0;
+    for (let qi = 0; qi < n; qi++) {
+      if (tokens[qi].kind === "model" && !(f[qi] & PRODUCT_FIELDS)) {
+        // Not this product's model number: maybe a size typed without "mm" ("fenix 9 pro 43").
+        let value = 0;
+        for (const [id, v] of sizes[qi]) if (v > value && product.labelIds.has(id)) value = v;
+        if (!value) {
+          if (exactSku < 0 && !exactCode) return;
+          continue;
+        }
+        pick[qi] = sizes[qi];
+        sizeScore += value;
+        matched++;
+        continue;
       }
-      if (matched < needed) return;
+      if (f[qi]) matched++;
+      if (f[qi] === LABEL) pick[qi] = matches[qi];
     }
+    if (exactSku < 0 && !exactCode && matched < needed) return;
 
     let variant = product.defaultVariant;
     let sku: string | null = null;
@@ -275,14 +323,13 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
       variant = exactSku;
       sku = doc.variants[exactSku].sku;
     } else {
-      // Tokens matched by option labels only steer the variant pick.
-      const labelOnly: number[] = [];
-      for (let qi = 0; qi < n; qi++) if (f[qi] === LABEL) labelOnly.push(qi);
+      // Tokens matched by option labels only (and sizes typed without "mm") steer the variant pick.
+      const labelOnly: Map<number, number>[] = pick.filter((m): m is Map<number, number> => m !== null);
       if (labelOnly.length) {
         let bestCount = 0;
         product.variants.forEach((v, vi) => {
           let count = 0;
-          for (const qi of labelOnly) if (v.labelIds.some((id) => matches[qi].has(id))) count++;
+          for (const m of labelOnly) if (v.labelIds.some((id) => (m.get(id) ?? 0) >= PREFIX)) count++;
           if (!count) return;
           const cur = doc.variants[vi];
           const prev = bestCount ? doc.variants[variant] : null;
@@ -299,10 +346,12 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
       }
     }
 
-    let score = 0;
+    let score = sizeScore;
     for (let qi = 0; qi < n; qi++) score += b[qi];
     if (product.nameKeys.some((keys) => isNamePrefix(tokens, keys, typing))) score += 2;
-    if (doc.kind === "device") score += 1.5;
+    if (categoryQuery) {
+      if ([...product.categorySlugs].some((slug) => matchedSlugs.has(slug))) score += 2;
+    } else if (doc.kind === "device") score += 1.5;
     if (doc.variants.some((v) => v.available)) score += 0.5;
     if (exactSku >= 0 || exactCode) score += 10;
     scored.push({ p, score, sku, variant, name: doc.names[locale] ?? doc.names.en });
@@ -343,11 +392,7 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
   }
   completions.push(...families);
 
-  const categories: { slug: string; name: string }[] = [];
-  for (const cat of index.categories) {
-    if (categories.length >= MAX_CATEGORIES) break;
-    if (matches.every((m) => [...cat.ids].some((id) => m.has(id)))) categories.push({ slug: cat.slug, name: cat.names[locale] ?? cat.names.en });
-  }
+  const categories = matchedCategories.slice(0, MAX_CATEGORIES).map((cat) => ({ slug: cat.slug, name: cat.names[locale] ?? cat.names.en }));
 
   return { query: text, hits, completions, categories };
 }
