@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Package, Plus, Search, Trash2, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, FileSpreadsheet, Package, Plus, Search, Trash2, X } from "lucide-react";
 import type { CatalogStockState, ProductListRow, SkuRow } from "@/contracts/admin-catalog";
 import { useCatalogList } from "@/hooks/useCatalogList";
 import { AdminDeleteError, archiveAdminRecord, deleteCatalogVariant, deleteProductPermanently } from "@/lib/admin-collection";
@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@/components/admin/catalog/useDebouncedValue"
 import { usePersistentChoice } from "@/components/admin/catalog/usePersistentChoice";
 import { ProductEditor, formatKzt, type EditorTab } from "@/components/admin/product-editor";
 import { cn } from "@/lib/utils";
+import { StockFileDialog } from "./StockFileDialog";
 
 // Products admin (plan M3.4): Grouped (one row per product, variants on demand) or All SKUs (one row per
 // variant) over the slim, keyset-paged admin catalog API; filters; SKU quick-edit drawer; full editor sheet.
@@ -59,6 +60,7 @@ export default function CatalogScreen() {
   const [drawer, setDrawer] = useState<SkuRow | null>(null);
   const [expanded, setExpanded] = useState<Record<string, { status: "loading" } | { status: "error"; message: string } | { status: "ready"; rows: SkuRow[] }>>({});
   const [actionError, setActionError] = useState("");
+  const [stockFileOpen, setStockFileOpen] = useState(false);
 
   const filtersActive = Boolean(debouncedSearch || status || category || family || stock);
   const clearFilters = () => { setSearch(""); setStatus(""); setCategory(""); setFamily(""); setStock(""); };
@@ -163,6 +165,10 @@ export default function CatalogScreen() {
           </div>
           {/* RU/KZ translations, auto-translate and per-variant content still live in the document editor. */}
           <Link href="/admin/products/content" className={buttonClass({ variant: "outline" })}>Translations</Link>
+          {/* F1: download / template / upload of on-hand stock for many SKUs. */}
+          <Button variant="outline" onClick={() => setStockFileOpen(true)}>
+            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Stock file
+          </Button>
           <Button variant="primary" onClick={() => setEditor({ key: null })}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add product
           </Button>
@@ -264,6 +270,7 @@ export default function CatalogScreen() {
           onOpenProduct={(key, tab) => setEditor({ key, tab })}
         />
       )}
+      <StockFileDialog isOpen={stockFileOpen} onClose={() => setStockFileOpen(false)} onApplied={reloadAll} />
     </div>
   );
 }
