@@ -1,7 +1,7 @@
 // Task C-a (plan 2026-11-21 §3): Garmin-style product comparison, pure helpers shared by the compare page
 // (server) and the compare tool (client). The URL is the source of truth: `item=<productId>~<variantSku>`
 // repeated, at most five, `~<sku>` optional; old `selected=<id>` links keep working.
-import type { ProductSpecItem, SpecGroup } from "../cms/types";
+import type { ProductSpecItem } from "../cms/types";
 
 export const COMPARE_MAX_ITEMS = 5;
 export const COMPARE_ITEM_PARAM = "item";
@@ -143,8 +143,15 @@ export function normalizeSpecLabel(label: string): string {
     .toLowerCase();
 }
 
+/**
+ * A spec label as the compare table reads it. `key` is the same row's English label (RU/KZ only): translations
+ * overlay the English specs row by row, and a row without a translation falls back to its English label, so
+ * matching on the English label keeps "Водозащита" and an untranslated "Water rating" in one row.
+ */
+export interface CompareSpecItem extends ProductSpecItem { key?: string }
+export interface CompareSpecGroup { title: string; key?: string; items: readonly CompareSpecItem[] }
 /** One column's spec content: grouped specs, or flat `specs` when the product has no groups. */
-export interface CompareColumnContent { specs?: readonly ProductSpecItem[]; specGroups?: readonly SpecGroup[] }
+export interface CompareColumnContent { specs?: readonly CompareSpecItem[]; specGroups?: readonly CompareSpecGroup[] }
 /** One spec row: the first-seen label, and each column's value (`null` when that column lacks the spec). */
 export interface CompareRow { key: string; label: string; values: (string | null)[] }
 /** One collapsible spec group (first-seen title) and its rows. */
@@ -158,26 +165,53 @@ export interface CompareGroup { key: string; title: string; rows: CompareRow[] }
  * matched across columns by occurrence (the second "Weight" lines up with the other column's second "Weight").
  * Rows blank in every column, and groups left empty, are dropped.
  */
+/** True when `label` is a real translation of its English `key` (not the English fallback, not an English page). */
+const isTranslated = (label: string, key: string | undefined) => key !== undefined && normalizeSpecLabel(label) !== normalizeSpecLabel(key);
+
+/**
+ * `local` (a RU/KZ column's specs) with each group title and label tagged with the English text at the same
+ * position in `english` (the same product and variant read in English). A block whose shape differs (other
+ * group or row count) is left untagged and matches by its own text, as before.
+ */
+export function withEnglishKeys<T extends CompareColumnContent>(local: T, english: CompareColumnContent | null | undefined): T {
+  if (!english) return local;
+  const tagItems = (items: readonly CompareSpecItem[], en: readonly CompareSpecItem[] | undefined) =>
+    en && en.length === items.length ? items.map((item, i) => ({ ...item, key: en[i]!.label })) : items;
+  const specs = local.specs ? tagItems(local.specs, english.specs) : local.specs;
+  const enGroups = english.specGroups;
+  const specGroups = local.specGroups && enGroups && enGroups.length === local.specGroups.length
+    ? local.specGroups.map((group, i) => ({ ...group, key: enGroups[i]!.title, items: tagItems(group.items, enGroups[i]!.items) }))
+    : local.specGroups;
+  return { ...local, ...(specs ? { specs } : {}), ...(specGroups ? { specGroups } : {}) };
+}
+
 export function buildCompareRows(columns: readonly CompareColumnContent[], fallbackTitle: string): CompareGroup[] {
   const groups: CompareGroup[] = [];
   const groupByKey = new Map<string, CompareGroup>();
   const rowByKey = new Map<string, CompareRow>();
+  // Groups and rows whose shown text is already a translation (never replaced by a later column's).
+  const translatedTitles = new Set<CompareGroup>();
+  const translatedRows = new Set<CompareRow>();
   const width = columns.length;
   columns.forEach((column, index) => {
     const grouped = column?.specGroups?.length ? column.specGroups : null;
-    const source: readonly SpecGroup[] = grouped ?? (column?.specs?.length ? [{ title: fallbackTitle, items: [...column.specs] }] : []);
+    const source: readonly CompareSpecGroup[] = grouped ?? (column?.specs?.length ? [{ title: fallbackTitle, items: [...column.specs] }] : []);
     // How often this column has used each row key so far: a repeated label is its own row (`weight#2`).
     const occurrences = new Map<string, number>();
     for (const group of source) {
-      const groupKey = normalizeSpecLabel(group.title);
+      const groupKey = normalizeSpecLabel(group.key ?? group.title);
       let target = groupByKey.get(groupKey);
       if (!target) {
         target = { key: groupKey, title: group.title, rows: [] };
         groupByKey.set(groupKey, target);
         groups.push(target);
+      } else if (isTranslated(group.title, group.key) && !translatedTitles.has(target)) {
+        // The first column showed the English fallback; a later column has the translation: show that.
+        target.title = group.title;
       }
+      if (isTranslated(group.title, group.key)) translatedTitles.add(target);
       for (const item of group.items ?? []) {
-        const baseKey = `${groupKey}::${normalizeSpecLabel(item.label)}`;
+        const baseKey = `${groupKey}::${normalizeSpecLabel(item.key ?? item.label)}`;
         const occurrence = (occurrences.get(baseKey) ?? 0) + 1;
         occurrences.set(baseKey, occurrence);
         const rowKey = occurrence === 1 ? baseKey : `${baseKey}#${occurrence}`;
@@ -186,7 +220,10 @@ export function buildCompareRows(columns: readonly CompareColumnContent[], fallb
           row = { key: rowKey, label: item.label, values: Array.from({ length: width }, () => null) };
           rowByKey.set(rowKey, row);
           target.rows.push(row);
+        } else if (isTranslated(item.label, item.key) && !translatedRows.has(row)) {
+          row.label = item.label;
         }
+        if (isTranslated(item.label, item.key)) translatedRows.add(row);
         row.values[index] = typeof item.value === "string" && item.value.trim() ? item.value : null;
       }
     }

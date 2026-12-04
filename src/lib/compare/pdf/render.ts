@@ -96,6 +96,8 @@ export async function stopPdfWorker(): Promise<void> {
 export async function renderComparePdf(model: PdfModel, labels: PdfLabels, images: PdfImages, { signal, fontDir = DEFAULT_FONT_DIR }: RenderOptions = {}): Promise<Buffer> {
   signal?.throwIfAborted();
   const qr = await QRCode.toDataURL(model.url, { margin: 0, width: 480, errorCorrectionLevel: "L" });
+  // An abort while the QR was being made would otherwise be missed (the listener below is not yet attached).
+  signal?.throwIfAborted();
   const target = getWorker();
   const id = nextId++;
   return new Promise<Buffer>((resolve, reject) => {

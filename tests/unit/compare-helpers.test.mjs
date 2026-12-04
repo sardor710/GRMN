@@ -11,6 +11,7 @@ import {
   normalizeSpecLabel,
   parseCompareItems,
   serializeCompareItems,
+  withEnglishKeys,
 } from "../../src/lib/compare/compare-items.ts";
 import { compareItemFromDetail, collectCompareItems, collectCompareResult } from "../../src/lib/compare/resolve.ts";
 
@@ -240,8 +241,10 @@ test("collectCompareItems drops unknown or failing products, caps at 5, and neve
     "ru", read, (e) => errors.push(e));
   assert.deepEqual(items.map((i) => `${i.productId}:${i.sku}`), ["P1:W-51", "L1:L-46", "P1:W-47"]);
   // P1 is asked for twice within the first five: it is read once.
-  assert.deepEqual(reads.map(([id]) => id), ["P1", "missing", "boom", "L1"]);
-  assert.ok(reads.every(([, locale]) => locale === "ru"));
+  const ru = reads.filter(([, locale]) => locale === "ru");
+  assert.deepEqual(ru.map(([id]) => id), ["P1", "missing", "boom", "L1"]);
+  // RU columns also read the product in English once (row keys); never for products that are not shown.
+  assert.deepEqual(reads.filter(([, locale]) => locale === "en").map(([id]) => id).sort(), ["L1", "P1"]);
   assert.equal(errors.length, 1);
   assert.deepEqual(await collectCompareItems(undefined, "en", read), []);
   assert.deepEqual(await collectCompareItems([{ productId: "" }, { productId: 5 }], "en", read), []);
@@ -308,4 +311,61 @@ test("collectCompareResult tells unavailable (failed read) products apart from u
   assert.deepEqual(errors, ["DOWN", "DOWN"]);
   // collectCompareItems is the columns alone.
   assert.deepEqual((await collectCompareItems([{ productId: "A" }, { productId: "DOWN" }], "en", read)).map((i) => i.productId), ["A"]);
+});
+
+// RU/KZ spec label mismatch (2026-12-04): a row without a translation falls back to its English label; keyed by the
+// English label it shares one row with the translated rows of other products.
+const ru = (title, key, items) => ({ title, key, items: items.map(([label, k, value]) => ({ label, key: k, value })) });
+
+test("buildCompareRows matches RU/KZ rows by their English key and shows the translation from any column", () => {
+  const translated = { specGroups: [ru("Батарея", "Battery", [["Водозащита", "Water rating", "10 ATM"], ["Сенсорный", "Touchscreen", "Да"]])] };
+  const fallback = { specGroups: [ru("Battery", "Battery", [["Water rating", "Water rating", "5 ATM"], ["Touchscreen", "Touchscreen", "Yes"]])] };
+  for (const [columns, at] of [[[translated, fallback], [0, 1]], [[fallback, translated], [1, 0]]]) {
+    const groups = buildCompareRows(columns, "Specs");
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].title, "Батарея");
+    assert.deepEqual(groups[0].rows.map((r) => r.label), ["Водозащита", "Сенсорный"]);
+    assert.equal(groups[0].rows[0].values[at[0]], "10 ATM");
+    assert.equal(groups[0].rows[0].values[at[1]], "5 ATM");
+  }
+  // Without keys (English page, or no English read) nothing changes: labels match by their own text.
+  const plain = buildCompareRows([{ specs: [{ label: "Водозащита", value: "1" }] }, { specs: [{ label: "Water rating", value: "2" }] }], "S");
+  assert.equal(plain[0].rows.length, 2);
+});
+
+test("buildCompareRows keeps the first translation when two columns translate a row (no flip-flopping)", () => {
+  const a = { specs: [{ label: "Вес", key: "Weight", value: "50 г" }] };
+  const b = { specs: [{ label: "Масса", key: "Weight", value: "60 г" }] };
+  const [group] = buildCompareRows([a, b], "Specs");
+  assert.deepEqual(group.rows.map((r) => [r.label, ...r.values]), [["Вес", "50 г", "60 г"]]);
+});
+
+test("withEnglishKeys tags by position, and leaves a block with a different shape untagged", () => {
+  const local = { specs: [{ label: "Вес", value: "1" }], specGroups: [{ title: "Общие", items: [{ label: "Вес", value: "1" }, { label: "Цвет", value: "x" }] }] };
+  const english = { specs: [{ label: "Weight", value: "1" }], specGroups: [{ title: "General", items: [{ label: "Weight", value: "1" }, { label: "Color", value: "x" }] }] };
+  const tagged = withEnglishKeys(local, english);
+  assert.equal(tagged.specs[0].key, "Weight");
+  assert.equal(tagged.specGroups[0].key, "General");
+  assert.deepEqual(tagged.specGroups[0].items.map((i) => i.key), ["Weight", "Color"]);
+  const shorter = withEnglishKeys(local, { specs: [], specGroups: [{ title: "General", items: [{ label: "Weight", value: "1" }] }] });
+  assert.equal(shorter.specs[0].key, undefined);
+  assert.equal(shorter.specGroups[0].key, "General");
+  assert.equal(shorter.specGroups[0].items[0].key, undefined);
+  assert.equal(withEnglishKeys(local, null), local);
+});
+
+test("collectCompareResult (ru): rows key on the English read; a failing English read still shows the column", async () => {
+  const detail = (locale) => {
+    const d = legacyDetail();
+    d.specs = locale === "en" ? [{ label: "Water rating", value: "5 ATM" }] : [{ label: "Водозащита", value: "5 ATM" }];
+    return d;
+  };
+  const ok = await collectCompareResult([{ productId: "L1" }], "ru", async (_id, locale) => detail(locale));
+  assert.equal(ok.items[0].content.specs[0].key, "Water rating");
+  const enDown = await collectCompareResult([{ productId: "L1" }], "ru", async (_id, locale) => { if (locale === "en") throw new Error("down"); return detail(locale); });
+  assert.equal(enDown.items.length, 1);
+  assert.deepEqual(enDown.unavailable, []);
+  assert.equal(enDown.items[0].content.specs[0].key, undefined);
+  const en = await collectCompareResult([{ productId: "L1" }], "en", async (_id, locale) => detail(locale));
+  assert.equal(en.items[0].content.specs[0].key, undefined);
 });

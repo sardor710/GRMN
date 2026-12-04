@@ -4,10 +4,9 @@
 // Pure: the detail reader is injected (src/lib/compare/server.ts passes getProductDetail).
 import type { Locale, PriceCampaignDTO } from "../../contracts/commerce";
 import type { ProductDetail } from "../../types";
-import type { ProductSpecItem, SpecGroup } from "../cms/types";
 import { toMinor, type KztAmount } from "../money.ts";
 import { resolveInitialVariantId, variantTabContent } from "../catalog/variant-selection.ts";
-import { COMPARE_MAX_ITEMS, COMPARE_VALUE_MAX_LENGTH, type CompareItemRef } from "./compare-items.ts";
+import { COMPARE_MAX_ITEMS, COMPARE_VALUE_MAX_LENGTH, withEnglishKeys, type CompareItemRef, type CompareSpecGroup, type CompareSpecItem } from "./compare-items.ts";
 
 /** One entry of a column's size picker. */
 export interface CompareVariantOption { sku: string; label: string }
@@ -35,8 +34,11 @@ export interface CompareItem {
    * variants, or with a single variant and no options (nothing to choose).
    */
   variants: CompareVariantOption[];
-  /** The chosen variant's effective, localized specs (feed to `buildCompareRows`). */
-  content: { specs: ProductSpecItem[]; specGroups: SpecGroup[] };
+  /**
+   * The chosen variant's effective, localized specs (feed to `buildCompareRows`). On RU/KZ each title and label
+   * carries `key`, the English text of the same row, so untranslated rows line up with translated ones.
+   */
+  content: { specs: CompareSpecItem[]; specGroups: CompareSpecGroup[] };
 }
 
 /** Reads one product's storefront detail, as the product page does; undefined when unknown or unpublished. */
@@ -192,19 +194,27 @@ export async function collectCompareResult(
     .map((ref) => ({ productId: ref.productId.trim(), ...(valid(ref.sku) ? { sku: ref.sku.trim() } : {}) }));
   const reads = new Map<string, Promise<ProductDetail | undefined>>();
   const limit = limiter(COMPARE_READ_CONCURRENCY);
-  const readOnce = (productId: string) => {
-    let pending = reads.get(productId);
+  const readOnce = (productId: string, readLocale: Locale = locale) => {
+    const key = `${readLocale}\u0000${productId}`;
+    let pending = reads.get(key);
     if (!pending) {
       // Wrapped so a synchronous throw from `read` also becomes a rejection handled per column below.
-      pending = limit(() => Promise.resolve().then(() => read(productId, locale)));
-      reads.set(productId, pending);
+      pending = limit(() => Promise.resolve().then(() => read(productId, readLocale)));
+      reads.set(key, pending);
     }
     return pending;
+  };
+  // RU/KZ: the same product in English names each spec row (see CompareItem.content); without it (read failed)
+  // the column still shows, matched by its own labels.
+  const withKeys = async (item: CompareItem, sku: string | undefined): Promise<CompareItem> => {
+    if (locale === "en") return item;
+    const english = await readOnce(item.productId, "en").catch(() => undefined);
+    return english ? { ...item, content: withEnglishKeys(item.content, compareItemFromDetail(english, sku).content) } : item;
   };
   const columns = await Promise.all(refs.map(async (ref) => {
     try {
       const detail = await readOnce(ref.productId);
-      return detail ? compareItemFromDetail(detail, ref.sku) : null;
+      return detail ? await withKeys(compareItemFromDetail(detail, ref.sku), ref.sku) : null;
     } catch (error) {
       onError?.(error, ref);
       if (!unavailable.includes(ref.productId)) unavailable.push(ref.productId);

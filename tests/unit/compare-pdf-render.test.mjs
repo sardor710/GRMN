@@ -154,4 +154,11 @@ test("a render started the moment another is aborted is not failed by the old wo
   }
 });
 
+test("an abort that arrives while the QR code is being made still cancels the render", async () => {
+  const controller = new AbortController();
+  const render = renderComparePdf(model(2), LABELS, [null, null], { signal: controller.signal });
+  controller.abort(new Error("early")); // synchronously: renderComparePdf is still awaiting the QR code
+  await assert.rejects(render, /early/);
+});
+
 test.after(() => stopPdfWorker());
