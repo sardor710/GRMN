@@ -93,6 +93,38 @@ test("T3.1 categories: non-archived categories with ru/kk names (English fallbac
   }
 });
 
+test("T3.1 prices: with an active automatic campaign, hits carry the card's selling and struck price", async () => {
+  const row = (await fx.q("SELECT id FROM products WHERE public_key=$1", [device.id])).rows[0];
+  const rule = "00000000-0000-4000-8000-00000000c0de";
+  await fx.q("INSERT INTO price_adjustment_rules(id,name,kind,percentage_bps,scope,status) VALUES($1,'Search campaign','percentage',1000,'variants','active')", [rule]);
+  await fx.q("INSERT INTO price_adjustment_variants(rule_id,variant_id) SELECT $1,id FROM product_variants WHERE product_id=$2", [rule, row.id]);
+  try {
+    const { createCatalogService } = await import("../../src/server/catalog/service.ts");
+    const cards = (await createCatalogService({ pool: fx.database.pool }).listProducts({ market: "default", locale: "en", displayCurrency: "KZT" }, { limit: 50 })).items;
+    const card = cards.find(c => c.publicKey === device.id);
+    assert.ok(card.price.campaign, "the card shows the campaign");
+    const { searchIndex, buildSearchIndex } = await import("../../src/lib/search/engine.ts");
+    const docs = await loadSearchDocs(fx.database.pool);
+    const hit = searchIndex(buildSearchIndex(docs), "forerunner", "en", 8).hits.find(h => h.name === device.name);
+    assert.equal(hit.sku, null, "default variant, as the card");
+    assert.equal(hit.amountMinor, Number(card.price.selling.amountMinor));
+    assert.equal(hit.compareAtMinor, Number(card.price.compareAt.amountMinor));
+    // Every variant: 10 % off the base, struck at max(base, stored compare-at).
+    const dev = docFor(docs, device.name);
+    const v43g = dev.variants.find(v => v.sku.endsWith("43-G"));
+    assert.equal(v43g.amountMinor, 34999500 - 3499950);
+    assert.equal(v43g.compareAtMinor, 39999500);
+    const v47b = dev.variants.find(v => v.sku.endsWith("47-B"));
+    assert.equal(v47b.amountMinor, 37999500 - 3799950);
+    assert.equal(v47b.compareAtMinor, 37999500);
+  } finally {
+    await fx.q("UPDATE price_adjustment_rules SET status='archived' WHERE id=$1", [rule]);
+  }
+  const after = docFor(await loadSearchDocs(fx.database.pool), device.name).variants.find(v => v.sku.endsWith("47-B"));
+  assert.equal(after.amountMinor, 37999500);
+  assert.equal(after.compareAtMinor, null);
+});
+
 // ---------------------------------------------------------------- T3.2 store
 
 const names = async (q) => {

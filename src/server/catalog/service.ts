@@ -126,6 +126,17 @@ const offersSQL = `JOIN products p ON p.id=selected.id
  ) ORDER BY v.is_default DESC,v.id) AS variants ${variantsFrom}) offers ON offers.variants IS NOT NULL
  CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
 
+/**
+ * 0034: the selling and struck price of one variant (minor units as strings) under the best active automatic campaign:
+ * campaign price = base − best saving; struck = max(base, stored compare-at). No campaign: base and the stored compare-at.
+ * Shared by the cards/product page (price below) and the search index (src/server/search/index-load.ts).
+ */
+export function campaignPrice(campaigns:readonly Campaign[],line:{variantId:string;productId:string;categories:string[]},base:string,stored:string|null){
+  const best=bestCampaign(campaigns,line,BigInt(base)),amount=best?(BigInt(base)-best.offMinor).toString():base;
+  const compare=best?(stored!==null&&BigInt(stored)>BigInt(base)?stored:base):stored;
+  return{amount,compare,best};
+}
+
 // `listingLimit` (Task 21B follow-up) caps concurrent listings only: key, product and redirect reads stay
 // uncapped, so a burst of listings cannot starve product pages of pool connections.
 export function createCatalogService({pool,publicMarkets=["default"],listingLimit}:{pool:Pick<Pool,"query">;publicMarkets?:readonly string[];listingLimit?:ConcurrencyLimit}) {
@@ -139,9 +150,7 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
   // checkout quote uses (variant, product and product_categories ids), so the page price equals the checkout unit price.
   // The struck price is then max(base, stored compare-at). Listing sorts and price filters still use the base amount.
   function price(offer:Row,fx:ExchangeRateSnapshotDTO|null,ctx:PriceContext):PriceDTO {
-    const base=String(offer.amount),best=bestCampaign(ctx.campaigns,{variantId:String(offer.id),productId:ctx.productId,categories:ctx.categories},BigInt(base));
-    const stored=offer.compare==null?null:String(offer.compare),amount=best?(BigInt(base)-best.offMinor).toString():base;
-    const compare=best?(stored!==null&&BigInt(stored)>BigInt(base)?stored:base):stored;
+    const base=String(offer.amount),{amount,compare,best}=campaignPrice(ctx.campaigns,{variantId:String(offer.id),productId:ctx.productId,categories:ctx.categories},base,offer.compare==null?null:String(offer.compare));
     const result:PriceDTO={selling:{currency:"KZT",amountMinor:amount},compareAt:compare===null?null:{currency:"KZT",amountMinor:compare},usdEquivalent:null};
     if(best){const c=best.campaign;result.campaign={code:(c.code??c.name).toUpperCase(),name:c.name,kind:c.kind,percentBps:c.kind==="percentage"?c.bps:null,savingMinor:best.offMinor.toString()};}
     if(fx){const [a,b=""]=fx.kztPerUsd.split("."),scale=BigInt(10)**BigInt(b.length),den=BigInt(a+b);if(den>BigInt(0))result.usdEquivalent={currency:"USD",amountMinor:((BigInt(amount)*scale+den/BigInt(2))/den).toString(),exchangeRate:fx};}

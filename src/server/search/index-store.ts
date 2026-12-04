@@ -16,7 +16,8 @@ import { AuthFailure } from "../auth/config.ts";
 //   One fixed console.error line at most once per minute; driver errors are never logged (they may hold the URL).
 // - Who invalidates: src/server/cms/catalog-service.ts after each committed admin write (product save, quick edit,
 //   SKU delete, category writes) and after a dashboard restock. Everything else relies on the 60 s refresh: bulk
-//   product actions, the Garmin import, inventory/order stock changes, translation saves and campaign changes.
+//   product actions, the Garmin import, inventory/order stock changes, translation saves, and campaign
+//   changes (admin campaign edits and scheduled start/end: hit prices follow the active campaigns within 60 s).
 
 const TTL_MS = 60_000;
 const FAILURE_BACKOFF_MS = 5_000;
