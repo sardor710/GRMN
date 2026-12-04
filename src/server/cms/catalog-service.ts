@@ -8,6 +8,7 @@ import { writeProduct } from "./catalog-write.ts";
 import { assertPurgeable, deleteVariantReferences, purgeVariantStock } from "./catalog-purge.ts";
 import { kztMoney } from "./product-command.ts";
 import { createCategory, deleteCategory, orderCategories, readCategoryTree, setMenuLayout, setPlacements, updateCategory, type AdminCategoryTree } from "./category-admin.ts";
+import { invalidateSearchIndex } from "../search/index-store.ts";
 import { listProducts, listSkus, loadEditorProduct, pickProducts, productIdForKey, productVariantRows, readTaxonomy, type EditorProduct, type SkuRow } from "./catalog-read.ts";
 
 // Guarded admin catalog service (M2) behind /api/admin/catalog/*. Reads need catalog:read; saves and
@@ -41,7 +42,8 @@ export function createCatalogAdminService({ pool, authorize, inventory }: Option
   async function tx<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await pool.connect();
     let broken = false;
-    try { await client.query("BEGIN"); const result = await work(client); await client.query("COMMIT"); return result; }
+    // Every tx() caller is a catalogue write: the storefront search index rebuilds on its next request (after COMMIT only).
+    try { await client.query("BEGIN"); const result = await work(client); await client.query("COMMIT"); invalidateSearchIndex(); return result; }
     catch (error) {
       try { await client.query("ROLLBACK"); } catch { broken = true; }
       const code = (error as { code?: string } | null)?.code;
@@ -169,6 +171,7 @@ export function createCatalogAdminService({ pool, authorize, inventory }: Option
       const version = result.replayed
         ? (await pool.query<{ version: number }>("SELECT version FROM products WHERE id=$1", [productId])).rows[0].version
         : (await pool.query<{ version: number }>("UPDATE products SET version=version+1 WHERE id=$1 RETURNING version", [productId])).rows[0].version;
+      invalidateSearchIndex(); // stock changes "available" in search results
       return { ...result, product: { id: input.productId, version } };
     },
   };

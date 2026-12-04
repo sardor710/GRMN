@@ -32,7 +32,7 @@ function twoByTwo(n) {
 before(async () => {
   fx = await startCatalogFixture();
   ({ loadSearchDocs } = await import("../../src/server/search/index-load.ts"));
-  store = await import("../../src/server/search/index-store.ts").catch(() => null); // TEMP until T3.2
+  store = await import("../../src/server/search/index-store.ts");
   device = await fx.catalog.saveProduct(fx.admin, twoByTwo(970));
   accessory = await fx.catalog.saveProduct(fx.admin, simpleCommand(nextSerial(), { name: "Synthetic QuickFit 22 band" }));
   await fx.q("UPDATE products SET serial_policy='none' WHERE public_key=$1", [accessory.id]);
@@ -144,8 +144,10 @@ test("T3.2 store: an invalidate during a build is not lost when that build finis
   release();
   const [p, l] = await Promise.all([pending, later]);
   assert.notEqual(p, first);
+  assert.notEqual(l, first);
   assert.equal(calls, 3, "a newer build follows the save that landed mid-build");
-  assert.notEqual(l, p);
+  assert.equal(await store.getSearchIndex(), l, "the older build finishing last does not replace the newer index");
+  assert.equal(calls, 3);
 });
 
 test("T3.2 store: a loader that throws on the first build → 503 SEARCH_WARMING", async () => {
@@ -169,12 +171,12 @@ test("T3.2 store: a loader that throws after a good build → the old results ar
     fail = true;
     store.invalidateSearchIndex();
     assert.deepEqual(await names("forerunner"), good, "invalidate + failing rebuild: last good index");
-    clock += 61_000;
-    assert.deepEqual(await names("forerunner"), good, "TTL expiry + failing background rebuild: last good index");
-    await new Promise(r => setTimeout(r, 10));
-    assert.deepEqual(await names("forerunner"), good);
-    await new Promise(r => setTimeout(r, 10));
+    for (let i = 0; i < 3; i++) { clock += 2_000; assert.deepEqual(await names("forerunner"), good); await new Promise(r => setTimeout(r, 5)); }
     assert.equal(errors.length, 1, `logged once per minute, got ${errors.length}`);
+    clock += 61_000;
+    assert.deepEqual(await names("forerunner"), good, "still failing a minute later: last good index");
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(errors.length, 2, "logged again after a minute");
     fail = false;
     clock += 61_000;
     await store.getSearchIndex();
