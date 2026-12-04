@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2 | 15/26 | 2026-12-04 | M4 header dropdown |
+| Executing | 3 | 17/26 | 2026-12-04 | M5 results page |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -308,7 +308,7 @@ Rules (the algorithm the tests do not fully determine):
 - `AbortController` cancels the previous request;
 - skipped for an empty query;
 - an in-memory LRU of the last 30 queries.
-- [ ] Unit test `tests/unit/search-panel.test.mjs` (component fixture helper, stubbed `fetch`): typing "f","fe","fen" quickly → one fetch, for "fen"; an earlier response arriving late is ignored. Pass.
+- [x] Unit test `tests/unit/search-panel.test.mjs` (component fixture helper, stubbed `fetch`): typing "f","fe","fen" quickly → one fetch, for "fen"; an earlier response arriving late is ignored. Pass. *(a730bf3; helpers tested with fake timers)*
 
 **T4.2 Panel** `src/components/search/SearchPanel.tsx` + `SearchPanel.module.css`, replacing `HomeHeader.tsx:122-124` (the stub `suggestions`) and `:302-325` (the panel body). It keeps the existing open/close and Escape/outside-click behaviour. Layout in the style of garmin.com:
 - left column: **Suggestions** (completions; click fills the query and opens the results page);
@@ -323,7 +323,7 @@ Behaviour:
 - Loading state: keep the previous results.
 - No results: the `Header.noResults` text plus a link to the results page.
 - New `messages` keys in en/ru/kk: `Header.suggestions`, `Header.products`, `Header.categories`, `Header.seeAll` (ICU `{query}`), `Header.outOfStock`.
-- [ ] Unit test: render with a stubbed `SearchResponse`; ↓↓ Enter navigates to hit[1]'s href (`/ru/p/<code>/<sku>` on ru); the price text contains "₸" and no "$". `node scripts`/existing `tests/i18n-messages.test.mjs` passes (keys present in all 3 files). `npm run typecheck && npm run lint` pass. Commit.
+- [x] Unit test: render with a stubbed `SearchResponse`; ↓↓ Enter navigates to hit[1]'s href (`/ru/p/<code>/<sku>` on ru); the price text contains "₸" and no "$". `node scripts`/existing `tests/i18n-messages.test.mjs` passes (keys present in all 3 files). `npm run typecheck && npm run lint` pass. Commit. *(a730bf3, d3dd64f, 3bea452 IME guard; search-panel 16/16, unit 866/0 fail, legacy 351/351; screenshots m4-*.png in scratchpad)*
 
 ### M5 — Results page (wave 3, owner: `frontend-developer`)
 
