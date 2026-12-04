@@ -11,7 +11,7 @@ import { cleanupOrphanMedia } from "../content/media.ts";
 import { EXPORT_EXPIRE_KIND, EXPORT_GENERATE_KIND, expireExports, generateExport } from "../reports/exports.ts";
 import { pruneRateLimits } from "./rate-limit.ts";
 import { pruneTraffic } from "../traffic/collect.ts";
-import { ORDER_NOTIFY_KIND, notifyOrderEvents, telegramConfig, telegramSender } from "./order-notifications.ts";
+import { ORDER_NOTIFY_KIND, notifyOrderEvents, notifyRequestEvents, telegramConfig, telegramSender } from "./order-notifications.ts";
 import { WHATSAPP_ORDER_ALERT_KIND, sendWhatsAppOrderAlert } from "../notifications/whatsapp.ts";
 import path from "node:path";
 import { JobError } from "./outbox.ts";
@@ -141,7 +141,11 @@ const pruneVisits: JobHandler = async (_job, ctx) => { await pruneTraffic(ctx.po
 // Task 24: order events to the owner's Telegram group (scheduled only when configured).
 const notifyOrders: JobHandler = async (_job, ctx) => {
   const config = telegramConfig(process.env);
-  if (config) await notifyOrderEvents(ctx.pool, telegramSender(config), { baseURL: process.env.AUTH_BASE_URL ? new URL(process.env.AUTH_BASE_URL).origin : undefined });
+  if (config) {
+    const baseURL = process.env.AUTH_BASE_URL ? new URL(process.env.AUTH_BASE_URL).origin : undefined;
+    await notifyOrderEvents(ctx.pool, telegramSender(config), { baseURL });
+    await notifyRequestEvents(ctx.pool, telegramSender(config), { baseURL });
+  }
   await ctx.complete();
 };
 

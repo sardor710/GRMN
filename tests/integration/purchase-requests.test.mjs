@@ -166,3 +166,16 @@ test("decline closes the request and kills its link",async()=>{
   assert.equal((await readOffer(database.pool,token)).state,"unavailable");
   await rejectsWith(requests.decline(new Headers(),{requestId,expectedVersion:1}),403,"FORBIDDEN");
 });
+
+test("Telegram: a new request is announced once to the owner group",async()=>{
+  const {notifyRequestEvents}=await import("../../src/server/operations/order-notifications.ts");
+  const sent=[],sender={send:async text=>{sent.push(text);}};
+  await notifyRequestEvents(database.pool,sender,{settleMs:0});
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const m=await model(),api=await cartService();
+  await api.request(guest(),{variantId:m.variant,name:"Telegram Guest",phone:"+77015550077"});
+  const first=await notifyRequestEvents(database.pool,sender,{settleMs:0,baseURL});
+  const second=await notifyRequestEvents(database.pool,sender,{settleMs:0,baseURL});
+  assert.equal(first.sent,1);assert.equal(second.sent,0);
+  assert.match(sent.at(-1),/New request/);assert.match(sent.at(-1),/Telegram Guest, \+77015550077/);assert.match(sent.at(-1),/\/admin\/orders\/requests/);
+});

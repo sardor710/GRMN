@@ -118,3 +118,43 @@ export function telegramConfig(env: Readonly<Record<string, string | undefined>>
   const token = env.TELEGRAM_BOT_TOKEN?.trim(), chatId = env.TELEGRAM_CHAT_ID?.trim();
   return token && chatId ? { token, chatId } : null;
 }
+
+const REQUEST_CHANNEL = "telegram.requests";
+/**
+ * 0037 (owner 2026-12-04): a new request for a request-only model goes to the same Telegram group (staff call back).
+ * Same cursor scheme as order events, over purchase_requests (created_at, id); the paid order is announced by order.placed.
+ */
+export async function notifyRequestEvents(pool: Pool, sender: NotificationSender, options: NotifyOptions = {}): Promise<{ initialized: boolean; sent: number }> {
+  const client = await pool.connect();
+  let sent = 0;
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('grmn-request-notifications'))");
+    const cursor = (await client.query<{ last_recorded_at: string; last_event_id: string }>(
+      "SELECT last_recorded_at::text AS last_recorded_at,last_event_id FROM notification_cursors WHERE channel=$1 FOR UPDATE", [REQUEST_CHANNEL])).rows[0];
+    if (!cursor) {
+      await client.query("INSERT INTO notification_cursors(channel,last_recorded_at) VALUES($1,clock_timestamp())", [REQUEST_CHANNEL]);
+      await client.query("COMMIT");
+      return { initialized: true, sent: 0 };
+    }
+    const rows = (await client.query<{ id: string; contact_name: string; contact_phone: string; product: string; variant: string | null; sku: string }>(
+      `SELECT r.id,r.contact_name,r.contact_phone,p.name AS product,v.name AS variant,v.sku FROM purchase_requests r JOIN products p ON p.id=r.product_id JOIN product_variants v ON v.id=r.variant_id
+       WHERE (r.created_at,r.id) > ($1::timestamptz,$2::uuid) AND r.created_at < clock_timestamp() - ($3::int * interval '1 millisecond')
+       ORDER BY r.created_at,r.id LIMIT $4`,
+      [cursor.last_recorded_at, cursor.last_event_id, options.settleMs ?? 15_000, options.limit ?? BATCH])).rows;
+    let failure: unknown = null;
+    for (const row of rows) {
+      const admin = options.baseURL ? `\nAdmin: ${options.baseURL}/admin/orders/requests` : "";
+      try { await sender.send(`📝 New request — call the customer\n• ${row.product}${row.variant ? ` (${row.variant})` : ""}, SKU ${row.sku}\nCustomer: ${row.contact_name}, ${row.contact_phone}${admin}`); }
+      catch (error) { failure = error; break; }
+      sent++;
+      await client.query("UPDATE notification_cursors SET last_recorded_at=(SELECT created_at FROM purchase_requests WHERE id=$2),last_event_id=$2,updated_at=clock_timestamp() WHERE channel=$1", [REQUEST_CHANNEL, row.id]);
+    }
+    await client.query("COMMIT");
+    if (failure) throw new JobError("TELEGRAM_SEND_FAILED", "Telegram notification failed; it is retried", { retryable: true, cause: failure });
+    return { initialized: false, sent };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}

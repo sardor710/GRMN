@@ -1267,5 +1267,20 @@
     "close": "Close",
     "failed": "The request could not be sent. Please try again.",
     "invalidPhone": "Enter a phone number with the country code, e.g. +7 701 123 45 67."
+  },
+  "PayOffer": {
+    "title": "Your order offer",
+    "sku": "Part number: {sku}",
+    "price": "Agreed price",
+    "quantity": "Quantity",
+    "total": "Total",
+    "deliveryTime": "Delivery time",
+    "validUntil": "This offer is valid until {date}.",
+    "next": "Continue to checkout to choose delivery or pickup and pay. Delivery is calculated at checkout.",
+    "continue": "Continue to checkout",
+    "failed": "This offer could not be added to your cart. Please try again or contact us.",
+    "expired": "This payment link has expired (links are valid for 72 hours). Contact us and we will send you a new one.",
+    "paid": "This offer has already been paid. Thank you!",
+    "unavailable": "This payment link is not valid. Please check the link or contact us."
   }
 }
