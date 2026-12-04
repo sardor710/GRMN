@@ -184,16 +184,13 @@ export function SearchResultsView({ locale, initialQuery, initial, initialDidYou
                 )}
               </div>
             ) : (
-              <div className="flex flex-wrap justify-between gap-y-4 pt-4 min-[1200px]:justify-start min-[1200px]:gap-y-0 min-[1200px]:pt-0">
+              <ul className="mt-4 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 min-[1200px]:grid-cols-3">
                 {shown.hits.map((hit) => (
-                  <div
-                    key={hit.productCode}
-                    className="w-full min-[480px]:w-[calc(50%-.5rem)] min-[1200px]:mt-4 min-[1200px]:ml-4 min-[1200px]:w-[calc(33.3333%-1.35em)] min-[1200px]:first:ml-0"
-                  >
+                  <li key={hit.productCode}>
                     <ProductCard product={searchHitToProduct(hit, locale)} href={searchHitHref(hit)} />
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         )}
