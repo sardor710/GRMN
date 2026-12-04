@@ -42,6 +42,7 @@ export const SEARCH_WORDS_PROMPT = [
   "- Do not name any other model, generation or product line that is not this product (for fēnix 9 Pro: no fenix 8, no epix, no enduro).",
   "- Do not invent features: product-type terms must match the name, family and categories; option words only from the given options.",
   "- No prices, currencies, shop names, URLs or emoji.",
+  "- The model names in the examples above only show the pattern: never output them unless they are this product's own name or family.",
 ].join("\n");
 
 const UNPARSABLE = "SEARCH_WORDS_UNPARSABLE";
