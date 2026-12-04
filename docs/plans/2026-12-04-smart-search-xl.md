@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 3 | 17/26 | 2026-12-04 | M5 results page |
+| Executing | 4 | 18/26 | 2026-12-04 | Final whole-branch review, then M6 staging |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -335,7 +335,7 @@ Behaviour:
 - `family`/`description` empty, `activities: []`, `level`/`caseSize: "Unknown"`.
 
 When `hit.sku` is set the card links to the variant. Extend `ProductCard` only by an optional `href` prop if it lacks one.
-- [ ] Unit test: the mapping, and the variant href. Pass.
+- [x] Unit test: the mapping, and the variant href. Pass. *(2e4d324; search-view 3/3)*
 
 **T5.2** `src/app/[lang]/search/page.tsx` (server component; read the Next 16 page docs in `node_modules/next/dist/docs/` for `searchParams` as a Promise):
 - calls `getSearchIndex()` + `searchIndex(…, 48)`;
@@ -348,7 +348,7 @@ When `hit.sku` is set the card links to the variant. Extend `ProductCard` only b
 Also:
 - The header input submits (Enter with no active item) here.
 - Messages `SearchPage.*` in en/ru/kk.
-- [ ] Playwright check via `/home/nick/tools/browser/review.mjs` on the local dev server: `/ru/search?q=феникс 9 про` shows fēnix 9 Pro once. Screenshot saved. Commit.
+- [~] Playwright check (page built, `npm run build` OK, review approved; render needs a DB → done on staging in T6.4) via `/home/nick/tools/browser/review.mjs` on the local dev server: `/ru/search?q=феникс 9 про` shows fēnix 9 Pro once. Screenshot saved. Commit.
 
 ### M6 — Verification and delivery (wave 4, owner: `evidence-collector`)
 - [ ] T6.1 `npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:legacy && npm run check:boundaries && npm run build`: all green (record counts).
