@@ -338,11 +338,19 @@ test("I2: typo matching is off for queries of more than 5 words", () => {
   assert.ok(codes("fenx pro solar dark qzxw", "en", 48).includes(FENIX9PRO), "5 words keep typo matching");
 });
 
-test("I2: a 100-character, 14-junk-word query over 20× the fixture averages < 5 ms", () => {
+test("I2: a 100-character, 14-junk-word query over 20× the fixture (with a large search-word vocabulary) averages < 5 ms", () => {
+  // Seeded pseudo-random search words: a realistic, large vocabulary is what made typo matching expensive.
+  let seed = 42;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const word = (alphabet, min, span) => Array.from({ length: min + Math.floor(rnd() * span) }, () => alphabet[Math.floor(rnd() * alphabet.length)]).join("");
+  const latinPool = Array.from({ length: 5000 }, () => word("abcdefghijklmnoprstuvz", 4, 6));
+  const cyrPool = Array.from({ length: 5000 }, () => word("абвгдежзиклмнопрстуфхцчшя", 5, 5));
+  const pick = (pool) => pool[Math.floor(rnd() * pool.length)];
   const big = [];
   for (let i = 0; i < 20; i++) {
     for (const d of docs) {
-      big.push({ ...d, productId: `${d.productId}-${i}`, productCode: `${d.productCode}${i}`, variants: d.variants.map((v) => ({ ...v, sku: `${v.sku}-${i}` })) });
+      const words = { en: Array.from({ length: 25 }, () => `${pick(latinPool)} ${pick(latinPool)}`), ru: Array.from({ length: 25 }, () => `${pick(cyrPool)} ${pick(cyrPool)}`), kk: [] };
+      big.push({ ...d, productId: `${d.productId}-${i}`, productCode: `${d.productCode}${i}`, words, variants: d.variants.map((v) => ({ ...v, sku: `${v.sku}-${i}` })) });
     }
   }
   const bigIndex = buildSearchIndex(big);

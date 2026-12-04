@@ -80,6 +80,12 @@ test("openRouterChat keeps the request shape and the error mapping, never leakin
   await assert.rejects(openRouterChat({ apiKey: "sk-secret", model: "m", fetch: status, service: "AI service" }, []), e => e.message === "AI service answered 500");
 });
 
+test("I1: a model answer with commas or NUL inside a word comes back cleaned", async () => {
+  const { generateSearchWords } = await load();
+  const chat = fakeChat(JSON.stringify({ en: ["a, b", "x\u0000y"], ru: ["феникс;8"], kk: [] }));
+  assert.deepEqual(await generateSearchWords(chat, input), { en: ["a b", "x y"], ru: ["феникс 8"], kk: [] });
+});
+
 test("I1: commas, semicolons, line breaks and control characters inside a word become spaces (strict and lenient)", async () => {
   const { cleanWordList, normalizeSearchWords, splitSearchWords, joinSearchWords } = await import("../../src/lib/catalog/search-words.ts");
   assert.deepEqual(cleanWordList(["fenix, 9", "a;b", "line\nbreak", "cr\rlf", "nul\u0000x", "zw​j", "tab\tx"]), ["fenix 9", "a b", "line break", "cr lf", "nul x", "zw j", "tab x"]);
