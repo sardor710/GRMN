@@ -7,6 +7,7 @@ import type { PickupSnapshot } from "../../lib/pickup.ts";
 import { allocate, percentageHalfUp, percentageOf, usdMinorFromKzt } from "./money.ts";
 import { bestCampaign, expandCategoryIds, loadActiveCampaigns, targetMatches, type Target } from "./campaigns.ts";
 import { isPromotionCustomer } from "../customers/groups.ts";
+import { deliveryCharge, type DeliveryLine } from "./delivery.ts";
 
 // Task 13B. Server quotes: every amount is recomputed here from the active KZT prices, admin
 // markdown rules, at most one coupon code, and the store's active tax and shipping policy
@@ -27,7 +28,7 @@ export interface DeliverySnapshot extends DeliveryAddress { addressId?: string; 
 export interface QuoteRequest { market: string; displayCurrency: DisplayCurrency; couponCode: string | null; delivery: DeliverySnapshot }
 export interface QuoteCart { cartId: string; cartVersion: number; userId: string | null; /** A checkout attempt whose own coupon hold must not count against it (revalidation on retry). */ checkoutAttemptId?: string }
 
-interface OfferRow { id: string; product_id: string; price_id: string | null; price_version: number | null; amount: string | null; offered: boolean; known: number; free: number; categories: string[] }
+interface OfferRow { id: string; product_id: string; price_id: string | null; price_version: number | null; amount: string | null; offered: boolean; known: number; free: number; categories: string[]; delivery_mode: "free" | "fixed"; delivery_fee: string | null }
 interface PromotionRow { id: string; version: number; kind: "fixed" | "percentage"; fixed: string | null; bps: number | null; scope: "all" | "categories" | "variants"; stackable: boolean; variants: string[]; products: string[]; categories: string[];
   code: string; status: string; live: boolean; minimum: string; usage_limit: number | null; per_customer_limit: number | null; legacy_used: number; used_total: number; used_by_user: number; customer_restricted: boolean }
 /** 0034: the automatic campaign that priced a line (one per line). */
@@ -47,7 +48,7 @@ export interface PricedCart {
   /** What the tax and shipping amounts were computed from, so a quote is reproducible on its own. */
   policies: {
     taxPolicy: { id: string; version: number; mode: "inclusive" | "exclusive"; rateBps: number; countryCode: string | null };
-    shippingPolicy: { id: string; version: number; rateId: string; rateKey: string; zoneId: string; bandMinor: string; freeFromMinor: string | null };
+    shippingPolicy: { id: string; version: number; rateId: string; rateKey: string; zoneId: string; bandMinor: string; freeFromMinor: string | null; fixedFeesMinor?: string };
   };
   usd: { currency: "USD"; amountMinor: string; rateId: string; rateVersion: number; kztPerUsd: string; rateUpdatedAt: string; rounding: "half_up" } | null;
   cartHash: string;
@@ -55,7 +56,7 @@ export interface PricedCart {
 
 const OFFERS_SQL = `SELECT v.id,v.product_id,pr.id AS price_id,pr.version AS price_version,pr.amount_minor::text AS amount,
  (p.status='published' AND v.status='active' AND NOT EXISTS(SELECT 1 FROM product_options po WHERE po.product_id=p.id AND NOT EXISTS(SELECT 1 FROM variant_option_values vo WHERE vo.variant_id=v.id AND vo.option_id=po.id))) AS offered,
- balance.known,balance.free,
+ balance.known,balance.free,p.delivery_mode,p.delivery_fee_minor::text AS delivery_fee,
  COALESCE((SELECT array_agg(pc.category_id::text ORDER BY pc.category_id) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS categories
  FROM product_variants v JOIN products p ON p.id=v.product_id
  LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2
@@ -88,11 +89,13 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
 
   // 1. Current KZT prices and automatic campaigns (0034: one campaign per item, the largest saving wins; never stacked).
   const campaigns = await loadActiveCampaigns(db as PoolClient), usedRules = new Set<string>();
+  const deliveryLines: DeliveryLine[] = [];
   const lines: (PricedLine & { categories: string[] })[] = items.map(item => {
     const offer = offers.get(item.variant_id);
     if (!offer || !offer.offered || offer.amount === null || offer.price_id === null || offer.known === 0 || offer.free < item.quantity)
       fail("CART_NOT_QUOTABLE", 409, "Some items are unavailable in the requested quantity; review your cart");
     const o = offer as OfferRow, baseUnit = BigInt(o.amount as string);
+    deliveryLines.push({ mode: o.delivery_mode, feeMinor: o.delivery_fee === null ? null : BigInt(o.delivery_fee), quantity: item.quantity });
     const best = bestCampaign(campaigns, { variantId: item.variant_id, productId: o.product_id, categories: o.categories }, baseUnit);
     const markdownUnit = best ? best.offMinor : ZERO;
     const markdownRules = best ? [`${best.campaign.id}:v${best.campaign.version}`] : [];
@@ -164,7 +167,10 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
   if (!band) fail("SHIPPING_UNAVAILABLE", 409, "We do not deliver to this address yet");
   // A tax configuration scoped to one country prices only deliveries to that country.
   if (tc.country_code !== null && tc.country_code !== request.delivery.countryCode) fail("POLICY_UNAVAILABLE", 409, "Online quotes are not available yet for this delivery address");
-  const shipping = pickup || (settings?.free_from != null && goods >= BigInt(settings.free_from)) ? ZERO : BigInt((band as { amount: string }).amount), b = band as { id: string; key: string; zone_id: string; amount: string };
+  // 0037 (owner 2026-12-04): fixed-fee products pay their own fee per unit (summed); free products keep the store rule.
+  const b = band as { id: string; key: string; zone_id: string; amount: string };
+  const shipping = deliveryCharge(deliveryLines, { pickup, goods, freeFrom: settings?.free_from != null ? BigInt(settings.free_from) : null, bandAmount: BigInt(b.amount) });
+  const fixedFees = pickup ? ZERO : deliveryCharge(deliveryLines.filter(line => line.mode === "fixed"), { pickup, goods, freeFrom: null, bandAmount: ZERO });
 
   const weights = lines.map(net);
   let tax = ZERO, includedTax = ZERO;
@@ -191,7 +197,7 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
     lines: priced, subtotal, discount, shipping, tax, includedTax, total, coupon, usd, campaigns: campaignTotals(priced),
     policies: {
       taxPolicy: { id: settings?.tax_id as string, version: tc.version, mode: tc.mode, rateBps: tc.rate_bps, countryCode: tc.country_code },
-      shippingPolicy: { id: settings?.shipping_id as string, version: sp.version, rateId: b.id, rateKey: b.key, zoneId: b.zone_id, bandMinor: b.amount, freeFromMinor: settings?.free_from ?? null },
+      shippingPolicy: { id: settings?.shipping_id as string, version: sp.version, rateId: b.id, rateKey: b.key, zoneId: b.zone_id, bandMinor: b.amount, freeFromMinor: settings?.free_from ?? null, ...(fixedFees > ZERO ? { fixedFeesMinor: fixedFees.toString() } : {}) },
     },
     cartHash: sha256(priced.map(line => [line.variantId, line.quantity])),
     policyVersions: {

@@ -7,6 +7,7 @@ import { useTaxonomy } from "@/components/admin/catalog/useTaxonomy";
 import { cn } from "@/lib/utils";
 import { CategoryPicker } from "../CategoryPicker";
 import { SerialSettingField } from "../SerialSettingField";
+import { SellingPanel } from "../SellingPanel";
 import { withSeries } from "../editor-state";
 import { productPath } from "@/lib/catalog/product-url";
 import { Field, Section } from "../Field";
@@ -71,6 +72,7 @@ export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: Produc
           </label>
         </div>
         <div className="mt-4"><SerialSettingField productId={typeof base.id === "string" ? base.id : undefined} /></div>
+        <div className="mt-4"><SellingPanel productId={typeof base.id === "string" ? base.id : undefined} /></div>
       </Section>
 
       <Section id="general-price" title="Price and stock" description={hasVariants ? undefined : "Prices are in tenge (₸). Stock is the on-hand quantity at the main location; saving writes a stock movement."}>

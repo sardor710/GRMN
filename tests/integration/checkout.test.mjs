@@ -379,3 +379,17 @@ test("I1: a campaign starting between quote and placement refuses a weaker non-c
   assert.equal(await count("SELECT count(*)::int AS n FROM checkout_attempts WHERE quote_id=$1",[quote.id]),0);
   await q("UPDATE price_adjustment_rules SET status='archived',version=version+1 WHERE id=$1",[rule]);
 });
+
+// 0037 (owner 2026-12-04): fixed-fee products pay their fee per unit, summed; a free product in the same cart adds nothing.
+test("fixed delivery fees: the order's shipping is the sum of fee × quantity over fixed-fee products",async()=>{
+  const api=await cartService(),buyer=await owner(),a=await product({price:10000}),b=await product({price:20000}),c=await product({price:5000});
+  await q("UPDATE products SET delivery_mode='fixed',delivery_fee_minor=3000 WHERE id=(SELECT product_id FROM product_variants WHERE id=$1)",[a.variant]);
+  await q("UPDATE products SET delivery_mode='fixed',delivery_fee_minor=5000 WHERE id=(SELECT product_id FROM product_variants WHERE id=$1)",[b.variant]);
+  const {quote}=await quoted(buyer.headers,[[a.variant,2],[b.variant,1],[c.variant,1]]);
+  assert.equal(quote.shipping.amountMinor,"11000");
+  const result=await api.checkout(buyer.headers,key(),body(quote));
+  assert.equal((await q("SELECT shipping_minor::text AS s FROM orders WHERE id=$1",[result.orderId])).rows[0].s,"11000");
+  // A free-only cart keeps the store band (policies() default 1500, no free minimum set).
+  const other=await owner(),{quote:fq}=await quoted(other.headers,[[c.variant,1]]);
+  assert.equal(fq.shipping.amountMinor,"1500");
+});
