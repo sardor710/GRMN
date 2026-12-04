@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 4 | 18/26 | 2026-12-04 | Final whole-branch review, then M6 staging |
+| Executing | 4 | 19/26 | 2026-12-04 | T6.2 staging build + backfill |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -351,7 +351,7 @@ Also:
 - [~] Playwright check (page built, `npm run build` OK, review approved; render needs a DB → done on staging in T6.4) via `/home/nick/tools/browser/review.mjs` on the local dev server: `/ru/search?q=феникс 9 про` shows fēnix 9 Pro once. Screenshot saved. Commit.
 
 ### M6 — Verification and delivery (wave 4, owner: `evidence-collector`)
-- [ ] T6.1 `npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:legacy && npm run check:boundaries && npm run build`: all green (record counts).
+- [x] T6.1 `npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:legacy && npm run check:boundaries && npm run build`: all green (record counts). *(2026-12-04 on 67f4ca1: lint OK, typecheck OK, unit 885 pass / 0 fail / 1 old skip, integration 754/754, legacy 353/353, boundaries passed, build OK incl. /[lang]/search. Final whole-branch review → fix wave 19049d5..67f4ca1 (AI words vs typo/variant pick, word hygiene, CPU cap, 8 minors) → re-review approved.)*
 - [ ] T6.2 Staging:
   - restore a fresh prod dump into grmn-staging (procedure in memory: pg_restore `--no-owner --role=grmn_migrate`);
   - build `grmn:<commit>`/`grmn-ops:<commit>`;
