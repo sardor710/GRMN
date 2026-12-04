@@ -55,6 +55,7 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
   const categories = data?.categories ?? [];
   const hits = (data?.hits ?? []).slice(0, MAX_PRODUCTS);
   const hasResults = completions.length + categories.length + hits.length > 0;
+  const expanded = Boolean(trimmed) && hasResults;
 
   // Visual order: suggestions, categories, products, see-all.
   const options: Option[] = hasResults
@@ -117,8 +118,8 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
           ref={inputRef}
           value={query}
           role="combobox"
-          aria-expanded={Boolean(trimmed) && hasResults}
-          aria-controls={LISTBOX_ID}
+          aria-expanded={expanded}
+          aria-controls={expanded ? LISTBOX_ID : undefined}
           aria-autocomplete="list"
           aria-activedescendant={current >= 0 ? optionId(current) : undefined}
           onChange={(event) => {
@@ -133,7 +134,7 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
         <button type="button" onClick={() => { onQueryChange(""); onClose(); }} aria-label={t("Header.closeSearch")}>×</button>
       </div>
 
-      {trimmed && hasResults && (
+      {expanded && (
         <div id={LISTBOX_ID} role="listbox" aria-label={t("Header.searchHeading")} aria-busy={loading} className={styles.dropdown}>
           <div className={styles.columns}>
             {(completions.length > 0 || categories.length > 0) && (

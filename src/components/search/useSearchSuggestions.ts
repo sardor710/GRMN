@@ -9,8 +9,8 @@ const sharedCache = new LruCache<SearchResponse>(SUGGEST_CACHE_SIZE);
 
 /**
  * As-you-type predictions from `/api/search`: 120 ms debounce, the previous request aborted on new input,
- * nothing sent for an empty query, the last 30 answers cached. While loading (or after an error) the previous
- * data stays, so the dropdown never flashes empty.
+ * nothing sent for an empty query, the last 30 answers cached for 60 s. While loading the previous data stays, so the
+ * dropdown never flashes empty; after an error it stays only for the same query.
  */
 export function useSearchSuggestions(query: string, locale: SearchLocale): SuggestionsState {
   const [state, setState] = useState<SuggestionsState>({ data: null, loading: false });

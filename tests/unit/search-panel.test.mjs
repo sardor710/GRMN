@@ -77,19 +77,41 @@ test("the raw query is sent untrimmed; an empty query sends nothing and clears t
   assert.deepEqual(states.at(-1), { data: null, loading: false });
 });
 
-test("errors (429, 503 warming, network) keep the previous results", async () => {
+test("errors (429, 503 warming, network) keep the previous results only for the same query; other data is cleared", async () => {
   const timers = fakeTimers(), { calls, fetch } = deferredFetch(), states = [];
   const client = createSuggestionsClient({ fetch, ...timers, cache: new LruCache(30), onState: s => states.push(s) });
   client.update("fe", "en"); timers.advance(120); calls[0].resolve(response("fe")); await flush();
-  client.update("fen", "en"); timers.advance(120); calls[1].fail(503); await flush();
-  assert.equal(states.at(-1).data.query, "fe");
-  assert.equal(states.at(-1).loading, false);
-  client.update("feni", "en"); timers.advance(120); calls[2].reject(new TypeError("network")); await flush();
-  assert.equal(states.at(-1).data.query, "fe");
-  client.update("fenix", "en"); timers.advance(120); calls[3].fail(429); await flush();
+  client.update("fen", "en");
+  assert.equal(states.at(-1).data.query, "fe", "while loading the previous results stay");
+  assert.equal(states.at(-1).loading, true);
+  timers.advance(120); calls[1].fail(503); await flush();
+  assert.deepEqual(states.at(-1), { data: null, loading: false }, "fe rows are not shown under a failed fen");
+  client.update("fen", "en"); timers.advance(120); calls[2].resolve(response("fen")); await flush();
+  client.update("fen ", "en"); timers.advance(120); calls[3].reject(new TypeError("network")); await flush();
+  assert.equal(states.at(-1).data.query, "fen", "same trimmed query: the results stay");
+  client.update("forerunner", "en"); timers.advance(120); calls[4].fail(429); await flush();
+  assert.equal(states.at(-1).data, null);
   // the failed queries are not cached: asking again re-fetches
-  client.update("fen", "en"); timers.advance(120);
-  assert.equal(calls.length, 5);
+  client.update("forerunner", "en"); timers.advance(120);
+  assert.equal(calls.length, 6);
+});
+
+test("cached answers expire after 60 s", async () => {
+  let now = 1_000_000;
+  const cache = new LruCache(30, { ttlMs: 60_000, now: () => now });
+  cache.set("a", 1);
+  now += 59_999;
+  assert.equal(cache.get("a"), 1);
+  now += 2;
+  assert.equal(cache.get("a"), undefined, "older than 60 s");
+  const timers = fakeTimers(), { calls, fetch } = deferredFetch(), states = [];
+  const client = createSuggestionsClient({ fetch, ...timers, cache: new LruCache(30, { now: () => now }), onState: s => states.push(s) });
+  client.update("fe", "en"); timers.advance(120); calls[0].resolve(response("fe")); await flush();
+  client.update("fen", "en"); client.update("fe", "en");
+  assert.equal(calls.length, 1, "fresh: served from the cache");
+  now += 60_001;
+  client.update("fen", "en"); client.update("fe", "en"); timers.advance(120);
+  assert.equal(calls.length, 2, "the default TTL is 60 s: fetched again");
 });
 
 test("answered queries come from the LRU without a request; a cached hit also cancels the pending request", async () => {
@@ -261,4 +283,19 @@ test("keys during IME composition (isComposing or keyCode 229) neither navigate 
   input(tree).props.onKeyDown(key("ArrowDown")); tree = panel.render();
   input(tree).props.onKeyDown(key("Enter"));
   assert.deepEqual(panel.pushes, ["/ru/p/1001"], "after composition the keys work again");
+});
+
+test("aria-controls points at the listbox only while it is shown", () => {
+  assert.equal(input(mountPanel(response("fen", HITS)).render()).props["aria-controls"], "home-search-listbox");
+  assert.equal(input(mountPanel(response("zzz"), { query: "zzz" }).render()).props["aria-controls"], undefined);
+  assert.equal(input(mountPanel(null, { query: "  " }).render()).props["aria-controls"], undefined);
+});
+
+test("Escape while an IME composes does not close the header search", async () => {
+  const fs = await import("node:fs");
+  const header = fs.readFileSync(new URL("../../src/components/home/HomeHeader.tsx", import.meta.url), "utf8");
+  const handler = /const onKey = \(event: KeyboardEvent\) => \{([\s\S]*?)\n {4}\};/.exec(header);
+  assert.ok(handler, "the document keydown handler");
+  assert.match(handler[1], /isComposing/);
+  assert.match(handler[1], /229/);
 });

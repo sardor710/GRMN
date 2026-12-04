@@ -103,7 +103,8 @@ export function HomeHeader() {
       setOpenIndex(null);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeAll();
+      // Escape while an IME composes (Cyrillic/Kazakh layouts) cancels the composition, not the search.
+      if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) closeAll();
     };
     const onPointer = (event: PointerEvent) => {
       if (headerRef.current && !headerRef.current.contains(event.target as Node)) {

@@ -4,6 +4,8 @@ import type { SearchLocale, SearchResponse } from "../../contracts/search";
 
 export const SUGGEST_DEBOUNCE_MS = 120;
 export const SUGGEST_CACHE_SIZE = 30;
+/** Cached answers are reused for 60 s (prices and stock change). */
+export const SUGGEST_CACHE_TTL_MS = 60_000;
 /** The panel shows at most 6 product rows. */
 export const SUGGEST_LIMIT = 6;
 
@@ -17,26 +19,31 @@ export function searchPageHref(query: string): string {
   return `/search?q=${encodeURIComponent(query)}`;
 }
 
-/** A small least-recently-used map (a Map keeps insertion order; reads move the key to the end). */
+/** A small least-recently-used map whose entries expire (a Map keeps insertion order; reads move the key to the end). */
 export class LruCache<V> {
-  private readonly entries = new Map<string, V>();
+  private readonly entries = new Map<string, { value: V; at: number }>();
   private readonly size: number;
+  private readonly ttlMs: number;
+  private readonly now: () => number;
 
-  constructor(size: number) {
+  constructor(size: number, options: { ttlMs?: number; now?: () => number } = {}) {
     this.size = size;
+    this.ttlMs = options.ttlMs ?? SUGGEST_CACHE_TTL_MS;
+    this.now = options.now ?? Date.now;
   }
 
   get(key: string): V | undefined {
-    const value = this.entries.get(key);
-    if (value === undefined) return undefined;
+    const entry = this.entries.get(key);
+    if (entry === undefined) return undefined;
     this.entries.delete(key);
-    this.entries.set(key, value);
-    return value;
+    if (this.now() - entry.at > this.ttlMs) return undefined;
+    this.entries.set(key, entry);
+    return entry.value;
   }
 
   set(key: string, value: V): void {
     this.entries.delete(key);
-    this.entries.set(key, value);
+    this.entries.set(key, { value, at: this.now() });
     while (this.entries.size > this.size) {
       const oldest = this.entries.keys().next().value;
       if (oldest === undefined) break;
@@ -77,7 +84,8 @@ function isSearchResponse(value: unknown): value is SearchResponse {
 
 /**
  * Debounced, cancellable suggestions. Every `update` cancels the pending timer and request; only the newest
- * request may publish (a sequence number guards fetches that ignore the abort signal). Errors keep the last data.
+ * request may publish (a sequence number guards fetches that ignore the abort signal). While loading the last data
+ * stays; after an error it stays only if it answers the same (trimmed) query, so no stale rows sit under a new query.
  */
 export function createSuggestionsClient(options: SuggestionsClientOptions): SuggestionsClient {
   const delay = options.delay ?? SUGGEST_DEBOUNCE_MS;
@@ -133,6 +141,8 @@ export function createSuggestionsClient(options: SuggestionsClientOptions): Sugg
             if (body) {
               options.cache.set(key, body);
               data = body;
+            } else if (data && data.query !== query.trim()) {
+              data = null;
             }
             publish(false);
           });
