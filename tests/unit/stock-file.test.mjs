@@ -105,3 +105,18 @@ test("csv download neutralises formulas and has a BOM; the template has only sku
   assert.equal(sheet.getCell("A2").value, "0123");
   assert.equal(sheet.getCell("B2").value, 7);
 });
+
+test("a CSV saved by Russian-locale Excel (Windows-1251) still finds the Cyrillic headers", async () => {
+  const cp1251 = { "а": 0xe0, "р": 0xf0, "т": 0xf2, "и": 0xe8, "к": 0xea, "у": 0xf3, "л": 0xeb, "о": 0xee, "-": 0x2d, "в": 0xe2, ";": 0x3b, "\n": 0x0a };
+  const text = "артикул;кол-во\n";
+  const bytes = Uint8Array.from([...[...text].map(ch => cp1251[ch]), ...new TextEncoder().encode("X1;4\n")]);
+  const parsed = await parseStockFile(bytes, "a.csv");
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(pick(parsed.rows), [{ line: 2, sku: "X1", qty: 4 }]);
+});
+
+test("xlsx with more rows than the limit is an error even when some rows are blank", async () => {
+  const data = [["sku", "qty"], ...Array.from({ length: 5 }, () => [" ", " "])];
+  for (let i = 0; i < MAX_STOCK_FILE_ROWS + 1; i++) data.push([`S${i}`, 1]);
+  assert.match((await parseStockFile(await xlsx(data), "a.xlsx")).error, /5[ ,]?000/);
+});

@@ -16,6 +16,7 @@ import { MAIN_LOCATION_KEY, setStockFromSource } from "./service.ts";
 export const MAX_STOCK_FILE_ROWS = 5000;
 export const MAX_STOCK_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_ON_HAND = 2_000_000_000;
+const TOO_MANY = `The file has more than ${MAX_STOCK_FILE_ROWS.toLocaleString("en-US")} rows. Split it into smaller files.`;
 
 export interface StockFileRow { line: number; sku: string; qty: number | null; raw: string }
 export interface StockFileParse { rows: StockFileRow[]; error?: string }
@@ -56,7 +57,7 @@ function rowsFromRecords(records: [number, (string | number | null)[]][]): Stock
   const skuAt = header.findIndex(name => SKU_HEADERS.has(name)), qtyAt = header.findIndex(name => QTY_HEADERS.has(name));
   if (skuAt < 0 || qtyAt < 0) return { rows: [], error: "The file needs a header row with sku and qty columns." };
   const data = nonEmpty.slice(1);
-  if (data.length > MAX_STOCK_FILE_ROWS) return { rows: [], error: `The file has more than ${MAX_STOCK_FILE_ROWS.toLocaleString("en-US")} rows. Split it into smaller files.` };
+  if (data.length > MAX_STOCK_FILE_ROWS) return { rows: [], error: TOO_MANY };
   const rows: StockFileRow[] = [];
   for (const [line, cells] of data) {
     const sku = cellText(cells[skuAt]);
@@ -121,13 +122,20 @@ async function parseXlsx(bytes: Uint8Array): Promise<StockFileParse> {
     records.push([rowNumber, Array.from(values, value => value ?? null)]);
     if (records.length > MAX_STOCK_FILE_ROWS + 1) tooMany = true;
   });
+  if (tooMany) return { rows: [], error: TOO_MANY };
   return rowsFromRecords(records);
+}
+
+// "CSV UTF-8" is read as UTF-8; a plain "CSV" saved by Russian-locale Excel is Windows-1251.
+function decodeCSV(bytes: Uint8Array): string {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return new TextDecoder("windows-1251").decode(bytes); }
 }
 
 /** Reads a staff stock file (.csv or .xlsx). Rows carry the spreadsheet line number; bad qty is `null`. */
 export async function parseStockFile(bytes: Uint8Array, filename: string): Promise<StockFileParse> {
   const extension = /\.([a-z0-9]+)$/i.exec(filename.trim())?.[1]?.toLowerCase();
-  if (extension === "csv") return rowsFromRecords(parseCSV(new TextDecoder("utf-8").decode(bytes)));
+  if (extension === "csv") return rowsFromRecords(parseCSV(decodeCSV(bytes)));
   if (extension === "xlsx") return parseXlsx(bytes);
   return { rows: [], error: "Upload a .csv or .xlsx file." };
 }
