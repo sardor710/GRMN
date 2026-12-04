@@ -407,6 +407,8 @@ const STAGING = {
   [VIVOACTIVE6]: { name: "vívoactive® 6", family: null, words: { en: ["vivoactive 6", "strap"], ru: ["вивоактив 6", "ремешок"], kk: ["сағат бауы"] } },
   [FR265]: { name: "Forerunner® 265", family: "Forerunner 265", words: { en: ["fr265", "strap", "running watch"], ru: ["форераннер 265", "ремешок", "часы для бега"], kk: ["сағат бауы"] } },
   [QF22]: { name: "QuickFit® 22 Watch Bands", family: "QuickFit 22 Watch Bands", words: { en: ["quickfit 22", "watch band", "strap", "garmin band"], ru: ["ремешок для часов", "ремешок гармин", "сменный ремешок"], kk: ["сағат бауы", "білезік"] } },
+  "552261": { name: "QuickFit® 20 Watch Bands", family: "QuickFit 20 Watch Bands", words: { en: ["quickfit 20", "watch band", "strap"], ru: ["ремешок для часов"], kk: ["сағат бауы"] } },
+  "552881": { name: "Quick Release Bands (20 mm)", family: null, words: { en: ["quick release", "watch band", "garmin band"], ru: ["ремешок гармин"], kk: ["сағат бауы"] } },
   [QF22STRAPS]: { name: "QuickFit® 22 Watch Straps", family: "QuickFit 22 Watch Straps", words: { en: ["marq strap"], ru: ["ремешок марк"], kk: ["сағат бауы"] } },
 };
 const stagingDocs = docs.map((d) => {
@@ -421,6 +423,16 @@ test("staging S1: a strap query finds straps, not watches whose AI words mention
   for (const [q, locale] of [["ремешок", "ru"], ["strap", "en"], ["сағат бауы", "kk"]]) {
     const hits = ssearch(q, locale).hits;
     assert.equal(hits[0]?.kind, "accessory", `${q}: ${hits.map((h) => h.name).join(" | ")}`);
+  }
+  for (const [q, locale] of [["bands", "en"], ["band", "en"], ["ремешки", "ru"]]) {
+    const hits = ssearch(q, locale).hits;
+    assert.equal(hits[0]?.kind, "accessory", `${q}: ${hits.map((h) => h.name).join(" | ")}`);
+  }
+  // No accessory word in the query: watches keep the device boost even when they match only through search words,
+  // although band names say "Watch Bands" (review of the staging repair: "watch" listed bands first).
+  for (const [q, locale] of [["watch", "en"], ["garmin watch", "en"], ["smartwatch", "en"], ["часы", "ru"], ["garmin", "en"]]) {
+    const hits = ssearch(q, locale).hits;
+    assert.equal(hits[0]?.kind, "device", `${q}: ${hits.map((h) => h.name).join(" | ")}`);
   }
   // Device-first still holds where devices match by name.
   const fenix = ssearch("fenix", "en", 48).hits;
