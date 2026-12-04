@@ -39,8 +39,10 @@ export const cartItems = pgTable("cart_items", {
   // The KZT unit price the shopper last saw for this line (Task 13A price-change notices). Display only;
   // quotes and orders always re-read the active price.
   seenUnitPriceMinor: money("seen_unit_price_minor"),
+  /** 0037: a request-only line bought through a staff offer (agreed price, capped quantity). */
+  offerId: uuid("offer_id").references((): AnyPgColumn => purchaseRequests.id, { onDelete: "restrict" }),
   createdAt: createdAt(), updatedAt: updatedAt(),
-}, t => [primaryKey({ columns: [t.cartId, t.variantId] }), index("cart_items_variant_idx").on(t.variantId), check("cart_items_quantity_valid", sql`${t.quantity} BETWEEN 1 AND 99`), check("cart_items_seen_price_valid", sql`${t.seenUnitPriceMinor} IS NULL OR ${t.seenUnitPriceMinor}>=0`)]);
+}, t => [primaryKey({ columns: [t.cartId, t.variantId] }), index("cart_items_variant_idx").on(t.variantId), index("cart_items_offer_idx").on(t.offerId).where(sql`${t.offerId} IS NOT NULL`), check("cart_items_quantity_valid", sql`${t.quantity} BETWEEN 1 AND 99`), check("cart_items_seen_price_valid", sql`${t.seenUnitPriceMinor} IS NULL OR ${t.seenUnitPriceMinor}>=0`)]);
 
 export const checkoutQuotes = pgTable("checkout_quotes", {
   id: id(), cartId: uuid("cart_id").notNull().references(() => carts.id, { onDelete: "restrict" }),
@@ -129,7 +131,10 @@ export const orderItems = pgTable("order_items", {
   options: object("options").notNull().default({}), legacySource: object("legacy_source").notNull().default({}),
   quantity: integer("quantity").notNull(), unitPriceMinor: money("unit_price_minor").notNull(),
   discountMinor: money("discount_minor").notNull(), taxMinor: money("tax_minor").notNull(), totalMinor: money("total_minor").notNull(),
+  /** 0037: 'stock' = reserved at checkout; 'preorder'/'request' = allocated by staff later (an inventory_allocations row). */
+  supply: text("supply", { enum: ["stock", "preorder", "request"] }).notNull().default("stock"),
 }, t => [
+  check("order_items_supply_valid", sql`${t.supply} IN ('stock','preorder','request')`),
   unique("order_items_identity_variant_unique").on(t.id, t.variantId),
   unique("order_items_identity_order_unique").on(t.id, t.orderId),
   foreignKey({ columns: [t.variantId, t.productId], foreignColumns: [productVariants.id, productVariants.productId] }).onDelete("restrict"),
@@ -172,4 +177,26 @@ export const orderClaimApprovals = pgTable("order_claim_approvals", {
 }, t => [
   uniqueIndex("order_claim_approvals_open_unique").on(t.orderId).where(sql`${t.consumedAt} IS NULL AND ${t.revokedAt} IS NULL`),
   check("order_claim_approvals_valid", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$' AND ${t.phoneNumber} ~ '^[+][1-9][0-9]{7,14}$' AND length(btrim(${t.reason})) BETWEEN 1 AND 500 AND ${t.expiresAt}>${t.createdAt} AND (${t.consumedAt} IS NULL) = (${t.consumedBy} IS NULL) AND (${t.consumedAt} IS NULL OR ${t.revokedAt} IS NULL)`),
+]);
+// 0037 (owner 2026-12-04): request-only models. A customer asks, staff call, then make a 72 h offer (agreed unit price,
+// quantity, delivery-time text). The offer link adds the variant to the visitor's cart at that price; the normal checkout
+// places the order and the request becomes 'paid'. Only the SHA-256 of the offer token is stored.
+export const purchaseRequests = pgTable("purchase_requests", {
+  id: id(),
+  productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+  variantId: uuid("variant_id").notNull(),
+  userId: uuid("user_id").references(() => user.id, { onDelete: "restrict" }),
+  contactName: text("contact_name").notNull(), contactPhone: text("contact_phone").notNull(),
+  status: text("status", { enum: ["new", "contacted", "offered", "paid", "declined"] }).notNull().default("new"),
+  staffNote: text("staff_note").notNull().default(""),
+  offerUnitPriceMinor: money("offer_unit_price_minor"), offerQuantity: integer("offer_quantity"), offerDeliveryText: text("offer_delivery_text"),
+  offerTokenHash: text("offer_token_hash").unique(), offerExpiresAt: time("offer_expires_at"),
+  offerCreatedBy: uuid("offer_created_by").references(() => user.id, { onDelete: "restrict" }),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "restrict" }),
+  version: integer("version").notNull().default(1), createdAt: createdAt(), updatedAt: updatedAt(),
+}, t => [
+  foreignKey({ name: "purchase_requests_variant_fk", columns: [t.variantId, t.productId], foreignColumns: [productVariants.id, productVariants.productId] }).onDelete("restrict"),
+  index("purchase_requests_queue_idx").on(t.status, t.createdAt.desc()), index("purchase_requests_variant_idx").on(t.variantId), index("purchase_requests_order_idx").on(t.orderId),
+  check("purchase_requests_contact_valid", sql`length(btrim(${t.contactName})) BETWEEN 1 AND 120 AND ${t.contactPhone} ~ '^[+][1-9][0-9]{7,14}$' AND length(${t.staffNote})<=2000`),
+  check("purchase_requests_status_valid", sql`${t.status} IN ('new','contacted','offered','paid','declined') AND ${t.version}>0`),
 ]);

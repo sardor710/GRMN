@@ -65,6 +65,9 @@ export const products = pgTable("products", {
   warrantyMonths: integer("warranty_months"),
   /** 0036: admin search words per language (smart search); at most 30 per language, each at most 40 characters. */
   searchWords: jsonb("search_words").$type<Partial<Record<"en" | "ru" | "kk", string[]>>>().notNull().default({}),
+  /** 0037 (owner 2026-12-04): "free" = the store's free-delivery rule; "fixed" = deliveryFeeMinor per unit, summed over fixed lines. */
+  deliveryMode: text("delivery_mode", { enum: ["free", "fixed"] }).notNull().default("free"),
+  deliveryFeeMinor: bigint("delivery_fee_minor", { mode: "bigint" }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (table) => [
@@ -82,6 +85,7 @@ export const products = pgTable("products", {
   check("products_warranty_months_valid", sql`${table.warrantyMonths} IS NULL OR ${table.warrantyMonths} BETWEEN 1 AND 120`),
   check("products_serial_policy_valid", sql`${table.serialPolicy} IS NULL OR ${table.serialPolicy} IN ('required','none')`),
   check("products_search_words_object", sql`jsonb_typeof(${table.searchWords})='object'`),
+  check("products_delivery_valid", sql`(${table.deliveryMode}='free' AND ${table.deliveryFeeMinor} IS NULL) OR (${table.deliveryMode}='fixed' AND ${table.deliveryFeeMinor} IS NOT NULL AND ${table.deliveryFeeMinor}>0)`),
 ]);
 
 export const productVariants = pgTable("product_variants", {
@@ -101,6 +105,10 @@ export const productVariants = pgTable("product_variants", {
   // Owner 2026-11-23 (0030): the variant page's own SEO title/description per language — {en|ru|kk: {title?, description?}};
   // an absent language or field means the page's text is generated.
   seo: jsonb("seo").$type<Partial<Record<"en" | "ru" | "kk", { title?: string; description?: string }>>>().notNull().default({}),
+  /** 0037 (owner 2026-12-04): sell at zero stock up to preorderLimit units (null = no limit); requestOnly = Request button, no cart. */
+  preorderEnabled: boolean("preorder_enabled").notNull().default(false),
+  preorderLimit: integer("preorder_limit"),
+  requestOnly: boolean("request_only").notNull().default(false),
   version: integer("version").notNull().default(1),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -116,6 +124,7 @@ export const productVariants = pgTable("product_variants", {
   check("product_variants_version_valid", sql`${table.version}>=1`),
   check("product_variants_content_overrides_object", sql`jsonb_typeof(${table.contentOverrides})='object'`),
   check("product_variants_seo_object", sql`jsonb_typeof(${table.seo})='object'`),
+  check("product_variants_preorder_valid", sql`${table.preorderLimit} IS NULL OR ${table.preorderLimit} BETWEEN 0 AND 100000`),
 ]);
 
 export const productOptions = pgTable("product_options", {
