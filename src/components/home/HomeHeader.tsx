@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { megaNav, resolveMegaNav, takeoverBar, type NavItem } from "@/lib/homepage-nav";
@@ -22,6 +22,10 @@ import { useLocalizeHref } from "@/i18n/useLocalizeHref";
 import { SearchPanel } from "@/components/search/SearchPanel";
 
 const HELP_HREF = "https://support.garmin.com/en-US/";
+/** Free space kept below the open desktop mega menu so the dimmed page stays visible (owner 2026-12-04). */
+const MEGA_BOTTOM_GAP = 120;
+/** Delay before a hover-opened menu closes, so crossing small gaps does not flicker. */
+const MEGA_CLOSE_DELAY = 150;
 
 function NavHref({ href, className, children, onClick }: { href: string; className?: string; children: React.ReactNode; onClick?: () => void }) {
   if (href.startsWith("/")) {
@@ -38,10 +42,33 @@ function NavHref({ href, className, children, onClick }: { href: string; classNa
   );
 }
 
-function MegaMenu({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+// SSR-safe layout effect: the menu only renders after a client interaction, but keep React quiet on the server.
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function MegaMenu({ item, onNavigate, onTop }: { item: NavItem; onNavigate: () => void; onTop: (top: number) => void }) {
   const t = useTranslations();
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Cap the panel so it ends MEGA_BOTTOM_GAP px above the viewport bottom; longer content scrolls inside it.
+  useIsoLayoutEffect(() => {
+    const fit = () => {
+      const panel = ref.current;
+      if (!panel) return;
+      const top = panel.getBoundingClientRect().top;
+      panel.style.maxHeight = `${Math.max(160, Math.floor(window.innerHeight - top - MEGA_BOTTOM_GAP))}px`;
+      onTop(top);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, { passive: true });
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit);
+    };
+  }, [onTop]);
+
   return (
-    <div className={styles.megaMenu} role="region" aria-label={t("Header.menuLabel", { label: item.label })}>
+    <div ref={ref} className={styles.megaMenu} role="region" aria-label={t("Header.menuLabel", { label: item.label })}>
       {item.columns?.map((column, columnIndex) => (
         <div key={columnIndex} className={styles.megaColumn}>
           {column.map((group, groupIndex) => (
@@ -90,7 +117,29 @@ export function HomeHeader() {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [veilTop, setVeilTop] = useState(64);
   const { count } = useCart();
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+  const scheduleClose = useCallback(() => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setOpenIndex(null);
+    }, MEGA_CLOSE_DELAY);
+  }, [cancelClose]);
+  const closeMega = useCallback(() => {
+    cancelClose();
+    setOpenIndex(null);
+  }, [cancelClose]);
+
+  useEffect(() => cancelClose, [cancelClose]);
 
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -121,6 +170,7 @@ export function HomeHeader() {
   }, []);
 
   const closeMenus = () => {
+    cancelClose();
     setOpenIndex(null);
     setMobileOpen(false);
   };
@@ -134,7 +184,12 @@ export function HomeHeader() {
           </Link>
         </div>
 
-        <nav className={styles.nav} aria-label={t("Header.siteNav")} onPointerLeave={(event) => { if (event.pointerType === "mouse") setOpenIndex(null); }}>
+        <nav
+          className={styles.nav}
+          aria-label={t("Header.siteNav")}
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") cancelClose(); }}
+          onPointerLeave={(event) => { if (event.pointerType === "mouse") scheduleClose(); }}
+        >
           <ul className={styles.categories}>
             {menu.map((item, index) => {
               const active = openIndex === index;
@@ -144,6 +199,7 @@ export function HomeHeader() {
                   className={`${styles.item} ${active ? styles.itemActive : ""}`}
                   onPointerEnter={(event) => {
                     if (event.pointerType !== "mouse") return;
+                    cancelClose();
                     setSearchOpen(false);
                     setOpenIndex(item.columns ? index : null);
                   }}
@@ -155,13 +211,14 @@ export function HomeHeader() {
                         className={styles.itemLink}
                         aria-expanded={active}
                         onClick={() => {
+                          cancelClose();
                           setSearchOpen(false);
                           setOpenIndex(active ? null : index);
                         }}
                       >
                         {item.label}
                       </button>
-                      {active && <MegaMenu item={item} onNavigate={closeMenus} />}
+                      {active && <MegaMenu item={item} onNavigate={closeMenus} onTop={setVeilTop} />}
                     </>
                   ) : (
                     <NavHref href={item.href} className={styles.itemLink} onClick={closeMenus}>
@@ -216,6 +273,18 @@ export function HomeHeader() {
           </button>
         </div>
       </div>
+
+      {openIndex !== null && (
+        // Desktop-only dimmed veil under the open mega menu: hovering it closes the menu, clicking closes at once.
+        <div
+          className={styles.megaVeil}
+          style={{ top: veilTop }}
+          aria-hidden="true"
+          data-mega-veil=""
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") scheduleClose(); }}
+          onClick={closeMega}
+        />
+      )}
 
       {!mobileOpen && (
         <div className={styles.takeover}>
