@@ -751,7 +751,8 @@
   "ProductCard": {
     "andUp": "and up",
     "colors": "Colors: {list}",
-    "outOfStock": "Out of stock"
+    "outOfStock": "Out of stock",
+    "priceOnRequest": "Price on request"
   },
   "ProductTabs": {
     "tabs": {
@@ -791,7 +792,15 @@
     "availabilityUnknown": "Availability unavailable",
     "sale": "Sale",
     "save": "Save {amount}",
-    "breadcrumb": "Breadcrumb"
+    "breadcrumb": "Breadcrumb",
+    "preorder": "Pre-order",
+    "preorderFull": "Pre-orders full",
+    "preorderNote": "Available to pre-order. You pay now and we ship when it arrives; we will call you with the expected date.",
+    "request": "Request",
+    "priceOnRequest": "Price on request",
+    "requestNote": "Available on request. We will contact you with the price and delivery time.",
+    "deliveryFixed": "Delivery: {amount}",
+    "deliveryFreeFrom": "Free delivery from {amount}"
   },
   "RelatedProducts": {
     "heading": "You May Also Like"
@@ -1246,5 +1255,17 @@
     "prompt": "Type a product name in the search box to see results.",
     "warming": "Search is starting. Please try again in a moment.",
     "clear": "Clear search"
+  },
+  "RequestDialog": {
+    "title": "Request this model",
+    "intro": "Leave your name and phone number. We will contact you to clarify details, price and delivery time.",
+    "name": "Name",
+    "phone": "Phone",
+    "send": "Send request",
+    "sending": "Sending…",
+    "thanks": "Thank you! We will contact you to clarify details, price and delivery time.",
+    "close": "Close",
+    "failed": "The request could not be sent. Please try again.",
+    "invalidPhone": "Enter a phone number with the country code, e.g. +7 701 123 45 67."
   }
 }

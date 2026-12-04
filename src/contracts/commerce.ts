@@ -114,6 +114,8 @@ export interface ProductDetailDTO extends ProductCardDTO {
   optionNames?: Record<string, string>;
   /** Task 24: languages with a translated name and description (en always); others are noindex. */
   translatedLocales?: Locale[];
+  /** 0037 (owner 2026-12-04): delivery line — a fixed fee per unit, or free from the store minimum order. */
+  delivery?: { mode: "free" | "fixed"; feeMinor: string | null; freeFromMinor: string | null };
   // M4 additive fields (types in ./catalog-browse.ts).
   /** The product's default variant (may be out of stock; selectedVariantId prefers an in-stock one). */
   defaultVariantId?: string;

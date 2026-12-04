@@ -20,8 +20,9 @@ import { commerceVariantModel } from "@/lib/cms/commerce-variant-model";
 import type { ProductOption, ProductVariant } from "@/lib/cms/types";
 import type { ProductOptionDTO } from "@/contracts/catalog-browse";
 import { Price } from "@/components/ui/price";
+import { RequestButton } from "@/components/product/RequestDialog";
 import { badgeClass } from "@/components/ui/badge";
-import { isKztSale, toMinor, type KztAmount } from "@/lib/money";
+import { formatKzt, isKztSale, toMinor, type KztAmount } from "@/lib/money";
 import { useAppLocale } from "@/i18n/useAppLocale";
 import { COMPARE_MAX_ITEMS } from "@/lib/compare/compare-items";
 import { findVariantEntry, isSelectionFull, selectionHref, toggleVariant, type CompareSelectionItem } from "@/lib/compare/selection";
@@ -199,10 +200,18 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
   // In the browser-only cart a JSON CMS variant must be active and in stock.
   const serverCart = mode === "server" && !!initial.commerce;
   // Add to cart is disabled only when the selected variant has no free stock (or the browser-only cart cannot sell it).
-  const sellable = serverCart ? variant?.availability === "available" : !initial.commerce && product.purchasable !== false && isPurchasable(cmsVariant);
+  // 0037 (owner 2026-12-04): a pre-order is bought like stock (full payment); request-only shows Request and no price.
+  const preorder = serverCart && variant?.availability === "preorder";
+  const requestOnly = !!initial.commerce && variant?.availability === "request";
+  const sellable = serverCart ? variant?.availability === "available" || preorder : !initial.commerce && product.purchasable !== false && isPurchasable(cmsVariant);
   const addLabel = !sellable
-    ? (serverCart && variant?.availability === "out_of_stock") || (!serverCart && cmsVariant && !isPurchasable(cmsVariant)) ? t("availabilityOutOfStock") : t("purchasingUnavailable")
-    : added ? t("added") : t("addToCart");
+    ? serverCart && variant?.availability === "preorder_full" ? t("preorderFull")
+      : (serverCart && variant?.availability === "out_of_stock") || (!serverCart && cmsVariant && !isPurchasable(cmsVariant)) ? t("availabilityOutOfStock") : t("purchasingUnavailable")
+    : added ? t("added") : preorder ? t("preorder") : t("addToCart");
+  const delivery = product.commerce?.delivery;
+  const deliveryLine = !delivery || requestOnly ? null
+    : delivery.mode === "fixed" && delivery.feeMinor ? t("deliveryFixed", { amount: formatKzt({ minor: delivery.feeMinor }, locale) })
+    : delivery.mode === "free" && delivery.freeFromMinor && delivery.freeFromMinor !== "0" ? t("deliveryFreeFrom", { amount: formatKzt({ minor: delivery.freeFromMinor }, locale) }) : null;
   const handleAdd = async () => {
     if(!sellable||(!serverCart&&typeof price!=="number"))return;
     setNotice(null);
@@ -331,7 +340,9 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
             </div>
           ) : null}
 
-          {priceAmount ? (
+          {requestOnly ? (
+            <p data-price-on-request className="mt-4 mb-1 text-[20px] font-bold leading-[24px] text-black">{t("priceOnRequest")}</p>
+          ) : priceAmount ? (
             <Price
               size="pdp"
               locale={locale}
@@ -403,12 +414,14 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
 
           {/* garmin.com CTAs (Buttons.spec.md): large candy-blue buy button and large secondary buttons, 8px apart */}
           <div className="mt-4 mb-2 flex max-w-[570px] flex-wrap items-center gap-2">
-            <button
-              disabled={!sellable} onClick={handleAdd}
-              className="g-btn g-btn--lg g-btn--primary w-full md:w-auto"
-            >
-              {addLabel}
-            </button>
+            {requestOnly && variant ? <RequestButton key={variant.id} variantId={variant.id} label={t("request")} /> : (
+              <button
+                disabled={!sellable} onClick={handleAdd}
+                className="g-btn g-btn--lg g-btn--primary w-full md:w-auto"
+              >
+                {addLabel}
+              </button>
+            )}
             <button className="g-btn g-btn--lg g-btn--secondary w-full md:w-auto">
               {t("customize")}
             </button>
@@ -445,13 +458,16 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
             {product.commerce
               ? variant?.availability === "available"
                 ? t("inStock")
-                : variant?.availability === "out_of_stock"
+                : variant?.availability === "preorder" ? t("preorderNote")
+                : variant?.availability === "request" ? t("requestNote")
+                : variant?.availability === "out_of_stock" || variant?.availability === "preorder_full"
                   ? t("availabilityOutOfStock")
                   : t("availabilityUnknown")
               : cmsVariant && cmsVariant.stock <= 0
                 ? t("outOfStockNote")
                 : t("shipsIn")}
           </p>
+          {deliveryLine && <p data-delivery-line className="-mt-2 mb-4 text-[14px] leading-[21px] text-black">{deliveryLine}</p>}
           {notice && <p role="status" className="mb-4 text-[14px] leading-[21px] text-black">{notice}</p>}
         </div>
       </div>

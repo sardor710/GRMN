@@ -99,7 +99,9 @@ export function ProductCard({ product, compare, href }: { product: Product; comp
         <p className="mb-4 text-[14px] leading-[21px] md:text-[16px] md:leading-[24px]">{product.description}</p>
         <div className="mt-auto flex items-end">
           {/* Task 5a.2: tenge in the page locale (Price.spec.md card rule: strike, then the bold sale price), never a USD label. */}
-          {toMinor({ major: product.price }) !== null ? (
+          {product.availability === "request" ? (
+            <p className="text-[16px] font-bold leading-[24px]">{t("priceOnRequest")}</p>
+          ) : toMinor({ major: product.price }) !== null ? (
             <Price
               size="card"
               locale={locale}

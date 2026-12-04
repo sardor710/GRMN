@@ -121,7 +121,8 @@ export async function ProductPageView({ locale, code, sku }: { locale: Locale; c
     id: detail.id,
     name: detail.title,
     sku: detail.partNumber || `GRM-${detail.id}`,
-    price: Number(detail.price),
+    // 0037: a request-only model has no public price; JsonLd omits a non-finite price.
+    price: detail.commerce?.variants.find(v => v.id === initialVariantId)?.availability === "request" ? Number.NaN : Number(detail.price),
     description: detail.subtitle,
     image: detail.gallery[0]?.src || "/images/products/1228429.jpg",
     family: "Smartwatches",

@@ -88,7 +88,8 @@ export function merchantItemsFor(detail: ProductDetailDTO, locale: FeedLocale, s
   const productType = crumbs.map((crumb) => crumb.name.trim()).filter(Boolean).join(" > ") || undefined;
   const single = detail.variants.length === 1;
   return detail.variants
-    .filter((variant) => variant.availability !== "unavailable")
+    // 0037: request-only models have no public price, so they are not offered to Google.
+    .filter((variant) => variant.availability !== "unavailable" && variant.availability !== "request")
     .map((variant) => {
       const text = variantSeoText(detail, variant, locale);
       // A product sold in one variant only is titled by its name, unless the admin stored a variant title.

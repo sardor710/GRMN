@@ -299,6 +299,9 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
       const storedSeo=locale==="en"?obj((await pool.query("SELECT seo_title AS title,seo_description AS description FROM products WHERE id=$1",[detail.id])).rows[0]):obj(obj(translations)[locale]);
       const pick=(value:unknown)=>typeof value==="string"&&value.trim()?value.trim():undefined,seoOverride={title:pick(locale==="en"?storedSeo.title:storedSeo.seoTitle),description:pick(locale==="en"?storedSeo.description:storedSeo.seoDescription)};
       Object.assign(detail,{seoOverride:Object.fromEntries(Object.entries(seoOverride).filter(e=>e[1]!==undefined))});
+      // 0037 (owner 2026-12-04): the delivery line under the price (fixed fee per unit, or free from the store minimum).
+      const deliveryRow=(await pool.query("SELECT p.delivery_mode AS mode,p.delivery_fee_minor::text AS fee,(SELECT free_shipping_threshold_minor::text FROM store_settings WHERE id=1) AS free_from FROM products p WHERE p.id=$1",[detail.id])).rows[0];
+      if(deliveryRow)Object.assign(detail,{delivery:{mode:deliveryRow.mode,feeMinor:deliveryRow.fee??null,freeFromMinor:deliveryRow.free_from??null}});
       const translatedLocales:Locale[]=["en",...(["ru","kk"] as const).filter(l=>translations&&isRecordTranslated({translations},l,["name","description"]))];
       // Task 2.1: each variant's effective content (own blocks replace the product's, absent keys inherit).
       const optionOrder=Object.entries(optionNames).map(([key,name])=>({key,name}));
