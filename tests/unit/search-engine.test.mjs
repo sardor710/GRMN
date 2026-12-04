@@ -93,6 +93,18 @@ test("A4 / numbers do not fuzz: watches before bands, model numbers exact", () =
   for (const c of qf22) assert.match(byCode.get(c).names.en, /22/, c);
 });
 
+test("as-you-type: a number typed last (no trailing space) may match as a prefix; otherwise numbers stay exact", () => {
+  assert.equal(codes("forerunner 97")[0], FR970);
+  assert.equal(codes("forerunner 7")[0], FR70);
+  const fenix9 = codes("fenix 9", "en", 48);
+  assert.equal(fenix9[0], FENIX9PRO);
+  assert.ok(!fenix9.includes(FENIX8));
+  assert.ok(!codes("forerunner 97 ", "en", 48).includes(FR970), "a trailing space ends the number");
+  assert.ok(!codes("forerunner 97 gps", "en", 48).includes(FR970), "a following word ends the number");
+  assert.ok(!codes("fenix 9 ", "en", 48).includes(FENIX8));
+  assert.equal(codes("fenix 9 ")[0], FENIX9PRO);
+});
+
 test("garmin is optional, but alone it still matches", () => {
   assert.equal(codes("garmin fenix 9 pro")[0], FENIX9PRO);
   assert.ok(search("garmin").hits.length > 0);

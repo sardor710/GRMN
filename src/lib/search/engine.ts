@@ -166,13 +166,22 @@ function queryTokens(query: string): QueryToken[] {
   return tokens.every((t) => t.stop) ? tokens.map((t) => ({ ...t, stop: false })) : tokens.filter((t) => !t.stop);
 }
 
-/** Match value of one query token against every vocabulary key: vocab id → 1 / 0.8 / 0.6. */
-function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean): Map<number, number> {
+/**
+ * Match value of one query token against every vocabulary key: vocab id → 1 / 0.8 / 0.6.
+ * `typing` marks the last token of a query without trailing whitespace: a model number there may match as a prefix
+ * ("forerunner 97" → 970); everywhere else numbers match only exactly.
+ */
+function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typing: boolean): Map<number, number> {
   const out = new Map<number, number>();
   const q = token.key;
   const exact = index.vocabIds.get(q);
   if (exact !== undefined) out.set(exact, EXACT);
-  if (token.kind !== "word") return out; // numbers only match exactly
+  if (token.kind === "model" && typing) {
+    index.vocab.forEach((v, id) => {
+      if (id !== exact && v.length > q.length && NUMBER.test(v) && v.startsWith(q)) out.set(id, PREFIX);
+    });
+  }
+  if (token.kind !== "word") return out; // numbers only match exactly (or as the typed prefix above)
   const prefixOk = isLast || q.length >= 3;
   const typoOk = q.length >= 4 && !DIGITS.test(q);
   if (!prefixOk && !typoOk) return out;
@@ -193,20 +202,25 @@ function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean): Map
 }
 
 /** True when the query keys, in order, start the name keys (the last query key may be a prefix). */
-function isNamePrefix(tokens: QueryToken[], nameKeys: string[]): boolean {
+function isNamePrefix(tokens: QueryToken[], nameKeys: string[], typing: boolean): boolean {
   if (!tokens.length || tokens.length > nameKeys.length) return false;
-  return tokens.every((t, i) => (i === tokens.length - 1 && t.kind === "word" ? nameKeys[i].startsWith(t.key) : nameKeys[i] === t.key));
+  return tokens.every((t, i) =>
+    i === tokens.length - 1 && (t.kind === "word" || (t.kind === "model" && typing)) ? nameKeys[i].startsWith(t.key) : nameKeys[i] === t.key,
+  );
 }
 
 const empty = (query: string): SearchResponse => ({ query, hits: [], completions: [], categories: [] });
 
 export function searchIndex(index: SearchIndex, query: string, locale: SearchLocale, limit: number): SearchResponse {
-  const text = (query ?? "").slice(0, MAX_QUERY_CHARS).trim();
+  const raw = (query ?? "").slice(0, MAX_QUERY_CHARS);
+  const text = raw.trim();
+  // Still typing the last token: the query does not end with whitespace.
+  const typing = !/\s$/u.test(raw);
   const tokens = queryTokens(text);
   const max = Math.max(0, Math.floor(limit));
   if (!tokens.length || !max) return empty(text);
 
-  const matches = tokens.map((t, i) => matchVocab(index, t, i === tokens.length - 1));
+  const matches = tokens.map((t, i) => matchVocab(index, t, i === tokens.length - 1, typing && i === tokens.length - 1));
   const n = tokens.length;
   const needed = Math.ceil(0.6 * n);
 
@@ -287,7 +301,7 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
 
     let score = 0;
     for (let qi = 0; qi < n; qi++) score += b[qi];
-    if (product.nameKeys.some((keys) => isNamePrefix(tokens, keys))) score += 2;
+    if (product.nameKeys.some((keys) => isNamePrefix(tokens, keys, typing))) score += 2;
     if (doc.kind === "device") score += 1.5;
     if (doc.variants.some((v) => v.available)) score += 0.5;
     if (exactSku >= 0 || exactCode) score += 10;
