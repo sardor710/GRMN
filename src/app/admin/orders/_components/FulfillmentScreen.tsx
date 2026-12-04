@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { createRequestGate } from "@/lib/admin/dashboard";
 import { formatKzt } from "@/lib/money";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -242,7 +244,7 @@ export default function FulfillmentScreen() {
               <button type="button" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-10 items-center gap-1.5 border-l border-garmin-control px-3.5 text-[13px] font-medium uppercase tracking-[0.04em] ${layout === "list" ? "bg-black text-white" : "bg-white text-black hover:bg-[#f2f2f2]"}`}><List className="h-4 w-4" aria-hidden />List</button>
             </div>
           )}
-          <a href="/admin/orders/requests" className="inline-flex h-10 items-center gap-1.5 border border-garmin-control bg-white px-3.5 text-[13px] font-medium uppercase tracking-[0.04em] text-black hover:bg-[#f2f2f2]">Requests</a>
+          <Link href="/admin/orders/requests" className="inline-flex h-10 items-center gap-1.5 border border-garmin-control bg-white px-3.5 text-[13px] font-medium uppercase tracking-[0.04em] text-black hover:bg-[#f2f2f2]">Requests</Link>
           <Button variant={view === "archive" ? "primary" : "outline"} size="md" type="button" onClick={() => { setView(view === "archive" ? "active" : "archive"); setOrders(null); }}>
             <Archive className="h-4 w-4" aria-hidden />{view === "archive" ? "Back to active orders" : "Archive"}
           </Button>

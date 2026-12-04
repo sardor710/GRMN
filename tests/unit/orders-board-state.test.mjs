@@ -6,8 +6,9 @@ import { BOARD_COLUMNS, nextAction, canDrop, listQuery, PERIOD_OPTIONS } from ".
 
 const order = (extra = {}) => ({ stage: "new", paymentPill: "paid", archived: false, legacy: false, status: "confirmed", fulfillmentStatus: "unfulfilled", ...extra });
 
-test("the board has New, Packed, Shipped and Delivered in that order", () => {
-  assert.deepEqual(BOARD_COLUMNS.map(column => [column.stage, column.label]), [["new", "New"], ["packed", "Packed"], ["shipped", "Shipped"], ["delivered", "Delivered"]]);
+// 0037 (owner 2026-12-04): Pre-orders comes first (shown only while a paid pre-order waits for stock).
+test("the board has Pre-orders, New, Packed, Shipped and Delivered in that order", () => {
+  assert.deepEqual(BOARD_COLUMNS.map(column => [column.stage, column.label]), [["preorder", "Pre-orders"], ["new", "New"], ["packed", "Packed"], ["shipped", "Shipped"], ["delivered", "Delivered"]]);
 });
 
 test("each card offers its next step only when it can be taken", () => {
@@ -18,6 +19,7 @@ test("each card offers its next step only when it can be taken", () => {
   assert.equal(nextAction(order({ stage: "shipped", fulfillmentStatus: "shipped" })), "deliver");
   assert.equal(nextAction(order({ stage: "shipped", fulfillmentStatus: "partially_shipped" })), null, "a part-shipped order is handled in its detail");
   assert.equal(nextAction(order({ stage: "delivered", fulfillmentStatus: "delivered" })), null);
+  assert.equal(nextAction(order({ stage: "preorder" })), null, "a pre-order is allocated in its detail, never dragged");
   assert.equal(nextAction(order({ archived: true })), null);
   assert.equal(nextAction(order({ legacy: true })), null);
   assert.equal(nextAction(order({ fulfillmentStatus: "exception" })), null);

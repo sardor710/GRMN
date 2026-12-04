@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {before,after,test} from "node:test";
-import {randomUUID,randomBytes,createHmac,createHash} from "node:crypto";
+import {randomUUID,randomBytes,createHmac} from "node:crypto";
 import {migrate} from "drizzle-orm/node-postgres/migrator";
 import {startTemporaryPostgres} from "../../scripts/db/temporary-postgres.mjs";
 import {createDatabase} from "../../src/server/db/client.ts";
@@ -14,11 +14,9 @@ const secret=randomBytes(32).toString("hex"),baseURL="http://localhost:3000",q=(
 async function rejectsWith(promise,status,code){await assert.rejects(promise,error=>{assert.equal(error.status,status,error.message);if(code)assert.equal(error.code,code,error.message);return true;});}
 const KZ={kind:"inline",address:{recipientName:"Checkout Buyer",phone:"+77010000000",countryCode:"KZ",city:"Almaty",line1:"Abay 1"}};
 const key=()=>"checkout-"+randomUUID();
-const sha=value=>createHash("sha256").update(value).digest("hex");
 
 async function sessionCookie(id){const session=await(await runtime.auth.$context).internalAdapter.createSession(id);return "grmn-auth.session_token="+encodeURIComponent(session.token+"."+createHmac("sha256",secret).update(session.token).digest("base64"));}
 async function owner(){const id=randomUUID(),n=++serial;await q("INSERT INTO users(id,name,email,phone_number,phone_number_verified) VALUES($1,'Checkout owner',$2,$3,true)",[id,`checkout-${n}@example.invalid`,"+7703000"+String(n).padStart(4,"0")]);return{id,headers:new Headers({cookie:await sessionCookie(id)})};}
-const guestHeaders=token=>new Headers(token?{cookie:`grmn-cart=${token}`}:{});
 
 
 // 0037 (owner 2026-12-04, plan F5): request-only models — request, staff offer (72 h link), cart at the agreed price,
