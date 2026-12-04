@@ -22,7 +22,7 @@ export function RequestButton({ variantId, label }: { variantId: string; label: 
   async function send(contact?: { name: string; phone: string }) {
     setError(null); setStep("sending");
     try {
-      const response = await fetch("/api/requests", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ variantId, ...(contact ?? {}) }) });
+      const response = await fetch("/api/cart/request", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ variantId, ...(contact ?? {}) }) });
       if (response.ok) { setStep("done"); return; }
       const body = await response.json().catch(() => null) as { error?: { code?: string } } | null;
       if (body?.error?.code === "CONTACT_REQUIRED") { setStep("contact"); return; }

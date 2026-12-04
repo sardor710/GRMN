@@ -42,6 +42,8 @@ interface PricedLine {
   discount: bigint; tax: bigint; includedTax: bigint;
   /** 0037: 'stock' lines are reserved at checkout; 'preorder'/'request' lines are served from stock later. */
   supply: LineSupply;
+  /** 0037: the purchase request whose offer priced this line. */
+  offerId?: string;
 }
 export type LineSupply = "stock" | "preorder" | "request";
 export interface PricedCart {
@@ -88,7 +90,11 @@ const canonical = (value: unknown): string => Array.isArray(value) ? "[" + value
 
 /** Prices a cart without writing. Throws 409 for an empty or unquotable cart, an invalid coupon or a missing policy. */
 export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRequest): Promise<PricedCart> {
-  const items = (await db.query<{ variant_id: string; quantity: number }>("SELECT variant_id,quantity FROM cart_items WHERE cart_id=$1 ORDER BY created_at,variant_id", [cart.cartId])).rows;
+  // 0037: a line bought through a live staff offer (request-only model) carries the agreed price and capped quantity.
+  const items = (await db.query<{ variant_id: string; quantity: number; offer_id: string | null; offer_price: string | null; offer_version: number | null; offer_quantity: number | null }>(
+    `SELECT ci.variant_id,ci.quantity,ci.offer_id,r.offer_unit_price_minor::text AS offer_price,r.version AS offer_version,r.offer_quantity
+     FROM cart_items ci LEFT JOIN purchase_requests r ON r.id=ci.offer_id AND r.status='offered' AND r.offer_expires_at>now() AND r.variant_id=ci.variant_id
+     WHERE ci.cart_id=$1 ORDER BY ci.created_at,ci.variant_id`, [cart.cartId])).rows;
   if (!items.length) fail("CART_EMPTY", 409, "Your cart is empty");
   const offers = new Map((await db.query<OfferRow>(OFFERS_SQL, [items.map(item => item.variant_id), request.market])).rows.map(row => [row.id, row]));
 
@@ -97,11 +103,22 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
   const deliveryLines: DeliveryLine[] = [];
   const lines: (PricedLine & { categories: string[] })[] = items.map(item => {
     const offer = offers.get(item.variant_id);
+    if (item.offer_id) {
+      // A staff offer: the agreed unit price, no campaign, never more than the offered quantity; stock is served later.
+      if (!offer || !offer.offered || item.offer_price === null || item.quantity > (item.offer_quantity ?? 0)) fail("OFFER_EXPIRED", 409, "This payment link has expired; ask us for a new one");
+      const o = offer as OfferRow, unit = BigInt(item.offer_price as string);
+      deliveryLines.push({ mode: o.delivery_mode, feeMinor: o.delivery_fee === null ? null : BigInt(o.delivery_fee), quantity: item.quantity });
+      return {
+        variantId: item.variant_id, productId: o.product_id, quantity: item.quantity, priceId: `offer:${item.offer_id}`, priceVersion: item.offer_version as number,
+        baseUnit: unit, markdownUnit: ZERO, unit, markdownRules: [], campaign: null,
+        discount: ZERO, tax: ZERO, includedTax: ZERO, categories: o.categories, supply: "request" as const, offerId: item.offer_id,
+      };
+    }
     if (!offer || !offer.offered || offer.amount === null || offer.price_id === null) unquotable();
     const o = offer as OfferRow, baseUnit = BigInt(o.amount as string);
     // 0037: stock when free stock covers the line; at zero stock a pre-order within the open places; request-only
     // models are bought only through a staff offer (Task 17).
-    const state = sellState({ requestOnly: o.request_only, preorderEnabled: o.preorder_enabled, preorderLimit: o.preorder_limit, preorderUsed: o.preorder_used, known: o.known, free: o.free });
+    const state = sellState({ zeroPrice: o.amount === "0", requestOnly: o.request_only, preorderEnabled: o.preorder_enabled, preorderLimit: o.preorder_limit, preorderUsed: o.preorder_used, known: o.known, free: o.free });
     const supply: LineSupply = state === "available" && o.free >= item.quantity ? "stock"
       : state === "preorder" && item.quantity <= preorderRemaining({ preorderLimit: o.preorder_limit, preorderUsed: o.preorder_used }) ? "preorder" : unquotable();
     deliveryLines.push({ mode: o.delivery_mode, feeMinor: o.delivery_fee === null ? null : BigInt(o.delivery_fee), quantity: item.quantity });
@@ -130,7 +147,8 @@ export async function priceCart(db: Queryable, cart: QuoteCart, request: QuoteRe
     if (p.customer_restricted && !(await isPromotionCustomer(db as PoolClient, p.id, cart.userId as string))) fail("COUPON_NOT_FOR_ACCOUNT", 409, "This promo code is not available for your account");
     const target: Target = { scope: p.scope, variantIds: new Set(p.variants), productIds: new Set(p.products),
       categoryIds: new Set(p.scope === "categories" ? await expandCategoryIds(db as PoolClient, p.categories) : []) };
-    const covered = lines.filter(line => targetMatches(target, line));
+    // 0037: a staff offer is a final agreed price: no promo code applies to it.
+    const covered = lines.filter(line => line.supply !== "request" && targetMatches(target, line));
     if (!covered.length) fail("COUPON_NOT_APPLICABLE", 409, "This promo code does not apply to the items in your cart");
     const priceOf = (line: PricedLine) => (p.stackable ? line.unit : line.baseUnit) * BigInt(line.quantity);
     const coveredSubtotal = covered.reduce((sum, line) => sum + priceOf(line), ZERO);
@@ -233,7 +251,7 @@ interface QuoteRow {
   id: string; cart_id: string; cart_version: number; display_currency: DisplayCurrency; lines_snapshot: StoredLine[]; policy_versions: StoredPolicies;
   usd_snapshot: PricedCart["usd"]; subtotal_minor: string; discount_minor: string; shipping_minor: string; tax_minor: string; total_minor: string; expires_at: Date;
 }
-interface StoredLine { variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number; baseUnitMinor: string; markdownUnitMinor: string; unitMinor: string; markdownRules: string[]; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; campaign?: LineCampaign; supply?: LineSupply }
+interface StoredLine { variantId: string; productId: string; quantity: number; priceId: string; priceVersion: number; baseUnitMinor: string; markdownUnitMinor: string; unitMinor: string; markdownRules: string[]; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; campaign?: LineCampaign; supply?: LineSupply; offerId?: string }
 type StoredPolicies = PricedCart["policyVersions"] & PricedCart["policies"] & { coupon: PricedCart["coupon"]; request: Omit<QuoteRequest, "delivery"> };
 
 function storedLines(priced: PricedCart): StoredLine[] {
@@ -246,6 +264,7 @@ function storedLines(priced: PricedCart): StoredLine[] {
     ...(line.campaign ? { campaign: line.campaign } : {}),
     // 0037: only non-stock lines carry their supply, so stock-only quotes stored before 0037 still compare equal.
     ...(line.supply !== "stock" ? { supply: line.supply } : {}),
+    ...(line.offerId ? { offerId: line.offerId } : {}),
   }));
 }
 

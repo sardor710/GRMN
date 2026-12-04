@@ -18,6 +18,7 @@ import { findKzCityAnywhere, resolveKzRegion } from "../../lib/kz-regions.ts";
 import { pickupSnapshotOf } from "../../lib/pickup.ts";
 import { readStorePickup } from "../settings/service.ts";
 import { BALANCE_LATERAL, preorderRemaining, sellState } from "../inventory/outstanding.ts";
+import { createRequest, lockLiveOffer, OFFER_TOKEN } from "../requests/service.ts";
 
 // Server carts (Task 13A). A guest cart is opened only by a random capability held in an HttpOnly
 // cookie; only its HMAC digest is stored. A signed-in shopper always uses the account cart, and the
@@ -191,7 +192,7 @@ export function createCartService({ database, secret, identify, market = "defaul
     return new Map(rows.map(row => [row.id, {
       variantId: row.id, productKey: row.public_key, productCode: row.product_code, sku: row.sku, name: row.name, variantName: row.variant_name, image: publicImage(row.image), amount: priced(row), free: row.free,
       preorderRemaining: preorderRemaining({ preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used }),
-      availability: row.amount === null ? "unavailable" : sellState({ requestOnly: row.request_only, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used, known: row.known, free: row.free }),
+      availability: row.amount === null ? "unavailable" : sellState({ zeroPrice: row.amount === "0", requestOnly: row.request_only, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used, known: row.known, free: row.free }),
     } satisfies Offer]));
   }
   async function offerFor(db: Queryable, variantId: string): Promise<Offer> {
@@ -208,12 +209,17 @@ export function createCartService({ database, secret, identify, market = "defaul
     // Task 3.1: the checkout methods offered now (only demo while demo checkout is on, otherwise only manual).
     const paymentMethods = await offeredMethods(db);
     if (!cart) return { id: null, version: 0, owner, lines: [], subtotal: money("0"), expiresAt: null, pendingMerge, notices, paymentMethods };
-    const rows = (await db.query<{ variant_id: string; quantity: number; seen: string | null }>("SELECT variant_id,quantity,seen_unit_price_minor::text AS seen FROM cart_items WHERE cart_id=$1 ORDER BY created_at,variant_id", [cart.id])).rows;
+    // 0037: a line bought through a staff offer (request-only model) shows the agreed price while the offer is live.
+    const rows = (await db.query<{ variant_id: string; quantity: number; seen: string | null; offer_price: string | null }>(
+      `SELECT ci.variant_id,ci.quantity,ci.seen_unit_price_minor::text AS seen,
+        (SELECT r.offer_unit_price_minor::text FROM purchase_requests r WHERE r.id=ci.offer_id AND r.status='offered' AND r.offer_expires_at>now() AND r.variant_id=ci.variant_id AND ci.quantity<=r.offer_quantity) AS offer_price
+       FROM cart_items ci WHERE ci.cart_id=$1 ORDER BY ci.created_at,ci.variant_id`, [cart.id])).rows;
     const current = await offers(db, rows.map(row => row.variant_id)), all = [...notices];
     const notice = (code: CartNoticeCode, variantId: string) => { if (!all.some(n => n.code === code && n.variantId === variantId)) all.push({ code, variantId }); };
     let subtotal = BigInt(0);
     const lines = rows.map((row): CartLineDTO => {
-      const offer = current.get(row.variant_id), amount = offer?.amount ?? null, availability = offer?.availability ?? "unavailable";
+      const offer = current.get(row.variant_id), amount = row.offer_price ?? offer?.amount ?? null;
+      const availability: Availability = row.offer_price ? "available" : offer?.availability ?? "unavailable";
       const changed = amount !== null && row.seen !== null && row.seen !== amount;
       if (availability === "unavailable") notice("item_unavailable", row.variant_id);
       if (changed) notice("price_changed", row.variant_id);
@@ -294,10 +300,33 @@ export function createCartService({ database, secret, identify, market = "defaul
       const command = parse(setInput, input);
       return mutate(headers, command.expectedCartVersion, command.quantity > 0, async (client, cart) => {
         if (command.quantity === 0) { await client.query("DELETE FROM cart_items WHERE cart_id=$1 AND variant_id=$2", [cart.id, variantId]); return; }
+        // 0037: a staff-offer line keeps the offered quantity (remove it, or ask for a new offer).
+        if ((await client.query("SELECT 1 FROM cart_items WHERE cart_id=$1 AND variant_id=$2 AND offer_id IS NOT NULL", [cart.id, variantId])).rowCount) requestOnly();
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
         if (command.quantity > (existing ?? 0)) canHold(offer, command.quantity);
         if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
         await writeLine(client, cart.id, variantId, command.quantity, offer.amount);
+      });
+    },
+
+    /** 0037: a customer asks for a request-only model (the Request button). */
+    async request(headers: Headers, input: unknown): Promise<{ requestId: string }> {
+      const who = await actor(headers);
+      return createRequest(database.pool, { userId: who.userId }, input);
+    },
+
+    /** 0037: puts a live staff offer (request-only model) into the cart at the agreed price and quantity. */
+    async addOfferLine(headers: Headers, input: unknown): Promise<CartResult> {
+      const body = input as { token?: unknown } | null;
+      if (!body || typeof body !== "object" || Object.keys(body).some(key => key !== "token") || typeof body.token !== "string" || !OFFER_TOKEN.test(body.token)) invalid();
+      const token = (body as { token: string }).token;
+      return mutate(headers, null, true, async (client, cart) => {
+        const live = await lockLiveOffer(client, token);
+        const existing = await lineQuantity(client, cart.id, live.variantId);
+        if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
+        await client.query(`INSERT INTO cart_items(cart_id,variant_id,quantity,offer_id) VALUES($1,$2,$3,$4)
+          ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=EXCLUDED.quantity,offer_id=EXCLUDED.offer_id,seen_unit_price_minor=NULL,updated_at=clock_timestamp()`,
+          [cart.id, live.variantId, live.quantity, live.requestId]);
       });
     },
 
@@ -423,10 +452,17 @@ export function createCartService({ database, secret, identify, market = "defaul
         let account = await loadCart(client, who, true), created = false;
         if (!account) { const made = await createCart(client, who); account = made.cart; created = made.inserted; }
         const notices: Notice[] = [];
-        const lines = (await client.query<{ variant_id: string; quantity: number }>("SELECT variant_id,quantity FROM cart_items WHERE cart_id=$1 ORDER BY variant_id", [guest.id])).rows;
+        const lines = (await client.query<{ variant_id: string; quantity: number; offer_id: string | null }>("SELECT variant_id,quantity,offer_id FROM cart_items WHERE cart_id=$1 ORDER BY variant_id", [guest.id])).rows;
         const current = await offers(client, lines.map(line => line.variant_id));
         let count = await lineCount(client, account.id);
         for (const line of lines) {
+          // 0037: a staff-offer line moves as it is (agreed price, offered quantity), replacing the account's line.
+          if (line.offer_id) {
+            if (await lineQuantity(client, account.id, line.variant_id) === null) count++;
+            await client.query(`INSERT INTO cart_items(cart_id,variant_id,quantity,offer_id) VALUES($1,$2,$3,$4)
+              ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=EXCLUDED.quantity,offer_id=EXCLUDED.offer_id,seen_unit_price_minor=NULL,updated_at=clock_timestamp()`, [account.id, line.variant_id, line.quantity, line.offer_id]);
+            continue;
+          }
           const offer = current.get(line.variant_id);
           if (!offer || offer.amount === null) { notices.push({ code: "item_unavailable", variantId: line.variant_id }); continue; }
           const existing = await lineQuantity(client, account.id, line.variant_id);

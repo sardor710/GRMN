@@ -92,6 +92,12 @@ export function createSellingService({ pool, authorize }: { pool: Pool; authoriz
             request_only=COALESCE($6::boolean,request_only),updated_at=now()
           WHERE product_id=$1 AND id=ANY($2::uuid[])`,
           [command.productId, command.variantIds, command.preorderEnabled ?? null, command.preorderLimit !== undefined, command.preorderLimit ?? null, command.requestOnly ?? null]);
+        // Request models have no public price: a variant without an active price gets a hidden 0 price so the catalog
+        // lists it; a 0 price is never for sale unless the variant is request-only (sellState).
+        if (command.requestOnly === true) await client.query(
+          `INSERT INTO prices(id,variant_id,amount_minor) SELECT gen_random_uuid(),v.id,0 FROM product_variants v
+           WHERE v.product_id=$1 AND v.id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM prices p WHERE p.variant_id=v.id AND p.is_active AND p.currency='KZT' AND p.market='default')`,
+          [command.productId, command.variantIds]);
         await audit(client, principal.userId, "catalog.variant_selling", command.productId, { variantIds: command.variantIds, preorderEnabled: command.preorderEnabled, preorderLimit: command.preorderLimit, requestOnly: command.requestOnly });
       });
       return readProductSelling(pool, command.productId);

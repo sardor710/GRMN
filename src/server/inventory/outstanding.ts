@@ -24,9 +24,11 @@ export const BALANCE_LATERAL = `CROSS JOIN LATERAL (SELECT stock.known,GREATEST(
 
 /** Sellable state of one variant (plan F4/F5). Request-only wins; stock next; then pre-order. */
 export type SellState = "available" | "preorder" | "preorder_full" | "request" | "out_of_stock" | "unavailable";
-export interface SellFacts { requestOnly: boolean; preorderEnabled: boolean; preorderLimit: number | null; preorderUsed: number; known: number; free: number }
+/** `zeroPrice`: the active price is 0 — never for sale unless request-only (request models carry a hidden 0 price). */
+export interface SellFacts { requestOnly: boolean; preorderEnabled: boolean; preorderLimit: number | null; preorderUsed: number; known: number; free: number; zeroPrice?: boolean }
 export function sellState(facts: SellFacts): SellState {
   if (facts.requestOnly) return "request";
+  if (facts.zeroPrice) return "unavailable";
   if (facts.free > 0) return "available";
   if (facts.preorderEnabled) return preorderRemaining(facts) > 0 ? "preorder" : "preorder_full";
   return facts.known === 0 ? "unavailable" : "out_of_stock";
@@ -35,7 +37,7 @@ export function sellState(facts: SellFacts): SellState {
 export function preorderRemaining(facts: Pick<SellFacts, "preorderLimit" | "preorderUsed">): number {
   return facts.preorderLimit === null ? Number.POSITIVE_INFINITY : Math.max(facts.preorderLimit - facts.preorderUsed, 0);
 }
-/** The same rule in SQL over `v` and `balance` (BALANCE_LATERAL). */
-export const SELL_STATE_SQL = `(CASE WHEN v.request_only THEN 'request' WHEN balance.free>0 THEN 'available'
+/** The same rule in SQL over `v`, its active price `pr` and `balance` (BALANCE_LATERAL). */
+export const SELL_STATE_SQL = `(CASE WHEN v.request_only THEN 'request' WHEN pr.amount_minor=0 THEN 'unavailable' WHEN balance.free>0 THEN 'available'
  WHEN v.preorder_enabled AND (v.preorder_limit IS NULL OR balance.preorder_used<v.preorder_limit) THEN 'preorder'
  WHEN v.preorder_enabled THEN 'preorder_full' WHEN balance.known=0 THEN 'unavailable' ELSE 'out_of_stock' END)`;

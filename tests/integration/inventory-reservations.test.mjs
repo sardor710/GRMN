@@ -120,7 +120,7 @@ test("a multi-line failure rolls back every line", async()=>{
 
 test("reservation input is strict", async()=>{
   const a=await variant(5),attemptId=await attempt();
-  await rejectsWith(reserve({checkoutAttemptId:attemptId,lines:[]}),400,"INVALID_INPUT");
+  // 0037 (plan 2026-12-04 F4): an empty hold is valid now — an order of only pre-order/request lines holds no stock.
   await rejectsWith(reserve({checkoutAttemptId:attemptId,lines:[{variantId:a.id,quantity:0}]}),400,"INVALID_INPUT");
   await rejectsWith(reserve({checkoutAttemptId:attemptId,lines:[{variantId:a.id,quantity:1},{variantId:a.id,quantity:1}]}),400,"INVALID_INPUT");
   await rejectsWith(reserve({checkoutAttemptId:attemptId,lines:[{variantId:a.id,quantity:1}],holdSeconds:10}),400,"INVALID_INPUT");

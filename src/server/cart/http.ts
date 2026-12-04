@@ -54,6 +54,9 @@ export function createCartHandler(input: { service: CartService; baseURL: string
         return missing();
       }
       if (id !== undefined) missing();
+      // 0037: request-only models — send a request; put a staff offer (72 h payment link) into the cart.
+      if (resource === "request") { if (request.method !== "POST") return method(); await limit?.("checkout", h); return adminJSON(await service.request(h, await readAdminJSON(request))); }
+      if (resource === "offer") { if (request.method !== "POST") return method(); await limit?.("quote", h); return respond(await service.addOfferLine(h, await readAdminJSON(request))); }
       if (resource === "merge") return request.method === "POST" ? respond(await service.merge(h)) : method();
       if (resource === "import") return request.method === "POST" ? respond(await service.importLegacy(h, await readAdminJSON(request))) : method();
       if (resource === "acknowledge") return request.method === "POST" ? respond(await service.acknowledge(h, await readAdminJSON(request))) : method();
