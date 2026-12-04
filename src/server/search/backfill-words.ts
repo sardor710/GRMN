@@ -59,7 +59,17 @@ export async function backfillSearchWords(deps: {
     if (!apply) { log(`PROPOSE ${row.name}: ${JSON.stringify(words)}`); continue; }
     // Bumps version and updated_at like an admin save (writeProduct), so an editor opened before the run gets the normal
     // VERSION_CONFLICT on save instead of silently writing its empty words back.
-    const result = await pool.query("UPDATE products SET search_words=$1,version=version+1,updated_at=clock_timestamp() WHERE id=$2 AND search_words='{}'", [JSON.stringify(words), row.id]);
+    // One row the database refuses is counted and skipped; it must not stop every later run at the same product.
+    let result;
+    try {
+      result = await pool.query("UPDATE products SET search_words=$1,version=version+1,updated_at=clock_timestamp() WHERE id=$2 AND search_words='{}'", [JSON.stringify(words), row.id]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      summary.failed++;
+      summary.errors.push({ name: row.name, message });
+      log(`FAIL ${row.name}: ${message}`);
+      continue;
+    }
     if (result.rowCount) { summary.written++; log(`WRITE ${row.name}: ${JSON.stringify(words)}`); }
     else { summary.skipped++; log(`SKIP ${row.name}: it got search words meanwhile`); }
   }

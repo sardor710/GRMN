@@ -79,3 +79,16 @@ test("openRouterChat keeps the request shape and the error mapping, never leakin
   await assert.rejects(openRouterChat({ apiKey: "sk-secret", model: "m", fetch: daily, service: "AI service" }, []), e => /^AI service daily limit reached \(resets/.test(e.message));
   await assert.rejects(openRouterChat({ apiKey: "sk-secret", model: "m", fetch: status, service: "AI service" }, []), e => e.message === "AI service answered 500");
 });
+
+test("I1: commas, semicolons, line breaks and control characters inside a word become spaces (strict and lenient)", async () => {
+  const { cleanWordList, normalizeSearchWords, splitSearchWords, joinSearchWords } = await import("../../src/lib/catalog/search-words.ts");
+  assert.deepEqual(cleanWordList(["fenix, 9", "a;b", "line\nbreak", "cr\rlf", "nul\u0000x", "zw​j", "tab\tx"]), ["fenix 9", "a b", "line break", "cr lf", "nul x", "zw j", "tab x"]);
+  assert.deepEqual(normalizeSearchWords({ en: ["\u0000"] }, "lenient"), { ok: true, words: {} });
+  assert.deepEqual(normalizeSearchWords({ en: ["x,y"] }, "strict"), { ok: true, words: { en: ["x y"] } });
+  // 30 AI words, some with commas: the editor's join → split round trip keeps 30, and the strict save accepts them.
+  const ai = normalizeSearchWords({ en: Array.from({ length: 30 }, (_, i) => (i % 3 ? `w${i}` : `w${i}, extra`)) }, "lenient");
+  assert.equal(ai.words.en.length, 30);
+  const back = splitSearchWords(joinSearchWords(ai.words.en));
+  assert.equal(back.length, 30);
+  assert.equal(normalizeSearchWords({ en: back }, "strict").ok, true);
+});

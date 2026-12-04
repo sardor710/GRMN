@@ -11,12 +11,15 @@ export type SearchWords = Partial<Record<SearchWordLocale, string[]>>;
 export const MAX_SEARCH_WORDS = 30;
 export const MAX_SEARCH_WORD_LENGTH = 40;
 
-/** Trims (and collapses inner whitespace), drops empties and non-strings, dedupes case-insensitively (first spelling wins). */
+/** Separators of the editor text (a word must not contain one, or join → split would change the list) and control/format characters (jsonb refuses NUL). */
+const UNSAFE = /[\p{Cc}\p{Cf},;\n\r]/gu;
+
+/** Turns separators and control characters into spaces, trims (and collapses inner whitespace), drops empties and non-strings, dedupes case-insensitively (first spelling wins). */
 export function cleanWordList(list: readonly unknown[]): string[] {
   const seen = new Set<string>(), out: string[] = [];
   for (const item of list) {
     if (typeof item !== "string") continue;
-    const word = item.replace(/\s+/g, " ").trim();
+    const word = item.replace(UNSAFE, " ").replace(/\s+/g, " ").trim();
     const key = word.toLowerCase();
     if (!word || seen.has(key)) continue;
     seen.add(key);
