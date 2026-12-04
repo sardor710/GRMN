@@ -15,7 +15,8 @@ export interface PurchaseRequestDTO {
   contactName: string; contactPhone: string; userId: string | null; staffNote: string;
   product: { id: string; name: string; productCode: string; image: string | null }; variant: { id: string; sku: string; name: string | null };
   offer: { unitPriceMinor: string; quantity: number; deliveryText: string | null; expiresAt: string; expired: boolean } | null;
-  order: { id: string; orderNumber: string } | null;
+  /** The order placed through the offer; `paid` once its payment is captured. */
+  order: { id: string; orderNumber: string; paid: boolean } | null;
 }
 export interface OfferViewDTO {
   state: "valid" | "expired" | "paid" | "unavailable";
@@ -59,7 +60,9 @@ async function inTransaction<T>(pool: Pool, work: (client: PoolClient) => Promis
   finally { client.release(); }
 }
 
-const REQUEST_SQL = `SELECT r.id,r.status,r.created_at,r.updated_at,r.version,r.contact_name,r.contact_phone,r.user_id,r.staff_note,
+// 0037 review: a request whose order was cancelled or expired unpaid is open again (shown as contacted; a new offer can be made).
+const EFFECTIVE_STATUS = "CASE WHEN r.status='paid' AND o.order_status='cancelled' THEN 'contacted' ELSE r.status END";
+const REQUEST_SQL = `SELECT r.id,${EFFECTIVE_STATUS} AS status,o.payment_status AS order_payment_status,r.created_at,r.updated_at,r.version,r.contact_name,r.contact_phone,r.user_id,r.staff_note,
   r.offer_unit_price_minor::text AS offer_price,r.offer_quantity,r.offer_delivery_text,r.offer_expires_at,(r.offer_expires_at<=now()) AS offer_expired,
   p.id AS product_id,p.name AS product_name,p.product_code,v.id AS variant_id,v.sku,v.name AS variant_name,o.id AS order_id,o.order_number,
   COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.legacy_content->>'image') AS image
@@ -72,7 +75,7 @@ function dto(row: RequestRow): PurchaseRequestDTO {
     product: { id: String(row.product_id), name: String(row.product_name), productCode: String(row.product_code), image: (row.image as string | null) ?? null },
     variant: { id: String(row.variant_id), sku: String(row.sku), name: (row.variant_name as string | null) ?? null },
     offer: row.offer_price && row.offer_expires_at ? { unitPriceMinor: String(row.offer_price), quantity: Number(row.offer_quantity), deliveryText: (row.offer_delivery_text as string | null) ?? null, expiresAt: row.offer_expires_at.toISOString(), expired: Boolean(row.offer_expired) } : null,
-    order: row.order_id ? { id: String(row.order_id), orderNumber: String(row.order_number) } : null,
+    order: row.order_id && row.status === "paid" ? { id: String(row.order_id), orderNumber: String(row.order_number), paid: ["paid", "partially_refunded"].includes(String(row.order_payment_status)) } : null,
   };
 }
 async function readRequest(db: Pick<Pool, "query">, id: string): Promise<PurchaseRequestDTO> {
@@ -132,7 +135,8 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
     client.query("INSERT INTO audit_events(id,actor_user_id,action,target_type,target_id,dedupe_key,redacted_changes) VALUES($1,$2,$3,'purchase_request',$4,$5,$6)",
       [randomUUID(), actor, action, id, `${action}:${randomUUID()}`, JSON.stringify(changes)]);
   async function locked(client: PoolClient, requestId: string, expectedVersion: number) {
-    const row = (await client.query<{ status: RequestStatus; version: number }>("SELECT status,version FROM purchase_requests WHERE id=$1 FOR UPDATE", [requestId])).rows[0] ?? notFound();
+    const row = (await client.query<{ status: RequestStatus; version: number }>(
+      `SELECT ${EFFECTIVE_STATUS} AS status,r.version FROM purchase_requests r LEFT JOIN orders o ON o.id=r.order_id WHERE r.id=$1 FOR UPDATE OF r`, [requestId])).rows[0] ?? notFound();
     if (row!.version !== expectedVersion) fail("VERSION_CONFLICT", 409, "This request changed; reload and try again");
     return row!;
   }
@@ -141,10 +145,10 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
     async list(headers: Headers, input: unknown): Promise<{ items: PurchaseRequestDTO[]; counts: Record<RequestStatus, number> }> {
       await authorize(headers, "orders:read");
       const { status } = parse(listInput, input);
-      const where = status === "open" ? "WHERE r.status IN ('new','contacted','offered')" : status ? "WHERE r.status=$1" : "";
+      const where = status === "open" ? `WHERE ${EFFECTIVE_STATUS} IN ('new','contacted','offered')` : status ? `WHERE ${EFFECTIVE_STATUS}=$1` : "";
       const rows = (await pool.query<RequestRow>(`${REQUEST_SQL} ${where} ORDER BY r.created_at DESC LIMIT 300`, status && status !== "open" ? [status] : [])).rows;
       const counts = { new: 0, contacted: 0, offered: 0, paid: 0, declined: 0 } as Record<RequestStatus, number>;
-      for (const row of (await pool.query<{ status: RequestStatus; n: number }>("SELECT status,count(*)::int AS n FROM purchase_requests GROUP BY status")).rows) counts[row.status] = row.n;
+      for (const row of (await pool.query<{ status: RequestStatus; n: number }>(`SELECT ${EFFECTIVE_STATUS} AS status,count(*)::int AS n FROM purchase_requests r LEFT JOIN orders o ON o.id=r.order_id GROUP BY 1`)).rows) counts[row.status] = row.n;
       return { items: rows.map(dto), counts };
     },
     async markContacted(headers: Headers, input: unknown): Promise<PurchaseRequestDTO> {
@@ -163,7 +167,8 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
       const command = parse(noteInput, input);
       await inTransaction(pool, async client => {
         await locked(client, command.requestId, command.expectedVersion);
-        await client.query("UPDATE purchase_requests SET staff_note=$2,version=version+1,updated_at=now() WHERE id=$1", [command.requestId, command.note]);
+        // The version is the offer's price version (quoted carts compare it), so a note leaves it alone.
+        await client.query("UPDATE purchase_requests SET staff_note=$2,updated_at=now() WHERE id=$1", [command.requestId, command.note]);
         await audit(client, principal.userId, "request.note", command.requestId, {});
       });
       return readRequest(pool, command.requestId);
@@ -177,7 +182,7 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
         const row = await locked(client, command.requestId, command.expectedVersion);
         if (row.status === "paid" || row.status === "declined") fail("REQUEST_STATE", 409, "This request is closed");
         await client.query(`UPDATE purchase_requests SET status='offered',offer_unit_price_minor=$2::bigint,offer_quantity=$3,offer_delivery_text=$4,offer_token_hash=$5,
-            offer_expires_at=$6::timestamptz+make_interval(hours=>${OFFER_HOURS}),offer_created_by=$7,version=version+1,updated_at=now() WHERE id=$1`,
+            offer_expires_at=$6::timestamptz+make_interval(hours=>${OFFER_HOURS}),offer_created_by=$7,order_id=NULL,version=version+1,updated_at=now() WHERE id=$1`,
           [command.requestId, command.unitPriceMinor, command.quantity, command.deliveryText?.trim() || null, offerTokenHash(token), now().toISOString(), principal.userId]);
         // A cart still holding the old offer loses it (its price may differ).
         await client.query("DELETE FROM cart_items WHERE offer_id=$1 AND cart_id IN (SELECT id FROM carts WHERE status='active')", [command.requestId]);
@@ -191,7 +196,7 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
       await inTransaction(pool, async client => {
         const row = await locked(client, command.requestId, command.expectedVersion);
         if (row.status === "paid") fail("REQUEST_STATE", 409, "A paid request cannot be declined; cancel its order instead");
-        await client.query("UPDATE purchase_requests SET status='declined',offer_token_hash=NULL,version=version+1,updated_at=now() WHERE id=$1", [command.requestId]);
+        await client.query("UPDATE purchase_requests SET status='declined',offer_token_hash=NULL,order_id=NULL,version=version+1,updated_at=now() WHERE id=$1", [command.requestId]);
         await client.query("DELETE FROM cart_items WHERE offer_id=$1 AND cart_id IN (SELECT id FROM carts WHERE status='active')", [command.requestId]);
         await audit(client, principal.userId, "request.declined", command.requestId, {});
       });

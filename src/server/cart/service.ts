@@ -261,7 +261,8 @@ export function createCartService({ database, secret, identify, market = "defaul
     return (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM cart_items WHERE cart_id=$1", [cartId])).rows[0].n;
   }
   async function writeLine(client: Queryable, cartId: string, variantId: string, quantity: number, seen: string | null) {
-    await client.query("INSERT INTO cart_items(cart_id,variant_id,quantity,seen_unit_price_minor) VALUES($1,$2,$3,$4) ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=EXCLUDED.quantity,seen_unit_price_minor=EXCLUDED.seen_unit_price_minor,updated_at=clock_timestamp()", [cartId, variantId, quantity, seen]);
+    await client.query("INSERT INTO cart_items(cart_id,variant_id,quantity,seen_unit_price_minor) VALUES($1,$2,$3,$4) ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=EXCLUDED.quantity,seen_unit_price_minor=EXCLUDED.seen_unit_price_minor,updated_at=clock_timestamp() WHERE cart_items.offer_id IS NULL", [cartId, variantId, quantity, seen]);
+    // 0037: a staff-offer line is never changed here (import/merge of the same variant leaves it as offered).
   }
   const cartFull = (): never => { throw new AuthFailure("CART_LIMIT", 409, `A cart holds at most ${MAX_CART_LINES} products`); };
 

@@ -47,8 +47,10 @@ export function createWishlistService({ database, authorize, market = "default" 
     return { items: rows.map(row => {
       row = { ...row, amount: lowest(row) };
       const archived = row.status !== "published", sold = !archived && row.amount !== null;
-      const availability: Availability = !sold || !row.known ? "unavailable" : (row.free ?? 0) > 0 ? "available" : "out_of_stock";
-      return { productKey: row.public_key, productCode: row.product_code, name: row.name, image: publicImage(row.image), price: sold ? { amountMinor: row.amount as string, currency: "KZT" } : null, availability, archived, addedAt: row.added_at };
+      // 0037: a 0 price is only the hidden price of a request-only model: no price shown, "request" state.
+      const request = sold && row.amount === "0";
+      const availability: Availability = request ? "request" : !sold || !row.known ? "unavailable" : (row.free ?? 0) > 0 ? "available" : "out_of_stock";
+      return { productKey: row.public_key, productCode: row.product_code, name: row.name, image: publicImage(row.image), price: sold && !request ? { amountMinor: row.amount as string, currency: "KZT" } : null, availability, archived, addedAt: row.added_at };
     }) };
   }
   async function transaction(work: (client: PoolClient) => Promise<void>) {

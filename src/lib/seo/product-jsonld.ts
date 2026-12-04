@@ -31,7 +31,8 @@ const AVAILABILITY: Record<string, string> = {
 };
 
 /** Variants a page lists: on sale (in stock or sold out); never ones that cannot be bought at all. */
-const listed = (detail: ProductDetailDTO) => detail.variants.filter((v) => v.availability !== "unavailable");
+// 0037: request-only variants have no public price, so they are not offered either.
+const listed = (detail: ProductDetailDTO) => detail.variants.filter((v) => v.availability !== "unavailable" && v.availability !== "request");
 
 function variantProduct(detail: ProductDetailDTO, variant: ProductDetailVariantDTO, locale: Locale, siteUrl: string): Json {
   const url = localizedUrl(productPath(detail.productCode, variant.sku), locale, siteUrl);

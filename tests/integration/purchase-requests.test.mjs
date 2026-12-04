@@ -179,3 +179,23 @@ test("Telegram: a new request is announced once to the owner group",async()=>{
   assert.equal(first.sent,1);assert.equal(second.sent,0);
   assert.match(sent.at(-1),/New request/);assert.match(sent.at(-1),/Telegram Guest, \+77015550077/);assert.match(sent.at(-1),/\/admin\/orders\/requests/);
 });
+
+test("review: an order cancelled unpaid reopens its request; a staff note doesn't stale the quote; a newer offer beats an old quote",async()=>{
+  const m=await model(),{requestId,token}=await offered(m.variant);
+  const {result}=await checkoutWithOffer(token);
+  await q("UPDATE orders SET order_status='cancelled',version=version+1 WHERE id=$1",[result.orderId]);
+  const listed=(await requests.list(staff,{status:"open"})).items.find(item=>item.id===requestId);
+  assert.deepEqual([listed.status,listed.order],["contacted",null]);
+  const again=await requests.offer(staff,{requestId,expectedVersion:listed.version,unitPriceMinor:"6000000",quantity:1});
+  // A note between quote and checkout keeps the quote valid.
+  const api=await cartService(),buyer=await owner(),token2=tokenOf(again.links);
+  const added=await api.addOfferLine(buyer.headers,{token:token2});
+  const quote=await api.quote(buyer.headers,{cartVersion:added.cart.version,displayCurrency:"KZT",delivery:KZ});
+  await requests.note(staff,{requestId,expectedVersion:again.request.version,note:"called twice"});
+  // A newer offer between quote and checkout: the old quote can no longer close the request.
+  const other=await owner(),added2=await api.addOfferLine(other.headers,{token:token2});
+  const quote2=await api.quote(other.headers,{cartVersion:added2.cart.version,displayCurrency:"KZT",delivery:KZ});
+  const placed=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  assert.equal(placed.status,"confirmed");
+  await rejectsWith(api.checkout(other.headers,key(),{quoteId:quote2.id,cartVersion:quote2.cartVersion,paymentMethod:"demo"}),409);
+});

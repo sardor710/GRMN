@@ -571,3 +571,14 @@ test("pre-order: Pre-orders column, pack refused, allocate stock, then New and p
   assert.equal(shipped.shipment.status,"ready");
   assert.deepEqual(await balance(p.variant),{on_hand:0,reserved:0});
 });
+
+// Review 2026-12-04: money arriving after the hold ended must not refund a pre-order (only stock lines are re-held).
+test("pre-order: a late capture after the hold expired is paid, not an exception",async()=>{
+  const p=await product({stock:0});await q("UPDATE product_variants SET preorder_enabled=true WHERE id=$1",[p.variant]);
+  const order=await placedOrder([[p.variant,1]]);
+  const {expireDueReservations}=await import("../../src/server/inventory/reservations.ts");
+  await expireDueReservations(database.pool,{asOf:new Date(Date.now()+400*3600*1000)});
+  assert.equal((await q("SELECT count(*)::int AS n FROM inventory_reservations r JOIN orders o ON o.checkout_attempt_id=r.checkout_attempt_id WHERE o.id=$1 AND r.status='active'",[order.orderId])).rows[0].n,0);
+  assert.equal((await capture(order)).outcome,"paid");
+  assert.deepEqual(await orderRow(order.orderId).then(r=>[r.order_status,r.payment_status,r.fulfillment_status]),["confirmed","paid","unfulfilled"]);
+});

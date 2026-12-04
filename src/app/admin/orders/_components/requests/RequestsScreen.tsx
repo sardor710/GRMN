@@ -97,7 +97,7 @@ function RequestCard({ item, links, onChanged }: { item: PurchaseRequestDTO; lin
         </div>
       </div>
 
-      {item.order && <p className="mt-3 text-sm">Ordered and paid: <Link href={`/admin/orders?q=${encodeURIComponent(item.order.orderNumber)}`} className="font-bold underline">{item.order.orderNumber}</Link> (on the order board).</p>}
+      {item.order && <p className="mt-3 text-sm">{item.order.paid ? "Ordered and paid" : "Ordered, awaiting payment"}: <Link href={`/admin/orders?q=${encodeURIComponent(item.order.orderNumber)}`} className="font-bold underline">{item.order.orderNumber}</Link> (on the order board). If that order is cancelled or expires unpaid, this request opens again.</p>}
       {item.offer && item.status === "offered" && (
         <p className="mt-3 text-sm">Offer: <strong className="tabular-nums">{kzt(item.offer.unitPriceMinor)}</strong> × {item.offer.quantity}{item.offer.deliveryText ? ` · ${item.offer.deliveryText}` : ""} · <span className={item.offer.expired ? "font-semibold text-garmin-error" : "text-muted-foreground"}>{item.offer.expired ? "link expired" : timeLeft(item.offer.expiresAt)}</span></p>
       )}

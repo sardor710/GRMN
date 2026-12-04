@@ -20,7 +20,8 @@ export function searchHitToProduct(hit: SearchHit, locale: SearchLocale): Produc
     price: minorToMajor(String(hit.amountMinor)),
     ...(hit.compareAtMinor !== null ? { compareAt: minorToMajor(String(hit.compareAtMinor)) } : {}),
     currency: "KZT",
-    availability: hit.available ? "available" : "out_of_stock",
+    // 0037: a 0 price is only the hidden price of a request-only model (the card then shows "Price on request").
+    availability: hit.amountMinor === 0 ? "request" : hit.available ? "available" : "out_of_stock",
     purchasable: hit.available,
     family: "",
     description: "",

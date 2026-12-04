@@ -16,7 +16,7 @@ interface ProductJsonLdProps {
 
 export function ProductJsonLd({ product, url, locale, description }: ProductJsonLdProps) {
   if("publicKey" in product){
-    const schema={"@context":"https://schema.org/","@type":"Product",inLanguage:locale,name:product.name,description:description??product.description,image:product.image?[product.image.url]:undefined,brand:{"@type":"Brand",name:"Garmin"},offers:product.variants.map(v=>({"@type":"Offer",url,sku:v.sku,price:minorToMajor(v.price.selling.amountMinor),priceCurrency:"KZT",availability:v.availability==="available"?"https://schema.org/InStock":v.availability==="out_of_stock"?"https://schema.org/OutOfStock":undefined}))};
+    const schema={"@context":"https://schema.org/","@type":"Product",inLanguage:locale,name:product.name,description:description??product.description,image:product.image?[product.image.url]:undefined,brand:{"@type":"Brand",name:"Garmin"},offers:product.variants.filter(v=>v.availability!=="request").map(v=>({"@type":"Offer",url,sku:v.sku,price:minorToMajor(v.price.selling.amountMinor),priceCurrency:"KZT",availability:v.availability==="available"?"https://schema.org/InStock":v.availability==="out_of_stock"?"https://schema.org/OutOfStock":undefined}))};
     return <script type="application/ld+json" dangerouslySetInnerHTML={{__html:serializeJsonLd(schema)}}/>;
   }
   const schema = {

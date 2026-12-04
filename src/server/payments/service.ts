@@ -364,7 +364,8 @@ async function capture(client: PoolClient, provider: PaymentProvider, order: Ord
     allocated = result.ok;
     if (!result.ok) refusal = result.error;
   } else if (checkoutAttemptId && !reservation) {
-    const lines = (await client.query<{ variant_id: string | null; quantity: number }>("SELECT variant_id,quantity FROM order_items WHERE order_id=$1", [order.id])).rows;
+    // 0037: only stock lines are held; pre-order/request lines are served from stock later (an empty hold is valid).
+    const lines = (await client.query<{ variant_id: string | null; quantity: number }>("SELECT variant_id,quantity FROM order_items WHERE order_id=$1 AND supply='stock'", [order.id])).rows;
     const result = await attempt(client, async () => {
       if (lines.some(line => !line.variant_id)) fail("INSUFFICIENT_STOCK", 409, "A line has no variant to hold");
       const held = await reserveStock(client, { checkoutAttemptId, lines: lines.map(line => ({ variantId: line.variant_id!, quantity: line.quantity })) });

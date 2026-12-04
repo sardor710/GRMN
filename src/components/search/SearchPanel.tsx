@@ -175,7 +175,8 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
                     <span className={styles.productText}>
                       <span className={styles.productName}>{hit.name}</span>
                       <span className={styles.price}>
-                        <span className={styles.amount}>{formatKzt({ minor: hit.amountMinor }, locale)}</span>
+                        {/* 0037: a 0 price is only ever the hidden price of a request-only model. */}
+                        <span className={styles.amount}>{hit.amountMinor === 0 ? t("ProductCard.priceOnRequest") : formatKzt({ minor: hit.amountMinor }, locale)}</span>
                         {hit.compareAtMinor !== null && hit.compareAtMinor > hit.amountMinor && (
                           <s className={styles.compareAt}>{formatKzt({ minor: hit.compareAtMinor }, locale)}</s>
                         )}

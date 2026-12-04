@@ -56,7 +56,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 /** `staff`: the signed-in principal holds staff permissions (decides demo purchases under the production override). */
 export interface CheckoutActor { userId: string | null; guestTokenHash: string | null; staff?: boolean }
-interface StoredLine { variantId: string; productId: string; quantity: number; unitMinor: string; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; baseUnitMinor: string; markdownRules: string[]; supply?: "stock" | "preorder" | "request"; offerId?: string; campaign?: { id: string; version: number; code: string | null; name: string } }
+interface StoredLine { variantId: string; productId: string; quantity: number; priceVersion: number; unitMinor: string; discountMinor: string; taxMinor: string; includedTaxMinor: string; totalMinor: string; baseUnitMinor: string; markdownRules: string[]; supply?: "stock" | "preorder" | "request"; offerId?: string; campaign?: { id: string; version: number; code: string | null; name: string } }
 interface QuoteSnapshot {
   delivery_snapshot: DeliverySnapshot; lines_snapshot: StoredLine[]; policy_versions: Record<string, unknown> & { coupon: { code: string; promotionId: string } | null; shippingPolicy: Record<string, unknown> };
   usd_snapshot: Record<string, unknown> | null; subtotal_minor: string; discount_minor: string; shipping_minor: string; tax_minor: string; total_minor: string;
@@ -334,10 +334,10 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
       [randomUUID(), orderId, delivery.recipientName, delivery.phone, delivery.countryCode, delivery.city, delivery.line1, delivery.line2 ?? null, delivery.region ?? null, delivery.postalCode ?? null]);
     await client.query("UPDATE inventory_reservations SET order_id=$1 WHERE id=$2", [orderId, reservation.reservationId]);
     // 0037: an order bought through a staff offer closes its request (the offer link is used up).
-    const offerIds = quote.lines_snapshot.flatMap(line => line.offerId ? [line.offerId] : []);
-    if (offerIds.length) {
-      const closed = await client.query("UPDATE purchase_requests SET status='paid',order_id=$1,version=version+1,updated_at=now() WHERE id=ANY($2::uuid[]) AND status='offered' AND offer_expires_at>now()", [orderId, offerIds]);
-      if (closed.rowCount !== offerIds.length) throw new AuthFailure("OFFER_EXPIRED", 409, "This payment link has expired; ask us for a new one");
+    // The offer must still be the one that was quoted (priceVersion = the request version): a newer offer wins.
+    for (const line of quote.lines_snapshot) if (line.offerId) {
+      const closed = await client.query("UPDATE purchase_requests SET status='paid',order_id=$1,version=version+1,updated_at=now() WHERE id=$2 AND version=$3 AND status='offered' AND offer_expires_at>now()", [orderId, line.offerId, line.priceVersion]);
+      if (closed.rowCount !== 1) throw new AuthFailure("OFFER_EXPIRED", 409, "This payment link has expired or changed; ask us for a new one");
     }
     // The coupon hold belongs to this order too (review I2); its promotion is already locked above.
     if (couponHold) await client.query("UPDATE promotion_redemptions SET order_id=$1 WHERE id=$2 AND order_id IS NULL", [orderId, couponHold.redemptionId]);
