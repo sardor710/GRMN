@@ -167,10 +167,11 @@ test("backfill: dry run proposes and writes nothing; apply writes empties only, 
   // Daily limit: stops at once and reports how many were done; an unparsable answer is counted and the run goes on.
   for (let i = 0; i < 3; i++) await make();
   let calls = 0;
-  const flaky = async messages => { calls++; if (calls === 1) return "garbage"; if (calls === 2) return chat(messages); throw new Error("AI service daily limit reached: add credits on openrouter.ai to raise it"); };
+  // An unreadable answer is retried once inside generateSearchWords (staging: 4/23 failed once, all succeeded on retry).
+  const flaky = async messages => { calls++; if (calls <= 3) return "garbage"; if (calls === 4) return chat(messages); throw new Error("AI service daily limit reached: add credits on openrouter.ai to raise it"); };
   const limited = await backfillSearchWords({ pool: fx.database.pool, chat: flaky, apply: true, sleep });
-  assert.equal(limited.failed, 1); assert.equal(limited.written, 1); assert.equal(limited.stoppedByDailyLimit, true);
-  assert.equal(calls, 3, "no call after the daily limit");
+  assert.equal(limited.failed, 1, "garbage twice: counted as failed"); assert.equal(limited.written, 1, "garbage once, then words: written"); assert.equal(limited.stoppedByDailyLimit, true);
+  assert.equal(calls, 5, "no call after the daily limit");
   assert.ok(limited.selected >= 3);
   assert.deepEqual((await fx.q("SELECT search_words FROM products WHERE public_key=$1", [withWords.id])).rows[0].search_words, { en: ["kept"] });
 });

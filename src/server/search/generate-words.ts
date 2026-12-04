@@ -24,23 +24,30 @@ export const SEARCH_WORDS_PROMPT = [
   "- common misspellings and typos of the model line (fenix → fenics, phoenix, feniks; forerunner → forrunner, foreruner; instinct → instict);",
   "- nicknames and abbreviations shoppers use (fr 265 for Forerunner 265), only when they really refer to this model line;",
   "- the model-line word alone and generic product-type terms: smartwatch, gps watch, running watch, sports watch, bike computer,",
-  "  cycling computer, handheld gps, heart rate monitor, watch band, strap, charger, satellite communicator, fish finder, as they fit.",
+  "  cycling computer, handheld gps, heart rate monitor, satellite communicator, fish finder, as they fit.",
   "",
   "\"ru\" (Russian, Cyrillic):",
   "- Cyrillic spellings and transliterations of the brand and model as Russians type them (garmin → гармин; fenix → феникс, фэникс;",
   "  forerunner → форераннер, форранер; instinct → инстинкт; venu → вену; edge → эдж; pro → про);",
   "- translated product-type terms: умные часы, смарт часы, спортивные часы, часы для бега, gps часы, велокомпьютер, навигатор,",
-  "  пульсометр, ремешок, зарядка, спутниковый коммуникатор, эхолот, as they fit.",
+  "  пульсометр, спутниковый коммуникатор, эхолот, as they fit.",
   "",
   "\"kk\" (Kazakh, Kazakh Cyrillic alphabet only, never Latin or Turkish letters):",
   "- the same Cyrillic spellings of the brand and model (гармин, феникс, форераннер, вену, про);",
   "- translated product-type terms: смарт сағат, ақылды сағат, спорт сағаты, жүгіруге арналған сағат, велокомпьютер, навигатор,",
-  "  пульсометр, сағат бауы, зарядтағыш, as they fit.",
+  "  пульсометр, as they fit.",
+  "",
+  "Accessories (the name or categories say band, strap, charger, cable, case, mount, bracelet): use their own type terms instead:",
+  "  en watch band, strap, bracelet, charger, charging cable, case; ru ремешок, браслет, зарядка, кабель, чехол;",
+  "  kk сағат бауы, білезік, зарядтағыш, кабель, қап.",
   "",
   "Rules:",
   "- Keep model numbers and sizes exactly as given (9 stays 9, 1050 stays 1050, 47 mm stays 47 mm). Never change a number.",
   "- Do not name any other model, generation or product line that is not this product (for fēnix 9 Pro: no fenix 8, no epix, no enduro).",
   "- Do not invent features: product-type terms must match the name, family and categories; option words only from the given options.",
+  "- For a device (watch, fitness tracker, bike computer, sensor, trainer), never add accessory terms such as band, strap, charger, cable, case",
+  "  (ru ремешок, браслет, зарядка, кабель, чехол; kk бау, білезік, зарядтағыш): shoppers typing them want the accessory, not the device.",
+  "  A given option value that is a real variant option (\"silicone band\" as a colour or material) may stay.",
   "- No prices, currencies, shop names, URLs or emoji.",
   "- The model names in the examples above only show the pattern: never output them unless they are this product's own name or family.",
 ].join("\n");
@@ -83,7 +90,7 @@ export function parseSearchWordsAnswer(answer: string): GeneratedSearchWords {
   return out;
 }
 
-/** Asks the model for search words for one product. Chat errors (limits, timeouts) pass through unchanged. */
+/** Asks the model for search words for one product (one retry on an unreadable answer). Chat errors (limits, timeouts) pass through unchanged. */
 export async function generateSearchWords(chat: ChatFunction, input: SearchWordsInput): Promise<GeneratedSearchWords> {
   const product = {
     name: clip(input.name, 200),
@@ -91,6 +98,13 @@ export async function generateSearchWords(chat: ChatFunction, input: SearchWords
     categories: input.categories.map(name => clip(name, 100)).filter(Boolean).slice(0, 20),
     options: [...new Set(input.options.map(label => clip(label, 100)).filter(Boolean))].slice(0, 100),
   };
-  const answer = await chat([{ role: "system", content: SEARCH_WORDS_PROMPT }, { role: "user", content: JSON.stringify(product) }]);
-  return parseSearchWordsAnswer(answer);
+  const messages: Parameters<ChatFunction>[0] = [{ role: "system", content: SEARCH_WORDS_PROMPT }, { role: "user", content: JSON.stringify(product) }];
+  // Staging: 4 of 23 first answers could not be read and all 4 succeeded when asked again, so an unreadable answer gets
+  // one automatic retry. Chat errors (daily limit, timeouts) are never retried here.
+  try {
+    return parseSearchWordsAnswer(await chat(messages));
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== UNPARSABLE) throw error;
+  }
+  return parseSearchWordsAnswer(await chat(messages));
 }

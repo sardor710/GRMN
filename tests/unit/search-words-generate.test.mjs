@@ -98,3 +98,33 @@ test("I1: commas, semicolons, line breaks and control characters inside a word b
   assert.equal(back.length, 30);
   assert.equal(normalizeSearchWords({ en: back }, "strict").ok, true);
 });
+
+test("staging S1b: the prompt keeps accessory terms (strap, charger…) for accessories only", async () => {
+  const { SEARCH_WORDS_PROMPT } = await load();
+  const lines = SEARCH_WORDS_PROMPT.split("\n");
+  const accessoryLines = lines.filter((line) => /ремешок|зарядка|сағат бауы|зарядтағыш|\bstrap\b|\bcharger\b|watch band/i.test(line));
+  assert.ok(accessoryLines.length > 0, "accessory terms are still offered for accessories");
+  // The device-type lists no longer offer them.
+  for (const line of lines.filter((l) => /as they fit/.test(l))) assert.doesNotMatch(line, /ремешок|зарядка|сағат бауы|зарядтағыш|\bstrap\b|\bcharger\b|watch band/i, line);
+  assert.match(SEARCH_WORDS_PROMPT, /watch, fitness tracker|device/i);
+  assert.match(SEARCH_WORDS_PROMPT, /never add accessory terms[^\n]*(band|strap)/i);
+  assert.match(SEARCH_WORDS_PROMPT, /ремешок[^\n]*браслет[^\n]*зарядка/);
+  assert.match(SEARCH_WORDS_PROMPT, /бау[^\n]*білезік[^\n]*зарядтағыш/);
+  assert.match(SEARCH_WORDS_PROMPT, /option/i);
+});
+
+test("staging: one automatic retry when the answer cannot be read; chat errors are not retried", async () => {
+  const { generateSearchWords } = await load();
+  let n = 0;
+  const flaky = async () => (++n === 1 ? "sorry, cannot" : JSON.stringify({ en: ["venu"], ru: [], kk: [] }));
+  assert.deepEqual(await generateSearchWords(flaky, input), { en: ["venu"], ru: [], kk: [] });
+  assert.equal(n, 2);
+  let m = 0;
+  const twice = async () => { m++; return "garbage"; };
+  await assert.rejects(generateSearchWords(twice, input), (e) => e.message === "SEARCH_WORDS_UNPARSABLE");
+  assert.equal(m, 2, "one retry only");
+  let k = 0;
+  const limit = async () => { k++; throw new Error("AI service daily limit reached: add credits"); };
+  await assert.rejects(generateSearchWords(limit, input), /daily limit/);
+  assert.equal(k, 1, "a chat error is not retried");
+});
