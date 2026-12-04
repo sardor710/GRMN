@@ -323,3 +323,35 @@ test("C1: A1–A4 still hold with search words in the index", () => {
   assert.equal(fr970[0], FR970);
   assert.ok(!fr970.includes(FR70) && !fr970.includes(FR570));
 });
+
+// Final review I2: work per query is bounded — only the first 8 query words count, and typo matching is off past 5.
+test("I2: only the first 8 query words count (extra words cannot sink a match)", () => {
+  const q = "fenix 9 pro 43mm solar dark gray inreach qzxw vbnm jkqz xwvb qjzx wqkv";
+  assert.ok(q.length <= 100);
+  const hit = searchIndex(index, q, "en", 8).hits.find((h) => h.productCode === FENIX9PRO);
+  assert.ok(hit, "fēnix 9 Pro found from its first 8 words");
+});
+
+test("I2: typo matching is off for queries of more than 5 words", () => {
+  // 4 of 6 words needed: "pro solar dark" are exact, "fenx" would be the 4th only as a typo.
+  assert.ok(!codes("fenx pro solar dark qzxw vbnm", "en", 48).includes(FENIX9PRO));
+  assert.ok(codes("fenx pro solar dark qzxw", "en", 48).includes(FENIX9PRO), "5 words keep typo matching");
+});
+
+test("I2: a 100-character, 14-junk-word query over 20× the fixture averages < 5 ms", () => {
+  const big = [];
+  for (let i = 0; i < 20; i++) {
+    for (const d of docs) {
+      big.push({ ...d, productId: `${d.productId}-${i}`, productCode: `${d.productCode}${i}`, variants: d.variants.map((v) => ({ ...v, sku: `${v.sku}-${i}` })) });
+    }
+  }
+  const bigIndex = buildSearchIndex(big);
+  const q = "abcdefg hijklmn opqrst uvwxyz bcdefg hijklm nopqrs tuvwxy zabcde fghijk lmnopq rstuvw xyzabc defghi";
+  assert.equal(q.split(" ").length, 14);
+  assert.ok(q.length >= 99 && q.length <= 100, String(q.length));
+  for (let i = 0; i < 20; i++) searchIndex(bigIndex, q, "en", 8);
+  const start = performance.now();
+  for (let i = 0; i < 200; i++) searchIndex(bigIndex, q, "en", 8);
+  const avg = (performance.now() - start) / 200;
+  assert.ok(avg < 5, `average ${avg.toFixed(3)} ms`);
+});

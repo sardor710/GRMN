@@ -7,6 +7,9 @@ import { STOP, editDistance, key, latin, normalize } from "./normalize.ts";
 const MAX_QUERY_CHARS = 100;
 const MAX_COMPLETIONS = 5;
 const MAX_CATEGORIES = 3;
+/** Bounded work per query: only the first 8 words count, and typo matching is off for more than 5. */
+const MAX_QUERY_TOKENS = 8;
+const MAX_TYPO_TOKENS = 5;
 
 // Field bits and weights.
 const NAME = 1;
@@ -187,7 +190,7 @@ function queryTokens(query: string, typing: boolean): QueryToken[] {
  * `typing` marks the last token of a query without trailing whitespace: a model number there may match as a prefix
  * ("forerunner 97" → 970); everywhere else numbers match only exactly.
  */
-function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typing: boolean): Map<number, number> {
+function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typing: boolean, fuzzy: boolean): Map<number, number> {
   const out = new Map<number, number>();
   const q = token.key;
   const exact = index.vocabIds.get(q);
@@ -202,7 +205,7 @@ function matchVocab(index: SearchIndex, token: QueryToken, isLast: boolean, typi
   // A word that exists as typed in the catalogue (name, family, category, label) does not fan out to its typo neighbours
   // ("marq" must not become "dark"). A key known only from search words does: one product's AI misspelling ("fenx",
   // "forrunner") must not switch typo matching off for every other product.
-  const typoOk = (exact === undefined || !index.vocabInCatalog[exact]) && q.length >= 4 && !DIGITS.test(q);
+  const typoOk = fuzzy && (exact === undefined || !index.vocabInCatalog[exact]) && q.length >= 4 && !DIGITS.test(q);
   if (!prefixOk && !typoOk) return out;
   const { vocab, vocabHasDigit } = index;
   for (let id = 0; id < vocab.length; id++) {
@@ -261,12 +264,15 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
   const raw = (query ?? "").slice(0, MAX_QUERY_CHARS);
   const text = raw.trim();
   // Still typing the last token: the query does not end with whitespace.
-  const typing = !/\s$/u.test(raw);
-  const tokens = queryTokens(text, typing);
+  const allTokens = queryTokens(text, !/\s$/u.test(raw));
+  const tokens = allTokens.slice(0, MAX_QUERY_TOKENS);
+  // A word cut off by the cap is not the one being typed.
+  const typing = !/\s$/u.test(raw) && allTokens.length === tokens.length;
   const max = Math.max(0, Math.floor(limit));
   if (!tokens.length || !max) return empty(text);
 
-  const matches = tokens.map((t, i) => matchVocab(index, t, i === tokens.length - 1, typing && i === tokens.length - 1));
+  const fuzzy = tokens.length <= MAX_TYPO_TOKENS;
+  const matches = tokens.map((t, i) => matchVocab(index, t, i === tokens.length - 1, typing && i === tokens.length - 1, fuzzy));
   const sizes = tokens.map((t, i) => matchSizes(index, t, typing && i === tokens.length - 1));
   const n = tokens.length;
   const needed = Math.ceil(0.6 * n);
