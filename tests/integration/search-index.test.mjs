@@ -185,6 +185,19 @@ test("T3.2 store: a loader that throws after a good build → the old results ar
   } finally { console.error = original; }
 });
 
+test("T3.2 store: the default loader reads through getDatabase() (no loader injected)", async () => {
+  const { closeDatabase } = await import("../../src/server/db/client.ts");
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = fx.temporary.url;
+  try {
+    store.resetSearchIndexForTests();
+    assert.ok((await names("forerunner")).includes(device.name));
+  } finally {
+    await closeDatabase();
+    if (previous === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous;
+  }
+});
+
 // ---------------------------------------------------------------- T3.3 API
 
 const ENV = { AUTH_TRUSTED_IP_HEADER: "x-grmn-client-ip" };
@@ -195,6 +208,19 @@ async function api() {
 }
 let ip = 0;
 const get = (handler, query, address = `10.0.0.${++ip % 250}`) => handler(new Request(`http://localhost:3000/api/search?${query}`, { headers: { "x-grmn-client-ip": address } }));
+
+test("T3.3 API: q=fenix → the fēnix device (diacritics folded through the API)", async () => {
+  const fenix = await fx.catalog.saveProduct(fx.admin, deviceCommand(nextSerial()));
+  const handler = await api();
+  for (const q of ["fenix", "f%C4%93nix", "FENIX"]) {
+    const res = await get(handler, `q=${q}`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.hits[0]?.name, fenix.name, `q=${q}`);
+    assert.equal(body.hits[0].kind, "device");
+    assert.equal(typeof body.hits[0].amountMinor, "number");
+  }
+});
 
 test("T3.3 API: q=forerunner → hits, headers, completions never from search words", async () => {
   const handler = await api();
@@ -230,6 +256,11 @@ test("T3.3 API: empty and garbage queries → 200 empty; 500 characters → 200"
     const body = await res.json();
     assert.deepEqual(body.hits, [], `q=${q}`);
   }
+  const { GET, runtime } = await import("../../src/app/api/search/route.ts");
+  assert.equal(runtime, "nodejs");
+  const routed = await GET(new Request("http://localhost:3000/api/search?q=%20&lang=kk"));
+  assert.equal(routed.status, 200, "the route module serves the shared handler");
+  assert.match(routed.headers.get("server-timing") ?? "", /^search;dur=/);
   const none = await get(handler, "lang=ru");
   assert.equal(none.status, 200);
   assert.deepEqual(await none.json(), { query: "", hits: [], completions: [], categories: [] });

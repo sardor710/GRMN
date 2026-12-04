@@ -6,9 +6,11 @@
 //
 //   node scripts/perf/search-bench.mjs http://localhost:3000 [--client-ip 127.0.0.1] [--count 200]
 //
-// The server limits 120 requests per minute per trusted client address. When the server trusts the proxy header
-// (AUTH_TRUSTED_IP_HEADER=x-grmn-client-ip), the script rotates synthetic addresses from 198.51.100.0/24 (TEST-NET-2)
-// in the header so the bench is not rate limited; pass --client-ip to pin one address instead.
+// The server limits 120 requests per minute per trusted client address. Behind the TLS proxy (staging, production)
+// the proxy overwrites x-grmn-client-ip, so all requests count as one client: on a 429 the script waits Retry-After
+// and repeats the query; 429 responses are kept out of the timings and failures (a 200-query run takes ~1 minute).
+// Against a server reached directly that trusts the header, it rotates synthetic TEST-NET-2 addresses
+// (198.51.100.0/24) in the header; pass --client-ip to pin one address instead.
 
 const args = process.argv.slice(2);
 const base = args.find((a) => !a.startsWith("--"));
@@ -51,15 +53,25 @@ const summary = (values) => {
 const fmt = (s) => `n=${s.n} p50=${s.p50?.toFixed(1)} ms p95=${s.p95?.toFixed(1)} ms max=${s.max?.toFixed(1)} ms`;
 
 const server = [], wall = [], failures = [];
+let totalRateLimited = 0;
 for (const [i, [q, lang]] of queries.entries()) {
   const url = new URL("/api/search", base);
   url.searchParams.set("q", q);
   url.searchParams.set("lang", lang);
   const headers = { "x-grmn-client-ip": pinnedIp ?? `198.51.100.${(i % 250) + 1}` };
-  const started = performance.now();
+  let rateLimited = 0;
   try {
-    const res = await fetch(url, { headers });
-    await res.arrayBuffer();
+    let res, started;
+    for (;;) {
+      started = performance.now();
+      res = await fetch(url, { headers });
+      await res.arrayBuffer();
+      if (res.status !== 429 || rateLimited >= 5) break;
+      rateLimited++;
+      const wait = Math.min(61, Math.max(1, Number(res.headers.get("retry-after")) || 5));
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+    }
+    totalRateLimited += rateLimited;
     wall.push(performance.now() - started);
     const dur = /search;dur=([\d.]+)/.exec(res.headers.get("server-timing") ?? "");
     if (dur) server.push(Number(dur[1]));
@@ -73,6 +85,7 @@ const s = summary(server);
 console.log(`search-bench ${base} (${queries.length} queries)`);
 console.log(`server (Server-Timing): ${fmt(s)}`);
 console.log(`wall (client):          ${fmt(summary(wall))}`);
+if (totalRateLimited) console.log(`rate limited ${totalRateLimited} time(s); waited Retry-After and repeated (not timed)`);
 if (failures.length) console.log(`failures (${failures.length}):\n  ${failures.slice(0, 20).join("\n  ")}`);
 const ok = !failures.length && s.n > 0 && s.p95 < 50;
 console.log(ok ? "PASS: server p95 < 50 ms" : "FAIL: see above (target: every request 200, server p95 < 50 ms)");
