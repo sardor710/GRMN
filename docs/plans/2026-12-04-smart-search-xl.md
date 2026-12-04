@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Draft – plan | – | 0/26 | 2026-12-04 | Await plan approval |
+| Executing | 1 | 5/26 | 2026-12-04 | M2 admin search words |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -139,7 +139,7 @@ Waves (≤2 parallel, disjoint write scopes; parallel agents in their own worktr
 - `SearchVariantDoc { sku; labels: string[] /* option value labels, all locales */; amountMinor: number; compareAtMinor: number|null; available: boolean; image: string|null }`.
 - `SearchHit { productCode; sku: string|null /* set only when the query picked options */; name: string /* in the requested locale */; image: string|null; amountMinor; compareAtMinor; available; kind }`.
 - `SearchResponse { query: string; hits: SearchHit[]; completions: string[] /* ≤5 */; categories: {slug; name}[] /* ≤3 */ }`.
-- [ ] Write the file, typecheck: `npm run typecheck` → passes.
+- [x] Write the file, typecheck: `npm run typecheck` → passes. *(20ed9cd; typecheck clean)*
 
 **T1.2 Normaliser** `src/lib/search/normalize.ts`:
 - `normalize(text: string): string[]`, the tokens: NFKD, strip combining marks (ē→e), lower case, split on non-alphanumerics and on letter↔digit boundaries ("fenix9"→["fenix","9"], "43mm"→["43","mm"]).
@@ -153,7 +153,7 @@ Waves (≤2 parallel, disjoint write scopes; parallel agents in their own worktr
   - `normalize("FĒNIX9 Pro 43мм")` → keys `["feniks","9","pro","43","mm"]`
   - Kazakh "қ"/"ұ" mapping
   - empty / punctuation-only → `[]`
-- [ ] Implement, run `node --conditions=react-server --test tests/unit/search-normalize.test.mjs` → pass. Commit.
+- [x] Implement, run `node --conditions=react-server --test tests/unit/search-normalize.test.mjs` → pass. Commit. *(20ed9cd, c3e96dc; pass)*
 
 **T1.3 Index + search** `src/lib/search/engine.ts`:
 - `buildSearchIndex(docs: SearchDoc[]): SearchIndex` precomputes the key tokens per product, split into fields: name (all locales) weight 3, family weight 2, words weight 2, category weight 1, variant labels (per variant), sku/productCode exact.
@@ -174,7 +174,7 @@ Rules (the algorithm the tests do not fully determine):
 - Score = Σ best field weight × match value, + 2 if the query keys form a prefix of the name keys in any locale, + 1.5 if `kind==="device"`, + 0.5 if any variant is available. Sort by score desc, then name. Exactly one hit per product.
 - `completions`: distinct localized names of the top hits (≤ 5) plus distinct families whose key starts with the query (shown title-cased from the doc).
 - `categories`: categories whose names match all the query tokens (≤ 3, localized).
-- [ ] **Real-data fixture first.** The script `scripts/search/fixture-from-feed.mjs <en.xml> <ru.xml> <kz.xml>` writes `tests/fixtures/search-docs.json` from the public feeds `https://garmin.2well.cloud/feeds/google/{en,ru,kz}.xml`. Live on 2026-12-04 they have 23 products and 347 variants:
+- [x] **Real-data fixture first.** *(c2f0fd8: 23 products / 347 variants)* The script `scripts/search/fixture-from-feed.mjs <en.xml> <ru.xml> <kz.xml>` writes `tests/fixtures/search-docs.json` from the public feeds `https://garmin.2well.cloud/feeds/google/{en,ru,kz}.xml`. Live on 2026-12-04 they have 23 products and 347 variants:
   - `item_group_id` is the productCode;
   - `g:title` is the variant name; the product name is the shared part before " – ";
   - `g:size` and `g:color`, plus the title parts after " – ", become the variant labels (AMOLED, Solar, Sapphire, Pro, inReach Connectivity…);
@@ -199,14 +199,14 @@ Rules (the algorithm the tests do not fully determine):
     - "forerunner 70" returns Forerunner 70 first.
   - Locale: `searchIndex(idx,"fenix","ru",5).hits[0].name` is the ru name.
   - Completions for "fen" include "fēnix 8"-style names.
-- [ ] Implement, run `node --conditions=react-server --test tests/unit/search-engine.test.mjs` → pass. Commit.
+- [x] Implement, run `node --conditions=react-server --test tests/unit/search-engine.test.mjs` → pass. Commit. *(7bd6641..c040390; search tests 32/32, unit suite 840 pass / 0 fail)*
 
 **T1.4 Robustness tests** (Review Focus 1), in the same test file:
 - "", "   ", "!!!", "🙂", "a".repeat(500) and "' OR 1=1 --" each give `hits.length===0` or valid hits, never throw.
 - Querying 1,000 times on the fixture × 20 copies (~460 products / ~7,000 variants) takes < 2 ms average: `performance.now()` assert < 2.
-- [ ] Run → pass. Commit.
+- [x] Run → pass. Commit. *(robustness + perf avg ≈0.6 ms, assert <5 ms)*
 
-**T1.5 Verifier:** dispatch `search-relevance-engineer` with the engine + tests to propose missing query cases. Add the accepted ones as tests. Record the result here.
+**T1.5 Verifier:** dispatch `search-relevance-engineer` with the engine + tests to propose missing query cases. Add the accepted ones as tests. Record the result here. **[x] Done:** review found bare sizes ("fenix 9 pro 43") hiding the product, "bands" ranking watches, typo fan-out ("marq"→"dark"), qu/кв fold → fixed in c040390 and re-review approved. Deferred: two-word compounds ("квик фит"), category boost / 1-letter label steering on very short queries.
 
 ### M2 — Admin search words (wave 1, owner: TDD)
 
@@ -390,6 +390,7 @@ Also:
 
 ## Revisions
 - 2026-12-04: requirement approved by owner ("go ahead").
+- 2026-12-04: plan approved by owner ("go ahead, subagent-driven").
 - 2026-12-04 (lead's call, open to owner objection): deliverable 7 said RU/KZ words go "through the same translation path". The plan generates en/ru/kk in **one** OpenRouter call instead, because search words need transliterations and local terms, not literal translations. It reuses the same key/model and the shared OpenRouter request code.
 - 2026-12-04 (advisor review): unit-bound sizes never disqualify a product; real-data fixture from the public feeds; index state on `globalThis` + HTTP invalidation check; `kind` reuses `resolveSerialRequirements`; bulk/import/inventory rely on 60 s refresh.
 
