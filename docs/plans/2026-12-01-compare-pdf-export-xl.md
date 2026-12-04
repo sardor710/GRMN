@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 5 | 14/20 | 2026-12-04 | M5: move the render into a worker thread, prove it in the standalone image, re-measure on staging |
+| Executing | 5 | 18/20 | 2026-12-04 | Integration run, then report to owner; deploy only on "deploy" |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -126,10 +126,10 @@ Files: modify `src/components/CompareTool.tsx`, `messages/{en,ru,kk}.json` (`Com
 - [ ] Fill Result, stop staging, report to the owner. No production deploy without "deploy".
 
 ### M5 — Render in a worker thread (wave 5, owner: lead; approved by owner 2026-12-04)
-- [ ] Move the react-pdf document into plain JS `src/lib/compare/pdf/document.mjs` (no TS, no logo/QR imports: both are passed in) and add the worker entry `src/lib/compare/pdf/worker.mjs`. `render.ts` becomes the main-thread client: QR made in the main thread, one long-lived worker (`execArgv: []`, so no react-server condition), jobs by id, ref'd only while busy, `AbortSignal` terminates the worker (a timed-out render really stops). Gate passes an AbortSignal that fires at its deadline.
-- [ ] Tests: render tests call `renderComparePdf` directly (child-process helper removed); new test: main event loop lag stays < 150 ms during a 5×60-row render; new test: an aborted render rejects and the next render still succeeds; gate test: signal fires on timeout.
-- [ ] Standalone: `outputFileTracingIncludes` for the route brings document.mjs + worker.mjs and @react-pdf/renderer with its deps into `.next/standalone`; prove by running the built standalone server and downloading a PDF.
-- [ ] Staging re-measure with grmn:<commit>: home page time while a 4–5 product RU PDF renders and during a burst (target: close to idle 0.3–0.6 s); QR/link sweep on one PDF per language; full checks.
+- [x] (evidence: 0c2fc47 — document.mjs, worker.mjs, render.ts client; gate signal) Move the react-pdf document into plain JS `src/lib/compare/pdf/document.mjs` (no TS, no logo/QR imports: both are passed in) and add the worker entry `src/lib/compare/pdf/worker.mjs`. `render.ts` becomes the main-thread client: QR made in the main thread, one long-lived worker (`execArgv: []`, so no react-server condition), jobs by id, ref'd only while busy, `AbortSignal` terminates the worker (a timed-out render really stops). Gate passes an AbortSignal that fires at its deadline.
+- [x] (evidence: PDF unit tests 21/21; tick test discriminates: same layout in main thread 3/131 ticks, worker 133/167; unit 802 pass 0 fail 1 skip; legacy 351/351; typecheck clean, lint 0 errors; boundaries pass) Tests: render tests call `renderComparePdf` directly (child-process helper removed); new test: main event loop lag stays < 150 ms during a 5×60-row render; new test: an aborted render rejects and the next render still succeeds; gate test: signal fires on timeout.
+- [x] (evidence: local next build: .next/standalone has src/lib/compare/pdf/{worker,document}.mjs + node_modules/@react-pdf/*, yoga-layout, fontkit, pdfkit, react; worker rendered a PDF from that folder; image grmn:0c2fc47 has them under /app) Standalone: `outputFileTracingIncludes` for the route brings document.mjs + worker.mjs and @react-pdf/renderer with its deps into `.next/standalone`; prove by running the built standalone server and downloading a PDF.
+- [x] (evidence: staging env → grmn:0c2fc47. During one RU-4 render (12.8 s): /ru 0.10–0.20 s (was 9.2 s), product 0.30 s, compare 1.06 s (idle 0.81). Burst of 5 PDFs: 3×200 + 2×503 (gate), pages 0.05–1.07 s with one 2.05 s at burst start (was 12.5 s). en-3 16/16, kz-3 18/18, ru-2-diff 4/4 pages QR+link ok, no $, photos on p1 (3+QR). App mem 449 MiB after renders) Staging re-measure with grmn:<commit>: home page time while a 4–5 product RU PDF renders and during a burst (target: close to idle 0.3–0.6 s); QR/link sweep on one PDF per language; full checks.
 
 ## 6. Verification
 `npm run typecheck` · `npm run lint` · `npm run test:unit` · `npm run test:integration` · `npm run check:boundaries` · docker build of the app image · staging download of 2/3/5-item PDFs in en/ru/kz with page images reviewed and QR decoded on every page.
@@ -140,7 +140,7 @@ All changes are additive on branch `compare-pdf`. Code: `git reset --hard d28319
 ## Blockers
 | Task | Reason | Question / needed | Since |
 |---|---|---|---|
-| M4 | Measured on staging e72187d: while ONE PDF renders (4 products RU, 10.6 s) the home page took 9.2 s (idle 0.3 s); during a 5-request burst a compare page took 12.5 s. react-pdf layout effectively blocks the app's single Node process. Not safe to deploy as is. | Owner: approve M5 = render in a worker thread (main thread stays free), then re-measure — APPROVED 2026-12-04, being done in M5 | 2026-12-01 |
+| ~~M4~~ resolved by M5 (0c2fc47) | Measured on staging e72187d: while ONE PDF renders (4 products RU, 10.6 s) the home page took 9.2 s (idle 0.3 s); during a 5-request burst a compare page took 12.5 s. react-pdf layout effectively blocks the app's single Node process. Not safe to deploy as is. | Owner: approve M5 = render in a worker thread (main thread stays free), then re-measure — APPROVED 2026-12-04, being done in M5 | 2026-12-01 |
 
 ## Revisions
 - 2026-12-04: owner approved M5 ("yes, add the worker thread"): new module = worker thread for the PDF render.
@@ -154,4 +154,4 @@ All changes are additive on branch `compare-pdf`. Code: `git reset --hard d28319
 Delivered: · Checks run: · Gaps: · Follow-ups:
 
 ## Handoff
-Branch `compare-pdf` (worktree /home/nick/worktrees/grmn-discounts-photos, off live d283199, local, not pushed) = e72187d + uncommitted uploads test: feature complete and verified on staging (grmn-staging runs grmn:e72187d; env backup env.bak-feff097-pre-compare-pdf). BLOCKED for deploy: a render stalls the whole app (home 9.2 s during one render). Next: owner decides M5 (worker thread for renderComparePdf; must be proven inside the standalone image, which bundles src and has only traced node_modules). Review scripts: scratchpad review/{pages,sweep,click,mobile,perf}.mjs (session-only). Worktree node_modules is a real folder now (tracked symlink deletion left uncommitted).
+Branch `compare-pdf` (worktree /home/nick/worktrees/grmn-discounts-photos, off live d283199, local, not pushed) at 0c2fc47 + plan edits: feature complete; M5 moved the render into a worker thread (src/lib/compare/pdf/worker.mjs + document.mjs, loaded by path from process.cwd(); traced via outputFileTracingIncludes). Staging runs grmn:0c2fc47 (env backup env.bak-feff097-pre-compare-pdf) and the stall is gone. Next: owner says "deploy" → set production APP_IMAGE grmn:0c2fc47 per memory (rollback switch-version.sh d283199), then stop staging. Worktree node_modules is a real folder (tracked symlink deletion left uncommitted).
