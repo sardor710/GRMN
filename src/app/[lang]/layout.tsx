@@ -43,6 +43,8 @@ const CLIENT_NAMESPACES: readonly string[] = [
   "ProductCard",
   "ProductTabs",
   "ProductTop",
+  // Live search results page (search bar + results that follow the words).
+  "SearchPage",
 ];
 
 /** Browser/status bar colour, matching the black header (also the manifest's theme_color). */

@@ -9,7 +9,7 @@ import { getSearchIndex } from "./index-store.ts";
 // - q: at most 100 characters. It is NOT trimmed before the engine: a trailing space tells the engine the last word
 //   is finished ("forerunner 97" still prefix-matches 970, "forerunner 97 " does not). Blank q → 200 empty, without
 //   touching the index (so it never waits on, or fails with, a warming index).
-// - lang: en | ru | kk (default en), else 400. limit: integer 1–8 (default 6), else 400.
+// - lang: en | ru | kk (default en), else 400. limit: integer 1–48 (default 6; the header asks 6, the live results page 48), else 400.
 // - Rate limit: 120 requests per minute per trusted client address, in this process's memory (no database write per
 //   keystroke). Without a trusted proxy (development) there is no client identity and the limit is skipped, as in
 //   src/server/operations/rate-limit.ts.
@@ -18,7 +18,7 @@ import { getSearchIndex } from "./index-store.ts";
 
 const MAX_QUERY = 100;
 const DEFAULT_LIMIT = 6;
-const MAX_LIMIT = 8;
+const MAX_LIMIT = 48;
 const PER_CLIENT_PER_MINUTE = 120;
 const WINDOW_MS = 60_000;
 const MAX_TRACKED_CLIENTS = 10_000;

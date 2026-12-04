@@ -158,6 +158,20 @@ test("active index wraps through the combined list and -1 means none", () => {
 test("search page and API urls encode the raw query", () => {
   assert.equal(searchPageHref("fēnix 9 & pro"), "/search?q=f%C4%93nix%209%20%26%20pro");
   assert.equal(suggestionsUrl("a b", "kk"), "/api/search?q=a%20b&lang=kk&limit=6");
+  assert.equal(suggestionsUrl("a b", "kk", 48), "/api/search?q=a%20b&lang=kk&limit=48");
+});
+
+test("live results page: the client asks for 48 products, and its cache never answers a 6-product query", async () => {
+  const timers = fakeTimers(), { calls, fetch } = deferredFetch(), cache = new LruCache(30);
+  const header = createSuggestionsClient({ fetch, ...timers, cache, onState: () => {} });
+  header.update("fenix", "en"); timers.advance(120);
+  calls[0].resolve(response("fenix")); await flush();
+  const page = createSuggestionsClient({ fetch, ...timers, cache, onState: () => {}, limit: 48, delay: 150 });
+  page.update("fenix", "en"); timers.advance(149);
+  assert.equal(calls.length, 1, "inside the 150 ms debounce");
+  timers.advance(1);
+  assert.equal(calls.length, 2, "the 6-product answer is not reused for the results page");
+  assert.equal(calls[1].url, "/api/search?q=fenix&lang=en&limit=48");
 });
 
 // ---------- panel ----------

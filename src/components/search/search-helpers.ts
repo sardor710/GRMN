@@ -9,9 +9,12 @@ export const SUGGEST_CACHE_TTL_MS = 60_000;
 /** The panel shows at most 6 product rows. */
 export const SUGGEST_LIMIT = 6;
 
+/** The live results page asks for as many products as the server-rendered page shows. */
+export const RESULTS_LIMIT = 48;
+
 /** `/api/search` for the raw input (untrimmed: a trailing space tells the server the word is finished). */
-export function suggestionsUrl(query: string, locale: SearchLocale): string {
-  return `/api/search?q=${encodeURIComponent(query)}&lang=${locale}&limit=${SUGGEST_LIMIT}`;
+export function suggestionsUrl(query: string, locale: SearchLocale, limit: number = SUGGEST_LIMIT): string {
+  return `/api/search?q=${encodeURIComponent(query)}&lang=${locale}&limit=${limit}`;
 }
 
 /** The full results page, without the locale prefix (callers localize it). */
@@ -69,6 +72,8 @@ export interface SuggestionsClientOptions {
   cache: LruCache<SearchResponse>;
   onState: (state: SuggestionsState) => void;
   delay?: number;
+  /** Products per answer (default SUGGEST_LIMIT, the header dropdown). */
+  limit?: number;
 }
 
 export interface SuggestionsClient {
@@ -89,6 +94,7 @@ function isSearchResponse(value: unknown): value is SearchResponse {
  */
 export function createSuggestionsClient(options: SuggestionsClientOptions): SuggestionsClient {
   const delay = options.delay ?? SUGGEST_DEBOUNCE_MS;
+  const limit = options.limit ?? SUGGEST_LIMIT;
   let data: SearchResponse | null = null;
   let timer: unknown = null;
   let controller: AbortController | null = null;
@@ -114,7 +120,7 @@ export function createSuggestionsClient(options: SuggestionsClientOptions): Sugg
         publish(false);
         return;
       }
-      const key = `${locale}\u0000${query}`;
+      const key = `${locale}\u0000${limit}\u0000${query}`;
       const cached = options.cache.get(key);
       if (cached) {
         data = cached;
@@ -128,7 +134,7 @@ export function createSuggestionsClient(options: SuggestionsClientOptions): Sugg
         const abort = new AbortController();
         controller = abort;
         options
-          .fetch(suggestionsUrl(query, locale), { signal: abort.signal, headers: { Accept: "application/json" } })
+          .fetch(suggestionsUrl(query, locale, limit), { signal: abort.signal, headers: { Accept: "application/json" } })
           .then(async (response) => {
             if (!response.ok) return null;
             const body: unknown = await response.json();

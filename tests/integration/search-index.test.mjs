@@ -318,7 +318,7 @@ test("T3.3 API: empty q answers 200 even while the index is warming", async () =
 
 test("T3.3 API: lang=xx and bad limits → 400; limit caps the hits", async () => {
   const handler = await api();
-  for (const query of ["q=fenix&lang=xx", "q=fenix&limit=0", "q=fenix&limit=9", "q=fenix&limit=abc", "q=fenix&limit=2.5"]) {
+  for (const query of ["q=fenix&lang=xx", "q=fenix&limit=0", "q=fenix&limit=49", "q=fenix&limit=abc", "q=fenix&limit=2.5"]) {
     const res = await get(handler, query);
     assert.equal(res.status, 400, query);
     assert.equal((await res.json()).error.code, "INVALID_INPUT");
