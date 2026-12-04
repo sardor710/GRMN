@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done – partial | 4 | 25/26 | 2026-12-04 | Owner: review on staging / say "deploy" |
+| Done – partial | 4 | 25/26 | 2026-12-04 | DEPLOYED to production 2026-12-04 (grmn:1937a49); owner: rename a product in admin and search for it (T6.3b) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -404,6 +404,8 @@ Gaps: T6.3b (admin rename → instant search over HTTP) not run on staging (MFA)
 Follow-ups: bare size stored inside AI words ("fenix 9 pro 43") gives no variant (parked); prod backfill after deploy; deferred minors listed in the SDD ledger (all triaged "can wait").
 
 ## Handoff
+DEPLOYED 2026-12-04 on owner's "Deploy": live grmn:1937a49 / grmn-ops:1937a49, migration 0036 applied, backfill 23/23 written (0 failed). Dump /home/nick/grmn-production/predeploy-smart-search-538278d.dump, env backup production.env.bak-538278d-pre-smart-search. Rollback `switch-version.sh 538278d` (0036 additive). Live checks: 39 queries match staging except 'fenix'/'феникс' now also list QuickFit 22 Watch Bands 3rd and running-watch queries list Forerunner 265 5th (live AI words differ); /search pages 200 noindex, no $, Server-Timing 0.4 ms.
+
 Done 2026-12-04 on branch `smart-search` (worktree /home/nick/worktrees/grmn-discounts-photos, off live 538278d), head 1937a49, local only. Images grmn:1937a49 / grmn-ops:1937a49 are built; staging runs them with AI words filled (staging can be stopped).
 Deploy (only on owner's "deploy"): pre-deploy dump + env backup, build with the 2well origin + Yandex key, migrate (0036 additive), up app worker proxy, restart proxy, then run `scripts/ops/backfill-search-words.mjs --apply` with the ops image (rerun once for any UNPARSABLE). Rollback `switch-version.sh 538278d` (no data rollback needed).
 After deploy: rename a product in admin and search for it straight away (T6.3b).
