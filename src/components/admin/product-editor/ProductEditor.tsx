@@ -17,6 +17,8 @@ import { InTheBoxTab } from "./tabs/InTheBoxTab";
 import { MediaTab } from "./tabs/MediaTab";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { SeoTab } from "./tabs/SeoTab";
+import { SearchWordsPanel } from "./SearchWordsPanel";
+import { splitSearchWords } from "@/lib/catalog/search-words";
 import { SpecsTab } from "./tabs/SpecsTab";
 import { VariantsTab } from "./tabs/VariantsTab";
 
@@ -112,6 +114,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
     { id: "box", label: "In the box", count: form.inTheBox.length },
     { id: "accessories", label: "Accessories & compatibility", count: compatibilityCount(form.compatibility, fineAccessoryLinks(editor.base)) + form.related.length },
     { id: "seo", label: "SEO" },
+    { id: "search", label: "Search words", count: splitSearchWords(form.searchWords.en).length + splitSearchWords(form.searchWords.ru).length + splitSearchWords(form.searchWords.kk).length },
   ];
 
   const title = form.name.trim() || (editor.isNew ? "New product" : "Untitled product");
@@ -210,6 +213,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
                   />
                 )}
                 {tab === "seo" && <SeoTab editor={editor} />}
+                {tab === "search" && <SearchWordsPanel editor={editor} />}
               </>
             )}
           </div>

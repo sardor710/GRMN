@@ -180,3 +180,27 @@ test("owner 2026-11-23: the product code round-trips, blank is left out (assigne
   assert.match(validateForm({ ...form, productCode: "12a" })?.message ?? "", /1 to 12 digits/);
   assert.equal(describeSaveError(409, { error: { code: "PRODUCT_CODE_CONFLICT", message: "Product code 1 is already used by another product" } }).reloadable, false);
 });
+
+test("smart search M2: search words load as comma text per language and save as cleaned lists", () => {
+  const base = { ...simplePayload(), searchWords: { en: ["fenix", "smartwatch"], kk: ["феникс"] } };
+  const form = formFromPayload(base);
+  assert.deepEqual(form.searchWords, { en: "fenix, smartwatch", ru: "", kk: "феникс" });
+  assert.deepEqual(blankForm().searchWords, { en: "", ru: "", kk: "" });
+  const edited = { ...form, searchWords: { en: "fenix, Fenix\nfēnix 9 pro, ", ru: " феникс ,часы для бега", kk: "  " } };
+  assert.deepEqual(buildCommand(base, edited, false).searchWords, { en: ["fenix", "fēnix 9 pro"], ru: ["феникс", "часы для бега"] });
+  assert.deepEqual(buildCommand(base, { ...form, searchWords: { en: "", ru: "", kk: "" } }, false).searchWords, {});
+  assert.notEqual(formSignature(edited), formSignature(form), "editing words makes the form dirty");
+  // A payload without the field (an older server) loads as empty text.
+  assert.deepEqual(formFromPayload(simplePayload()).searchWords, { en: "", ru: "", kk: "" });
+});
+
+test("smart search M2: Generate fills only empty languages unless replacing all; the request carries name, family, categories and option labels", async () => {
+  const { applyGeneratedSearchWords, searchWordsRequest } = await import("../../src/components/admin/product-editor/editor-state.ts");
+  const current = { en: "my word", ru: "  ", kk: "" };
+  const generated = { en: ["fenix"], ru: ["феникс", "часы"], kk: [] };
+  assert.deepEqual(applyGeneratedSearchWords(current, generated, false), { en: "my word", ru: "феникс, часы", kk: "" });
+  assert.deepEqual(applyGeneratedSearchWords(current, generated, true), { en: "fenix", ru: "феникс, часы", kk: "" });
+  const form = { ...blankForm(), name: " fēnix 9 Pro ", family: "fēnix", categories: [{ key: "watches", primary: true }, { key: "gone", primary: false }],
+    options: [{ id: "o1", name: "Size", values: [{ id: "a", label: "43 mm" }, { id: "b", label: "47 mm" }] }, { id: "o2", name: "Display", values: [{ id: "c", label: "AMOLED" }, { id: "d", label: "43 mm" }] }] };
+  assert.deepEqual(searchWordsRequest(form, new Map([["watches", "Smartwatches"]])), { name: "fēnix 9 Pro", family: "fēnix", categories: ["Smartwatches"], options: ["43 mm", "47 mm", "AMOLED"] });
+});

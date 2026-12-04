@@ -8,6 +8,7 @@ import type { CMSProduct, ProductImage, ProductOption, ProductSource, ProductSta
 import { matchBreadcrumbCategories } from "../../../lib/admin/category-breadcrumb.ts";
 import type { TaxonomyNode } from "../../../contracts/admin-catalog.ts";
 import { normalizeCategories, type CategoryRef } from "../../../lib/admin/taxonomy-tree.ts";
+import { SEARCH_WORD_LOCALES, joinSearchWords, searchWordsFromStored, splitSearchWords, type SearchWordLocale, type SearchWords } from "../../../lib/catalog/search-words.ts";
 import { compatibilityCommand, compatibilityFromPayload, emptyCompatibility, type CompatibilityForm } from "./compatibility-state.ts";
 
 export type RawPayload = Record<string, unknown>;
@@ -53,6 +54,8 @@ export interface EditorForm {
   canonicalUrl: string;
   noIndex: boolean;
   ogImage: string;
+  /** Smart search M2: search words per language as typed (comma or new-line separated); cleaned into lists on save. */
+  searchWords: Record<SearchWordLocale, string>;
 }
 
 const str = (value: unknown, fallback = ""): string => (typeof value === "string" ? value : fallback);
@@ -69,6 +72,7 @@ export function blankForm(): EditorForm {
     activities: [], level: "Premium", caseSize: "Medium", status: "draft", isFeatured: false, image: "", images: [], defaultImageId: "",
     options: [], variants: [], overviewHtml: "", specGroups: [], inTheBox: [], categories: [], related: [], compatibility: emptyCompatibility(),
     productCode: "", seoTitle: "", seoDescription: "", focusKeywords: [], canonicalUrl: "", noIndex: false, ogImage: "",
+    searchWords: { en: "", ru: "", kk: "" },
   };
 }
 
@@ -139,7 +143,41 @@ export function formFromPayload(payload: RawPayload, makeId: (prefix: string) =>
     canonicalUrl: str(payload.canonicalUrl),
     noIndex: payload.noIndex === true,
     ogImage: str(payload.ogImage),
+    searchWords: searchWordsText(searchWordsFromStored(payload.searchWords ?? {})),
   };
+}
+
+/** Stored lists → the editor's text per language. */
+export function searchWordsText(words: SearchWords): Record<SearchWordLocale, string> {
+  return { en: joinSearchWords(words.en), ru: joinSearchWords(words.ru), kk: joinSearchWords(words.kk) };
+}
+
+/** AI words into the form: only empty languages by default; `replaceAll` (Shift+Generate) replaces every language it got words for. */
+export function applyGeneratedSearchWords(current: Record<SearchWordLocale, string>, generated: Partial<Record<SearchWordLocale, string[]>>, replaceAll: boolean): Record<SearchWordLocale, string> {
+  const next = { ...current };
+  for (const locale of SEARCH_WORD_LOCALES) {
+    const words = generated[locale] ?? [];
+    if (words.length && (replaceAll || !current[locale].trim())) next[locale] = joinSearchWords(words);
+  }
+  return next;
+}
+
+/** The Generate request body: name, family, category names and unique option value labels (bounded like the endpoint). */
+export function searchWordsRequest(form: EditorForm, categoryNames: ReadonlyMap<string, string>): { name: string; family: string; categories: string[]; options: string[] } {
+  const clip = (text: string) => text.trim().slice(0, 100);
+  const categories = form.categories.map(category => categoryNames.get(category.key)).filter((name): name is string => Boolean(name)).map(clip).slice(0, 20);
+  const options = [...new Set(form.options.flatMap(option => option.values.map(value => clip(value.label))).filter(Boolean))].slice(0, 100);
+  return { name: form.name.trim().slice(0, 200), family: clip(form.family), categories, options };
+}
+
+/** The editor's text per language → lists for the save (an empty language is left out; the server enforces the caps). */
+export function searchWordsCommand(text: Record<SearchWordLocale, string>): SearchWords {
+  const out: SearchWords = {};
+  for (const locale of SEARCH_WORD_LOCALES) {
+    const words = splitSearchWords(text[locale] ?? "");
+    if (words.length) out[locale] = words;
+  }
+  return out;
 }
 
 /** Trims labels/values, drops empty rows and groups that end up empty. */
@@ -216,6 +254,7 @@ export function buildCommand(base: RawPayload, form: EditorForm, isNew: boolean)
     canonicalUrl: form.canonicalUrl,
     noIndex: form.noIndex,
     ogImage: form.ogImage,
+    searchWords: searchWordsCommand(form.searchWords),
   });
   if (form.productCode.trim()) command.productCode = form.productCode.trim(); else delete command.productCode;
   const compatibility = compatibilityCommand(base, form.compatibility);

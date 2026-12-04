@@ -30,7 +30,7 @@ test("save normalises search words; load returns them; omitted keeps them; legac
   assert.equal("searchWords" in row.legacy_content, false);
 
   // An update that omits searchWords keeps the stored words.
-  const { searchWords: _omitted, ...rest } = loaded;
+  const rest = { ...loaded }; delete rest.searchWords;
   const renamed = await fx.catalog.saveProduct(fx.admin, { ...rest, name: `${loaded.name} renamed` });
   assert.deepEqual(renamed.searchWords, { en: ["Fenix", "феникс"], ru: ["феникс"] });
   // Echoing back exactly what was loaded keeps them too.

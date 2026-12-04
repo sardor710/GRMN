@@ -18,7 +18,7 @@ import {
 import { newId } from "./shared";
 
 // One hook owns the whole editor state; every tab receives `editor` and edits through `update`.
-export type EditorTab = "general" | "media" | "variants" | "specs" | "overview" | "box" | "accessories" | "seo";
+export type EditorTab = "general" | "media" | "variants" | "specs" | "overview" | "box" | "accessories" | "seo" | "search";
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready" };
 
