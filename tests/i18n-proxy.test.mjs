@@ -36,6 +36,9 @@ test('proxy matcher: runs for public, api and admin paths, skips static assets',
     assert.equal(re.test(p), true, p);
   for (const p of ['/_next/static/a.js', '/robots.txt', '/seo/x', '/homepage/x', '/images/a', '/videos/a', '/fonts/x', '/favicon.ico'])
     assert.equal(re.test(p), false, p);
+  // Install (PWA) files: the manifest and its icons never pass through the locale/CMS redirects.
+  for (const p of ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-maskable-512.png', '/apple-touch-icon.png'])
+    assert.equal(re.test(p), false, p);
 });
 
 test('proxy NOT_LOCALIZED: locale and CMS redirects skip admin, api, uploads, media and files', async () => {

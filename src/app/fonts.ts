@@ -21,5 +21,6 @@ export const siteIcons = {
     { url: "/seo/favicon-32x32.png", sizes: "32x32", type: "image/png" },
     { url: "/seo/favicon-16x16.png", sizes: "16x16", type: "image/png" },
   ],
-  apple: { url: "/seo/apple-touch-icon.png", sizes: "180x180" },
+  // White delta on black, the home-screen icon on iOS (scripts/seo/generate-pwa-icons.mjs).
+  apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
 };

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
@@ -15,6 +15,7 @@ import { SITE_URL } from "@/i18n/seo";
 import { bodyClassName, htmlClassName, siteIcons } from "../fonts";
 import { PageViewTracker } from "@/components/traffic/PageViewTracker";
 import { CookieNotice } from "@/components/traffic/CookieNotice";
+import { APP_THEME_COLOR } from "../manifest";
 
 /** Message namespaces that client components read. Server-only namespaces stay off the client. */
 const CLIENT_NAMESPACES: readonly string[] = [
@@ -44,6 +45,9 @@ const CLIENT_NAMESPACES: readonly string[] = [
   "ProductTop",
 ];
 
+/** Browser/status bar colour, matching the black header (also the manifest's theme_color). */
+export const viewport: Viewport = { themeColor: APP_THEME_COLOR };
+
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
 }
@@ -65,6 +69,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     title: t("title"),
     description: t("description"),
     icons: siteIcons,
+    // iOS "Add to Home Screen": open full screen like the Android app, black status bar.
+    appleWebApp: { capable: true, title: "Garmin", statusBarStyle: "black" },
     ...(Object.keys(verification).length ? { verification } : {}),
   };
 }

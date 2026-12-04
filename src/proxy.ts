@@ -95,6 +95,7 @@ export const config = {
   // Static assets stay outside the proxy (they are not writes). Pages, /api and /admin run it: the
   // maintenance gate first, then (for localized paths only, see NOT_LOCALIZED) CMS and locale redirects.
   matcher: [
-    "/((?!_next/static|_next/image|images|videos|fonts|homepage|seo|favicon.ico|robots.txt).*)",
+    // The install manifest and its icons are public files: no locale/CMS redirect may touch them.
+    "/((?!_next/static|_next/image|images|videos|fonts|homepage|seo|icons/|favicon.ico|robots.txt|manifest.webmanifest|apple-touch-icon.png).*)",
   ],
 };
