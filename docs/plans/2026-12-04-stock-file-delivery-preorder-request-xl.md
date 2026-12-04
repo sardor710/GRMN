@@ -7,7 +7,7 @@ Repo: GRMN (garmin.2well.cloud). Worktree `/home/nick/worktrees/grmn-discounts-p
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 1–2 | 1/24 | 2026-12-04 | M4 delivery (lead) while M2 agent runs; M3 after M2 |
+| Executing | 2–3 | 3/24 | 2026-12-04 | Wait for M2 agent → merge; then M3 agent ‖ M5 pre-order (lead) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -162,11 +162,11 @@ Review focus (each line gets its test in the owning task):
 - [ ] **Task 7:** in `HomeHeader.module.css` `.megaMenu { max-height: calc(100vh - 64px - 120px); overflow-y: auto }`; new `.menuVeil` (fixed, top = header bottom, `rgba(0,0,0,.25)`, z below panel), rendered while `openIndex !== null` on desktop; pointer enter on veil / leave on nav → close after 150 ms timer (cleared on re-enter). Playwright script `scripts/qa/menu-gap.mjs` (uses `/home/nick/tools/browser`) asserts panel bottom ≤ viewport − 100 at 1366×768 and 1920×1080, and that hovering the veil closes it within 400 ms (A5). Existing `tests/unit/header-*.test.mjs` pass. Commit.
 
 ### M4 — Delivery (wave 2)
-- [ ] **Task 8: unit test** `tests/unit/delivery-fee.test.mjs` for pure `deliveryCharge(lines:{mode:'free'|'fixed'; feeMinor:bigint|null; quantity:number}[], opts:{pickup:boolean; goods:bigint; freeFrom:bigint|null; bandAmount:bigint}): bigint`.
+- [x] **Task 8: unit test** Evidence: `tests/unit/delivery-fee.test.mjs` 7/7 pass (failed first: module missing). `tests/unit/delivery-fee.test.mjs` for pure `deliveryCharge(lines:{mode:'free'|'fixed'; feeMinor:bigint|null; quantity:number}[], opts:{pickup:boolean; goods:bigint; freeFrom:bigint|null; bandAmount:bigint}): bigint`.
   - fixed 3000×2 + free → 6000; two fixed (3000, 5000) → 8000; free-only goods ≥ freeFrom → 0; free-only below → band; pickup → 0 (A4).
-- [ ] **Task 9:** implement `deliveryCharge` in `src/server/pricing/delivery.ts`. In `priceCart`, read `p.delivery_mode, p.delivery_fee_minor` in the offer query and use `deliveryCharge` for `shipping`; the policy snapshot gains `deliveryFees` per line so revalidation stays canonical. Then:
+- [x] **Task 9:** (PDP delivery line moved to Task 15, so ProductTop is touched once.) Evidence: checkout suite 17/17 incl. new fixed-fee test (shipping 11000 = 3000×2+5000; free-only = band 1500); quotes-promotions 16/16, campaigns-quote 10/10, demo-checkout 21/21, payments-fulfillment-promotions 12/12; `tests/integration/product-selling.test.mjs` 3/3. Deviation: the editor field is a **Selling panel** (`SellingPanel.tsx`, `/api/admin/products/selling`, `src/server/catalog/selling*.ts`) saved on change outside the versioned save — it also carries Task 15's variant pre-order/request columns. Implement `deliveryCharge` in `src/server/pricing/delivery.ts`. In `priceCart`, read `p.delivery_mode, p.delivery_fee_minor` in the offer query and use `deliveryCharge` for `shipping`; the policy snapshot gains `deliveryFees` per line so revalidation stays canonical. Then:
   - Product editor: a Delivery field (Free / Fixed + ₸ amount) saved by `catalog-write.ts`.
-  - PDP line under the price: "Delivery: N ₸" or "Free delivery from N ₸" (EN/RU/KZ).
+  - PDP line under the price (→ Task 15): "Delivery: N ₸" or "Free delivery from N ₸" (EN/RU/KZ).
   - Extend `tests/integration/checkout.test.mjs` with one fixed-fee order whose `orders.shipping_minor` = Σ fee×qty.
   - Commit.
 
