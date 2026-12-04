@@ -1,6 +1,7 @@
 "use client";
 
 import type { KeyboardEvent, RefObject } from "react";
+import type { SearchResponse } from "@/contracts/search";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,10 +44,13 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
   const localize = useLocalizeHref();
   const router = useRouter();
   const { data, loading } = useSearchSuggestions(query, locale);
-  const [active, setActive] = useState(-1);
+  // The active option belongs to the result set it was picked in; new results start with nothing active.
+  const [activeState, setActiveState] = useState<{ index: number; data: SearchResponse | null }>({ index: -1, data: null });
+  const setActive = (index: number) => setActiveState({ index, data });
 
   const trimmed = query.trim();
-  const resultsHref = localize(searchPageHref(query));
+  // The API gets the raw input; the results page gets the trimmed text the link shows.
+  const resultsHref = localize(searchPageHref(trimmed));
   const completions = data?.completions ?? [];
   const categories = data?.categories ?? [];
   const hits = (data?.hits ?? []).slice(0, MAX_PRODUCTS);
@@ -61,7 +65,7 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
         { kind: "all", href: resultsHref },
       ]
     : [];
-  const current = active < options.length ? active : -1;
+  const current = activeState.data === data && activeState.index < options.length ? activeState.index : -1;
   const completionStart = 0;
   const categoryStart = completions.length;
   const productStart = categoryStart + categories.length;
@@ -93,6 +97,7 @@ export function SearchPanel({ query, onQueryChange, onClose, inputRef }: SearchP
     role: "option",
     "aria-selected": index === current,
     tabIndex: -1,
+    prefetch: false,
     href: options[index].href,
     onClick: () => choose(options[index]),
     onPointerMove: () => {

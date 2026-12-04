@@ -46,10 +46,7 @@
 }
 
 /* Active option: keyboard (aria-selected) and pointer share one look. */
-.suggestion,
-.product,
-.chip,
-.seeAll {
+.dropdown [role="option"] {
   outline: none;
 }
 

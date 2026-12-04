@@ -148,10 +148,10 @@ const HITS = [
 ];
 
 function mountPanel(data, { locale = "ru", query = "fen" } = {}) {
-  const pushes = [], closes = [], queries = [];
+  const pushes = [], closes = [], queries = [], holder = { data };
   const fixture = componentFixture(panelFile, {
     modules: {
-      "./useSearchSuggestions": { useSearchSuggestions: () => ({ data, loading: false }) },
+      "./useSearchSuggestions": { useSearchSuggestions: () => ({ data: holder.data, loading: false }) },
       "./search-helpers": helpers,
       "@/lib/money": money,
       "@/i18n/useAppLocale": { useAppLocale: () => locale },
@@ -161,7 +161,7 @@ function mountPanel(data, { locale = "ru", query = "fen" } = {}) {
     },
   });
   const props = { query, onQueryChange: q => queries.push(q), onClose: () => closes.push(true), inputRef: { current: null } };
-  return { fixture, props, pushes, closes, queries, render: () => fixture.render(props) };
+  return { fixture, props, pushes, closes, queries, holder, render: () => fixture.render(props) };
 }
 
 const key = name => ({ key: name, preventDefault() {} });
@@ -220,7 +220,7 @@ test("completions and categories come first in the combined list; Enter with not
 });
 
 test("no results shows the noResults text and a link to the results page; kk links use /kz", () => {
-  const panel = mountPanel(response("zzz"), { locale: "kk", query: "zzz" });
+  const panel = mountPanel(response("zzz"), { locale: "kk", query: "zzz " });
   const tree = panel.render(), text = nodeText(tree);
   assert.match(text, /No products found/);
   assert.ok(nodes(tree).some(node => node.type === "a" && node.props.href === "/kz/search?q=zzz"));
@@ -231,4 +231,17 @@ test("an empty query shows no dropdown body", () => {
   const tree = panel.render();
   assert.equal(nodes(tree).filter(node => node.props?.role === "listbox").length, 0);
   assert.doesNotMatch(nodeText(tree), /No products found/);
+});
+
+test("an active option does not carry over to a new result set; dropdown links do not prefetch", () => {
+  const panel = mountPanel(response("fen", HITS));
+  let tree = panel.render();
+  assert.ok(nodes(tree).filter(node => node.props?.role === "option").every(node => node.props.prefetch === false));
+  input(tree).props.onKeyDown(key("ArrowDown")); tree = panel.render();
+  assert.ok(input(tree).props["aria-activedescendant"]);
+  panel.holder.data = response("feni", [HITS[2], HITS[0]]);
+  tree = panel.render();
+  assert.equal(input(tree).props["aria-activedescendant"], undefined, "new results start with nothing active");
+  input(tree).props.onKeyDown(key("Enter"));
+  assert.deepEqual(panel.pushes, ["/ru/search?q=fen"]);
 });
