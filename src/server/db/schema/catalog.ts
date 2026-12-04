@@ -63,6 +63,8 @@ export const products = pgTable("products", {
   serialPolicy: text("serial_policy"),
   /** 0033: warranty length in months; null = from categories, else 12. */
   warrantyMonths: integer("warranty_months"),
+  /** 0036: admin search words per language (smart search); at most 30 per language, each at most 40 characters. */
+  searchWords: jsonb("search_words").$type<Partial<Record<"en" | "ru" | "kk", string[]>>>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (table) => [
@@ -79,6 +81,7 @@ export const products = pgTable("products", {
   check("products_versions_valid", sql`${table.version}>=1 AND ${table.configurationEpoch}>=0`),
   check("products_warranty_months_valid", sql`${table.warrantyMonths} IS NULL OR ${table.warrantyMonths} BETWEEN 1 AND 120`),
   check("products_serial_policy_valid", sql`${table.serialPolicy} IS NULL OR ${table.serialPolicy} IN ('required','none')`),
+  check("products_search_words_object", sql`jsonb_typeof(${table.searchWords})='object'`),
 ]);
 
 export const productVariants = pgTable("product_variants", {

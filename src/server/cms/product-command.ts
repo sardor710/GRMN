@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { productInput, variantContentInput } from "../auth/admin-schemas.ts";
+import { normalizeSearchWords } from "../../lib/catalog/search-words.ts";
 
 // Product create/update command for the PostgreSQL CMS (M2). It is a strict SUPERSET of the legacy
 // CMSProduct payload (`productInput`, src/lib/cms/types.ts) that the rich editor already sends, so that
@@ -69,6 +70,12 @@ const accessoryLink = z.object({ productKey: key, accessoryVariantSku: z.string(
 /** 0028: device → accessory type (charger type, band size); option values narrow it. */
 const typeLink = z.object({ categoryKey: key, optionValueKeys: z.array(z.string().trim().min(1).max(128)).max(50).default([]) }).strict();
 const readOnly = z.unknown().optional();
+/** Smart search M2: {en?, ru?, kk?} word lists, normalised (trim, no empties, case-insensitive dedupe); over the caps = 400. */
+const searchWordsInput = z.unknown().transform((value, ctx) => {
+  const result = normalizeSearchWords(value, "strict");
+  if (!result.ok) { ctx.addIssue({ code: "custom", message: result.message }); return z.NEVER; }
+  return result.words;
+});
 
 export const productCommandSchema = productInput.extend({
   id: key.optional(),
@@ -90,6 +97,8 @@ export const productCommandSchema = productInput.extend({
   // compatibleDevices / compatibleAccessories are the resolved read views (echoed back, ignored).
   compatibility: z.object({ devices: z.array(deviceLink).max(500).optional(), accessories: z.array(accessoryLink).max(2000).optional(), types: z.array(typeLink).max(200).optional(), compatibleDevices: z.unknown().optional(), compatibleAccessories: z.unknown().optional(), compatibleTypes: z.unknown().optional() }).strict().optional(),
   relations: z.object({ related: z.array(key).max(200).optional(), upsell: z.array(key).max(200).optional() }).strict().optional(),
+  /** Smart search M2 (0036): admin search words per language. Omitted = keep the stored words; empty lists clear them. */
+  searchWords: searchWordsInput.optional(),
   // Read-only fields the read API (and the legacy list DTO) return; accepted and ignored.
   currency: readOnly, stockManaged: readOnly, createdAt: readOnly, updatedAt: readOnly, backend: readOnly,
   compatibleDevices: readOnly, primaryCategory: readOnly, stockReserved: readOnly, stockAvailable: readOnly, stockTracked: readOnly, thumbnail: readOnly,

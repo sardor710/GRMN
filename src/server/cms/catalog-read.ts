@@ -7,6 +7,7 @@ import { readVariantConfiguration } from "../catalog/variant-sync.ts";
 import type { ListPage, PickerRow, ProductListRow, SkuRow, TaxonomyNode } from "../../contracts/admin-catalog.ts";
 import { parseVariantContent, parseVariantSeo, type VariantContent } from "../../lib/catalog/variant-content.ts";
 import { rekeyVariantTranslations } from "./product-translations.ts";
+import { searchWordsFromStored, type SearchWords } from "../../lib/catalog/search-words.ts";
 import { readCompatibility, type AccessoryLinkInput, type CompatibleAccessoryView, type CompatibleDeviceView, type CompatibleTypeView, type DeviceLinkInput, type TypeLinkInput } from "./compatibility.ts";
 
 // Admin catalog reads for the PostgreSQL CMS (M2). Lists are slim by design (owner: "products list is
@@ -46,6 +47,8 @@ export interface EditorProduct extends Record<string, unknown> {
   /** Command-shaped links (send back unchanged) plus the resolved views for display. */
   compatibility: { devices: DeviceLinkInput[]; accessories: AccessoryLinkInput[]; types: TypeLinkInput[]; compatibleDevices: CompatibleDeviceView[]; compatibleAccessories: CompatibleAccessoryView[]; compatibleTypes: CompatibleTypeView[] };
   currency: "KZT"; createdAt: string; updatedAt: string; thumbnail: string | null;
+  /** Smart search M2 (0036): admin search words per language; {} when none. */
+  searchWords: SearchWords;
 }
 
 const thumbnailSQL = (alias: string) => `COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id AND m.status='ready' WHERE pm.product_id=${alias}.id AND pm.variant_id IS NULL ORDER BY pm.is_primary DESC,pm.position,pm.id LIMIT 1),${alias}.thumbnail_source)`;
@@ -132,6 +135,7 @@ export async function loadEditorProduct(client: Query, productId: string, input:
     compatibleAccessories: Array.isArray(legacy.compatibleAccessories) ? legacy.compatibleAccessories as string[] : [],
     seoTitle: String(row.seo_title ?? ""), seoDescription: String(row.seo_description ?? ""), focusKeywords: Array.isArray(row.focus_keywords) ? row.focus_keywords : [],
     canonicalUrl: String(row.canonical_url ?? ""), noIndex: row.no_index === true, ogImage: String(row.og_image_source ?? ""),
+    searchWords: searchWordsFromStored(row.search_words),
     images: Array.isArray(legacy.images) ? legacy.images as Record<string, unknown>[] : [],
     options: simple ? [] : options, variants: simple ? [] : variants,
     categories, primaryCategory, relations,

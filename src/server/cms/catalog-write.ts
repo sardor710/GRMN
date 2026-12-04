@@ -211,6 +211,8 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
   ];
   if (old) await client.query("UPDATE products SET name=$2,description=$3,family=$4,badge=$5,price_suffix=$6,status=$7,is_featured=$8,specs=$9,features=$10,in_the_box=$11,legacy_content=$12,seo_title=$13,seo_description=$14,focus_keywords=$15,canonical_url=$16,no_index=$17,og_image_source=$18,version=version+1,updated_at=clock_timestamp() WHERE id=$1", [productId, ...fields]);
   else await client.query("INSERT INTO products(id,name,description,family,badge,price_suffix,status,is_featured,specs,features,in_the_box,legacy_content,seo_title,seo_description,focus_keywords,canonical_url,no_index,og_image_source,public_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)", [productId, ...fields, publicKey]);
+  // Smart search M2 (0036): search words, already normalised by the command schema; omitted = keep the stored ones.
+  if (data.searchWords !== undefined) await client.query("UPDATE products SET search_words=$2::jsonb WHERE id=$1 AND search_words IS DISTINCT FROM $2::jsonb", [productId, json(data.searchWords)]);
 
   // 4b. Owner 2026-11-23: the public URL key /p/{code}. An explicit code must be free; a new product imported from
   //     garmin.com keeps that site's product id when it is free; otherwise the column default (product_code_seq) stays.
@@ -298,7 +300,7 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
 
 /** Product fields with no column of their own; they live in legacy_content. */
 const LEGACY_KEYS = ["category", "subCategory", "activities", "level", "caseSize", "compatibleAccessories", "overviewHtml", "specGroups", "source", "image", "images", "defaultImageId"] as const;
-const DISPLAY_ONLY = new Set(["translations", "stock", "categories", "relations", "compatibility", "primaryCategory", "stockBaseline", "stockReserved", "stockAvailable", "stockTracked", "thumbnail", "updatedAt", "version", "currency", "stockManaged"]);
+const DISPLAY_ONLY = new Set(["searchWords", "translations", "stock", "categories", "relations", "compatibility", "primaryCategory", "stockBaseline", "stockReserved", "stockAvailable", "stockTracked", "thumbnail", "updatedAt", "version", "currency", "stockManaged"]);
 const VARIANT_DISPLAY_ONLY = new Set(["stock", "stockBaseline", "stockReserved", "stockAvailable", "stockTracked", "version", "thumbnail", "options"]);
 
 /** The stored editor shape as the legacy CMSProduct JSON (stored ids), without relational/display extras. */
