@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button, buttonClass } from "@/components/admin/ui";
@@ -13,6 +13,7 @@ const ENDPOINT = "/api/admin/inventory/stock-file";
 const MAX_BYTES = 2 * 1024 * 1024;
 
 type Format = "xlsx" | "csv";
+export type StockFileIntent = "download" | "template" | "upload";
 interface Change { variantId: string; sku: string; fileSku?: string; product: string; from: number; to: number }
 interface Preview {
   changes: Change[];
@@ -56,9 +57,11 @@ function SkuList({ skus }: { skus: string[] }) {
   return <p className="break-words font-mono text-[13px] text-[#333]">{skus.join(", ")}</p>;
 }
 
-export function StockFileDialog({ isOpen, onClose, onApplied }: { isOpen: boolean; onClose: () => void; onApplied: () => void }) {
+// Opened from the Products header: Download stock / Download template (pick the format here) or Upload stock
+// (the header already picked the file; its preview starts at once).
+export function StockFileDialog({ intent, initialFile, onClose, onApplied }: { intent: StockFileIntent; initialFile?: File; onClose: () => void; onApplied: () => void }) {
   const [format, setFormat] = useState<Format>("xlsx");
-  const [state, setState] = useState<State>({ step: "idle" });
+  const [state, setState] = useState<State>(initialFile ? { step: "previewing" } : { step: "idle" });
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -67,11 +70,16 @@ export function StockFileDialog({ isOpen, onClose, onApplied }: { isOpen: boolea
     setState({ step: "idle" }); setError(""); onClose();
   };
 
-  const upload = async (file: File) => {
+  const upload = (file: File) => {
     setError("");
-    if (!/\.(csv|xlsx)$/i.test(file.name)) { setError("Upload a .csv or .xlsx file."); return; }
-    if (file.size > MAX_BYTES) { setError("The file is larger than 2 MB."); return; }
     setState({ step: "previewing" });
+    void checkFile(file);
+  };
+  // Async only: every state update happens after an await or in a rejected-file branch.
+  const checkFile = async (file: File) => {
+    await Promise.resolve();
+    if (!/\.(csv|xlsx)$/i.test(file.name)) { setState({ step: "idle" }); setError("Upload a .csv or .xlsx file."); return; }
+    if (file.size > MAX_BYTES) { setState({ step: "idle" }); setError("The file is larger than 2 MB."); return; }
     const form = new FormData();
     form.append("mode", "preview");
     form.append("file", file);
@@ -107,11 +115,18 @@ export function StockFileDialog({ isOpen, onClose, onApplied }: { isOpen: boolea
     }
   };
 
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialFile || started.current) return;
+    started.current = true;
+    void checkFile(initialFile);
+  }, [initialFile]);
+
   const preview = state.step === "preview" || state.step === "applying" || state.step === "done" ? state.preview : null;
   const skipped = preview ? preview.unknown.length + preview.invalid.length + preview.duplicates.length + preview.belowReserved.length : 0;
 
   return (
-    <AdminModal isOpen={isOpen} onClose={close} title="Stock file" subtitle="Set on-hand stock for many SKUs from an Excel or CSV file." maxWidth="3xl">
+    <AdminModal isOpen onClose={close} title="Stock file" subtitle="Set on-hand stock for many SKUs from an Excel or CSV file." maxWidth="3xl">
       <div className="space-y-6 font-sans text-[14px] text-black">
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -124,17 +139,17 @@ export function StockFileDialog({ isOpen, onClose, onApplied }: { isOpen: boolea
                 </button>
               ))}
             </div>
-            <a href={`${ENDPOINT}?format=${format}`} className={buttonClass({ variant: "outline" })} download>
+            <a href={`${ENDPOINT}?format=${format}`} className={buttonClass({ variant: intent === "download" ? "primary" : "outline" })} download>
               <Download className="h-4 w-4" aria-hidden="true" /> Download stock
             </a>
-            <a href={`${ENDPOINT}?format=${format}&template=1`} className={buttonClass({ variant: "outline" })} download>
+            <a href={`${ENDPOINT}?format=${format}&template=1`} className={buttonClass({ variant: intent === "template" ? "primary" : "outline" })} download>
               <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Download template
             </a>
-            <Button variant="primary" loading={state.step === "previewing"} disabled={state.step === "applying"} onClick={() => input.current?.click()}>
+            <Button variant={intent === "upload" ? "primary" : "outline"} loading={state.step === "previewing"} disabled={state.step === "applying"} onClick={() => input.current?.click()}>
               <Upload className="h-4 w-4" aria-hidden="true" /> Upload stock
             </Button>
             <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" tabIndex={-1} aria-hidden="true"
-              onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file); }} />
+              onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) upload(file); }} />
           </div>
           <p className="text-[13px] text-[#666]">
             Columns: <code className="bg-[#f2f2f2] px-1">sku</code>, <code className="bg-[#f2f2f2] px-1">qty</code> (the new on-hand amount, e.g. 7 sets stock to 7). The product column is ignored.
