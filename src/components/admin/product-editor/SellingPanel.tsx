@@ -27,6 +27,8 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
   const valid = !!productId && productId.trim().length > 0;
   const feeInput = useRef<HTMLInputElement>(null);
   const feeTyped = useRef(false);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef(0);
 
   useEffect(() => {
     if (!valid) return;
@@ -45,8 +47,14 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
     </div>
   );
 
-  async function save(command: Record<string, unknown>): Promise<boolean> {
-    setSaving(true); setError(null);
+  // Saves run one after another (a price saved on blur, then a Free click, land in that order).
+  function save(command: Record<string, unknown>): Promise<boolean> {
+    const run = queue.current.then(() => send(command));
+    queue.current = run.then(() => undefined);
+    return run;
+  }
+  async function send(command: Record<string, unknown>): Promise<boolean> {
+    pending.current += 1; setSaving(true); setError(null);
     try {
       const response = await fetch("/api/admin/products/selling", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ productId, ...command }) });
       const body = await response.json();
@@ -54,17 +62,20 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
       setError(body?.error?.message ?? "Could not save.");
       return false;
     } catch { setError("Could not save."); return false; }
-    finally { setSaving(false); }
+    finally { pending.current -= 1; if (pending.current === 0) setSaving(false); }
   }
   const free = selling?.delivery.mode !== "fixed";
   function saveFee(raw: string) {
+    // Free unticked but no price stored yet: say so, even if nothing was typed (the store still uses the Free rule).
+    const missing = !free && !selling?.delivery.feeMinor;
     // Only a price the owner typed saves: tabbing past a greyed-out price while Free is ticked changes nothing.
-    if (!feeTyped.current) return;
-    feeTyped.current = false;
+    if (!feeTyped.current) { if (missing) setError("Enter the delivery price, or tick Free delivery."); return; }
     if (raw.trim() === "") { if (!free) setError("Enter the delivery price, or tick Free delivery."); return; }
     const feeMinor = tengeToMinor(raw);
     if (!feeMinor) { setError("Enter the delivery price in whole tenge, e.g. 3000."); return; }
-    if (free || feeMinor !== selling?.delivery.feeMinor) void save({ action: "delivery", mode: "fixed", feeMinor });
+    if (!free && feeMinor === selling?.delivery.feeMinor) { feeTyped.current = false; return; }
+    // Kept until the save succeeds, so Enter or leaving the field again retries a failed save.
+    void save({ action: "delivery", mode: "fixed", feeMinor }).then(saved => { if (saved) feeTyped.current = false; });
   }
   function changeFree(checked: boolean) {
     // The tick moves at once; a failed save puts the stored setting back.
@@ -74,7 +85,7 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
     if (checked) { optimistic({ mode: "free", feeMinor: null }); void save({ action: "delivery", mode: "free", feeMinor: null }).then(revertOnFailure); return; }
     const feeMinor = tengeToMinor(fee);
     if (feeMinor) { optimistic({ mode: "fixed", feeMinor }); void save({ action: "delivery", mode: "fixed", feeMinor }).then(revertOnFailure); return; }
-    setError(null);
+    setError(fee.trim() ? "Enter the delivery price in whole tenge, e.g. 3000." : "Enter the delivery price, or tick Free delivery.");
     setSelling(current => current ? { ...current, delivery: { mode: "fixed", feeMinor: null } } : current);
     requestAnimationFrame(() => feeInput.current?.focus());
   }
@@ -93,13 +104,13 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Truck className="h-5 w-5 text-black" aria-hidden />
         <label className="flex items-center gap-2 text-sm font-medium text-black">Delivery price (₸)
-          <input ref={feeInput} aria-label="Delivery price in tenge" inputMode="numeric" disabled={!selling || saving} value={fee} placeholder="3000"
+          <input ref={feeInput} aria-label="Delivery price in tenge" inputMode="numeric" disabled={!selling} value={fee} placeholder="3000"
             className={`${input} w-32 tabular-nums ${free ? "text-muted-foreground" : ""}`}
             onChange={event => { feeTyped.current = true; setFee(event.target.value); }} onBlur={event => saveFee(event.target.value)}
             onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); saveFee(event.currentTarget.value); } }} />
         </label>
         <label className="flex items-center gap-2 text-sm font-medium text-black">
-          <input type="checkbox" aria-label="Free delivery" className="h-4 w-4 accent-black" disabled={!selling || saving} checked={free} onChange={event => changeFree(event.target.checked)} />
+          <input type="checkbox" aria-label="Free delivery" className="h-4 w-4 accent-black" disabled={!selling} checked={free} onChange={event => changeFree(event.target.checked)} />
           Free delivery
         </label>
         {saving && <span className="text-xs text-muted-foreground">Saving…</span>}

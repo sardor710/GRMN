@@ -25,9 +25,9 @@ await step("stock icons", async () => {
   check("icon buttons have no text", ((await down.innerText()).trim() === "") && ((await up.innerText()).trim() === ""));
   await shot(s, "01-products-header-icons");
   await down.click();
-  const menu = s.getByRole("menu", { name: "Download stock file" });
-  check("download menu: current stock + template, Excel + CSV", await menu.isVisible() && (await menu.getByRole("menuitem").count()) === 4 && (await menu.innerText()).includes("Empty template"));
-  const href = await menu.getByRole("menuitem").nth(2).getAttribute("href");
+  const menu = s.getByRole("group", { name: "Download stock file" });
+  check("download menu: current stock + template, Excel + CSV", await menu.isVisible() && (await menu.getByRole("link").count()) === 4 && (await menu.innerText()).includes("Empty template"));
+  const href = await menu.getByRole("link").nth(2).getAttribute("href");
   check("template link", href?.includes("template=1"), href);
   await shot(s, "02-download-menu");
   await s.keyboard.press("Escape");
@@ -76,6 +76,10 @@ await step("delivery price", async () => {
   await s.waitForTimeout(800);
   check("unticking Free brings the 15 000 back", /15,000/.test(await deliveryLine()));
   await shot(s, "09-delivery-back");
+  // Review fix: edit the price and click Free straight away (no blur first) — the Free click must win.
+  await fee.fill("5000"); await free.click();
+  await s.waitForTimeout(1500);
+  check("price edit then Free click: Free wins", await free.isChecked() && (await deliveryLine()).includes("Free delivery from"));
 });
 await step("new product hint", async () => {
   await s.goto("/admin/products", { waitUntil: "networkidle", timeout: 120000 }); await s.waitForTimeout(2500); await s.waitForLoadState("networkidle");

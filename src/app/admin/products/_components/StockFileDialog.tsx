@@ -79,6 +79,7 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
   };
 
   const upload = (file: File) => {
+    if (state.step === "previewing" || state.step === "applying") return;
     setError("");
     setState({ step: "previewing" });
     void checkFile(file);
@@ -128,7 +129,8 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
 
   return (
     <AdminModal isOpen onClose={close} title="Upload stock" subtitle={preview ? "Check the changes, then Apply. Nothing is saved before that." : "Change stock for many SKUs at once with an Excel or CSV file."} maxWidth="3xl">
-      <div className="space-y-6 font-sans text-[14px] text-black">
+      {/* A file dropped anywhere in the window (not only on the drop zone) must not open in the browser tab. */}
+      <div className="space-y-6 font-sans text-[14px] text-black" onDragOver={(event) => event.preventDefault()} onDrop={(event) => event.preventDefault()}>
         {!preview && (
           <ol className="space-y-5">
             <Step n={1} title="Get a file">

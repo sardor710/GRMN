@@ -85,6 +85,11 @@
     "detail": ""
   },
   {
+    "name": "price edit then Free click: Free wins",
+    "ok": true,
+    "detail": ""
+  },
+  {
     "name": "new product shows Save the product first",
     "ok": true,
     "detail": ""
