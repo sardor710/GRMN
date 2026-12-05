@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done | – | 6/6 | 2026-12-05 | Owner review; on "deploy": switch to grmn:6b01ae9 (no migration) |
+| Done – deployed | – | 6/6 | 2026-12-05 | Live on grmn:6b01ae9; rollback switch-version.sh 8354288 |
 
 ## 1. Requirement
 - **Goal:** the owner can set a delivery price on any product in the product editor, and the stock import/export controls are icon-only with an easier-to-follow process.
