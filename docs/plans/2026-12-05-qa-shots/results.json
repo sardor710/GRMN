@@ -1,0 +1,92 @@
+[
+  {
+    "name": "two stock icon buttons",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "old text buttons gone",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "icon buttons have no text",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "download menu: current stock + template, Excel + CSV",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "template link",
+    "ok": true,
+    "detail": "/api/admin/inventory/stock-file?format=xlsx&template=1"
+  },
+  {
+    "name": "menu closes on Escape",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "upload dialog shows 3 steps",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "preview after upload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "apply works",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "panel loads for key≠id product (no error)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Free ticked by default",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "price box editable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "typing a price unticks Free",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "product page shows the 15 000 fee",
+    "ok": true,
+    "detail": "Delivery: KZT 15,000.00"
+  },
+  {
+    "name": "price kept (greyed) after Free",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Free restores store rule on the product page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "unticking Free brings the 15 000 back",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "new product shows Save the product first",
+    "ok": true,
+    "detail": ""
+  }
+]

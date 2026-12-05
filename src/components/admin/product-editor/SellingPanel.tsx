@@ -45,14 +45,15 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
     </div>
   );
 
-  async function save(command: Record<string, unknown>) {
+  async function save(command: Record<string, unknown>): Promise<boolean> {
     setSaving(true); setError(null);
     try {
       const response = await fetch("/api/admin/products/selling", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ productId, ...command }) });
       const body = await response.json();
-      if (response.ok) { const next = body as Selling; setSelling(next); if (next.delivery.feeMinor) setFee(minorToTenge(next.delivery.feeMinor)); }
-      else setError(body?.error?.message ?? "Could not save.");
-    } catch { setError("Could not save."); }
+      if (response.ok) { const next = body as Selling; setSelling(next); if (next.delivery.feeMinor) setFee(minorToTenge(next.delivery.feeMinor)); return true; }
+      setError(body?.error?.message ?? "Could not save.");
+      return false;
+    } catch { setError("Could not save."); return false; }
     finally { setSaving(false); }
   }
   const free = selling?.delivery.mode !== "fixed";
@@ -66,9 +67,13 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
     if (free || feeMinor !== selling?.delivery.feeMinor) void save({ action: "delivery", mode: "fixed", feeMinor });
   }
   function changeFree(checked: boolean) {
-    if (checked) { void save({ action: "delivery", mode: "free", feeMinor: null }); return; }
+    // The tick moves at once; a failed save puts the stored setting back.
+    const before = selling;
+    const optimistic = (delivery: Selling["delivery"]) => setSelling(current => current ? { ...current, delivery } : current);
+    const revertOnFailure = (saved: boolean) => { if (!saved && before) setSelling(before); };
+    if (checked) { optimistic({ mode: "free", feeMinor: null }); void save({ action: "delivery", mode: "free", feeMinor: null }).then(revertOnFailure); return; }
     const feeMinor = tengeToMinor(fee);
-    if (feeMinor) { void save({ action: "delivery", mode: "fixed", feeMinor }); return; }
+    if (feeMinor) { optimistic({ mode: "fixed", feeMinor }); void save({ action: "delivery", mode: "fixed", feeMinor }).then(revertOnFailure); return; }
     setError(null);
     setSelling(current => current ? { ...current, delivery: { mode: "fixed", feeMinor: null } } : current);
     requestAnimationFrame(() => feeInput.current?.focus());

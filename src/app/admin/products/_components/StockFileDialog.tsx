@@ -144,7 +144,7 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
             </Step>
             <Step n={2} title="Change the qty column">
               <p className="text-[13px] text-[#666]">
-                Write the new amount on hand, e.g. <strong className="text-black">7</strong> sets that SKU to 7. Don&apos;t change the SKU.
+                Write the new amount on hand: for example, 7 sets that SKU to 7. Don&apos;t change the SKU.
                 SKUs you delete or leave out stay as they are. The product column is ignored.
               </p>
             </Step>
