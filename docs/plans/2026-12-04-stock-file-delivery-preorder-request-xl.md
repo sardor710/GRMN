@@ -7,7 +7,7 @@ Repo: GRMN (garmin.2well.cloud). Worktree `/home/nick/worktrees/grmn-discounts-p
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done – partial | 5 | 23/24 | 2026-12-04 | Owner review; on "deploy": migrate 0037 + switch to grmn:8354288 |
+| Done – deployed | 5 | 23/24 | 2026-12-05 | Live on grmn:8354288 (0037 applied); rollback switch-version.sh 6f2e625 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -250,3 +250,5 @@ Review focus (each line gets its test in the owning task):
 2026-12-04 end: code complete on `preorder-request-stock` (worktree /home/nick/worktrees/grmn-discounts-photos, HEAD after 8354288 = plan docs only). To deploy on owner's "deploy": backup + pre-deploy dump, set APP_IMAGE/OPS_IMAGE to grmn:8354288 / grmn-ops:8354288 in production.env, run migrate with the ops image (0037, additive), `up -d app worker proxy` + `restart proxy` — ALWAYS from /home/nick/GRMN. Rollback: `switch-version.sh 6f2e625` (0037 additive). New package exceljs → shared /home/nick/GRMN/node_modules was reinstalled from this branch's lockfile. `node_modules` is a tracked symlink: never `npm ci` in a new worktree.
 
 (previous draft note) Branch `preorder-request-stock` in worktree `/home/nick/worktrees/grmn-discounts-photos` (off live 6f2e625). Plan drafted, awaiting owner approval; nothing built yet. Plan approved 2026-12-04 (offer flow OK; request models unpriced). Next: Wave 1 (Task 1 migration ‖ Tasks 2–6 stock file in its own worktree).
+
+2026-12-05: DEPLOYED on owner's "Deploy". Backup ok, dump predeploy-preorder-6f2e625.dump, migration 0037 applied, live grmn:8354288, smoke checks passed.
