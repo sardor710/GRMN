@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Draft – plan | – | 0/6 | 2026-12-05 | Await plan approval |
+| Done | – | 6/6 | 2026-12-05 | Owner review; on "deploy": switch to grmn:6b01ae9 (no migration) |
 
 ## 1. Requirement
 - **Goal:** the owner can set a delivery price on any product in the product editor, and the stock import/export controls are icon-only with an easier-to-follow process.
@@ -54,19 +54,28 @@ Manual spot checks: after deploy, open a live product in admin and set a deliver
 Gaps: none. Waves: W1 = M1 → M2 (same author, serial); M3 after (small, serial, no agents needed). W2 = M4.
 
 ## 5. Tasks
-- [ ] **T1 (M1)** Failing test in `product-selling.test.mjs`: fixture product with `public_key` ≠ `id`; GET and POST (delivery, variants) by public key → 200 and the change lands on that product; unknown key → 404. Then `selling.ts`: add `resolveProductId(db, key)` = `SELECT id FROM products WHERE id::text=$1 OR public_key=$1` (404 if none) and use it in `readProductSelling`, `setDelivery`, `setVariants`; DTO `productId` echoes the key it was given. Run `node --test tests/integration/product-selling.test.mjs`.
-- [ ] **T2 (M2)** `SellingPanel`: one row — "Delivery price (₸)" input (always shown) + "Free delivery" checkbox.
+- [x] **T1 (M1)** — evidence: new test failed (INVALID_INPUT), then `product-selling` 4/4 pass. Failing test in `product-selling.test.mjs`: fixture product with `public_key` ≠ `id`; GET and POST (delivery, variants) by public key → 200 and the change lands on that product; unknown key → 404. Then `selling.ts`: add `resolveProductId(db, key)` = `SELECT id FROM products WHERE id::text=$1 OR public_key=$1` (404 if none) and use it in `readProductSelling`, `setDelivery`, `setVariants`; DTO `productId` echoes the key it was given. Run `node --test tests/integration/product-selling.test.mjs`.
+- [x] **T2 (M2)** — evidence: browser QA 06–09 (Free default, 15 000 saved, PDP "Delivery: KZT 15,000.00", Free restores store rule, untick restores 15 000); Free tick optimistic with revert. `SellingPanel`: one row — "Delivery price (₸)" input (always shown) + "Free delivery" checkbox.
   - Typing a fee and leaving the field / Enter → save `fixed` with that fee, untick Free.
   - Ticking Free → save `free`; the input greys out but keeps the typed number in the browser so unticking restores it.
   - Unticking Free with an empty input → focus the input, hint "Enter the delivery price".
   - Help line under it explains the two rules in plain words.
   - New unsaved product: show the row disabled with "Save the product first"; GeneralTab passes the key once saved.
-- [ ] **T3 (M3)** `CatalogScreen`: replace three buttons with two square icon buttons (`Download`, `Upload`, `title` + `aria-label` "Download stock file" / "Upload stock file"). Download opens a small popover: "Current stock" and "Empty template", each with Excel / CSV. Upload opens `StockFileDialog` in upload mode.
-- [ ] **T4 (M3)** `StockFileDialog` upload mode: numbered steps 1 Download (links to current stock / template), 2 Change only the qty column; rows you delete are not touched, 3 Drop the file here or Choose file (drag-and-drop zone). Then the existing preview → Apply.
-- [ ] **T5 (M4)** `npm run test:unit`, integration + legacy suites, `npm run lint`, `npm run typecheck`, `node scripts/check-boundaries*`; Docker build `grmn:<sha>` / `grmn-ops:<sha>`; code review on the diff.
-- [ ] **T6 (M4)** Browser QA (local, webpack dev, product with public_key ≠ id): set 15 000 ₸ → product page "Delivery: 15 000 ₸", cart charges it; tick Free → store rule; stock icons, menu, upload dialog steps + preview. Screenshots in `docs/plans/2026-12-05-qa-shots/`.
+- [x] **T3 (M3)** — evidence: QA 01–02 (two icons, no text, menu with 4 links, Escape closes). `CatalogScreen`: replace three buttons with two square icon buttons (`Download`, `Upload`, `title` + `aria-label` "Download stock file" / "Upload stock file"). Download opens a small popover: "Current stock" and "Empty template", each with Excel / CSV. Upload opens `StockFileDialog` in upload mode.
+- [x] **T4 (M3)** — evidence: QA 03–05 (3 steps, file → preview → Apply → done). `StockFileDialog` upload mode: numbered steps 1 Download (links to current stock / template), 2 Change only the qty column; rows you delete are not touched, 3 Drop the file here or Choose file (drag-and-drop zone). Then the existing preview → Apply.
+- [x] **T5 (M4)** — evidence: lint 0 errors, typecheck clean, unit 912/912, integration 789/789 (+1 new), legacy 359/359, boundaries pass; Docker images grmn:6b01ae9 / grmn-ops:6b01ae9 built; code review: no blockers, 5 medium/low UI findings all fixed (queued saves, missing-price message, retry, stray drops, plain options group). `npm run test:unit`, integration + legacy suites, `npm run lint`, `npm run typecheck`, `node scripts/check-boundaries*`; Docker build `grmn:<sha>` / `grmn-ops:<sha>`; code review on the diff.
+- [x] **T6 (M4)** — evidence: `scripts/qa/delivery-stock-icons-2026-12-05.mjs` 19/19 on 3 consecutive runs (screenshots in docs/plans/2026-12-05-qa-shots). Earlier intermittent failures = dev-server self-reload closing the editor (dev only; HMR reconnect seen in logs). Browser QA (local, webpack dev, product with public_key ≠ id): set 15 000 ₸ → product page "Delivery: 15 000 ₸", cart charges it; tick Free → store rule; stock icons, menu, upload dialog steps + preview. Screenshots in `docs/plans/2026-12-05-qa-shots/`.
 
 ## 6. Verification, rollback, cleanup
 - Verification: T5 + T6 evidence recorded here.
 - Deploy (on "deploy"): backup, switch to new images (no migration), `restart proxy`. Rollback: `switch-version.sh 8354288`.
 - Cleanup: remove temp QA DB and scratch files created by this run.
+
+## 7. Result
+- **Delivered:** selling panel works by the editor's public key (live bug: 404 for every product); always-visible Delivery price + Free tick; stock file = two icons (download options, guided 3-step upload with drag-and-drop).
+- **Checks:** see T5/T6.
+- **Gaps:** production-mode browser run not possible locally (prod build requires https AUTH_BASE_URL); checked in dev mode + Docker build. Server change is covered by the integration test with public key ≠ id.
+- **Deploy (on "deploy"):** backup; set APP_IMAGE/OPS_IMAGE to grmn:6b01ae9 / grmn-ops:6b01ae9 (`switch-version.sh 6b01ae9` does this + up -d), then `restart proxy`; no migration. Rollback `switch-version.sh 8354288`.
+
+## Handoff
+Branch `preorder-request-stock` (worktree /home/nick/worktrees/grmn-discounts-photos), HEAD after 6b01ae9 = plan docs. Live is 8354288. Candidate images grmn:6b01ae9 / grmn-ops:6b01ae9 built and verified. Deploy only on the owner's "deploy", from /home/nick/GRMN.
