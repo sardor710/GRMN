@@ -23,13 +23,15 @@ const notFound = (): never => { throw new AuthFailure("NOT_FOUND", 404, "Not fou
 /** Largest fixed fee accepted: 10 000 000 ₸ in minor units (tiyn). */
 export const MAX_DELIVERY_FEE_MINOR = BigInt(1_000_000_000);
 
+/** The product as the editor names it: its public key (or, for older callers, its id). */
+const productKey = z.string().trim().min(1).max(200);
 const deliveryInput = z.strictObject({
-  productId: z.string().regex(UUID),
+  productId: productKey,
   mode: z.enum(["free", "fixed"]),
   feeMinor: z.string().regex(/^[1-9][0-9]{0,11}$/).nullable(),
 }).refine(value => (value.mode === "free") === (value.feeMinor === null), "A fixed fee needs an amount; free delivery has none");
 const variantsInput = z.strictObject({
-  productId: z.string().regex(UUID),
+  productId: productKey,
   variantIds: z.array(z.string().regex(UUID)).min(1).max(500),
   preorderEnabled: z.boolean().optional(),
   preorderLimit: z.number().int().min(0).max(100000).nullable().optional(),
@@ -48,14 +50,22 @@ async function inTransaction<T>(pool: Pool, work: (client: PoolClient) => Promis
   finally { client.release(); }
 }
 
-export async function readProductSelling(db: Pick<Pool, "query">, productId: string): Promise<ProductSellingDTO> {
-  if (!UUID.test(productId)) invalid();
+/** Internal products.id for a public key or id; 404 when neither matches. Fix 2026-12-05: the editor sends the public key. */
+async function resolveProductId(db: Pick<Pool, "query">, key: string): Promise<string> {
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.length > 200) invalid();
+  const row = (await db.query<{ id: string }>("SELECT id FROM products WHERE public_key=$1 OR id=$2::uuid ORDER BY public_key=$1 DESC LIMIT 1", [trimmed, UUID.test(trimmed) ? trimmed : null])).rows[0];
+  return row ? row.id : notFound();
+}
+
+export async function readProductSelling(db: Pick<Pool, "query">, key: string): Promise<ProductSellingDTO> {
+  const productId = await resolveProductId(db, key);
   const product = (await db.query<{ mode: "free" | "fixed"; fee: string | null }>("SELECT delivery_mode AS mode,delivery_fee_minor::text AS fee FROM products WHERE id=$1", [productId])).rows[0] ?? notFound();
   const variants = (await db.query<{ id: string; sku: string; name: string | null; status: string; preorder_enabled: boolean; preorder_limit: number | null; request_only: boolean; outstanding: number }>(
     `SELECT v.id,v.sku,v.name,v.status,v.preorder_enabled,v.preorder_limit,v.request_only,${outstandingSQL("v.id", ["preorder"])} AS outstanding
      FROM product_variants v WHERE v.product_id=$1 AND v.status<>'archived' ORDER BY v.is_default DESC,v.sku`, [productId])).rows;
   return {
-    productId, delivery: { mode: product!.mode, feeMinor: product!.fee },
+    productId: key.trim(), delivery: { mode: product!.mode, feeMinor: product!.fee },
     variants: variants.map(row => ({ id: row.id, sku: row.sku, name: row.name, status: row.status, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, requestOnly: row.request_only, preorderOutstanding: row.outstanding })),
   };
 }
@@ -74,9 +84,10 @@ export function createSellingService({ pool, authorize }: { pool: Pool; authoriz
       const command = parse(deliveryInput, input);
       if (command.feeMinor !== null && BigInt(command.feeMinor) > MAX_DELIVERY_FEE_MINOR) invalid("The delivery fee is too large");
       await inTransaction(pool, async client => {
-        const updated = await client.query("UPDATE products SET delivery_mode=$2,delivery_fee_minor=$3::bigint,updated_at=now() WHERE id=$1", [command.productId, command.mode, command.feeMinor]);
+        const productId = await resolveProductId(client, command.productId);
+        const updated = await client.query("UPDATE products SET delivery_mode=$2,delivery_fee_minor=$3::bigint,updated_at=now() WHERE id=$1", [productId, command.mode, command.feeMinor]);
         if (!updated.rowCount) notFound();
-        await audit(client, principal.userId, "catalog.delivery", command.productId, { mode: command.mode, feeMinor: command.feeMinor });
+        await audit(client, principal.userId, "catalog.delivery", productId, { mode: command.mode, feeMinor: command.feeMinor });
       });
       return readProductSelling(pool, command.productId);
     },
@@ -84,21 +95,22 @@ export function createSellingService({ pool, authorize }: { pool: Pool; authoriz
       const principal = await authorize(headers, "catalog:write");
       const command = parse(variantsInput, input);
       await inTransaction(pool, async client => {
-        const owned = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND status<>'archived'", [command.productId, command.variantIds])).rows[0].n;
+        const productId = await resolveProductId(client, command.productId);
+        const owned = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND status<>'archived'", [productId, command.variantIds])).rows[0].n;
         if (owned !== new Set(command.variantIds.map(id => id.toLowerCase())).size) notFound();
         await client.query(`UPDATE product_variants SET
             preorder_enabled=COALESCE($3::boolean,preorder_enabled),
             preorder_limit=CASE WHEN $4::boolean THEN $5::integer ELSE preorder_limit END,
             request_only=COALESCE($6::boolean,request_only),updated_at=now()
           WHERE product_id=$1 AND id=ANY($2::uuid[])`,
-          [command.productId, command.variantIds, command.preorderEnabled ?? null, command.preorderLimit !== undefined, command.preorderLimit ?? null, command.requestOnly ?? null]);
+          [productId, command.variantIds, command.preorderEnabled ?? null, command.preorderLimit !== undefined, command.preorderLimit ?? null, command.requestOnly ?? null]);
         // Request models have no public price: a variant without an active price gets a hidden 0 price so the catalog
         // lists it; a 0 price is never for sale unless the variant is request-only (sellState).
         if (command.requestOnly === true) await client.query(
           `INSERT INTO prices(id,variant_id,amount_minor) SELECT gen_random_uuid(),v.id,0 FROM product_variants v
            WHERE v.product_id=$1 AND v.id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM prices p WHERE p.variant_id=v.id AND p.is_active AND p.currency='KZT' AND p.market='default')`,
-          [command.productId, command.variantIds]);
-        await audit(client, principal.userId, "catalog.variant_selling", command.productId, { variantIds: command.variantIds, preorderEnabled: command.preorderEnabled, preorderLimit: command.preorderLimit, requestOnly: command.requestOnly });
+          [productId, command.variantIds]);
+        await audit(client, principal.userId, "catalog.variant_selling", productId, { variantIds: command.variantIds, preorderEnabled: command.preorderEnabled, preorderLimit: command.preorderLimit, requestOnly: command.requestOnly });
       });
       return readProductSelling(pool, command.productId);
     },

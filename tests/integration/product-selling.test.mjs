@@ -91,3 +91,22 @@ test("http: GET and POST through the handler; cross-origin POST refused", async 
   const anon = await http(new Request(`${baseURL}/api/admin/products/selling?productId=${p.id}`));
   assert.equal(anon.status, 401);
 });
+
+// Fix 2026-12-05: the product editor identifies a product by its public key (live keys differ from products.id);
+// the Selling panel must load and save by that key, and still by id.
+test("selling: works by the editor's public key as well as by id", async () => {
+  const p = await product(2);
+  const key = (await q("SELECT public_key FROM products WHERE id=$1", [p.id])).rows[0].public_key;
+  assert.notEqual(key, p.id);
+  assert.deepEqual((await service.get(admin, key)).delivery, { mode: "free", feeMinor: null });
+  const dto = await service.setDelivery(admin, { productId: key, mode: "fixed", feeMinor: "1500000" });
+  assert.equal(dto.productId, key);
+  assert.deepEqual((await q("SELECT delivery_mode, delivery_fee_minor::text AS fee FROM products WHERE id=$1", [p.id])).rows[0], { delivery_mode: "fixed", fee: "1500000" });
+  const variants = await service.setVariants(admin, { productId: key, variantIds: [p.variants[1]], preorderEnabled: true, preorderLimit: 3 });
+  assert.equal(variants.variants.find(v => v.id === p.variants[1]).preorderLimit, 3);
+  assert.equal((await service.get(admin, p.id)).delivery.feeMinor, "1500000");
+  const response = await http(new Request(`${baseURL}/api/admin/products/selling?productId=${encodeURIComponent(key)}`, { headers: admin }));
+  assert.equal(response.status, 200);
+  await refused(service.get(admin, "no-such-product-key"), "NOT_FOUND");
+  await refused(service.setDelivery(admin, { productId: "no-such-product-key", mode: "free", feeMinor: null }), "NOT_FOUND");
+});

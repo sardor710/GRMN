@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Download, FileSpreadsheet, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { FileSpreadsheet, Upload } from "lucide-react";
 import { AdminModal } from "@/components/admin/AdminModal";
-import { Button, buttonClass } from "@/components/admin/ui";
-import { controlRadius } from "@/components/admin/ui/shape";
+import { Button } from "@/components/admin/ui";
+import { STOCK_DOWNLOADS, stockDownloadHref } from "./StockFileButtons";
 import { cn } from "@/lib/utils";
 
 // F1 stock file: download every SKU's stock (or the template), upload an edited file, review the preview,
 // then Apply. qty is the new absolute on-hand amount at the main location; SKUs not in the file never change.
 const ENDPOINT = "/api/admin/inventory/stock-file";
+
+/** A numbered step of the upload guide. */
+function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span aria-hidden="true" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold", done ? "border-black bg-black text-white" : "border-black bg-white text-black")}>{n}</span>
+      <div className="min-w-0 flex-1 space-y-2 pt-0.5"><p className="font-semibold">{title}</p>{children}</div>
+    </li>
+  );
+}
 const MAX_BYTES = 2 * 1024 * 1024;
 
-type Format = "xlsx" | "csv";
-export type StockFileIntent = "download" | "template" | "upload";
 interface Change { variantId: string; sku: string; fileSku?: string; product: string; from: number; to: number }
 interface Preview {
   changes: Change[];
@@ -57,11 +65,11 @@ function SkuList({ skus }: { skus: string[] }) {
   return <p className="break-words font-mono text-[13px] text-[#333]">{skus.join(", ")}</p>;
 }
 
-// Opened from the Products header: Download stock / Download template (pick the format here) or Upload stock
-// (the header already picked the file; its preview starts at once).
-export function StockFileDialog({ intent, initialFile, onClose, onApplied }: { intent: StockFileIntent; initialFile?: File; onClose: () => void; onApplied: () => void }) {
-  const [format, setFormat] = useState<Format>("xlsx");
-  const [state, setState] = useState<State>(initialFile ? { step: "previewing" } : { step: "idle" });
+// Opened from the Products header's Upload icon (owner 2026-12-05): three steps — get a file, change qty, drop it
+// here — then the preview and Apply.
+export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; onApplied: () => void }) {
+  const [state, setState] = useState<State>({ step: "idle" });
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -115,47 +123,48 @@ export function StockFileDialog({ intent, initialFile, onClose, onApplied }: { i
     }
   };
 
-  const started = useRef(false);
-  useEffect(() => {
-    if (!initialFile || started.current) return;
-    started.current = true;
-    void checkFile(initialFile);
-  }, [initialFile]);
-
   const preview = state.step === "preview" || state.step === "applying" || state.step === "done" ? state.preview : null;
   const skipped = preview ? preview.unknown.length + preview.invalid.length + preview.duplicates.length + preview.belowReserved.length : 0;
 
   return (
-    <AdminModal isOpen onClose={close} title="Stock file" subtitle="Set on-hand stock for many SKUs from an Excel or CSV file." maxWidth="3xl">
+    <AdminModal isOpen onClose={close} title="Upload stock" subtitle={preview ? "Check the changes, then Apply. Nothing is saved before that." : "Change stock for many SKUs at once with an Excel or CSV file."} maxWidth="3xl">
       <div className="space-y-6 font-sans text-[14px] text-black">
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="File format" className="inline-flex">
-              {(["xlsx", "csv"] as const).map((option, index) => (
-                <button key={option} type="button" aria-pressed={format === option} onClick={() => setFormat(option)}
-                  className={cn("h-9 border px-3 text-[13px] font-medium uppercase", controlRadius, index > 0 && "-ml-px",
-                    format === option ? "z-[1] border-black bg-black text-white" : "border-[#d9d9d9] bg-white text-black hover:border-black")}>
-                  .{option}
-                </button>
-              ))}
-            </div>
-            <a href={`${ENDPOINT}?format=${format}`} className={buttonClass({ variant: intent === "download" ? "primary" : "outline" })} download>
-              <Download className="h-4 w-4" aria-hidden="true" /> Download stock
-            </a>
-            <a href={`${ENDPOINT}?format=${format}&template=1`} className={buttonClass({ variant: intent === "template" ? "primary" : "outline" })} download>
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Download template
-            </a>
-            <Button variant={intent === "upload" ? "primary" : "outline"} loading={state.step === "previewing"} disabled={state.step === "applying"} onClick={() => input.current?.click()}>
-              <Upload className="h-4 w-4" aria-hidden="true" /> Upload stock
-            </Button>
-            <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" tabIndex={-1} aria-hidden="true"
-              onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) upload(file); }} />
-          </div>
-          <p className="text-[13px] text-[#666]">
-            Columns: <code className="bg-[#f2f2f2] px-1">sku</code>, <code className="bg-[#f2f2f2] px-1">qty</code> (the new on-hand amount, e.g. 7 sets stock to 7). The product column is ignored.
-            Only SKUs in the file change. Up to 5,000 rows and 2 MB. Nothing is saved until you click Apply.
-          </p>
-        </section>
+        {!preview && (
+          <ol className="space-y-5">
+            <Step n={1} title="Get a file">
+              <div className="flex flex-wrap gap-2">
+                {STOCK_DOWNLOADS.map(item => (["xlsx", "csv"] as const).map(format => (
+                  <a key={item.label + format} href={stockDownloadHref(format, item.template)} download
+                    className="inline-flex items-center gap-1.5 border border-[#d9d9d9] px-2.5 py-1.5 text-[13px] hover:border-black">
+                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> {item.label} · {format === "xlsx" ? "Excel" : "CSV"}
+                  </a>
+                )))}
+              </div>
+              <p className="text-[13px] text-[#666]">Current stock lists every SKU with its qty today. The template is empty: type only the SKUs you want to change.</p>
+            </Step>
+            <Step n={2} title="Change the qty column">
+              <p className="text-[13px] text-[#666]">
+                Write the new amount on hand, e.g. <strong className="text-black">7</strong> sets that SKU to 7. Don&apos;t change the SKU.
+                SKUs you delete or leave out stay as they are. The product column is ignored.
+              </p>
+            </Step>
+            <Step n={3} title="Upload it here">
+              <button type="button" disabled={state.step === "previewing"}
+                onClick={() => input.current?.click()}
+                onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files?.[0]; if (file) upload(file); }}
+                className={cn("flex w-full flex-col items-center gap-2 border-2 border-dashed px-4 py-8 text-center transition-colors",
+                  dragging ? "border-black bg-[#f2f2f2]" : "border-[#bfbfbf] bg-white hover:border-black")}>
+                <Upload className="h-6 w-6" aria-hidden="true" />
+                <span className="font-semibold">{state.step === "previewing" ? "Checking the file…" : "Drop the file here, or click to choose"}</span>
+                <span className="text-[12px] text-[#666]">Excel (.xlsx) or CSV, up to 5,000 rows and 2 MB. You will see the changes before anything is saved.</span>
+              </button>
+              <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" tabIndex={-1} aria-hidden="true"
+                onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) upload(file); }} />
+            </Step>
+          </ol>
+        )}
 
         {error && <p role="alert" className="border border-[#a30d28] bg-[#fdf2f4] px-3 py-2 text-[#a30d28]">{error}</p>}
 
@@ -166,6 +175,10 @@ export function StockFileDialog({ intent, initialFile, onClose, onApplied }: { i
               <p className="text-[#a30d28]">Not saved because the stock changed since the preview (reload and upload again): <span className="font-mono">{state.result.conflicts.join(", ")}</span></p>
             )}
             {skipped > 0 && <p className="text-[#666]">{skipped.toLocaleString("en-US")} rows with problems were skipped.</p>}
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" onClick={() => { setState({ step: "idle" }); setError(""); }}>Upload another file</Button>
+              <Button variant="primary" onClick={close}>Done</Button>
+            </div>
           </div>
         )}
 
@@ -222,7 +235,7 @@ export function StockFileDialog({ intent, initialFile, onClose, onApplied }: { i
 
             {state.step !== "done" && (
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#eee] pt-4">
-                <Button variant="ghost" disabled={state.step === "applying"} onClick={() => { setState({ step: "idle" }); setError(""); }}>Cancel</Button>
+                <Button variant="ghost" disabled={state.step === "applying"} onClick={() => { setState({ step: "idle" }); setError(""); }}>Choose another file</Button>
                 <Button variant="primary" loading={state.step === "applying"} disabled={!preview.changes.length} onClick={apply}>
                   Apply {preview.changes.length.toLocaleString("en-US")} {preview.changes.length === 1 ? "change" : "changes"}
                 </Button>
