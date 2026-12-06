@@ -148,3 +148,18 @@ export function localizeCmsRedirectTarget(target, requestPath) {
   if (stripLocale(path).locale !== null) return target;
   return localizeHref(target, locale);
 }
+
+/** The language cookie lives one year (same as next-intl's localeCookie in navigation.ts). */
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/**
+ * Owner 2026-12-06: remember the last language the visitor actually viewed, also when they arrived on a /ru or /kz
+ * link. True for a GET page or client navigation in `locale` that differs from the cookie. Never for prefetches (the
+ * header's language links are prefetched in the background) or other methods.
+ */
+export function rememberLocale(method, locale, cookie, headers) {
+  if (method !== 'GET' || !locale || cookie === locale) return false;
+  if (headers.get('next-router-prefetch') || headers.get('next-router-segment-prefetch')) return false;
+  const purpose = `${headers.get('sec-purpose') ?? ''} ${headers.get('purpose') ?? ''}`;
+  return !/prefetch|prerender/i.test(purpose);
+}

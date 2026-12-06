@@ -67,3 +67,21 @@ test('kz segment: stripLocale, internal path and legacy redirect', async () => {
   assert.equal(r.legacySegmentRedirect('/kz/p/x', ''), null);
   assert.equal(r.legacySegmentRedirect('/ru', ''), null);
 });
+
+// Owner 2026-12-06 (plan 2026-12-06 M5): the last language a visitor actually viewed is remembered, also when they
+// arrived on a /ru or /kz link (not only after clicking the switcher). Prefetches never change it.
+test('rememberLocale: a viewed page in another language updates the cookie; prefetch, POST and same value do not', async () => {
+  const { rememberLocale, LOCALE_COOKIE_MAX_AGE } = await import('../src/i18n/routing.js');
+  const h = (entries = {}) => ({ get: (name) => entries[name] ?? null });
+  assert.equal(LOCALE_COOKIE_MAX_AGE, 60 * 60 * 24 * 365);
+  assert.equal(rememberLocale('GET', 'ru', undefined, h()), true);
+  assert.equal(rememberLocale('GET', 'kk', 'ru', h({ rsc: '1' })), true, 'a client navigation counts');
+  assert.equal(rememberLocale('GET', 'ru', 'ru', h()), false);
+  assert.equal(rememberLocale('GET', null, 'ru', h()), false);
+  assert.equal(rememberLocale('POST', 'kk', 'ru', h()), false);
+  assert.equal(rememberLocale('GET', 'kk', 'ru', h({ 'next-router-prefetch': '1' })), false);
+  assert.equal(rememberLocale('GET', 'kk', 'ru', h({ 'next-router-segment-prefetch': '/_tree' })), false);
+  assert.equal(rememberLocale('GET', 'kk', 'ru', h({ 'sec-purpose': 'prefetch;prerender' })), false);
+  assert.equal(rememberLocale('GET', 'kk', 'ru', h({ purpose: 'prefetch' })), false);
+  assert.equal(rememberLocale('HEAD', 'kk', 'ru', h()), false);
+});

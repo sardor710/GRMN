@@ -48,3 +48,8 @@ export function cmsRedirectLookupPaths(pathname: string): string[] {
 export function localizeCmsRedirectTarget(target: string, requestPath: string): string {
   return js.localizeCmsRedirectTarget(target, requestPath);
 }
+
+export const LOCALE_COOKIE_MAX_AGE: number = js.LOCALE_COOKIE_MAX_AGE;
+export function rememberLocale(method: string, locale: Locale | null, cookie: string | undefined, headers: { get(name: string): string | null }): boolean {
+  return js.rememberLocale(method, locale, cookie, headers);
+}

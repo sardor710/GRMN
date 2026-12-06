@@ -104,6 +104,41 @@ await step("preorder", async () => {
   await shot(page, "p05-preorder-ru");
 });
 
+await step("language", async () => {
+  const ctx = await context({ locale: "en-US" });
+  const page = current = await ctx.newPage();
+  await page.goto(`/en/c/wearables-smartwatches`, { waitUntil: "networkidle", timeout: 180000 });
+  const dropdown = page.locator("[data-language-dropdown]");
+  check("header language is a dropdown showing EN", (await dropdown.locator("button").innerText()).trim() === "EN");
+  check("links stay in the HTML while closed (crawlable)", (await dropdown.locator("a[hreflang]").count()) === 3 && !(await dropdown.locator("ul").isVisible()));
+  await dropdown.locator("button").click();
+  check("opens with three languages", await dropdown.locator("ul").isVisible());
+  await shot(page, "l01-dropdown-open", { clip: { x: 900, y: 0, width: 540, height: 260 } });
+  await page.keyboard.press("Escape");
+  check("Esc closes it", !(await dropdown.locator("ul").isVisible()));
+  await dropdown.locator("button").click();
+  await dropdown.locator('a[hreflang="ru"]').click();
+  await page.waitForURL(/\/ru\/c\/wearables-smartwatches/, { timeout: 60000 });
+  await page.goto(`/`, { waitUntil: "networkidle", timeout: 120000 });
+  check("after choosing RU, / opens in Russian", /\/ru$/.test(page.url()), page.url());
+  // Arriving on a Kazakh link (no click on the switcher) is remembered too.
+  await page.goto(`/kz/compare`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.goto(`/`, { waitUntil: "networkidle", timeout: 120000 });
+  check("after viewing a /kz page, / opens in Kazakh", /\/kz$/.test(page.url()), page.url());
+  const cookie = (await ctx.cookies()).find(c => c.name === "NEXT_LOCALE");
+  check("NEXT_LOCALE kept for a year", cookie && cookie.value === "kk" && cookie.expires * 1000 - Date.now() > 360 * 86400000, JSON.stringify(cookie && [cookie.value, cookie.path]));
+  // Hovering the dropdown's other-language links (prefetch) does not change the remembered language.
+  await page.locator("[data-language-dropdown] button").click();
+  await page.locator('[data-language-dropdown] a[hreflang="en"]').hover();
+  await page.waitForTimeout(1500);
+  check("prefetch/hover does not change the language", (await ctx.cookies()).find(c => c.name === "NEXT_LOCALE")?.value === "kk");
+  // Mobile: the menu keeps its full language list (no dropdown there).
+  const mobile = await (await context({ viewport: { width: 390, height: 844 } })).newPage();
+  await mobile.goto(`/en`, { waitUntil: "networkidle", timeout: 120000 });
+  check("mobile: dropdown hidden", !(await mobile.locator("[data-language-dropdown]").isVisible()));
+  await shot(mobile, "l02-mobile-header");
+});
+
 await step("devices", async () => {
   const customer = await context();
   await customer.addCookies([{ name: "grmn-auth.session_token", value: qa.customerCookie, domain: "localhost", path: "/" }]);

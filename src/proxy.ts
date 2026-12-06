@@ -6,6 +6,8 @@ import {
   LOCALE_REDIRECT_HEADERS,
   cmsRedirectLookupPaths,
   decideLocaleRedirect,
+  LOCALE_COOKIE_MAX_AGE,
+  rememberLocale,
   internalLocalePath,
   legacySegmentRedirect,
   localizeCmsRedirectTarget,
@@ -87,8 +89,11 @@ export async function proxy(request: NextRequest) {
   else headers.delete(INTL_LOCALE_HEADER);
   // The app route segment is the locale code (/kk/…); the public URL is /kz/….
   const internal = internalLocalePath(pathname);
-  if (internal) return NextResponse.rewrite(new URL(internal + search, request.url), { request: { headers } });
-  return NextResponse.next({ request: { headers } });
+  const response = internal ? NextResponse.rewrite(new URL(internal + search, request.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
+  // Owner 2026-12-06: the last language actually viewed is remembered for a year (also when the visitor arrived on a link).
+  if (rememberLocale(request.method, locale, request.cookies.get(LOCALE_COOKIE)?.value, request.headers))
+    response.cookies.set(LOCALE_COOKIE, locale as string, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
+  return response;
 }
 
 export const config = {
