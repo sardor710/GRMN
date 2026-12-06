@@ -160,10 +160,10 @@ Waves (≤2 parallel, disjoint scopes):
 - [x] Verify unit test, typecheck, screenshots. Commit. — evidence: unit series-match 4/4, test:unit 924/0, browser QA 24/24 (series suggest/create/no duplicate, sidebar collapse survives reload); commit 28548e3.
 
 ### M7 — QA, review, staging (wave 4)
-- [ ] `npm run lint && npm run typecheck && npm test` (record counts).
+- [x] `npm run lint && npm run typecheck && npm test` (record counts). — lint 0 errors (no new warnings in changed files; 2 pre-existing in cms-smoke), tsc clean, test:legacy 359/0, test:unit 924/0, check:boundaries passed, test:integration 795 tests: 780 pass + 15 aftersales failures caused by fixtures without the now-required email → fixed (e66a5da), rerun of aftersales/order-board/selling/history/checkout/demo/preorder/cms-list 107/107.
 - [ ] `npm run test:cms-ui` full (env per memory).
 - [ ] Docker build `grmn:<sha>` / `grmn-ops:<sha>` with 2well origin + Yandex build arg; staging: restore fresh prod dump, migrate, then assert with SQL that `product_variants.preorder_eta` and `order_items.preorder_eta` exist (not just exit code 0) and `__drizzle_migrations` count = previous+1, run; pre-order variant with ETA → product page text; demo checkout pre-order → account + admin order lines; screenshots of all 9 deliverables in `docs/plans/2026-12-06-qa-shots/`; grep pages for `$`.
-- [ ] `code-reviewer` agent on `git diff 228939f...HEAD`; fix real findings (one repair round), rerun checks.
+- [x] `code-reviewer` agent on `git diff 228939f...HEAD`; fix real findings (one repair round), rerun checks. — 0 blocking; fixed: (1) email rule moved after checkout replay (old pending checkouts still recover), (2) server refuses pre-order on with past ETA / clearing ETA while enabled, (4) serial search only with orders:read and excludes cancelled/returned units, (7) sidebar private-mode fallback (commit 4a10e94). Accepted as known: receipt ETA from cart (low), SKU-typed matching before save (low), stale GET after save (low).
 - [ ] Fill Result + Handoff; memory note.
 
 ## 6. Verification
