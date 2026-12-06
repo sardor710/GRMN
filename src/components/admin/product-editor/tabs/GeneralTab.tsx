@@ -14,6 +14,7 @@ import { productPath } from "@/lib/catalog/product-url";
 import { Field, Section } from "../Field";
 import { formatKzt, inputClass } from "../shared";
 import type { EditorTab, ProductEditorState } from "../useProductEditorState";
+import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
 const BADGES: ProductBadgeOption[] = ["NONE", "NEW", "SALE", "BEST SELLER", "LIMITED EDITION", "CARBON EDITION", "GARMIN SIGNATURE", "EXCLUSIVE", "POPULAR", "CUSTOMIZABLE"];
 const ACTIVITIES = ["Running", "Cycling", "Swimming", "Triathlon", "Hiking", "Golfing", "Diving", "Boating", "Aviation", "Skiing", "Tactical training", "Wellness"];
@@ -23,7 +24,33 @@ const numberOrNull = (raw: string): number | null => (raw.trim() === "" ? null :
 /** Storefront host for the address hint (NEXT_PUBLIC_SITE_URL is inlined at build time). */
 const SITE_HOST = (process.env.NEXT_PUBLIC_SITE_URL || "https://garmin.tigr.uz").replace(/^https?:\/\//, "").replace(/\/+$/, "");
 
-export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: ProductEditorState; skuConflicts: string[]; onOpenTab: (tab: EditorTab) => void }) {
+export function GeneralTab({ editor, skuConflicts, onOpenTab, locale, onLocale }: { editor: ProductEditorState; skuConflicts: string[]; onOpenTab: (tab: EditorTab) => void } & LocaleProps) {
+  if (locale !== "en") return <GeneralTranslation editor={editor} locale={locale} onLocale={onLocale} />;
+  return <GeneralEnglish editor={editor} skuConflicts={skuConflicts} onOpenTab={onOpenTab} locale={locale} onLocale={onLocale} />;
+}
+
+/** RU/KZ: only the texts of this tab; prices, categories and filters do not depend on the language. */
+function GeneralTranslation({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
+  const { get, set } = useLocalizedFields(editor, locale);
+  const name = get(["name"]), description = get(["description"]);
+  return (
+    <div>
+      <TranslationBar editor={editor} window="general" locale={locale} onLocale={onLocale} structural={false} />
+      <Section id="general-translation" title="Product texts" description="Prices, stock, categories and filters are the same in every language. Switch to EN to edit them.">
+        <div className="grid gap-4">
+          <Field label="Name" htmlFor="product-name-localized">
+            <input id="product-name-localized" lang={locale} value={name.value} onChange={(event) => set(["name"], event.target.value)} placeholder={name.fallback} className={cn(inputClass, missingClass(name))} />
+          </Field>
+          <Field label="Short description" htmlFor="product-description-localized">
+            <textarea id="product-description-localized" lang={locale} rows={4} value={description.value} onChange={(event) => set(["description"], event.target.value)} placeholder={description.fallback} className={cn(inputClass, "h-auto py-2 leading-relaxed", missingClass(description))} />
+          </Field>
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function GeneralEnglish({ editor, skuConflicts, onOpenTab, locale, onLocale }: { editor: ProductEditorState; skuConflicts: string[]; onOpenTab: (tab: EditorTab) => void } & LocaleProps) {
   const { form, update, base } = editor;
   const { nodes, retry: reloadTaxonomy } = useTaxonomy();
   // Owner 2026-11-22: series come from Admin ▸ Categories ▸ Series, in that order.
@@ -38,6 +65,8 @@ export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: Produc
   const stockSum = form.variants.filter((variant) => variant.status !== "archived").reduce((total, variant) => total + (variant.stock || 0), 0);
 
   return (
+    <div>
+    <TranslationBar editor={editor} window="general" locale={locale} onLocale={onLocale} structural={false} />
     <div className="space-y-8">
       <Section id="general-basics" title="Product">
         <div className="grid gap-4 md:grid-cols-2">
@@ -160,6 +189,7 @@ export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: Produc
           </div>
         </div>
       </Section>
+    </div>
     </div>
   );
 }

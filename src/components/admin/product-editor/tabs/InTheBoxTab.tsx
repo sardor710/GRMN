@@ -10,6 +10,8 @@ import { inputClass } from "../shared";
 import { uploadImageFile } from "../upload";
 import type { InTheBoxItem } from "../editor-state";
 import type { ProductEditorState } from "../useProductEditorState";
+import { moveOverlayRow, removeOverlayRow, type ProductTranslations } from "../localized-field";
+import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
 const move = <T,>(list: T[], from: number, to: number): T[] => {
   if (to < 0 || to >= list.length) return list;
@@ -20,10 +22,16 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 };
 
 // In the box (plan M3.6): starts empty everywhere; each item is {label, image?}. The photo comes from the
-// product's photos or a new upload.
-export function InTheBoxTab({ editor }: { editor: ProductEditorState }) {
+// product's photos or a new upload. M4: the EN | RU | KZ switch shows the same items in each language; RU/KZ edit only
+// the names, and deleting or moving an English item does the same to RU/KZ.
+export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
   const { form, update } = editor;
+  const { get, set } = useLocalizedFields(editor, locale);
+  const english = locale === "en";
+  const structure = english ? undefined : "Structure is edited in English";
   const items = form.inTheBox;
+  const restructure = (fn: (list: InTheBoxItem[]) => InTheBoxItem[], translations: (t: ProductTranslations) => ProductTranslations) =>
+    update((previous) => ({ ...previous, inTheBox: fn(previous.inTheBox), translations: translations(previous.translations) }));
   const [picking, setPicking] = useState<number | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const setItems = (next: InTheBoxItem[]) => update({ inTheBox: next });
@@ -39,26 +47,32 @@ export function InTheBoxTab({ editor }: { editor: ProductEditorState }) {
   };
 
   return (
+    <div>
+    <TranslationBar editor={editor} window="box" locale={locale} onLocale={onLocale} />
     <Section
       id="in-the-box"
       title="In the box"
       description="What ships in the package, in the order shown on the product page. A photo per item is optional."
-      actions={items.length > 0 ? <Button size="sm" variant="outline" onClick={add}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add item</Button> : undefined}
+      actions={items.length > 0 ? <Button size="sm" variant="outline" onClick={add} disabled={!english} title={structure}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add item</Button> : undefined}
     >
       {items.length === 0 ? (
         <div className="grid place-items-center border border-dashed border-[#bfbfbf] bg-white px-6 py-12 text-center">
-          <p className="max-w-md text-[14px] text-[#333]">Nothing listed yet. Add each part that ships in the package, e.g. the device, a charging cable and documentation.</p>
-          <Button className="mt-4" variant="primary" onClick={add}><Plus className="h-4 w-4" aria-hidden="true" /> Add the first item</Button>
+          <p className="max-w-md text-[14px] text-[#333]">{english ? "Nothing listed yet. Add each part that ships in the package, e.g. the device, a charging cable and documentation." : "Nothing is listed in English yet. Switch to EN to add items."}</p>
+          {english && <Button className="mt-4" variant="primary" onClick={add}><Plus className="h-4 w-4" aria-hidden="true" /> Add the first item</Button>}
         </div>
       ) : (
         <ol ref={listRef} className="divide-y divide-[#f0f0f0] border border-[#d9d9d9] bg-white">
-          {items.map((item, index) => (
+          {items.map((item, index) => {
+            const label = get(["inTheBox", index]);
+            return (
             <li key={index} className="flex items-center gap-3 px-3 py-2">
               <button
                 type="button"
+                disabled={!english}
+                title={structure}
                 onClick={() => setPicking(index)}
                 aria-label={item.image ? `Change photo for ${item.label || `item ${index + 1}`}` : `Add photo for ${item.label || `item ${index + 1}`}`}
-                className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden border border-[#d9d9d9] bg-[#fafafa] text-[#8c8c8c] hover:border-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden border border-[#d9d9d9] bg-[#fafafa] text-[#8c8c8c] enabled:hover:border-black disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
               >
                 {item.image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- admin preview of uploaded/imported paths
@@ -71,19 +85,21 @@ export function InTheBoxTab({ editor }: { editor: ProductEditorState }) {
                 <label className="sr-only" htmlFor={`box-item-${index}`}>Item {index + 1}</label>
                 <input
                   id={`box-item-${index}`}
-                  value={item.label}
-                  onChange={(event) => patch(index, { label: event.target.value })}
-                  placeholder="e.g. Charging/data cable"
-                  className={cn(inputClass, !item.label.trim() && "border-[#c20f2f]")}
+                  lang={locale}
+                  value={label.value}
+                  onChange={(event) => set(["inTheBox", index], event.target.value)}
+                  placeholder={english ? "e.g. Charging/data cable" : label.fallback}
+                  className={cn(inputClass, english && !item.label.trim() && "border-[#c20f2f]", missingClass(label))}
                 />
               </div>
               <div className="flex shrink-0 items-center">
-                <Button size="icon-sm" variant="ghost" aria-label="Move up" disabled={index === 0} onClick={() => setItems(move(items, index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
-                <Button size="icon-sm" variant="ghost" aria-label="Move down" disabled={index === items.length - 1} onClick={() => setItems(move(items, index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
-                <Button size="icon-sm" variant="ghost" aria-label={`Delete ${item.label || `item ${index + 1}`}`} className="text-[#c20f2f]" onClick={() => setItems(items.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label="Move up" title={structure} disabled={!english || index === 0} onClick={() => restructure((list) => move(list, index, index - 1), (t) => moveOverlayRow(t, ["inTheBox"], index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label="Move down" title={structure} disabled={!english || index === items.length - 1} onClick={() => restructure((list) => move(list, index, index + 1), (t) => moveOverlayRow(t, ["inTheBox"], index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label={`Delete ${item.label || `item ${index + 1}`}`} title={structure} disabled={!english} className="text-[#c20f2f]" onClick={() => restructure((list) => list.filter((_, i) => i !== index), (t) => removeOverlayRow(t, ["inTheBox"], index))}><Trash2 className="h-4 w-4" /></Button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
       <ItemPhotoDialog
@@ -94,6 +110,7 @@ export function InTheBoxTab({ editor }: { editor: ProductEditorState }) {
         onChoose={(src) => { if (picking !== null) patch(picking, { image: src }); setPicking(null); }}
       />
     </Section>
+    </div>
   );
 }
 

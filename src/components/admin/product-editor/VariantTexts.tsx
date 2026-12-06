@@ -1,0 +1,84 @@
+"use client";
+
+import { useMemo } from "react";
+import type { ProductVariant } from "@/lib/cms/types";
+import type { ProductContentDTO, VariantContent } from "@/lib/catalog/variant-content";
+import { cn } from "@/lib/utils";
+import { Section } from "./Field";
+import { smallInputClass } from "./shared";
+import { alignVariantContentOverlay, getLocalizedField, windowPaths, type ContentLocale } from "./localized-field";
+import { missingClass, useLocalizedFields } from "./TranslationBar";
+import { ownedBlockLabels, VariantContentEditor } from "./VariantContentEditor";
+import type { ProductEditorState } from "./useProductEditorState";
+
+// M4 (owner 2026-12-06): the Variants window's texts in EN / RU / KZ — each variant's name (cart, orders) and the
+// blocks it owns (Specs, Overview, In the box; VariantContentEditor). EN also switches a block between "Same as
+// product" and "Own"; RU/KZ only translate the texts of owned blocks.
+export function VariantTexts({ editor, locale }: { editor: ProductEditorState; locale: ContentLocale }) {
+  const { form, update } = editor;
+  const { get, set } = useLocalizedFields(editor, locale);
+  const product = useMemo<ProductContentDTO>(() => ({
+    specs: form.specGroups.flatMap((group) => group.items),
+    specGroups: form.specGroups,
+    overviewHtml: form.overviewHtml,
+    inTheBox: form.inTheBox.map((item) => item.label),
+  }), [form.specGroups, form.overviewHtml, form.inTheBox]);
+  if (!form.variants.length) return null;
+  const translation = locale === "en" ? undefined : { locale, get, set };
+
+  const setContent = (variant: ProductVariant, content: VariantContent | undefined) =>
+    update((previous) => ({
+      ...previous,
+      variants: previous.variants.map((item) => (item.id === variant.id ? withContent(item, content) : item)),
+      translations: alignVariantContentOverlay(previous.translations, variant.id, previous.variants.find((item) => item.id === variant.id)?.content, content),
+    }));
+
+  return (
+    <Section
+      id="variant-texts"
+      title="Variant texts"
+      description={locale === "en"
+        ? "Each variant's name (cart, orders) and the blocks it shows instead of the product's: open a variant to edit."
+        : "Translate each variant's name and the texts of the blocks it owns. Empty fields show the English text in grey."}
+    >
+      <ul className="divide-y divide-[#e5e5e5] border border-[#d9d9d9] bg-white">
+        {form.variants.map((variant) => {
+          const title = get(["variantTitles", variant.id]);
+          const gaps = locale !== "en" && windowPaths({ ...form, variants: [variant] }, "variants").some((path) => getLocalizedField(form, locale, path).missing);
+          const owned = ownedBlockLabels(variant.content);
+          return (
+            <li key={variant.id}>
+              <details className="group" data-variant-texts={variant.id}>
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black">
+                  <span className="text-[#666] transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+                  <span className="font-mono text-[12px]">{variant.sku || "—"}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{title.value || title.fallback || "Untitled variant"}</span>
+                  {owned.length > 0 && <span className="text-[12px] text-[#666]">Own: {owned.join(", ")}</span>}
+                  {gaps && <span className="inline-flex items-center gap-1 text-[12px] text-[#8a5a00]"><span className="h-1.5 w-1.5 rounded-full bg-[#d97a00]" aria-hidden="true" /> Not fully translated</span>}
+                </summary>
+                <div className="space-y-3 border-t border-dashed border-[#e5e5e5] bg-[#fafafa] px-3 py-3">
+                  <label className="block max-w-xl text-[12px] font-bold text-black">
+                    Variant name <span className="font-normal text-[#666]">(cart, orders)</span>
+                    <input
+                      lang={locale}
+                      value={title.value}
+                      placeholder={title.fallback}
+                      onChange={(event) => set(["variantTitles", variant.id], event.target.value)}
+                      className={cn(smallInputClass, "mt-1 font-normal", missingClass(title))}
+                    />
+                  </label>
+                  <VariantContentEditor variant={variant} product={product} translation={translation} onChange={(content) => setContent(variant, content)} />
+                </div>
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
+/** The catalog save keeps a variant's stored blocks when `content` is absent, so "Same as product" everywhere sends `{}`. */
+function withContent(variant: ProductVariant, content: VariantContent | undefined): ProductVariant {
+  return { ...variant, content: content ?? {} };
+}

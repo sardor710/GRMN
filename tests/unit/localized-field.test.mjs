@@ -210,3 +210,17 @@ test("loading drops overlay rows of blank in-the-box items, like the English lis
   assert.deepEqual(loaded.inTheBox.map(item => item.label), ["Watch", "Cable"]);
   assert.deepEqual(loaded.translations, { kk: { inTheBox: ["Сағат", "Кабель"] } });
 });
+
+test("deleting a row of a variant's own content in EN deletes it from that variant's overlays", async () => {
+  const { alignVariantContentOverlay, removedIndex } = await import("../../src/components/admin/product-editor/localized-field.ts");
+  assert.equal(removedIndex(["a", "b", "c"], ["a", "c"]), 1);
+  assert.equal(removedIndex(["a", "b", "c"], ["a", "b"]), 2);
+  assert.equal(removedIndex(["a", "b"], ["a", "b", "c"]), -1);
+  const translations = { ru: { variants: { "v-1": { content: { inTheBox: ["Часы", "Ремешок", "Кабель"], specGroups: [{ title: "Общие", items: [{ label: "Вес" }, { label: "Стекло" }] }] } } } } };
+  const box = alignVariantContentOverlay(translations, "v-1", { inTheBox: ["Watch", "Strap", "Cable"] }, { inTheBox: ["Watch", "Cable"] });
+  assert.deepEqual(box.ru.variants["v-1"].content.inTheBox, ["Часы", "Кабель"]);
+  const groups = [{ title: "General", items: [{ label: "Weight", value: "1" }, { label: "Lens", value: "2" }] }];
+  const rows = alignVariantContentOverlay(translations, "v-1", { specGroups: groups }, { specGroups: [{ title: "General", items: [groups[0].items[1]] }] });
+  assert.deepEqual(rows.ru.variants["v-1"].content.specGroups[0].items, [{ label: "Стекло" }]);
+  assert.deepEqual(alignVariantContentOverlay(translations, "v-1", { inTheBox: ["a"] }, { inTheBox: ["b"] }), translations, "an edit is not a deletion");
+});

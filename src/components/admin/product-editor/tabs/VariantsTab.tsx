@@ -7,9 +7,11 @@ import type { VariantsUpdater } from "../VariantsTable";
 import { defaultImageSrc } from "../editor-state";
 import type { ProductEditorState } from "../useProductEditorState";
 import { useVariantSelling } from "../useVariantSelling";
+import { TranslationBar, type LocaleProps } from "../TranslationBar";
+import { VariantTexts } from "../VariantTexts";
 
 // Thin wrapper: the options/variants UI lives in VariantsStep (OptionsEditor + sync bar + VariantsTable).
-export function VariantsTab({ editor, skuConflicts, focusSku }: { editor: ProductEditorState; skuConflicts: string[]; focusSku?: string | null }) {
+export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale }: { editor: ProductEditorState; skuConflicts: string[]; focusSku?: string | null } & LocaleProps) {
   const { form, update } = editor;
   // Owner 2026-12-06: pre-order / ETA / limit / request-only live in the variant rows; reloaded after each product save.
   const selling = useVariantSelling(typeof editor.base.id === "string" ? editor.base.id : undefined, editor.base.version);
@@ -33,7 +35,18 @@ export function VariantsTab({ editor, skuConflicts, focusSku }: { editor: Produc
       };
     });
   }, [update]);
+  if (locale !== "en") {
+    return (
+      <div>
+        <TranslationBar editor={editor} window="variants" locale={locale} onLocale={onLocale} />
+        {form.variants.length ? <VariantTexts editor={editor} locale={locale} /> : <p className="text-[13px] text-[#666]">This product has no variants. Switch to EN to add them.</p>}
+      </div>
+    );
+  }
   return (
+    <div className="space-y-8">
+    <div>
+    <TranslationBar editor={editor} window="variants" locale={locale} onLocale={onLocale} className={form.variants.length ? undefined : "hidden"} />
     <VariantsStep
       options={form.options}
       variants={form.variants}
@@ -46,5 +59,8 @@ export function VariantsTab({ editor, skuConflicts, focusSku }: { editor: Produc
       onAddImages={onAddImages}
       selling={selling}
     />
+    </div>
+    <VariantTexts editor={editor} locale={locale} />
+    </div>
   );
 }

@@ -304,3 +304,33 @@ export function translationsFromPayload(value: unknown): ProductTranslations {
   }
   return out;
 }
+
+/** The row index a one-row deletion removed (`next` is `previous` minus one row), or -1. */
+export function removedIndex(previous: readonly unknown[], next: readonly unknown[]): number {
+  if (next.length !== previous.length - 1) return -1;
+  const index = previous.findIndex((row, i) => i >= next.length || JSON.stringify(row) !== JSON.stringify(next[i]));
+  return index < 0 ? previous.length - 1 : index;
+}
+
+/**
+ * A variant's own content changed in EN (VariantContentEditor emits whole lists): a deleted in-the-box item, spec
+ * row or spec group is deleted from every locale's overlay of that variant too.
+ */
+export function alignVariantContentOverlay(translations: ProductTranslations, variantId: string, previous: VariantContentLike | undefined, next: VariantContentLike | undefined): ProductTranslations {
+  if (!previous || !next) return translations;
+  const prefix = ["variants", variantId, "content"];
+  let out = translations;
+  for (const key of ["inTheBox", "specs", "specGroups"] as const) {
+    const before = previous[key], after = next[key];
+    if (!Array.isArray(before) || !Array.isArray(after)) continue;
+    const index = removedIndex(before, after);
+    if (index >= 0) { out = removeOverlayRow(out, [...prefix, key], index); continue; }
+    if (key !== "specGroups" || before.length !== after.length) continue;
+    (before as SpecGroup[]).forEach((group, g) => {
+      const row = removedIndex(group.items, (after as SpecGroup[])[g].items);
+      if (row >= 0) out = removeOverlayRow(out, [...prefix, "specGroups", g, "items"], row);
+    });
+  }
+  return out;
+}
+type VariantContentLike = NonNullable<ProductVariant["content"]>;
