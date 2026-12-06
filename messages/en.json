@@ -1340,6 +1340,7 @@
     "eta": "Pre-order · delivery in {from}–{to} weeks",
     "etaUnknown": "Pre-order · we will call you with the delivery date",
     "unavailable": "This product can no longer be pre-ordered.",
-    "full": "Pre-order places for this product have run out."
+    "full": "Pre-order places for this product have run out.",
+    "priceChanged": "The price changed since you pressed Pre-order. The total below is the current price."
   }
 }

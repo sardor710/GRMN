@@ -29,7 +29,8 @@ export function AddDeviceForm({ locale, onAdd, onClose }: { locale: SearchLocale
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const first = useRef<HTMLInputElement>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  // The shopper's own calendar day (toISOString would give the UTC day, a day behind in Almaty before 05:00).
+  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   useEffect(() => { first.current?.focus(); }, [typed, chosen]);
   // Debounced catalog search (devices first; accessories are listed too, a customer may own one).

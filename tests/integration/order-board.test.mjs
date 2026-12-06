@@ -559,6 +559,17 @@ test("My devices: quantity 2 with one delivered serial gives one delivered and o
   await act(created.shipment,"dispatch");await act(created.shipment,"deliver");
   const devices=(await account.getOwnDevices(order.buyer.headers)).items;
   assert.deepEqual(devices.map(d=>[d.status,d.serial]).sort(),[["delivered",sn],["on_the_way",null]].sort());
+  // Review 2026-12-06: once the order is refunded (fully or in part) or closed, an undelivered unit will never ship.
+  for(const payment of ["refunded","partially_refunded"]){
+    const part=await paidOrder([[w.variant,2]]),pi=part.item[w.variant],psn=uniq();
+    const shipped=await pack(part.orderId,[{orderItemId:pi,quantity:1}],[{orderItemId:pi,units:[psn]}]);
+    await act(shipped.shipment,"dispatch");await act(shipped.shipment,"deliver");
+    await q("UPDATE orders SET payment_status=$2 WHERE id=$1",[part.orderId,payment]);
+    assert.deepEqual((await account.getOwnDevices(part.buyer.headers)).items.map(d=>[d.status,d.serial]),[["delivered",psn]],payment);
+  }
+  const closed=await paidOrder([[w.variant,1]]);
+  await q("UPDATE orders SET order_status='closed' WHERE id=$1",[closed.orderId]);
+  assert.deepEqual((await account.getOwnDevices(closed.buyer.headers)).items,[],"a closed order ships nothing more");
   // An order delivered before serials were recorded (no shipment rows): delivered, no serial, warranty from that day.
   const old=await paidOrder([[w.variant,1]]);
   await q("UPDATE orders SET fulfillment_status='delivered' WHERE id=$1",[old.orderId]);

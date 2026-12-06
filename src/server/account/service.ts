@@ -189,8 +189,8 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
        WHERE COALESCE(r.status,'') NOT IN ('received','inspected','closed')
        ORDER BY s.delivered_at DESC,o.order_number,u.unit_index,u.id LIMIT 200`, [userId])).rows;
     // Units without a delivered serial: on the way, or delivered before serials were recorded.
-    const itemRows = (await pool.query<{ item_id: string; name: string; options: Record<string, unknown>; quantity: number; product_id: string; order_id: string; order_number: string; purchased_at: Date; fulfillment_method: "delivery" | "pickup"; fulfillment_status: string; payment_status: string; updated_at: Date; product_code: string | null; variant_sku: string | null; image: string | null; delivered_qty: number; delivered_at: Date | null; serial_units: number }>(
-      `SELECT oi.id AS item_id,oi.name,oi.options,oi.quantity,oi.product_id,o.id AS order_id,o.order_number,COALESCE(o.placed_at,o.created_at) AS purchased_at,o.fulfillment_method,o.fulfillment_status,o.payment_status,o.updated_at,${ITEM_PRODUCT_COLUMNS},
+    const itemRows = (await pool.query<{ item_id: string; name: string; options: Record<string, unknown>; quantity: number; product_id: string; order_id: string; order_number: string; purchased_at: Date; fulfillment_method: "delivery" | "pickup"; fulfillment_status: string; payment_status: string; order_status: string; updated_at: Date; product_code: string | null; variant_sku: string | null; image: string | null; delivered_qty: number; delivered_at: Date | null; serial_units: number }>(
+      `SELECT oi.id AS item_id,oi.name,oi.options,oi.quantity,oi.product_id,o.id AS order_id,o.order_number,COALESCE(o.placed_at,o.created_at) AS purchased_at,o.fulfillment_method,o.fulfillment_status,o.payment_status,o.order_status,o.updated_at,${ITEM_PRODUCT_COLUMNS},
          COALESCE((SELECT sum(si.quantity) FROM shipment_items si JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered' WHERE si.order_item_id=oi.id),0)::int AS delivered_qty,
          (SELECT max(s.delivered_at) FROM shipment_items si JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered' WHERE si.order_item_id=oi.id) AS delivered_at,
          (SELECT count(*) FROM order_unit_serials u JOIN shipment_items si ON si.id=u.shipment_item_id JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered' WHERE u.order_item_id=oi.id)::int AS serial_units
@@ -212,7 +212,9 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
       const legacyDelivered = row.fulfillment_status === "delivered" && row.delivered_qty === 0;
       if (row.payment_status === "refunded" && row.delivered_qty === 0 && !legacyDelivered) continue;
       const deliveredPlain = legacyDelivered ? row.quantity : Math.max(0, row.delivered_qty - row.serial_units);
-      const pending = legacyDelivered ? 0 : Math.max(0, row.quantity - row.delivered_qty);
+      // Review 2026-12-06: a refunded (fully or in part) or closed order ships nothing more, so nothing stays "on the way".
+      const finished = row.payment_status === "refunded" || row.payment_status === "partially_refunded" || row.order_status === "closed";
+      const pending = legacyDelivered || finished ? 0 : Math.max(0, row.quantity - row.delivered_qty);
       const base = { productName: row.name, variantName: variantOf(row.options), productCode: row.product_code, sku: row.product_code ? row.variant_sku : null, image: publicImage(row.image),
         orderId: row.order_id, orderNumber: row.order_number, purchasedAt: row.purchased_at.toISOString(), fulfillmentMethod: row.fulfillment_method };
       const receivedOn = row.delivered_at ?? row.updated_at, warrantyMonths = monthsOf(row.product_id);

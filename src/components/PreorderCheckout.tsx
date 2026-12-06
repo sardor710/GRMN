@@ -29,7 +29,13 @@ export function PreorderCheckout() {
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
 
   const refresh = useCallback(async () => {
-    try { setCart(await client.preorder.get()); setLoadError(null); }
+    try {
+      let current = await client.preorder.get();
+      // Review 2026-12-06: a guest who signed in still holds the pre-order under the guest cookie; fold it into the
+      // account first (the same merge the cart runs), then read the account's pre-order cart.
+      if (current.pendingMerge) { await client.merge().catch(() => undefined); current = await client.preorder.get(); }
+      setCart(current); setLoadError(null);
+    }
     catch (failure) { setLoadError(failure instanceof Error ? failure.message : String(failure)); }
   }, [client]);
 
@@ -76,6 +82,7 @@ export function PreorderCheckout() {
       <h1 className="g-heading g-h1 m-0 text-black">{t("heading")}</h1>
       <p className="mt-2 text-[16px] leading-[24px] text-black">{t("intro")}</p>
       {error && <p role="alert" className="mt-4 border border-garmin-error p-3 text-[14px] leading-[21px] text-garmin-error">{error}</p>}
+      {cart.notices.some(notice => notice.code === "price_changed") && <p role="status" data-preorder-price-changed className="mt-4 border border-garmin-control bg-muted p-3 text-[14px] leading-[21px] text-black">{t("priceChanged")}</p>}
       {!open && <p role="status" className="mt-4 border border-garmin-control bg-muted p-3 text-[14px] leading-[21px] text-black">{line.availability === "preorder_full" ? t("full") : t("unavailable")}</p>}
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_460px]">
         <div>
