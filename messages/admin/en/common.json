@@ -1,1 +1,200 @@
-{}
+{
+  "meta": {
+    "title": "Garmin CMS Admin Portal",
+    "description": "Administrative Content & Commerce Management System"
+  },
+  "language": {
+    "button": "Admin language: {language}",
+    "menu": "Admin language"
+  },
+  "actions": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "archive": "Archive",
+    "close": "Close",
+    "edit": "Edit",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "retry": "Retry",
+    "back": "Back",
+    "pleaseWait": "Please wait…"
+  },
+  "nav": {
+    "menu": "Menu",
+    "label": "Admin",
+    "brand": "Admin",
+    "home": "Admin dashboard",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
+    "viewStore": "View store",
+    "newTab": "(opens in a new tab)",
+    "sections": {
+      "overview": "Overview",
+      "store": "Store",
+      "content": "Content",
+      "people": "People",
+      "system": "System"
+    },
+    "items": {
+      "dashboard": "Dashboard",
+      "traffic": "Traffic",
+      "campaignLinks": "Campaign links",
+      "orders": "Orders",
+      "products": "Products",
+      "categories": "Categories",
+      "discounts": "Discounts",
+      "homepage": "Homepage",
+      "banners": "Banners",
+      "blog": "Blog",
+      "seo": "SEO",
+      "clients": "Clients",
+      "staff": "Staff",
+      "settings": "Settings"
+    }
+  },
+  "header": {
+    "verifyMfa": "Verify MFA again",
+    "administrator": "Administrator",
+    "staff": "Staff",
+    "signOut": "Sign out",
+    "signOutFailed": "Sign-out failed. Retry to end your session."
+  },
+  "roles": {
+    "super_admin": "Super admin",
+    "owner": "Owner",
+    "product_manager": "Product manager",
+    "editor": "Editor",
+    "support": "Support",
+    "store_manager": "Store manager",
+    "order_manager": "Order manager",
+    "marketing": "Marketing",
+    "accountant": "Accountant",
+    "staff": "Staff"
+  },
+  "accessDenied": {
+    "title": "Administrator access",
+    "forbidden": "Your current access does not allow this page. Sensitive operations may require fresh MFA verification.",
+    "unavailable": "Administrator access is currently unavailable.",
+    "signIn": "Sign in or verify MFA again"
+  },
+  "login": {
+    "title": {
+      "password": "Administrator sign in",
+      "enroll": "Set up staff MFA",
+      "verify": "Verify staff MFA",
+      "restart": "Restart staff sign-in"
+    },
+    "intro": "Use your configured staff account. Access requires a password and an authenticator or backup code.",
+    "email": "Email address",
+    "password": "Password",
+    "confirmPassword": "Confirm your staff password",
+    "enrollHelp": "Add this setup URI to your authenticator on a private device. Keep the recovery codes somewhere safe; they are shown only during enrollment.",
+    "setupUri": "Authenticator setup URI",
+    "savedCodes": "I saved my recovery codes privately.",
+    "authenticatorCode": "Authenticator code",
+    "backupCode": "Unused backup code",
+    "useAuthenticator": "Use authenticator",
+    "useBackupCode": "Use an unused backup code",
+    "submit": {
+      "continue": "Continue",
+      "createSetup": "Create authenticator setup",
+      "verify": "Verify and continue"
+    },
+    "restart": "Sign out and restart",
+    "errors": {
+      "signIn": "Sign-in could not be completed",
+      "staffRequired": "Staff sign-in is required",
+      "enrollUnavailable": "MFA enrollment is unavailable",
+      "verifyFailed": "MFA verification could not be completed",
+      "stepUpRetry": "Fresh proof was not refreshed; previous admission remains unchanged.",
+      "unavailable": "Authentication is unavailable",
+      "authFailed": "Authentication could not be completed. Check your details and try again.",
+      "rateLimited": "Too many sign-in attempts. Wait a minute and try again.",
+      "invalidInput": "Check the entered details and try again."
+    },
+    "recover": {
+      "signedOut": "The browser session and pending sign-in have been cancelled. Sign in again using your authenticator or a different backup code.",
+      "notSignedOut": "Sign-out could not be confirmed. Retry sign out and restart before continuing.",
+      "verifyUnconfirmed": "Verification could not be confirmed.",
+      "proofConsumed": "Your proof may have been consumed; this sign-in cannot continue.",
+      "enrollUnconfirmed": "Enrollment could not be confirmed."
+    }
+  },
+  "pagination": {
+    "label": "Collection pagination",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {page} · Results on this page"
+  },
+  "status": {
+    "published": "Published",
+    "draft": "Draft",
+    "archived": "Archived",
+    "active": "Active",
+    "inactive": "Inactive",
+    "in": "In stock",
+    "low": "Low stock",
+    "out": "Out of stock",
+    "pending": "Pending",
+    "new": "New",
+    "processing": "Processing",
+    "unfulfilled": "Unfulfilled",
+    "partially_shipped": "Partially shipped",
+    "shipped": "Shipped",
+    "delivered": "Delivered",
+    "exception": "Exception",
+    "canceled": "Cancelled",
+    "cancelled": "Cancelled",
+    "returned": "Returned",
+    "refunded": "Refunded",
+    "paid": "Paid",
+    "captured": "Captured",
+    "failed": "Failed",
+    "expired": "Expired",
+    "disabled": "Disabled",
+    "closed": "Closed",
+    "suspended": "Suspended",
+    "vip": "VIP",
+    "hidden": "Hidden"
+  },
+  "autoTranslate": {
+    "button": "Auto-translate RU & KZ",
+    "busy": "Translating…",
+    "retrying": "Translation service is slow — retrying ({attempt}/3)… {done, plural, one {# field} other {# fields}} done.",
+    "progress": "Translated {done, plural, one {# field} other {# fields}} so far, {remaining} to go…",
+    "done": "Filled {count, plural, one {# empty RU/KZ field} other {# empty RU/KZ fields}} — review the RU and KZ tabs (machine translation), then save.",
+    "nothing": "Nothing to translate: every RU/KZ field is already filled.",
+    "unavailable": "Automatic translation is unavailable right now.",
+    "stalled": "The translation service is not answering right now; the fields done so far are kept.",
+    "failed": "Automatic translation failed."
+  },
+  "localeTabs": {
+    "label": "Content language",
+    "base": "{language} (base content)",
+    "tabStatus": "{language}: {status}",
+    "fallbackNote": "Empty fields fall back to English on the storefront.",
+    "shared": "Shared across languages — edit in the EN tab",
+    "status": {
+      "complete": "translation complete",
+      "partial": "translation partial",
+      "empty": "not translated"
+    }
+  },
+  "translationField": {
+    "source": "EN:"
+  },
+  "lowStock": {
+    "title": "Low stock",
+    "products": "Products",
+    "empty": "No products yet.",
+    "left": "{count, plural, one {# left} other {# left}}",
+    "restock": "Restock {name} by {count, plural, one {# unit} other {# units}}"
+  },
+  "dashboardHeader": {
+    "title": "Dashboard",
+    "intro": "Totals from all stored orders. Amounts without a currency are shown as plain numbers. Exports are unavailable.",
+    "addProduct": "Add Product"
+  }
+}
