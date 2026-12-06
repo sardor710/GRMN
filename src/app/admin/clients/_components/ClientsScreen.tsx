@@ -18,6 +18,7 @@ import { writeAdminRecord, archiveAdminRecord } from "@/lib/admin-collection";
 import { AdminModal } from "@/components/admin/AdminModal";
 import { Button, Select } from "@/components/admin/ui";
 import { GroupsPanel } from "./GroupsPanel";
+import { ClientDetailPanel } from "./ClientDetailPanel";
 
 export default function AdminClientsPage() {
   const [search, setSearch] = useState("");
@@ -29,6 +30,8 @@ export default function AdminClientsPage() {
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   // Owner 2026-11-27 (plan T7.4): Clients | Groups.
   const [tab, setTab] = useState<"clients" | "groups">("clients");
+  // Owner 2026-12-06: details, orders and purchased models (with serials) of one client.
+  const [viewing, setViewing] = useState<string | null>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -155,7 +158,7 @@ export default function AdminClientsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, country..."
+            placeholder={collection.backend === "postgres" ? "Name, email, phone or serial number" : "Search name, email, country..."}
             className="h-10 w-full border border-border bg-white pl-9 pr-3 text-sm text-black placeholder-neutral-400 focus:border-black focus:outline-none rounded-none"
           />
         </div>
@@ -217,7 +220,7 @@ export default function AdminClientsPage() {
                         </div>
                         <div>
                           <p className="font-semibold text-black flex items-center gap-1.5">
-                            {client.name}
+                            {collection.backend === "postgres" ? <button type="button" onClick={() => setViewing(client.id)} className="text-left underline-offset-2 hover:underline">{client.name}</button> : client.name}
                             {client.status === "vip" && (
                               <Star className="h-3.5 w-3.5 text-black fill-garmin-badge-gold" />
                             )}
@@ -266,6 +269,11 @@ export default function AdminClientsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        {collection.backend === "postgres" && (
+                          <button type="button" onClick={() => setViewing(client.id)} className="px-2 py-1 text-xs font-semibold text-black border border-border hover:border-black rounded-none" title="Orders and purchased models">
+                            View history
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={collection.backend!=="postgres"} onClick={() => handleOpenEdit(client)}
@@ -293,6 +301,8 @@ export default function AdminClientsPage() {
       </div>
       </div>
       )}
+
+      <ClientDetailPanel key={viewing ?? "closed"} clientId={viewing} onClose={() => setViewing(null)} />
 
       {/* Add / Edit Client Modal */}
       <AdminModal

@@ -1,0 +1,111 @@
+"use client";
+
+// Owner 2026-12-06 (plan docs/plans/2026-12-06-preorder-eta-clients-categories-xl.md, M5): one client's details,
+// every order and every purchased model with its serial numbers (to trace a serial back to a customer).
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Cake, Mail, Phone, UserRound } from "lucide-react";
+import { AdminModal } from "@/components/admin/AdminModal";
+import { formatKzt } from "@/lib/money";
+import { cn } from "@/lib/utils";
+
+interface ClientHistory {
+  client: { id: string; name: string; phone: string | null; email: string | null; birthDate: string | null; gender: string | null; createdAt: string };
+  orders: { id: string; number: string; placedAt: string; status: string; paymentStatus: string; fulfillmentStatus: string; total: { amountMinor: string }; itemCount: number }[];
+  models: { orderId: string; orderNumber: string; orderedAt: string; productName: string; sku: string | null; variantName: string | null; quantity: number; serials: string[]; supply: string }[];
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Almaty" });
+const birthday = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "—";
+const words = (value: string) => value.replace(/_/g, " ");
+const GENDER: Record<string, string> = { male: "Male", female: "Female", unspecified: "Not specified" };
+
+/** Mount with key={clientId} so each client starts fresh. */
+export function ClientDetailPanel({ clientId, onClose }: { clientId: string | null; onClose: () => void }) {
+  const [data, setData] = useState<ClientHistory | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"orders" | "models">("orders");
+
+  useEffect(() => {
+    if (!clientId) return;
+    let live = true;
+    fetch(`/api/admin/clients/history?id=${encodeURIComponent(clientId)}`, { cache: "no-store" })
+      .then(async response => {
+        const body = await response.json().catch(() => null) as (ClientHistory & { error?: { message?: string } }) | null;
+        if (!live) return;
+        if (!response.ok || !body?.client) setError(body?.error?.message ?? "This client's history could not be loaded.");
+        else setData(body);
+      })
+      .catch(() => { if (live) setError("This client's history could not be loaded."); });
+    return () => { live = false; };
+  }, [clientId]);
+
+  const units = data?.models.reduce((sum, model) => sum + model.quantity, 0) ?? 0;
+  return (
+    <AdminModal isOpen={clientId !== null} onClose={onClose} title={data?.client.name || "Client"} subtitle="Details, orders and purchased models" maxWidth="4xl">
+      {error && <p role="alert" className="border border-garmin-error p-3 text-sm text-garmin-error">{error}</p>}
+      {!data && !error && <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>}
+      {data && (
+        <div className="space-y-5">
+          <dl data-client-details className="grid gap-x-6 gap-y-3 border border-border p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" aria-hidden="true" /><dt className="sr-only">Phone</dt><dd className="tabular-nums">{data.client.phone ?? "—"}</dd></div>
+            <div className="flex min-w-0 items-center gap-2"><Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /><dt className="sr-only">Email</dt><dd className="truncate">{data.client.email ?? "—"}</dd></div>
+            <div className="flex items-center gap-2"><Cake className="h-4 w-4 text-muted-foreground" aria-hidden="true" /><dt className="text-muted-foreground">Birthday</dt><dd data-birthday className="tabular-nums">{birthday(data.client.birthDate)}</dd></div>
+            <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" /><dt className="text-muted-foreground">Gender</dt><dd>{data.client.gender ? GENDER[data.client.gender] ?? data.client.gender : "—"}</dd></div>
+            <div className="flex items-center gap-2"><dt className="text-muted-foreground">Client since</dt><dd className="tabular-nums">{day(data.client.createdAt)}</dd></div>
+            <div className="flex items-center gap-2"><dt className="text-muted-foreground">Orders</dt><dd className="tabular-nums">{data.orders.length} · {units} {units === 1 ? "unit" : "units"}</dd></div>
+          </dl>
+
+          <div role="tablist" aria-label="Client history" className="flex border-b border-[#d9d9d9]">
+            {([["orders", `Orders (${data.orders.length})`], ["models", `Purchased models (${data.models.length})`]] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                className={cn("-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold", tab === id ? "border-black text-black" : "border-transparent text-neutral-600 hover:text-black")}>{label}</button>
+            ))}
+          </div>
+
+          {tab === "orders" ? (
+            data.orders.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No orders yet.</p> : (
+              <div className="overflow-x-auto border border-border">
+                <table className="w-full text-left text-sm">
+                  <thead><tr className="bg-muted text-xs font-bold uppercase text-black [&>th]:px-3 [&>th]:py-2"><th>Order</th><th>Date</th><th>Status</th><th>Payment</th><th className="text-right">Items</th><th className="text-right">Total</th></tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {data.orders.map(order => (
+                      <tr key={order.id} className="[&>td]:px-3 [&>td]:py-2">
+                        <td><Link href={`/admin/orders?order=${order.id}`} className="font-medium tabular-nums underline hover:no-underline">{order.number}</Link></td>
+                        <td className="tabular-nums">{day(order.placedAt)}</td>
+                        <td className="capitalize">{words(order.fulfillmentStatus === "unfulfilled" ? order.status : order.fulfillmentStatus)}</td>
+                        <td className="capitalize">{words(order.paymentStatus)}</td>
+                        <td className="text-right tabular-nums">{order.itemCount}</td>
+                        <td className="text-right font-semibold tabular-nums">{formatKzt({ minor: order.total.amountMinor }, "en")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : (
+            data.models.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No purchased models yet.</p> : (
+              <div className="overflow-x-auto border border-border">
+                <table className="w-full text-left text-sm">
+                  <thead><tr className="bg-muted text-xs font-bold uppercase text-black [&>th]:px-3 [&>th]:py-2"><th>Model</th><th>SKU</th><th>Serial numbers</th><th className="text-right">Qty</th><th>Order</th><th>Date</th></tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {data.models.map((model, index) => (
+                      <tr key={`${model.orderId}:${index}`} className="align-top [&>td]:px-3 [&>td]:py-2">
+                        <td><span className="font-medium">{model.productName}</span>{model.variantName && <span className="block text-xs text-muted-foreground">{model.variantName}</span>}{model.supply === "preorder" && <span className="block text-xs text-[#9a3412]">Pre-order</span>}</td>
+                        <td className="tabular-nums text-xs">{model.sku ?? "—"}</td>
+                        <td data-serials className="font-mono text-xs">{model.serials.length ? model.serials.join(", ") : <span className="font-sans text-muted-foreground">Not packed yet</span>}</td>
+                        <td className="text-right tabular-nums">{model.quantity}</td>
+                        <td><Link href={`/admin/orders?order=${model.orderId}`} className="tabular-nums underline hover:no-underline">{model.orderNumber}</Link></td>
+                        <td className="tabular-nums">{day(model.orderedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          )}
+        </div>
+      )}
+    </AdminModal>
+  );
+}
