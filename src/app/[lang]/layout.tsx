@@ -36,6 +36,8 @@ const CLIENT_NAMESPACES: readonly string[] = [
   "Locations",
   "Newsletter",
   "OrderDetails",
+  // 0039 (plan 2026-12-06 M1): the pre-order checkout page.
+  "Preorder",
   // Plan 2026-11-27 T5.2: the campaign badge inside <Price> (client cards, product page, compare, accessories).
   "Price",
   "ProductAccessories",

@@ -1,0 +1,110 @@
+// Browser QA for plan docs/plans/2026-12-06-preorder-checkout-admin-i18n-xl.md against the local QA server
+// (scripts/qa/qa-server-2026-12-06.mjs, temporary DB). Usage:
+//   PLAYWRIGHT=<path to playwright index.mjs> node <this> <qa.json> <outDir> [only]
+// Steps: preorder (AC1), language (AC3), devices (AC6), products-admin (AC10–AC12), admin-i18n (AC7).
+import { readFileSync, mkdirSync } from "node:fs";
+const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright");
+const qa = JSON.parse(readFileSync(process.argv[2], "utf8")), out = process.argv[3], only = process.argv[4] ?? "";
+mkdirSync(out, { recursive: true });
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? " — " + detail : ""}`); };
+const launch = { args: ["--no-sandbox"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) };
+const browser = await chromium.launch(launch);
+const context = (options = {}) => browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL: qa.origin, ...options });
+const shot = (page, name, options = {}) => page.screenshot({ path: `${out}/${name}.png`, ...options });
+let current = null;
+async function step(name, fn) {
+  if (only && !name.includes(only)) return;
+  try { await fn(); } catch (error) { if (current) await current.screenshot({ path: `${out}/fail-${name.replace(/\W+/g, "-")}.png` }).catch(() => {}); check(`${name} (threw)`, false, String(error.message).split("\n")[0]); }
+}
+const pick = async (page, label) => { await page.getByRole("button", { name: new RegExp(label) }).first().click().catch(async () => { await page.getByText(label, { exact: true }).first().click(); }); await page.waitForTimeout(800); };
+const serverCart = page => page.evaluate(async () => (await fetch("/api/cart", { credentials: "same-origin" })).json());
+
+async function seedCheckout() {
+  // Tax, shipping and demo checkout for the throwaway database (same rows the UI smoke seeds).
+  const pg = (await import("pg")).default; const db = new pg.Client({ connectionString: qa.databaseUrl }); await db.connect();
+  try {
+    const { randomUUID } = await import("node:crypto");
+    const settings = (await db.query("SELECT active_tax_configuration_id AS tax,active_shipping_policy_id AS policy FROM store_settings WHERE id=1")).rows[0];
+    let tax = settings?.tax, policy = settings?.policy;
+    if (!tax) { tax = randomUUID(); await db.query("INSERT INTO tax_configuration(id,version,mode,rate_bps,country_code) VALUES($1,9501,'exclusive',1200,'KZ')", [tax]); }
+    if (!policy) { policy = randomUUID(); const zone = randomUUID();
+      await db.query("INSERT INTO shipping_policy_versions(id,version) VALUES($1,9501)", [policy]);
+      await db.query("INSERT INTO shipping_zones(id,key,name,countries,active) VALUES($1,'qa-zone-2','QA zone','[\"KZ\"]'::jsonb,true)", [zone]);
+      await db.query("INSERT INTO shipping_rates(id,policy_id,zone_id,key,amount_minor) VALUES($1,$2,$3,'standard',1500)", [randomUUID(), policy, zone]); }
+    await db.query("INSERT INTO store_settings(id,active_tax_configuration_id,active_shipping_policy_id,maintenance_mode,payment_mode) VALUES(1,$1,$2,false,'demo') ON CONFLICT (id) DO UPDATE SET active_tax_configuration_id=EXCLUDED.active_tax_configuration_id,active_shipping_policy_id=EXCLUDED.active_shipping_policy_id,payment_mode='demo'", [tax, policy]);
+  } finally { await db.end(); }
+}
+
+await step("preorder", async () => {
+  await seedCheckout();
+  const customer = await context();
+  await customer.addCookies([{ name: "grmn-auth.session_token", value: qa.customerCookie, domain: "localhost", path: "/" }]);
+  const page = current = await customer.newPage();
+  if (process.env.QA_DEBUG) { page.on("response", r => { if (r.url().includes("/api/cart")) console.log("  resp", r.status(), r.request().method(), r.url().replace(qa.origin, "")); }); page.on("console", m => { if (m.type() === "error") console.log("  console", m.text().slice(0, 300)); }); }
+  await page.goto(`/en/p/${qa.product.code}/QA-FENIX-43`, { waitUntil: "networkidle", timeout: 180000 });
+  // 43 mm is in stock: it goes to the regular cart.
+  await page.getByRole("button", { name: /^Add to cart$/i }).click();
+  let before = null;
+  for (let i = 0; i < 20 && !(before?.lines?.length); i++) { await page.waitForTimeout(500); before = await serverCart(page); }
+  check("regular cart holds the 43 mm", before.lines?.length === 1 && before.lines[0].sku === "QA-FENIX-43", JSON.stringify(before.lines?.map(l => l.sku)));
+  const regularBefore = JSON.stringify(before.lines?.map(l => [l.sku, l.quantity]));
+  // 47 mm is a pre-order: the button goes straight to /preorder with only that product.
+  await page.goto(`/en/p/${qa.product.code}/QA-FENIX-47`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.getByRole("button", { name: /^Pre-order$/i }).click();
+  await page.waitForURL(/\/en\/preorder$/, { timeout: 60000 });
+  check("Pre-order opens /en/preorder", /\/en\/preorder$/.test(page.url()), page.url());
+  await page.waitForSelector("[data-preorder-checkout-line]", { timeout: 60000 });
+  const lines = await page.locator("[data-preorder-checkout-line]").count();
+  const lineText = await page.locator("[data-preorder-checkout-line]").innerText();
+  check("pre-order checkout shows exactly one line (47 mm)", lines === 1 && /47 mm/.test(lineText), lineText.replace(/\s+/g, " "));
+  check("pre-order line shows the ETA weeks", /Pre-order · delivery in \d+–\d+ weeks/.test(lineText));
+  await shot(page, "p01-preorder-checkout");
+  // Quantity can change (pre-order has no limit in the QA seed).
+  await page.getByRole("button", { name: "Increase quantity" }).click();
+  await page.waitForTimeout(2500);
+  const increased = await page.locator("[data-preorder-checkout-line]").innerText();
+  check("quantity can be increased", /−\s*2\s*\+/.test(increased), increased.replace(/\s+/g, " "));
+  const middle = await serverCart(page);
+  check("regular cart untouched while on /preorder", JSON.stringify(middle.lines?.map(l => [l.sku, l.quantity])) === JSON.stringify(before.lines?.map(l => [l.sku, l.quantity])) && middle.version === before.version);
+  // The regular cart refuses a pre-order line through the API (stale client protection).
+  const refused = await page.evaluate(async (variantId) => {
+    const cart = await (await fetch("/api/cart", { credentials: "same-origin" })).json();
+    const response = await fetch("/api/cart/lines", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ variantId, quantity: 1, expectedCartVersion: cart.version }) });
+    return { status: response.status, code: (await response.json()).error?.code };
+  }, qa.variants["47"]);
+  check("regular cart API refuses the pre-order variant", refused.status === 409 && refused.code === "PREORDER_USE_BUTTON", JSON.stringify(refused));
+  // Place the pre-order (demo purchases are on in the QA server).
+  const fill = async (name, value) => { const field = page.locator(`input[name="${name}"]`); if (await field.count() && !(await field.inputValue())) await field.fill(value); };
+  const newAddress = page.locator('input[name="delivery-address"][value="new"]');
+  if (await newAddress.count()) await newAddress.check();
+  await fill("name", "Aigerim QA"); await fill("phone", "+77015550101"); await fill("email", "aigerim@example.invalid"); await fill("city", "Almaty"); await fill("line1", "QA street 1");
+  await shot(page, "p02-preorder-checkout-form", { fullPage: true });
+  await page.getByRole("button", { name: /Review order/i }).click();
+  const pay = page.getByRole("button", { name: /^(Pay|Place order)$/i });
+  await pay.waitFor({ timeout: 60000 }); await pay.click();
+  const note = page.locator("[data-preorder-note]");
+  await note.waitFor({ timeout: 60000 });
+  check("order received: pre-order note with weeks", /includes a pre-order\. Estimated delivery: \d+–\d+ weeks/.test(await note.innerText()), await note.innerText());
+  await shot(page, "p03-preorder-received");
+  // The regular cart still holds the 43 mm, and the pre-order cart is empty again.
+  await page.goto(`/en/cart`, { waitUntil: "networkidle", timeout: 120000 });
+  const after = await serverCart(page);
+  check("after the pre-order the regular cart is unchanged", JSON.stringify(after.lines?.map(l => [l.sku, l.quantity])) === regularBefore, JSON.stringify(after.lines?.map(l => [l.sku, l.quantity])));
+  await shot(page, "p04-cart-after-preorder");
+  await page.goto(`/en/preorder`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.getByText("No pre-order in progress").waitFor({ timeout: 60000 });
+  check("/preorder is empty after placing", true);
+  // Russian page text.
+  await page.goto(`/ru/p/${qa.product.code}/QA-FENIX-47`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.getByRole("button", { name: /^Предзаказ$/ }).first().click();
+  await page.waitForURL(/\/ru\/preorder$/, { timeout: 60000 });
+  await page.waitForSelector("[data-preorder-checkout-line]", { timeout: 60000 });
+  check("RU pre-order page heading", (await page.locator("h1").innerText()).trim() === "Предзаказ");
+  await shot(page, "p05-preorder-ru");
+});
+
+const failed = results.filter(r => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+await browser.close();
+process.exit(failed.length ? 1 : 0);
