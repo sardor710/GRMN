@@ -48,7 +48,7 @@ function canHold(offer: { availability: Availability; free: number; preorderRema
 }
 const conflict = (): never => { throw new AuthFailure("VERSION_CONFLICT", 409, "Your cart changed; reload and try again"); };
 // 0039 (owner 2026-12-06): a pre-order is bought on its own, from a separate one-product pre-order cart.
-const useButton = (): never => { throw new AuthFailure("PREORDER_USE_BUTTON", 409, "Pre-order items are bought on their own: use the Pre-order button"); };
+const refusePreorderLine = (): never => { throw new AuthFailure("PREORDER_USE_BUTTON", 409, "Pre-order items are bought on their own: use the Pre-order button"); };
 const notPreorder = (): never => { throw new AuthFailure("NOT_PREORDER", 409, "This product is not open for pre-order"); };
 const singleProduct = (): never => { throw new AuthFailure("PREORDER_SINGLE_PRODUCT", 409, "A pre-order holds one product only"); };
 
@@ -319,7 +319,7 @@ export function createCartService({ database, secret, identify, market = "defaul
       return mutate(headers, command.expectedCartVersion, true, async (client, cart) => {
         const variantId = command.variantId ?? await variantForKey(client, command.productKey as string);
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
-        if (offer.availability === "preorder") useButton();
+        if (offer.availability === "preorder") refusePreorderLine();
         const next = (existing ?? 0) + command.quantity;
         if (next > MAX_LINE_QUANTITY) invalid(`At most ${MAX_LINE_QUANTITY} of one product per cart`);
         canHold(offer, next);
@@ -339,7 +339,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         if ((await client.query("SELECT 1 FROM cart_items WHERE cart_id=$1 AND variant_id=$2 AND offer_id IS NOT NULL", [cart.id, variantId])).rowCount) requestOnly();
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
         // 0039 review: a regular-cart line that turned into a pre-order (its stock sold out) cannot be raised either.
-        if (kind === "cart" && offer.availability === "preorder" && command.quantity > (existing ?? 0)) useButton();
+        if (kind === "cart" && offer.availability === "preorder" && command.quantity > (existing ?? 0)) refusePreorderLine();
         if (command.quantity > (existing ?? 0)) canHold(offer, command.quantity);
         if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
         await writeLine(client, cart.id, variantId, command.quantity, offer.amount);
@@ -439,7 +439,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         if (kind === "cart") {
           const lines = (await client.query<{ variant_id: string }>("SELECT variant_id FROM cart_items WHERE cart_id=$1 AND offer_id IS NULL", [cart.id])).rows;
           const current = await offers(client, lines.map(line => line.variant_id));
-          if (lines.some(line => current.get(line.variant_id)?.availability === "preorder")) useButton();
+          if (lines.some(line => current.get(line.variant_id)?.availability === "preorder")) refusePreorderLine();
         }
         const quote = await createQuote(client, { cartId: cart.id, cartVersion: cart.version, userId: who.userId },
           { market, displayCurrency: command.displayCurrency, couponCode: command.couponCode ?? null, delivery }, quoteTtlSeconds);
@@ -461,7 +461,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         if (cart) {
           const lines = (await database.pool.query<{ variant_id: string }>("SELECT variant_id FROM cart_items WHERE cart_id=$1 AND offer_id IS NULL", [cart.id])).rows;
           const current = await offers(database.pool, lines.map(line => line.variant_id));
-          if (lines.some(line => current.get(line.variant_id)?.availability === "preorder")) useButton();
+          if (lines.some(line => current.get(line.variant_id)?.availability === "preorder")) refusePreorderLine();
         }
       }
       const placed = await placeOrder(database.pool, secret, { userId: who.userId, guestTokenHash: who.userId ? null : hashFor(who, kind), staff: who.staff }, idempotencyKey, input,
