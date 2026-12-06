@@ -13,6 +13,8 @@ interface ClientHistory {
   client: { id: string; name: string; phone: string | null; email: string | null; birthDate: string | null; gender: string | null; createdAt: string };
   orders: { id: string; number: string; placedAt: string; status: string; paymentStatus: string; fulfillmentStatus: string; total: { amountMinor: string }; itemCount: number }[];
   models: { orderId: string; orderNumber: string; orderedAt: string; productName: string; sku: string | null; variantName: string | null; quantity: number; serials: string[]; supply: string }[];
+  /** 0040: devices the client added to My devices by hand (read-only here). */
+  manualDevices?: { id: string; name: string; serial: string; purchasedOn: string | null; addedAt: string }[];
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Almaty" });
@@ -83,8 +85,8 @@ export function ClientDetailPanel({ clientId, onClose }: { clientId: string | nu
                 </table>
               </div>
             )
-          ) : (
-            data.models.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No purchased models yet.</p> : (
+          ) : (<>
+            {data.models.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No purchased models yet.</p> : (
               <div className="overflow-x-auto border border-border">
                 <table className="w-full text-left text-sm">
                   <thead><tr className="bg-muted text-xs font-bold uppercase text-black [&>th]:px-3 [&>th]:py-2"><th>Model</th><th>SKU</th><th>Serial numbers</th><th className="text-right">Qty</th><th>Order</th><th>Date</th></tr></thead>
@@ -102,8 +104,29 @@ export function ClientDetailPanel({ clientId, onClose }: { clientId: string | nu
                   </tbody>
                 </table>
               </div>
-            )
-          )}
+            )}
+            {/* 0040 (owner 2026-12-06): devices the client added in My devices ("Added by you"); not bought here, no warranty claim. */}
+            {(data.manualDevices?.length ?? 0) > 0 && (
+              <div className="mt-6" data-manual-devices>
+                <h3 className="mb-2 text-sm font-bold text-black">Added by the client ({data.manualDevices?.length})</h3>
+                <div className="overflow-x-auto border border-border">
+                  <table className="w-full text-left text-sm">
+                    <thead><tr className="bg-muted text-xs font-bold uppercase text-black [&>th]:px-3 [&>th]:py-2"><th>Device</th><th>Serial number</th><th>Bought</th><th>Added</th></tr></thead>
+                    <tbody className="divide-y divide-border">
+                      {data.manualDevices?.map(device => (
+                        <tr key={device.id} className="align-top [&>td]:px-3 [&>td]:py-2">
+                          <td className="font-medium">{device.name}</td>
+                          <td className="font-mono text-xs">{device.serial}</td>
+                          <td className="tabular-nums">{device.purchasedOn ? birthday(device.purchasedOn) : "—"}</td>
+                          <td className="tabular-nums">{day(device.addedAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>)}
         </div>
       )}
     </AdminModal>

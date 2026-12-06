@@ -17,6 +17,7 @@ import type { CustomerGender, CustomerProfileDTO, DeviceDTO, OrderDetailDTO, Ord
 import { pickupMapUrl, pickupText } from "@/lib/pickup";
 import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 import { AddressForm } from "@/components/address/AddressForm";
+import { AddDeviceForm, type AddDeviceCommand } from "@/components/account/AddDeviceForm";
 import { findKzCityAnywhere, kzRegionLabel } from "@/lib/kz-regions";
 import {
   AccountRequestError,
@@ -159,6 +160,14 @@ export function AccountDashboard() {
   // 0033 (owner 2026-11-26): My devices, loaded when the tab opens.
   const [devices, setDevices] = useState<DeviceDTO[] | null>(null);
   const [devicesError, setDevicesError] = useState<string | null>(null);
+  // 0040 (owner 2026-12-06): add a device by hand; remove one added by hand.
+  const [addingDevice, setAddingDevice] = useState(false);
+  const addDevice = async (command: AddDeviceCommand) => { const items = (await client.addDevice(command)).items; setDevices(items); return items; };
+  const removeDevice = async (device: DeviceDTO) => {
+    if (!window.confirm(t("devices.removeConfirm", { name: device.productName }))) return;
+    setDevicesError(null);
+    try { setDevices((await client.deleteDevice(device.id)).items); } catch (error) { setDevicesError(errorMessage(error)); }
+  };
   const loadDevices = async () => {
     setDevicesError(null);
     try { setDevices((await client.devices()).items); } catch (error) { setDevicesError(errorMessage(error)); }
@@ -609,7 +618,7 @@ export function AccountDashboard() {
   const pickupTrackerLabels = { ...trackerLabels, packed: t("pickup.ready"), delivered: t("pickup.pickedUp") };
   const eventText = (event: { type: string; label: string }, pickup: boolean) => pickup && event.type === "fulfillment.packed" ? t("pickup.ready") : eventLabel(event);
   const money = (value: OrderDetailDTO["subtotal"]) => value ? formatKztLocal(value) : "—";
-  const warrantyInfo = (device: DeviceDTO) => {
+  const warrantyInfo = (device: DeviceDTO & { warrantyEndsAt: string; receivedAt: string }) => {
     const end = new Date(device.warrantyEndsAt).getTime(), start = new Date(device.receivedAt).getTime(), now = Date.now();
     const left = end - now, total = Math.max(end - start, DAY);
     return { ended: left <= 0, months: Math.floor(left / (30.4375 * DAY)), share: Math.min(1, Math.max(0, left / total)) };
@@ -1033,6 +1042,12 @@ export function AccountDashboard() {
           {tab === "Devices" && (
             <Card title={t("devices.title")}>
               {showError(devicesError)}
+              {!addingDevice && devices !== null && (
+                <div className="mb-4 flex justify-end">
+                  <button type="button" onClick={() => setAddingDevice(true)} className="g-btn g-btn--sm g-btn--black" data-add-device-open><Plus className="h-4 w-4" aria-hidden="true" /> {t("devices.addButton")}</button>
+                </div>
+              )}
+              {addingDevice && <AddDeviceForm locale={locale} onAdd={addDevice} onClose={() => setAddingDevice(false)} />}
               {devices === null && !devicesError && <p className="flex items-center gap-2 text-[14px] text-neutral-600"><Loader2 className="h-4 w-4 animate-spin" /> {t("devices.loading")}</p>}
               {devices !== null && devices.length === 0 && (
                 <div className="py-6 text-[14px]"><p className="text-black">{t("devices.empty")}</p><p className="mt-1 text-garmin-text-muted">{t("devices.emptyHint")}</p></div>
@@ -1040,24 +1055,40 @@ export function AccountDashboard() {
               {devices !== null && devices.length > 0 && (
                 <ul className="divide-y divide-garmin-control border-y border-garmin-control" data-devices>
                   {devices.map(device => {
-                    const href = productHref(device.productCode, device.sku), warranty = warrantyInfo(device);
+                    const href = productHref(device.productCode, device.sku);
+                    const received = device.status === "delivered" && device.receivedAt && device.warrantyEndsAt ? { ...device, receivedAt: device.receivedAt, warrantyEndsAt: device.warrantyEndsAt } : null;
+                    const warranty = received ? warrantyInfo(received) : null;
                     return (
-                      <li key={device.id} className="grid grid-cols-[64px_1fr] items-start gap-4 py-5 text-[14px] sm:grid-cols-[80px_1fr] md:grid-cols-[80px_1fr_220px] md:gap-6">
+                      <li key={device.id} data-device-status={device.status} className="grid grid-cols-[64px_1fr] items-start gap-4 py-5 text-[14px] sm:grid-cols-[80px_1fr] md:grid-cols-[80px_1fr_220px] md:gap-6">
                         {thumb(device.image, device.productName)}
                         <div className="min-w-0 space-y-1">
                           <p>{href ? <Link href={href} className="font-bold text-black hover:text-garmin-blue hover:underline">{device.productName}</Link> : <span className="font-bold">{device.productName}</span>}{device.variantName && <span className="text-garmin-text-muted"> · {device.variantName}</span>}</p>
-                          <p>{t("order.serialLabel")} <span className="font-mono">{device.serial}</span></p>
-                          <p className="text-garmin-text-muted">{t("devices.purchased", { date: formatDate(device.purchasedAt) })} · {t("devices.order")}{" "}
-                            <a href={`?order=${device.orderId}`} onClick={event => { event.preventDefault(); void handleOpenOrder(device.orderId); }} className="text-garmin-blue hover:underline">{device.orderNumber}</a>
-                          </p>
+                          {device.serial && <p>{t("order.serialLabel")} <span className="font-mono">{device.serial}</span></p>}
+                          {device.status === "manual" ? (
+                            <p className="text-garmin-text-muted">{device.purchasedAt ? t("devices.boughtOn", { date: formatDate(device.purchasedAt) }) : null}</p>
+                          ) : device.orderId && device.purchasedAt ? (
+                            <p className="text-garmin-text-muted">{t("devices.purchased", { date: formatDate(device.purchasedAt) })} · {t("devices.order")}{" "}
+                              <a href={`?order=${device.orderId}`} onClick={event => { event.preventDefault(); void handleOpenOrder(device.orderId as string); }} className="text-garmin-blue hover:underline">{device.orderNumber}</a>
+                            </p>
+                          ) : null}
                         </div>
                         <div className="col-span-2 md:col-span-1">
-                          <p className="text-[12px] font-bold text-garmin-text-muted">{t("devices.warranty", { months: device.warrantyMonths })}</p>
-                          {warranty.ended
-                            ? <p className="font-bold text-garmin-text-muted">{t("devices.ended")}</p>
-                            : <p className="font-bold">{warranty.months >= 1 ? t("devices.monthsLeft", { count: warranty.months }) : t("devices.underMonth")}</p>}
-                          <div className="mt-2 h-1 w-full bg-neutral-200" role="presentation"><div className={`h-1 ${warranty.ended ? "" : "bg-garmin-blue"}`} style={{ width: `${Math.round(warranty.share * 100)}%` }} /></div>
-                          <p className="mt-1 text-[13px] text-garmin-text-muted">{warranty.ended ? t("devices.endedOn", { date: formatDate(device.warrantyEndsAt) }) : t("devices.until", { date: formatDate(device.warrantyEndsAt) })}</p>
+                          {device.status === "on_the_way" && (<>
+                            <p className="inline-block bg-[#6DCFF6] px-2 py-0.5 text-[12px] font-bold text-black">{t("devices.onTheWay")}</p>
+                            <p className="mt-1 text-[13px] text-garmin-text-muted">{t("devices.onTheWayHint")}</p>
+                          </>)}
+                          {device.status === "manual" && (<>
+                            <p className="inline-block border border-garmin-control px-2 py-0.5 text-[12px] font-bold text-black">{t("devices.addedByYou")}</p>
+                            <button type="button" onClick={() => void removeDevice(device)} className="mt-2 flex items-center gap-1 text-[13px] text-garmin-blue hover:underline"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {t("devices.remove")}</button>
+                          </>)}
+                          {received && warranty && (<>
+                            <p className="text-[12px] font-bold text-garmin-text-muted">{t("devices.warranty", { months: received.warrantyMonths ?? 0 })}</p>
+                            {warranty.ended
+                              ? <p className="font-bold text-garmin-text-muted">{t("devices.ended")}</p>
+                              : <p className="font-bold">{warranty.months >= 1 ? t("devices.monthsLeft", { count: warranty.months }) : t("devices.underMonth")}</p>}
+                            <div className="mt-2 h-1 w-full bg-neutral-200" role="presentation"><div className={`h-1 ${warranty.ended ? "" : "bg-garmin-blue"}`} style={{ width: `${Math.round(warranty.share * 100)}%` }} /></div>
+                            <p className="mt-1 text-[13px] text-garmin-text-muted">{warranty.ended ? t("devices.endedOn", { date: formatDate(received.warrantyEndsAt) }) : t("devices.until", { date: formatDate(received.warrantyEndsAt) })}</p>
+                          </>)}
                         </div>
                       </li>
                     );

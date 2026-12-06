@@ -12,6 +12,8 @@ export interface ClientHistoryDTO {
   client: { id: string; name: string; phone: string | null; email: string | null; birthDate: string | null; gender: string | null; createdAt: string };
   orders: { id: string; number: string; placedAt: string; status: string; paymentStatus: string; fulfillmentStatus: string; total: Money; itemCount: number }[];
   models: { orderId: string; orderNumber: string; orderedAt: string; productName: string; sku: string | null; variantName: string | null; quantity: number; serials: string[]; supply: string }[];
+  /** 0040 (owner 2026-12-06): devices the client added to My devices by hand ("Added by you"; read-only for staff). */
+  manualDevices: { id: string; name: string; serial: string; purchasedOn: string | null; addedAt: string }[];
 }
 
 type Authorize = (headers: Headers, permission: Permission) => Promise<unknown>;
@@ -40,7 +42,11 @@ export async function readClientHistory(pool: Pick<Pool, "query">, profileId: st
          WHERE u.order_item_id=oi.id AND COALESCE(r.status,'') NOT IN ('received','inspected','closed')),'[]') AS serials
      FROM orders o JOIN customer_profiles p ON p.id=$1 JOIN order_items oi ON oi.order_id=o.id WHERE ${OWNED}
      ORDER BY COALESCE(o.placed_at,o.created_at) DESC,o.id,oi.id LIMIT 2000`, [profileId])).rows;
+  const manual = (await pool.query<{ id: string; name: string; serial: string; purchased_on: string | null; created_at: Date }>(
+    `SELECT d.id,d.name,d.serial,to_char(d.purchased_on,'YYYY-MM-DD') AS purchased_on,d.created_at FROM customer_devices d JOIN customer_profiles p ON p.id=$1 AND p.user_id IS NOT NULL AND d.user_id=p.user_id
+     ORDER BY d.created_at DESC,d.id LIMIT 200`, [profileId])).rows;
   return {
+    manualDevices: manual.map(row => ({ id: row.id, name: row.name, serial: row.serial, purchasedOn: row.purchased_on, addedAt: row.created_at.toISOString() })),
     client: { id: profile.id, name: profile.name ?? "", phone: profile.phone, email: profile.email, birthDate: profile.birth_date, gender: profile.gender, createdAt: profile.created_at.toISOString() },
     orders: orders.map(row => ({ id: row.id, number: row.order_number, placedAt: row.shown_at.toISOString(), status: row.order_status, paymentStatus: row.payment_status, fulfillmentStatus: row.fulfillment_status, total: money(row.total_minor), itemCount: row.items })),
     models: models.map(row => {

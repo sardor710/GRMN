@@ -430,24 +430,30 @@ export interface OrderItemDTO {
   preorder?: { eta: string | null };
 }
 
-/** 0033 (owner 2026-11-26): a serialised device the customer received, for "My devices". */
+/**
+ * My devices (0033, owner 2026-11-26; 0040, owner 2026-12-06). "delivered": received (serial when one was recorded at
+ * packing; warranty from delivery). "on_the_way": a confirmed order not delivered yet (no serial, no warranty).
+ * "manual": added by the customer ("Added by you"; no order, no warranty claim; purchasedAt is the date they typed,
+ * YYYY-MM-DD, or null).
+ */
 export interface DeviceDTO {
   id: string;
-  serial: string;
+  status: "delivered" | "on_the_way" | "manual";
+  serial: string | null;
   productName: string;
   variantName: string | null;
   productCode: string | null;
   sku: string | null;
   image: string | null;
-  orderId: string;
-  orderNumber: string;
-  /** When the order was placed. */
-  purchasedAt: string;
+  orderId: string | null;
+  orderNumber: string | null;
+  /** When the order was placed (ISO), or the purchase date the customer typed (YYYY-MM-DD) for a manual device. */
+  purchasedAt: string | null;
   /** When it was delivered or picked up: the warranty starts here. */
-  receivedAt: string;
-  fulfillmentMethod: "delivery" | "pickup";
-  warrantyMonths: number;
-  warrantyEndsAt: string;
+  receivedAt: string | null;
+  fulfillmentMethod: "delivery" | "pickup" | null;
+  warrantyMonths: number | null;
+  warrantyEndsAt: string | null;
 }
 
 /** 0033: the store copy kept on a pickup order (same shape as Settings ▸ Store pickup, without the switch). */

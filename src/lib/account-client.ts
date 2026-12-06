@@ -87,6 +87,9 @@ export function createAccountClient(fetcher: AccountFetcher) {
     order: (id: string) => call<OrderDetailDTO>(`/api/account/orders/${encodeURIComponent(id)}`),
     /** 0033: My devices. */
     devices: () => call<{ items: DeviceDTO[] }>("/api/account/devices"),
+    /** 0040: add a device by hand (from the catalog by product code, or a typed name), or remove a hand-added one. */
+    addDevice: (command: { productCode?: string; sku?: string; name?: string; serial: string; purchasedOn?: string }) => call<{ items: DeviceDTO[] }>("/api/account/devices", "POST", command),
+    deleteDevice: (id: string) => call<{ items: DeviceDTO[] }>(`/api/account/devices/${encodeURIComponent(id)}`, "DELETE", {}),
     authMode: () => call<AuthMode>("/api/auth/grmn/mode"),
     signUp: (command: { name: string; email: string; phoneNumber: string; challengeId: string; code: string; gender?: CustomerGender | null; birthDate?: string | null }) => call<{ state: "authenticated" }>("/api/auth/grmn/signup", "POST", command),
     sendCode: (phoneNumber: string, purpose: PhonePurpose) => call<{ challengeId: string; testCode?: true }>("/api/auth/grmn/phone/send", "POST", { phoneNumber, purpose }),

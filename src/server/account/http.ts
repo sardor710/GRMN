@@ -76,10 +76,14 @@ export function createAccountHandler(input: { service: AccountService; baseURL: 
         try { key = decodeURIComponent(id); } catch { bad(); }
         return request.method === "DELETE" ? adminJSON(await wishlist.remove(request.headers, key)) : method();
       }
-      // 0033 (owner 2026-11-26): My devices.
-      if (resource === "devices" && id === undefined) {
+      // 0033 (owner 2026-11-26): My devices; 0040: add one by hand (POST), remove a hand-added one (DELETE /:id).
+      if (resource === "devices") {
         query(url, []);
-        return read ? adminJSON(await service.getOwnDevices(request.headers)) : method();
+        if (id === undefined) {
+          if (read) return adminJSON(await service.getOwnDevices(request.headers));
+          return request.method === "POST" ? adminJSON(await service.addOwnDevice(request.headers, object(await readAdminJSON(request)))) : method();
+        }
+        return request.method === "DELETE" ? adminJSON(await service.deleteOwnDevice(request.headers, id)) : method();
       }
       if (resource === "orders") {
         if (!read) return method();

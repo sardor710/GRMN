@@ -165,7 +165,7 @@ test("the subscriptions tab is not built yet and says so", async () => {
 // 0033 (owner 2026-11-26): My devices — serial, model link, purchase date, order link, warranty left.
 test("My devices lists the session's devices with serial, warranty left and an order link; empty state explains when they appear", async () => {
   const soon = new Date(Date.now() + 200 * 86400000).toISOString(), past = new Date(Date.now() - 10 * 86400000).toISOString();
-  const device = (extra) => ({ id: "d1", serial: "3K8001234", productName: "Synthetic fēnix 8", variantName: "47 mm", productCode: "90000001", sku: "SYN-47", image: null, orderId: ORDER.id, orderNumber: "GRM-SYN-1", purchasedAt: "2026-01-02T10:00:00.000Z", receivedAt: "2026-01-04T10:00:00.000Z", fulfillmentMethod: "delivery", warrantyMonths: 12, warrantyEndsAt: soon, ...extra });
+  const device = (extra) => ({ id: "d1", status: "delivered", serial: "3K8001234", productName: "Synthetic fēnix 8", variantName: "47 mm", productCode: "90000001", sku: "SYN-47", image: null, orderId: ORDER.id, orderNumber: "GRM-SYN-1", purchasedAt: "2026-01-02T10:00:00.000Z", receivedAt: "2026-01-04T10:00:00.000Z", fulfillmentMethod: "delivery", warrantyMonths: 12, warrantyEndsAt: soon, ...extra });
   const view = await mount(signedIn({ "GET /api/account/devices": [200, { items: [device({}), device({ id: "d2", serial: "OLD999", warrantyEndsAt: past })] }] }));
   await view.click("My devices");
   const text = view.text();
@@ -174,7 +174,17 @@ test("My devices lists the session's devices with serial, warranty left and an o
   assert.ok(nodes(view.tree).some(node => node.props?.href === "/p/90000001/SYN-47"), "the model links to its product page");
   const empty = await mount(signedIn({ "GET /api/account/devices": [200, { items: [] }] }));
   await empty.click("My devices");
-  assert.match(empty.text(), /No devices yet/); assert.match(empty.text(), /delivered or picked up/);
+  assert.match(empty.text(), /No devices yet/); assert.match(empty.text(), /as soon as the order is confirmed/);
+  // 0040: an undelivered device is "On the way" (no serial, no warranty); a hand-added one is "Added by you" with Remove.
+  const mixed = await mount(signedIn({ "GET /api/account/devices": [200, { items: [
+    device({ id: "w1", status: "on_the_way", serial: null, receivedAt: null, warrantyMonths: null, warrantyEndsAt: null }),
+    device({ id: "m1", status: "manual", serial: "MAN-1", productName: "Forerunner 235 (old)", variantName: null, productCode: null, sku: null, orderId: null, orderNumber: null, purchasedAt: "2024-03-01", receivedAt: null, fulfillmentMethod: null, warrantyMonths: null, warrantyEndsAt: null }),
+  ] }] }));
+  await mixed.click("My devices");
+  const mixedText = mixed.text();
+  assert.match(mixedText, /On the way/); assert.match(mixedText, /Added by you/); assert.match(mixedText, /MAN-1/); assert.match(mixedText, /Forerunner 235 \(old\)/);
+  assert.doesNotMatch(mixedText, /months left|Warranty ended/, "no warranty for on-the-way or hand-added devices");
+  assert.match(mixedText, /Add device/); assert.match(mixedText, /Remove/);
 });
 
 test("order detail shows exact KZT and marks missing legacy money and addresses", async () => {

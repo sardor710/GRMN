@@ -514,15 +514,20 @@ test("pickup: Ready for pickup is the pack step with serials, Picked up hands it
 });
 
 // ---------------------------------------------------------------- 0033 My devices, order links (owner 2026-11-26)
-test("My devices lists each delivered serialised unit with warranty; bands and undelivered units never appear",async()=>{
+// 0040 (owner 2026-12-06): a device shows from the moment the order is confirmed ("On the way", no warranty), then
+// delivered with its serial and warranty. Bands (no serial) never appear.
+test("My devices lists each delivered serialised unit with warranty; bands never appear; undelivered units are on the way",async()=>{
   const w=await watch(),b=await band(),[s1,s2]=[uniq(),uniq()];
   const order=await paidOrder([[w.variant,2],[b.variant,1]]),wi=order.item[w.variant],bi=order.item[b.variant];
+  const onTheWay=items=>items.map(d=>[d.status,d.serial,d.warrantyEndsAt,d.receivedAt]);
+  assert.deepEqual(onTheWay((await account.getOwnDevices(order.buyer.headers)).items),[["on_the_way",null,null,null],["on_the_way",null,null,null]],"paid: two watches on the way, no band");
   const created=await pack(order.orderId,[{orderItemId:wi,quantity:2},{orderItemId:bi,quantity:1}],[{orderItemId:wi,units:[s1,s2]}]);
-  assert.deepEqual((await account.getOwnDevices(order.buyer.headers)).items,[],"a packed unit is not yours yet");
+  assert.deepEqual(onTheWay((await account.getOwnDevices(order.buyer.headers)).items),[["on_the_way",null,null,null],["on_the_way",null,null,null]],"a packed unit is still on the way");
   await act(created.shipment,"dispatch");
-  assert.deepEqual((await account.getOwnDevices(order.buyer.headers)).items,[],"nor a shipped one");
+  assert.equal((await account.getOwnDevices(order.buyer.headers)).items.every(d=>d.status==="on_the_way"),true,"so is a shipped one");
   await act(created.shipment,"deliver");
   let devices=(await account.getOwnDevices(order.buyer.headers)).items;
+  assert.deepEqual(devices.map(d=>d.status),["delivered","delivered"]);
   assert.deepEqual(devices.map(d=>d.serial).sort(),[s1,s2].sort());
   const first=devices[0],delivered=new Date(first.receivedAt);
   assert.equal(first.warrantyMonths,12);assert.equal(first.fulfillmentMethod,"delivery");assert.ok(first.productName.startsWith("Synthetic fēnix"));
@@ -544,6 +549,64 @@ test("My devices lists each delivered serialised unit with warranty; bands and u
   await q("UPDATE products SET status='archived' WHERE id=$1",[b.id]);
   detail=await account.getOwnOrder(order.buyer.headers,order.orderId);
   assert.equal(detail.items.find(row=>row.id===bi).productCode,null,"an archived product is not linked");
+});
+
+test("My devices: unpaid, cancelled and refunded-before-delivery orders are hidden",async()=>{
+  const w=await watch();
+  const unpaid=await placedOrder([[w.variant,1]]);
+  assert.deepEqual((await account.getOwnDevices(unpaid.buyer.headers)).items,[],"pending_payment is not shown");
+  const cancelled=await paidOrder([[w.variant,1]]);
+  await q("UPDATE orders SET order_status='cancelled' WHERE id=$1",[cancelled.orderId]);
+  assert.deepEqual((await account.getOwnDevices(cancelled.buyer.headers)).items,[],"cancelled is not shown");
+  const refunded=await paidOrder([[w.variant,1]]);
+  await q("UPDATE orders SET payment_status='refunded' WHERE id=$1",[refunded.orderId]);
+  assert.deepEqual((await account.getOwnDevices(refunded.buyer.headers)).items,[],"refunded before delivery is not shown");
+});
+
+test("My devices: quantity 2 with one delivered serial gives one delivered and one on the way; delivered without serial rows shows as delivered",async()=>{
+  const w=await watch(),sn=uniq();
+  const order=await paidOrder([[w.variant,2]]),wi=order.item[w.variant];
+  const created=await pack(order.orderId,[{orderItemId:wi,quantity:1}],[{orderItemId:wi,units:[sn]}]);
+  await act(created.shipment,"dispatch");await act(created.shipment,"deliver");
+  const devices=(await account.getOwnDevices(order.buyer.headers)).items;
+  assert.deepEqual(devices.map(d=>[d.status,d.serial]).sort(),[["delivered",sn],["on_the_way",null]].sort());
+  // An order delivered before serials were recorded (no shipment rows): delivered, no serial, warranty from that day.
+  const old=await paidOrder([[w.variant,1]]);
+  await q("UPDATE orders SET fulfillment_status='delivered' WHERE id=$1",[old.orderId]);
+  const legacy=(await account.getOwnDevices(old.buyer.headers)).items;
+  assert.equal(legacy.length,1);assert.equal(legacy[0].status,"delivered");assert.equal(legacy[0].serial,null);
+  assert.ok(legacy[0].receivedAt&&legacy[0].warrantyEndsAt&&legacy[0].warrantyMonths===12);
+});
+
+test("My devices: a customer adds, lists and deletes a device by hand; nobody else can delete it; staff see it in the client history",async()=>{
+  await load();
+  const w=await watch(),me=await owner(),other=await owner();
+  // From the catalog: the name comes from the product.
+  let list=(await account.addOwnDevice(me.headers,{productId:w.id,serial:" 5HX-0001 ",purchasedOn:"2024-03-01"})).items;
+  assert.equal(list.length,1);
+  assert.deepEqual([list[0].status,list[0].serial,list[0].purchasedAt,list[0].warrantyEndsAt,list[0].orderId],["manual","5HX-0001","2024-03-01",null,null]);
+  assert.ok(list[0].productName.startsWith("Synthetic fēnix"));
+  // A free name when the product is not in the catalog.
+  list=(await account.addOwnDevice(me.headers,{name:"Forerunner 235 (old)",serial:"3XY9"})).items;
+  assert.equal(list.length,2);assert.ok(list.some(d=>d.productName==="Forerunner 235 (old)"&&d.purchasedAt===null));
+  // By product code, as the storefront search answers.
+  const code=(await q("SELECT product_code FROM products WHERE id=$1",[w.id])).rows[0].product_code;
+  if(code){list=(await account.addOwnDevice(me.headers,{productCode:code,serial:"CODE-1"})).items;assert.ok(list.some(d=>d.serial==="CODE-1"&&d.productName.startsWith("Synthetic fēnix")));
+    list=(await account.deleteOwnDevice(me.headers,list.find(d=>d.serial==="CODE-1").id)).items;}
+  await rejectsWith(account.addOwnDevice(me.headers,{productCode:"NO-SUCH-CODE",serial:"X1"}),404);
+  for(const bad of [{serial:"X1"},{name:"A",serial:""},{name:"A",serial:"X".repeat(65)},{name:"A",serial:"X1",purchasedOn:"2999-01-01"},{name:"A",serial:"X1",purchasedOn:"01.02.2024"},{productId:randomUUID(),serial:"X1"},{name:"A",serial:"X1",price:1}])
+    await rejectsWith(account.addOwnDevice(me.headers,bad),bad.productId?404:400);
+  const mine=list.find(d=>d.serial==="3XY9");
+  await rejectsWith(account.deleteOwnDevice(other.headers,mine.id),404,"NOT_FOUND");
+  assert.deepEqual((await account.getOwnDevices(other.headers)).items,[]);
+  // Staff: Clients ▸ View history lists the manual devices of the client's account.
+  const {readClientHistory}=await import("../../src/server/customers/history.ts");
+  const profile=randomUUID();await q("INSERT INTO customer_profiles(id,user_id,name,entered_phone) VALUES($1,$2,'Device owner','+77017770000')",[profile,me.id]);
+  const history=await readClientHistory(database.pool,profile);
+  assert.deepEqual(history.manualDevices.map(d=>d.serial).sort(),["3XY9","5HX-0001"]);
+  list=(await account.deleteOwnDevice(me.headers,mine.id)).items;
+  assert.deepEqual(list.map(d=>d.serial),["5HX-0001"]);
+  await rejectsWith(account.deleteOwnDevice(me.headers,"not-a-uuid"),400);
 });
 
 test("a picked-up unit is in My devices from the pickup day; the pickup order shows the store",async()=>{

@@ -12,6 +12,7 @@ import { checkBirthDate, checkKzAddress } from "./address-rules.ts";
 import { publicImage } from "../catalog/service.ts";
 import { readPickupSnapshot } from "../../lib/pickup.ts";
 import { DEFAULT_WARRANTY_MONTHS, resolveWarrantyMonths, warrantyEnd } from "../fulfillment/warranty.ts";
+import { resolveSerialRequirements } from "../fulfillment/serial-policy.ts";
 
 // 0033 (owner 2026-11-26): an order line's product page and picture. The product code is given only while the product
 // is published (an archived or deleted product gets no link); the picture is the variant's, else the product's.
@@ -32,6 +33,20 @@ const notFound = (): never => { throw new AuthFailure("NOT_FOUND", 404, "Not fou
 const conflict = (message = "This record changed; reload and try again"): never => { throw new AuthFailure("VERSION_CONFLICT", 409, message); };
 
 const requiredText = (max: number) => z.string().trim().min(1).max(max);
+// 0040 (owner 2026-12-06): a device the customer adds to My devices by hand.
+export const MAX_MANUAL_DEVICES = 50;
+const deviceInput = z.strictObject({
+  productId: z.string().regex(UUID).optional(),
+  variantId: z.string().regex(UUID).optional(),
+  // The storefront search answers with product codes (and a SKU when options were picked).
+  productCode: z.string().trim().min(1).max(64).optional(),
+  sku: z.string().trim().min(1).max(64).optional(),
+  name: requiredText(200).optional(),
+  serial: requiredText(64),
+  purchasedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+}).refine(value => value.productId !== undefined || value.productCode !== undefined || value.name !== undefined)
+  .refine(value => value.variantId === undefined || value.productId !== undefined).refine(value => value.sku === undefined || value.productCode !== undefined)
+  .refine(value => value.productId === undefined || value.productCode === undefined);
 const optionalText = (max: number) => z.string().trim().max(max).optional().transform(value => value || undefined);
 const phone = z.string().trim().regex(E164);
 const profileInput = z.strictObject({
@@ -160,6 +175,63 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
     const data = value as { v?: unknown; u?: unknown; t?: unknown; i?: unknown };
     if (data.v !== 1 || data.u !== userId || typeof data.i !== "string" || !UUID.test(data.i) || !(data.t === null || (typeof data.t === "string" && TIMESTAMP_KEY.test(data.t)))) return invalid("Invalid page cursor");
     return { t: data.t, i: data.i };
+  }
+
+  // 0040: My devices for one account (see getOwnDevices).
+  async function ownDevices(userId: string): Promise<DeviceDTO[]> {
+    const pool = database.pool;
+    const variantOf = (options: Record<string, unknown> | null) => typeof options?.variant === "string" && options.variant !== "Base" ? options.variant : null;
+    const serialRows = (await pool.query<{ id: string; serial: string; name: string; options: Record<string, unknown>; order_id: string; order_number: string; purchased_at: Date; delivered_at: Date; product_id: string | null; product_code: string | null; variant_sku: string | null; image: string | null; fulfillment_method: "delivery" | "pickup" }>(
+      `SELECT u.id,u.serial,oi.name,oi.options,o.id AS order_id,o.order_number,COALESCE(o.placed_at,o.created_at) AS purchased_at,s.delivered_at,o.fulfillment_method,oi.product_id,${ITEM_PRODUCT_COLUMNS}
+       FROM order_unit_serials u JOIN shipment_items si ON si.id=u.shipment_item_id JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered'
+       JOIN orders o ON o.id=u.order_id AND o.user_id=$1 JOIN order_items oi ON oi.id=u.order_item_id ${ITEM_PRODUCT_JOINS}
+       LEFT JOIN return_items ri ON ri.id=u.return_item_id LEFT JOIN returns r ON r.id=ri.return_id
+       WHERE COALESCE(r.status,'') NOT IN ('received','inspected','closed')
+       ORDER BY s.delivered_at DESC,o.order_number,u.unit_index,u.id LIMIT 200`, [userId])).rows;
+    // Units without a delivered serial: on the way, or delivered before serials were recorded.
+    const itemRows = (await pool.query<{ item_id: string; name: string; options: Record<string, unknown>; quantity: number; product_id: string; order_id: string; order_number: string; purchased_at: Date; fulfillment_method: "delivery" | "pickup"; fulfillment_status: string; payment_status: string; updated_at: Date; product_code: string | null; variant_sku: string | null; image: string | null; delivered_qty: number; delivered_at: Date | null; serial_units: number }>(
+      `SELECT oi.id AS item_id,oi.name,oi.options,oi.quantity,oi.product_id,o.id AS order_id,o.order_number,COALESCE(o.placed_at,o.created_at) AS purchased_at,o.fulfillment_method,o.fulfillment_status,o.payment_status,o.updated_at,${ITEM_PRODUCT_COLUMNS},
+         COALESCE((SELECT sum(si.quantity) FROM shipment_items si JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered' WHERE si.order_item_id=oi.id),0)::int AS delivered_qty,
+         (SELECT max(s.delivered_at) FROM shipment_items si JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered' WHERE si.order_item_id=oi.id) AS delivered_at,
+         (SELECT count(*) FROM order_unit_serials u JOIN shipment_items si ON si.id=u.shipment_item_id JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered' WHERE u.order_item_id=oi.id)::int AS serial_units
+       FROM order_items oi JOIN orders o ON o.id=oi.order_id AND o.user_id=$1 ${ITEM_PRODUCT_JOINS}
+       WHERE o.order_status IN ('confirmed','closed') AND oi.product_id IS NOT NULL
+       ORDER BY COALESCE(o.placed_at,o.created_at) DESC,o.order_number,oi.id LIMIT 500`, [userId])).rows;
+    const needs = await resolveSerialRequirements(pool, [...new Set(itemRows.map(row => row.product_id))]);
+    const months = await resolveWarrantyMonths(pool, [...new Set([...serialRows.flatMap(row => row.product_id ? [row.product_id] : []), ...itemRows.map(row => row.product_id)])]);
+    const monthsOf = (productId: string | null) => (productId && months.get(productId)) || DEFAULT_WARRANTY_MONTHS;
+    const delivered: DeviceDTO[] = serialRows.map(row => {
+      const warrantyMonths = monthsOf(row.product_id);
+      return { id: row.id, status: "delivered", serial: row.serial, productName: row.name, variantName: variantOf(row.options), productCode: row.product_code, sku: row.product_code ? row.variant_sku : null, image: publicImage(row.image),
+        orderId: row.order_id, orderNumber: row.order_number, purchasedAt: row.purchased_at.toISOString(), receivedAt: row.delivered_at.toISOString(), fulfillmentMethod: row.fulfillment_method,
+        warrantyMonths, warrantyEndsAt: warrantyEnd(row.delivered_at, warrantyMonths).toISOString() };
+    });
+    const onTheWay: DeviceDTO[] = [];
+    for (const row of itemRows) {
+      if (!needs.get(row.product_id)?.required) continue;
+      const legacyDelivered = row.fulfillment_status === "delivered" && row.delivered_qty === 0;
+      if (row.payment_status === "refunded" && row.delivered_qty === 0 && !legacyDelivered) continue;
+      const deliveredPlain = legacyDelivered ? row.quantity : Math.max(0, row.delivered_qty - row.serial_units);
+      const pending = legacyDelivered ? 0 : Math.max(0, row.quantity - row.delivered_qty);
+      const base = { productName: row.name, variantName: variantOf(row.options), productCode: row.product_code, sku: row.product_code ? row.variant_sku : null, image: publicImage(row.image),
+        orderId: row.order_id, orderNumber: row.order_number, purchasedAt: row.purchased_at.toISOString(), fulfillmentMethod: row.fulfillment_method };
+      const receivedOn = row.delivered_at ?? row.updated_at, warrantyMonths = monthsOf(row.product_id);
+      for (let unit = 0; unit < deliveredPlain; unit++)
+        delivered.push({ ...base, id: `${row.item_id}:delivered:${unit + 1}`, status: "delivered", serial: null, receivedAt: receivedOn.toISOString(), warrantyMonths, warrantyEndsAt: warrantyEnd(receivedOn, warrantyMonths).toISOString() });
+      for (let unit = 0; unit < pending; unit++)
+        onTheWay.push({ ...base, id: `${row.item_id}:pending:${unit + 1}`, status: "on_the_way", serial: null, receivedAt: null, warrantyMonths: null, warrantyEndsAt: null });
+    }
+    const manual = (await pool.query<{ id: string; name: string; serial: string; purchased_on: string | null; product_code: string | null; variant_sku: string | null; image: string | null }>(
+      `SELECT d.id,d.name,d.serial,to_char(d.purchased_on,'YYYY-MM-DD') AS purchased_on,
+         CASE WHEN p.status='published' THEN p.product_code END AS product_code, CASE WHEN p.status='published' AND v.status='active' THEN v.sku END AS variant_sku,
+         COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.legacy_content->>'image') AS image
+       FROM customer_devices d LEFT JOIN products p ON p.id=d.product_id LEFT JOIN product_variants v ON v.id=d.variant_id
+       WHERE d.user_id=$1 ORDER BY d.created_at DESC,d.id`, [userId])).rows.map((row): DeviceDTO => ({
+      id: row.id, status: "manual", serial: row.serial, productName: row.name, variantName: null, productCode: row.product_code, sku: row.product_code ? row.variant_sku : null, image: publicImage(row.image),
+      orderId: null, orderNumber: null, purchasedAt: row.purchased_on, receivedAt: null, fulfillmentMethod: null, warrantyMonths: null, warrantyEndsAt: null,
+    }));
+    delivered.sort((a, b) => (b.receivedAt ?? "").localeCompare(a.receivedAt ?? ""));
+    return [...onTheWay, ...delivered, ...manual];
   }
 
   return {
@@ -335,30 +407,65 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
     },
 
     /**
-     * 0033 (owner 2026-11-26): My devices. One row per serialised unit the customer received (its shipment delivered or
-     * picked up) and did not return. Accessories never get serials, so they never appear.
+     * My devices (0033, owner 2026-11-26; 0040, owner 2026-12-06). Units of products that need a serial (devices; bands,
+     * cables and other accessories never), from the customer's confirmed orders:
+     *  - "delivered": its shipment was delivered or picked up (with the serial recorded at packing, if any). An order
+     *    delivered before serials were kept (no shipment rows) counts as delivered from its last change. Warranty runs
+     *    from delivery. A unit whose return was received is gone.
+     *  - "on_the_way": confirmed but not delivered yet (no serial, no warranty).
+     * Unpaid (pending_payment), cancelled / cancel-requested and refunded-before-delivery orders are left out.
+     * Then the devices the customer added by hand ("manual": no order, no warranty claim).
      */
     async getOwnDevices(headers: Headers): Promise<{ items: DeviceDTO[] }> {
       const principal = await authorize(headers);
-      const rows = (await database.pool.query<{ id: string; serial: string; name: string; options: Record<string, unknown>; order_id: string; order_number: string; purchased_at: Date; delivered_at: Date; product_id: string | null; product_code: string | null; variant_sku: string | null; image: string | null; fulfillment_method: "delivery" | "pickup" }>(
-        `SELECT u.id,u.serial,oi.name,oi.options,o.id AS order_id,o.order_number,COALESCE(o.placed_at,o.created_at) AS purchased_at,s.delivered_at,o.fulfillment_method,oi.product_id,${ITEM_PRODUCT_COLUMNS}
-         FROM order_unit_serials u JOIN shipment_items si ON si.id=u.shipment_item_id JOIN shipments s ON s.id=si.shipment_id AND s.status='delivered'
-         JOIN orders o ON o.id=u.order_id AND o.user_id=$1 JOIN order_items oi ON oi.id=u.order_item_id ${ITEM_PRODUCT_JOINS}
-         LEFT JOIN return_items ri ON ri.id=u.return_item_id LEFT JOIN returns r ON r.id=ri.return_id
-         WHERE COALESCE(r.status,'') NOT IN ('received','inspected','closed')
-         ORDER BY s.delivered_at DESC,o.order_number,u.unit_index,u.id LIMIT 200`, [principal.userId])).rows;
-      const months = await resolveWarrantyMonths(database.pool, rows.flatMap(row => row.product_id ? [row.product_id] : []));
-      return {
-        items: rows.map(row => {
-          const warrantyMonths = (row.product_id && months.get(row.product_id)) || DEFAULT_WARRANTY_MONTHS;
-          const variant = typeof row.options?.variant === "string" && row.options.variant !== "Base" ? row.options.variant : null;
-          return {
-            id: row.id, serial: row.serial, productName: row.name, variantName: variant, productCode: row.product_code, sku: row.product_code ? row.variant_sku : null, image: publicImage(row.image),
-            orderId: row.order_id, orderNumber: row.order_number, purchasedAt: row.purchased_at.toISOString(), receivedAt: row.delivered_at.toISOString(), fulfillmentMethod: row.fulfillment_method,
-            warrantyMonths, warrantyEndsAt: warrantyEnd(row.delivered_at, warrantyMonths).toISOString(),
-          };
-        }),
-      };
+      return { items: await ownDevices(principal.userId) };
+    },
+
+    /** 0040: adds a device by hand — picked from the catalog (its name is taken from the product) or typed. */
+    async addOwnDevice(headers: Headers, input: unknown): Promise<{ items: DeviceDTO[] }> {
+      const principal = await authorize(headers);
+      const command = parse(deviceInput, input);
+      if (command.purchasedOn !== undefined) {
+        const day = new Date(command.purchasedOn + "T00:00:00Z");
+        if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== command.purchasedOn || command.purchasedOn < "1990-01-01" || day.getTime() > Date.now() + 86400000) invalid("Enter a real purchase date, not in the future");
+      }
+      let name = command.name ?? "", productId: string | null = null, variantId: string | null = null;
+      if (command.productCode) {
+        const found = (await database.pool.query<{ id: string; variant_id: string | null }>(
+          `SELECT p.id,(SELECT v.id FROM product_variants v WHERE v.product_id=p.id AND v.sku=$2 AND v.status='active') AS variant_id FROM products p WHERE p.product_code=$1 AND p.status='published'`,
+          [command.productCode, command.sku ?? null])).rows[0] ?? notFound();
+        if (command.sku && !found.variant_id) notFound();
+        command.productId = found.id; command.variantId = found.variant_id ?? undefined;
+      }
+      if (command.productId) {
+        const product = (await database.pool.query<{ name: string; variant_name: string | null }>(
+          `SELECT p.name,(SELECT v.name FROM product_variants v WHERE v.id=$2::uuid AND v.product_id=p.id AND v.status='active') AS variant_name
+           FROM products p WHERE p.id=$1 AND p.status='published'`, [command.productId, command.variantId ?? null])).rows[0] ?? notFound();
+        if (command.variantId && product.variant_name === null) notFound();
+        productId = command.productId; variantId = command.variantId ?? null;
+        name = product.variant_name && product.variant_name !== "Base" ? `${product.name} ${product.variant_name}`.slice(0, 200) : product.name.slice(0, 200);
+      }
+      const client = await database.pool.connect();
+      try {
+        await client.query("BEGIN");
+        // One customer at a time (the cap is checked under the user row lock).
+        await client.query("SELECT 1 FROM users WHERE id=$1 FOR UPDATE", [principal.userId]);
+        const count = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM customer_devices WHERE user_id=$1", [principal.userId])).rows[0].n;
+        if (count >= MAX_MANUAL_DEVICES) throw new AuthFailure("DEVICE_LIMIT", 409, `You can add up to ${MAX_MANUAL_DEVICES} devices`);
+        await client.query("INSERT INTO customer_devices(user_id,product_id,variant_id,name,serial,purchased_on) VALUES($1,$2,$3,$4,$5,$6)",
+          [principal.userId, productId, variantId, name.trim(), command.serial, command.purchasedOn ?? null]);
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK").catch(() => undefined); throw error; } finally { client.release(); }
+      return { items: await ownDevices(principal.userId) };
+    },
+
+    /** 0040: removes a device the customer added by hand (only their own). */
+    async deleteOwnDevice(headers: Headers, id: unknown): Promise<{ items: DeviceDTO[] }> {
+      const principal = await authorize(headers);
+      if (typeof id !== "string" || !UUID.test(id)) invalid();
+      const removed = await database.pool.query("DELETE FROM customer_devices WHERE id=$1 AND user_id=$2", [id, principal.userId]);
+      if (!removed.rowCount) notFound();
+      return { items: await ownDevices(principal.userId) };
     },
 
     // Staff step of an audited legacy claim: issues a single-use receipt bound to one unowned
