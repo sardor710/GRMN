@@ -23,11 +23,17 @@ export interface GroupOption { id: string; name: string }
 
 export const EMPTY_TARGET: TargetValue = { scope: "all", categoryIds: [], productIds: [], variantIds: [] };
 
-/** The server's `{ error: { message } }` (or a plain string) as one readable line. */
-export async function responseError(response: Response, fallback: string): Promise<string> {
+/** A translator of the admin "discounts" catalog (next-intl's `t`), for helpers that are not components. */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/**
+ * The server's `{ error: { message } }` (or a plain string) as one readable line. `conflict` is the 409 text in the
+ * admin language; callers that do not pass it get the English one.
+ */
+export async function responseError(response: Response, fallback: string, conflict = "This record changed. Reload before saving."): Promise<string> {
   const data = (await response.json().catch(() => null)) as { error?: { message?: string } | string } | null;
   const message = typeof data?.error === "string" ? data.error : data?.error?.message;
-  return message || (response.status === 409 ? "This record changed. Reload before saving." : fallback);
+  return message || (response.status === 409 ? conflict : fallback);
 }
 
 let targetsRequest: Promise<DiscountTargets> | null = null;
@@ -41,9 +47,10 @@ export function loadDiscountTargets({ fresh = false }: { fresh?: boolean } = {})
   if (!targetsRequest || fresh) {
     const request: Promise<DiscountTargets> = fetch("/api/admin/discounts/targets")
       .then(async response => {
-        if (!response.ok) throw new Error(await responseError(response, "Products and categories are unavailable."));
+        // An empty message means "unavailable": the picker shows that in the admin language.
+        if (!response.ok) throw new Error(await responseError(response, ""));
         const data = (await response.json()) as Partial<DiscountTargets>;
-        if (!Array.isArray(data.categories) || !Array.isArray(data.products)) throw new Error("Products and categories are unavailable.");
+        if (!Array.isArray(data.categories) || !Array.isArray(data.products)) throw new Error("");
         return { categories: data.categories, products: data.products };
       })
       .catch(error => {
@@ -74,23 +81,21 @@ export function sameTarget(a: TargetValue, b: TargetValue): boolean {
   return a.scope === b.scope && same(a.categoryIds, b.categoryIds) && same(a.productIds, b.productIds) && same(a.variantIds, b.variantIds);
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-/** A one-line description of a target for lists, e.g. "fēnix 9 (whole) · 2 SKUs". */
-export function describeTarget(value: TargetValue, targets: DiscountTargets | null): string {
-  if (value.scope === "all") return "Entire catalogue";
+/** A one-line description of a target for lists, e.g. "fēnix 9 (whole) · 2 SKUs"; `t` reads `discounts.summary.*`. */
+export function describeTarget(value: TargetValue, targets: DiscountTargets | null, t: Translate): string {
+  if (value.scope === "all") return t("entireCatalogue");
   if (value.scope === "categories") {
-    if (!value.categoryIds.length) return "No categories chosen";
+    if (!value.categoryIds.length) return t("noCategories");
     const names = targets ? value.categoryIds.map(id => targets.categories.find(c => c.id === id)?.name).filter(Boolean) : [];
-    return names.length ? `Categories: ${names.join(", ")}` : plural(value.categoryIds.length, "category", "categories");
+    return names.length ? t("categories", { names: names.join(", ") }) : t("categoryCount", { count: value.categoryIds.length });
   }
-  if (!value.productIds.length && !value.variantIds.length) return "No products chosen";
-  if (!targets) return [value.productIds.length ? plural(value.productIds.length, "product", "products") : "", value.variantIds.length ? plural(value.variantIds.length, "SKU", "SKUs") : ""].filter(Boolean).join(" · ");
+  if (!value.productIds.length && !value.variantIds.length) return t("noProducts");
+  if (!targets) return [value.productIds.length ? t("productCount", { count: value.productIds.length }) : "", value.variantIds.length ? t("skuCount", { count: value.variantIds.length }) : ""].filter(Boolean).join(" · ");
   const parts: string[] = [];
   let unknown = 0;
   for (const id of value.productIds) {
     const product = targets.products.find(p => p.id === id);
-    if (product) parts.push(`${product.name} (whole)`);
+    if (product) parts.push(t("whole", { name: product.name }));
     else unknown++;
   }
   const allVariants = targets.products.flatMap(p => p.variants);
@@ -100,9 +105,9 @@ export function describeTarget(value: TargetValue, targets: DiscountTargets | nu
     if (sku) skus.push(sku);
     else unknown++;
   }
-  if (skus.length) parts.push(skus.length <= 3 ? skus.join(", ") : plural(skus.length, "SKU", "SKUs"));
+  if (skus.length) parts.push(skus.length <= 3 ? skus.join(", ") : t("skuCount", { count: skus.length }));
   // Archived (or not yet loaded) products and SKUs are still counted, never shown as "nothing chosen".
-  if (unknown) parts.push(plural(unknown, "other item", "other items"));
+  if (unknown) parts.push(t("otherItems", { count: unknown }));
   return parts.join(" · ");
 }
 

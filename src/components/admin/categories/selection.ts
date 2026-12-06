@@ -150,7 +150,9 @@ export function ancestorIds(selection: Selection): string[] {
   return ids;
 }
 
-export const headingName = (heading: { en?: string } | null | undefined, products?: boolean) => heading?.en || (products ? "Products" : "(no heading)");
+/** Fallback names of a heading without English text, in the admin language (categories.headingName.*). */
+export interface HeadingNames { products: string; none: string }
+export const headingName = (heading: { en?: string } | null | undefined, products: boolean | undefined, names: HeadingNames) => heading?.en || (products ? names.products : names.none);
 export const placementLabel = (placement: AdminPlacement, name = placement.name.en) =>
   placement.label?.en && placement.label.en !== placement.name.en ? placement.label.en : name;
 

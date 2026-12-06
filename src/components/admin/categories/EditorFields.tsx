@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/admin/ui";
 import { HomepageImageField } from "@/app/admin/homepage/_components/HomepageImageField";
 import { translateName, type MenuTarget } from "./category-api";
@@ -37,6 +38,8 @@ function Check({ id, label, checked, onChange, help }: { id: string; label: stri
 function NameTexts({ prefix, caption, help, values, onChange, enPlaceholder, otherPlaceholder }: {
   prefix: string; caption: string; help: string; values: Texts; onChange: Update<Texts>; enPlaceholder?: string; otherPlaceholder: string;
 }) {
+  const t = useTranslations("categories");
+  const tc = useTranslations("common");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // Another row can be selected while the translation runs; its result is then dropped.
@@ -48,19 +51,19 @@ function NameTexts({ prefix, caption, help, values, onChange, enPlaceholder, oth
       const result = await translateName(values.en.trim());
       if (!alive.current) return;
       onChange(current => ({ ...current, ru: current.ru || result.ru || "", kk: current.kk || result.kk || "" }));
-      setMessage("Machine translation — check it before saving.");
-    } catch (error) { if (alive.current) setMessage(error instanceof Error ? error.message : "Automatic translation failed."); } finally { if (alive.current) setBusy(false); }
+      setMessage(t("fields.machineTranslation"));
+    } catch (error) { if (alive.current) setMessage(error instanceof Error ? error.message || t("errors.translateUnavailable") : t("errors.translateFailed")); } finally { if (alive.current) setBusy(false); }
   };
   return (
     <fieldset className="min-w-0">
       <legend className="text-[13px] font-medium text-black">{caption}</legend>
       <div className="mt-2 grid gap-3 @lg:grid-cols-3">
-        <div><label className={labelClass} htmlFor={`${prefix}-en`}>English (EN)</label><input id={`${prefix}-en`} className={input} value={values.en} placeholder={enPlaceholder} onChange={(e) => { const value = e.target.value; onChange(current => ({ ...current, en: value })); }} /></div>
-        <div><label className={labelClass} htmlFor={`${prefix}-ru`}>Russian (RU)</label><input id={`${prefix}-ru`} className={input} value={values.ru} placeholder={otherPlaceholder} onChange={(e) => { const value = e.target.value; onChange(current => ({ ...current, ru: value })); }} /></div>
-        <div><label className={labelClass} htmlFor={`${prefix}-kk`}>Kazakh (KZ)</label><input id={`${prefix}-kk`} className={input} value={values.kk} placeholder={otherPlaceholder} onChange={(e) => { const value = e.target.value; onChange(current => ({ ...current, kk: value })); }} /></div>
+        <div><label className={labelClass} htmlFor={`${prefix}-en`}>{t("fields.english")}</label><input id={`${prefix}-en`} className={input} value={values.en} placeholder={enPlaceholder} onChange={(e) => { const value = e.target.value; onChange(current => ({ ...current, en: value })); }} /></div>
+        <div><label className={labelClass} htmlFor={`${prefix}-ru`}>{t("fields.russian")}</label><input id={`${prefix}-ru`} className={input} value={values.ru} placeholder={otherPlaceholder} onChange={(e) => { const value = e.target.value; onChange(current => ({ ...current, ru: value })); }} /></div>
+        <div><label className={labelClass} htmlFor={`${prefix}-kk`}>{t("fields.kazakh")}</label><input id={`${prefix}-kk`} className={input} value={values.kk} placeholder={otherPlaceholder} onChange={(e) => { const value = e.target.value; onChange(current => ({ ...current, kk: value })); }} /></div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={() => { void translate(); }} disabled={busy || !values.en.trim()} loading={busy}>Auto-translate RU &amp; KZ</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => { void translate(); }} disabled={busy || !values.en.trim()} loading={busy}>{tc("autoTranslate.button")}</Button>
         {message && <p role="status" className="text-[13px] text-[#595959]">{message}</p>}
       </div>
       <Help>{help}</Help>
@@ -79,30 +82,31 @@ export function NodeFields({ draft, onChange, showVisibility, showPolicies, fixe
   fixedLink?: string | null;
   nameHelp: string;
 }) {
+  const t = useTranslations("categories.fields");
   const set = <K extends keyof NodeDraft>(field: K, value: NodeDraft[K]) => onChange(current => ({ ...current, [field]: value }));
   return (
     <div className="space-y-5">
-      <NameTexts prefix="category" caption="Name" help={nameHelp} values={{ en: draft.en, ru: draft.ru, kk: draft.kk }} onChange={(update) => onChange(current => ({ ...current, ...update({ en: current.en, ru: current.ru, kk: current.kk }) }))} otherPlaceholder="Uses the English name when empty" />
-      {fixedLink && <p className="text-[13px] text-[#595959]">Opens <code className="bg-[#f2f2f2] px-1">{fixedLink}</code> — this link is fixed.</p>}
+      <NameTexts prefix="category" caption={t("name")} help={nameHelp} values={{ en: draft.en, ru: draft.ru, kk: draft.kk }} onChange={(update) => onChange(current => ({ ...current, ...update({ en: current.en, ru: current.ru, kk: current.kk }) }))} otherPlaceholder={t("nameOtherPlaceholder")} />
+      {fixedLink && <p className="text-[13px] text-[#595959]">{t.rich("fixedLink", { href: fixedLink, code: (chunks) => <code className="bg-[#f2f2f2] px-1">{chunks}</code> })}</p>}
       {showVisibility && (
-        <Check id="category-hidden" label="Hidden from the menu" checked={!draft.navVisible} onChange={(hidden) => set("navVisible", !hidden)}
-          help="Hiding takes it out of every menu it is in. To remove it from one menu only, use “Show under other menus…”." />
+        <Check id="category-hidden" label={t("hidden")} checked={!draft.navVisible} onChange={(hidden) => set("navVisible", !hidden)}
+          help={t("hiddenHelp")} />
       )}
       {showPolicies && (
         <div className="grid gap-4 @lg:grid-cols-2">
           <div>
-            <label className={labelClass} htmlFor="category-serial">Serial number at packing</label>
+            <label className={labelClass} htmlFor="category-serial">{t("serial")}</label>
             <select id="category-serial" className={input} value={draft.serialPolicy ?? "inherit"} onChange={(e) => set("serialPolicy", e.target.value === "inherit" ? null : e.target.value === "required" ? "required" : "none")}>
-              <option value="inherit">Same as parent category</option>
-              <option value="required">Needs a serial (electronic devices)</option>
-              <option value="none">No serial (bands, cables, chargers, cases)</option>
+              <option value="inherit">{t("serialInherit")}</option>
+              <option value="required">{t("serialRequired")}</option>
+              <option value="none">{t("serialNone")}</option>
             </select>
-            <Help>Products here ask for one serial per unit when packed. A product can override this on its General tab.</Help>
+            <Help>{t("serialHelp")}</Help>
           </div>
           <div>
-            <label className={labelClass} htmlFor="category-warranty">Warranty (months)</label>
-            <input id="category-warranty" inputMode="numeric" className={input} placeholder="Same as parent (12 if none)" value={draft.warrantyMonths} onChange={(e) => set("warrantyMonths", e.target.value.replace(/\D/g, "").slice(0, 3))} />
-            <Help>Shown in customers’ My devices from the delivery or pickup day. Empty = same as the parent category; 12 months when nothing is set. A product can override this on its General tab.</Help>
+            <label className={labelClass} htmlFor="category-warranty">{t("warranty")}</label>
+            <input id="category-warranty" inputMode="numeric" className={input} placeholder={t("warrantyPlaceholder")} value={draft.warrantyMonths} onChange={(e) => set("warrantyMonths", e.target.value.replace(/\D/g, "").slice(0, 3))} />
+            <Help>{t("warrantyHelp")}</Help>
           </div>
         </div>
       )}
@@ -111,25 +115,27 @@ export function NodeFields({ draft, onChange, showVisibility, showPolicies, fixe
 }
 
 function ColumnSelect({ value, onChange }: { value: number; onChange: (column: number) => void }) {
+  const t = useTranslations("categories.fields");
   return (
     <div>
-      <label className={labelClass} htmlFor="menu-column">Column</label>
+      <label className={labelClass} htmlFor="menu-column">{t("column")}</label>
       <select id="menu-column" className={input} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-        {MENU_COLUMNS.map(index => <option key={index} value={index}>Column {index + 1}</option>)}
+        {MENU_COLUMNS.map(index => <option key={index} value={index}>{t("columnOption", { number: index + 1 })}</option>)}
       </select>
-      <Help>Which of the three dropdown columns the heading sits in (1 = left).</Help>
+      <Help>{t("columnHelp")}</Help>
     </div>
   );
 }
 
 /** A heading of a top item's dropdown: text, column, hidden. */
 export function HeadingFields({ draft, onChange, products }: { draft: HeadingDraft; onChange: Update<HeadingDraft>; products: boolean }) {
+  const t = useTranslations("categories.fields");
   return (
     <div className="space-y-5">
-      <NameTexts prefix="menu" caption="Heading text" values={draft.texts} onChange={(update) => onChange(current => ({ ...current, texts: update(current.texts) }))} otherPlaceholder="Uses the English text when empty"
-        help={products ? "The Products heading lists this top item’s subcategories; its text is optional." : "Shown in capitals above the links of this heading."} />
+      <NameTexts prefix="menu" caption={t("headingText")} values={draft.texts} onChange={(update) => onChange(current => ({ ...current, texts: update(current.texts) }))} otherPlaceholder={t("textOtherPlaceholder")}
+        help={products ? t("headingHelpProducts") : t("headingHelp")} />
       <ColumnSelect value={draft.column} onChange={(column) => onChange(current => ({ ...current, column }))} />
-      <Check id="menu-hidden" label="Hidden from the menu" checked={draft.hidden} onChange={(hidden) => onChange(current => ({ ...current, hidden }))} help="Customers do not see this heading or any link under it." />
+      <Check id="menu-hidden" label={t("hidden")} checked={draft.hidden} onChange={(hidden) => onChange(current => ({ ...current, hidden }))} help={t("headingHiddenHelp")} />
     </div>
   );
 }
@@ -140,59 +146,61 @@ export function LinkFields({ draft, onChange, targets, headings, missingCategory
   /** The link's stored category no longer exists: keep it selectable as "(deleted)". */
   missingCategory?: string;
 }) {
+  const t = useTranslations("categories.fields");
   return (
     <div className="space-y-5">
       <fieldset className="space-y-2">
-        <legend className={labelClass}>Opens</legend>
-        <label className="flex items-center gap-2 text-[14px] text-black"><input type="radio" name="menu-mode" checked={draft.mode === "category"} onChange={() => onChange(current => ({ ...current, mode: "category" }))} className="h-4 w-4 accent-black" />A category page</label>
-        <label className="flex items-center gap-2 text-[14px] text-black"><input type="radio" name="menu-mode" checked={draft.mode === "href"} onChange={() => onChange(current => ({ ...current, mode: "href" }))} className="h-4 w-4 accent-black" />A web address</label>
+        <legend className={labelClass}>{t("opens")}</legend>
+        <label className="flex items-center gap-2 text-[14px] text-black"><input type="radio" name="menu-mode" checked={draft.mode === "category"} onChange={() => onChange(current => ({ ...current, mode: "category" }))} className="h-4 w-4 accent-black" />{t("opensCategory")}</label>
+        <label className="flex items-center gap-2 text-[14px] text-black"><input type="radio" name="menu-mode" checked={draft.mode === "href"} onChange={() => onChange(current => ({ ...current, mode: "href" }))} className="h-4 w-4 accent-black" />{t("opensHref")}</label>
       </fieldset>
       {draft.mode === "category" ? (
         <div>
-          <label className={labelClass} htmlFor="menu-category">Category</label>
+          <label className={labelClass} htmlFor="menu-category">{t("category")}</label>
           <select id="menu-category" className={input} value={draft.category} onChange={(e) => { const category = e.target.value; onChange(current => ({ ...current, category })); }}>
-            <option value="">Choose…</option>
-            {missingCategory && <option value={missingCategory}>{missingCategory} (deleted)</option>}
-            {targets.map(target => <option key={target.key} value={target.key}>{target.name} — /c/{target.slug}{target.hidden ? " (hidden)" : ""}</option>)}
+            <option value="">{t("choose")}</option>
+            {missingCategory && <option value={missingCategory}>{t("deletedCategory", { key: missingCategory })}</option>}
+            {targets.map(target => <option key={target.key} value={target.key}>{t(target.hidden ? "targetHidden" : "target", { name: target.name, slug: target.slug })}</option>)}
           </select>
-          <Help>The category page customers land on. A hidden category’s link is not shown.</Help>
+          <Help>{t("categoryHelp")}</Help>
         </div>
       ) : (
         <div>
-          <label className={labelClass} htmlFor="menu-href">Address</label>
-          <input id="menu-href" className={input} value={draft.href} placeholder="/minisite/fenix-8 or https://…" onChange={(e) => { const href = e.target.value; onChange(current => ({ ...current, href })); }} />
-          <Help>A page of this store (starts with /) or another site (starts with https://).</Help>
+          <label className={labelClass} htmlFor="menu-href">{t("address")}</label>
+          <input id="menu-href" className={input} value={draft.href} placeholder={t("addressPlaceholder")} onChange={(e) => { const href = e.target.value; onChange(current => ({ ...current, href })); }} />
+          <Help>{t("addressHelp")}</Help>
         </div>
       )}
-      <NameTexts prefix="menu" caption="Link text" values={draft.texts} onChange={(update) => onChange(current => ({ ...current, texts: update(current.texts) }))}
-        enPlaceholder={draft.mode === "category" ? "The category's name when empty" : undefined}
-        otherPlaceholder={draft.mode === "category" ? "The category's name when empty" : "Uses the English text when empty"}
-        help={draft.mode === "category" ? "Leave empty to use the category’s own name." : "Required in English for a web address."} />
+      <NameTexts prefix="menu" caption={t("linkText")} values={draft.texts} onChange={(update) => onChange(current => ({ ...current, texts: update(current.texts) }))}
+        enPlaceholder={draft.mode === "category" ? t("categoryNamePlaceholder") : undefined}
+        otherPlaceholder={draft.mode === "category" ? t("categoryNamePlaceholder") : t("textOtherPlaceholder")}
+        help={draft.mode === "category" ? t("linkHelpCategory") : t("linkHelpHref")} />
       <div>
-        <label className={labelClass} htmlFor="menu-heading">Under heading</label>
+        <label className={labelClass} htmlFor="menu-heading">{t("underHeading")}</label>
         <select id="menu-heading" className={input} value={draft.groupId} onChange={(e) => { const groupId = e.target.value; onChange(current => ({ ...current, groupId })); }}>
           {headings.map(heading => <option key={heading.id} value={heading.id}>{heading.name}</option>)}
         </select>
-        <Help>Moving it to another heading puts it at the end of that heading.</Help>
+        <Help>{t("underHeadingHelp")}</Help>
       </div>
-      <Check id="menu-link-hidden" label="Hidden from the menu" checked={draft.hidden} onChange={(hidden) => onChange(current => ({ ...current, hidden }))} help="Customers do not see this link; the page or category itself stays." />
+      <Check id="menu-link-hidden" label={t("hidden")} checked={draft.hidden} onChange={(hidden) => onChange(current => ({ ...current, hidden }))} help={t("linkHiddenHelp")} />
     </div>
   );
 }
 
 /** A promo picture of the open menu: picture (upload from PC or a link), title, short text, where it opens, hidden. */
 export function PromoFields({ draft, onChange }: { draft: PromoDraft; onChange: Update<PromoDraft> }) {
+  const t = useTranslations("categories.fields");
   return (
     <div className="space-y-5">
-      <HomepageImageField label="Picture" value={draft.image} onChange={(image) => onChange(current => ({ ...current, image }))} target="600 × 525 px" aspect="promo" />
-      <NameTexts prefix="promo-title" caption="Title" values={draft.title} onChange={(update) => onChange(current => ({ ...current, title: update(current.title) }))} otherPlaceholder="Uses the English title when empty" help="Bold line under the picture." />
-      <NameTexts prefix="promo-copy" caption="Short text (optional)" values={draft.copy} onChange={(update) => onChange(current => ({ ...current, copy: update(current.copy) }))} otherPlaceholder="Uses the English text when empty" help="One short line under the title." />
+      <HomepageImageField label={t("picture")} value={draft.image} onChange={(image) => onChange(current => ({ ...current, image }))} target="600 × 525 px" aspect="promo" />
+      <NameTexts prefix="promo-title" caption={t("promoTitle")} values={draft.title} onChange={(update) => onChange(current => ({ ...current, title: update(current.title) }))} otherPlaceholder={t("titleOtherPlaceholder")} help={t("promoTitleHelp")} />
+      <NameTexts prefix="promo-copy" caption={t("promoCopy")} values={draft.copy} onChange={(update) => onChange(current => ({ ...current, copy: update(current.copy) }))} otherPlaceholder={t("textOtherPlaceholder")} help={t("promoCopyHelp")} />
       <div>
-        <label className={labelClass} htmlFor="promo-href">Opens</label>
-        <input id="promo-href" className={input} value={draft.href} placeholder="/c/promotions, /p/… or https://…" onChange={(e) => { const href = e.target.value; onChange(current => ({ ...current, href })); }} />
-        <Help>Where a click on the picture goes.</Help>
+        <label className={labelClass} htmlFor="promo-href">{t("opens")}</label>
+        <input id="promo-href" className={input} value={draft.href} placeholder={t("promoHrefPlaceholder")} onChange={(e) => { const href = e.target.value; onChange(current => ({ ...current, href })); }} />
+        <Help>{t("promoHrefHelp")}</Help>
       </div>
-      <Check id="promo-hidden" label="Hidden from the menu" checked={draft.hidden} onChange={(hidden) => onChange(current => ({ ...current, hidden }))} help="Customers do not see this picture." />
+      <Check id="promo-hidden" label={t("hidden")} checked={draft.hidden} onChange={(hidden) => onChange(current => ({ ...current, hidden }))} help={t("promoHiddenHelp")} />
     </div>
   );
 }

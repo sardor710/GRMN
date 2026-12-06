@@ -32,7 +32,10 @@ function selectedId(selection: Selection): string | null {
   }
 }
 
-export function buildPreview(item: AdminMenuItem, targets: MenuTarget[], selection: Selection, draft: Draft | null): PreviewModel {
+/** Placeholder texts of the preview, in the admin language (categories.menuPreview.*). */
+export interface PreviewLabels { newSubcategory: string; chooseCategory: string }
+
+export function buildPreview(item: AdminMenuItem, targets: MenuTarget[], selection: Selection, draft: Draft | null, labels: PreviewLabels): PreviewModel {
   const chosen = selectedId(selection);
   let groups: LayoutGroup[] = item.layout.groups.map(group => ({ ...group, links: [...group.links] }));
   let promos: LayoutPromo[] = [...(item.layout.promos ?? [])];
@@ -61,13 +64,13 @@ export function buildPreview(item: AdminMenuItem, targets: MenuTarget[], selecti
     const editing = draft?.type === "node" && selection.kind === "placement" && selection.key === placement.key;
     return { id: `p:${placement.key}`, label: placementLabel(placement, editing ? draft.en || placement.name.en : placement.name.en), off: editing ? !draft.navVisible : !placement.navVisible, selected: chosen === `p:${placement.key}` };
   });
-  if (draft?.type === "node" && selection.kind === "new-placement") products.push({ id: `p:${NEW_ID}`, label: draft.en || "New subcategory", off: !draft.navVisible, selected: true });
+  if (draft?.type === "node" && selection.kind === "new-placement") products.push({ id: `p:${NEW_ID}`, label: draft.en || labels.newSubcategory, off: !draft.navVisible, selected: true });
 
   const linkOf = (link: LayoutLink): PreviewLink => {
     const id = `l:${link.id}`, selected = chosen === id;
     if (link.category !== undefined) {
       const target = targets.find(entry => entry.key === link.category);
-      return { id, label: link.label?.en ?? target?.name ?? (link.category || "Choose a category"), off: !!link.hidden || !target || target.hidden, selected };
+      return { id, label: link.label?.en ?? target?.name ?? (link.category || labels.chooseCategory), off: !!link.hidden || !target || target.hidden, selected };
     }
     return { id, label: link.label?.en ?? link.href ?? "", off: !!link.hidden, selected };
   };

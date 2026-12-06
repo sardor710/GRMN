@@ -1,14 +1,16 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { Selection } from "./selection";
 
 export interface Crumb { label: string; selection?: Selection }
 
 /** Where the editor is: "Smartwatches ▸ Products ▸ Running". Earlier steps select that row. */
 export function Breadcrumb({ crumbs, onSelect }: { crumbs: Crumb[]; onSelect: (selection: Selection) => void }) {
+  const t = useTranslations("categories");
   return (
-    <nav aria-label="You are editing" className="min-w-0">
+    <nav aria-label={t("breadcrumb")} className="min-w-0">
       <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px] text-[#595959]">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;

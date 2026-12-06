@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { PreviewModel } from "./menu-preview";
 
@@ -26,6 +27,7 @@ function useKeepInView(selectedId: string | null) {
 export function MenuPreview({ items, activeKey, model }: { items: { key: string; name: string; hidden: boolean }[]; activeKey: string; model: PreviewModel }) {
   const selectedId = model.columns.flat().flatMap(group => [group, ...group.links]).find(entry => entry.selected)?.id ?? model.promos.find(promo => promo.selected)?.id ?? null;
   const root = useKeepInView(selectedId);
+  const t = useTranslations("categories.menuPreview");
   return (
     <div ref={root} data-menu-preview className="min-w-0">
       <div className="flex min-w-0 overflow-x-auto bg-black px-2 text-white" aria-hidden>
@@ -42,19 +44,19 @@ export function MenuPreview({ items, activeKey, model }: { items: { key: string;
       </div>
       <div className="flex min-w-0 flex-col gap-6 border border-t-0 border-[#d9d9d9] bg-white p-4 @md:p-5 @2xl:flex-row">
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-5 @md:grid-cols-3">
-          {model.columns.length === 0 && <p className="text-[13px] text-[#595959] @md:col-span-3">This menu has no columns yet — add a heading.</p>}
+          {model.columns.length === 0 && <p className="text-[13px] text-[#595959] @md:col-span-3">{t("noColumns")}</p>}
           {model.columns.map((column, index) => (
             <div key={index} className="min-w-0 space-y-4">
               {column.map(group => (
                 <div key={group.id} data-preview={group.id} className={cn("min-w-0", group.off && "opacity-40")}>
                   <p className={cn("mb-1.5 min-h-[18px] text-[12px] font-medium uppercase tracking-[0.06em] text-black", group.selected && outline)}>
-                    {group.heading || (group.selected ? <span className="font-normal normal-case tracking-normal text-[#8c8c8c]">(no heading)</span> : "")}
+                    {group.heading || (group.selected ? <span className="font-normal normal-case tracking-normal text-[#8c8c8c]">{t("noHeading")}</span> : "")}
                   </p>
                   <ul className="space-y-1">
                     {group.links.map(link => (
                       <li key={link.id} data-preview={link.id} className={cn("break-words text-[14px] leading-[18px] text-black", link.off && "text-[#8c8c8c] line-through", link.selected && outline)}>{link.label}</li>
                     ))}
-                    {group.links.length === 0 && <li className="text-[12px] text-[#8c8c8c]">No links yet</li>}
+                    {group.links.length === 0 && <li className="text-[12px] text-[#8c8c8c]">{t("noLinks")}</li>}
                   </ul>
                 </div>
               ))}
@@ -68,8 +70,8 @@ export function MenuPreview({ items, activeKey, model }: { items: { key: string;
                 {promo.image
                   // eslint-disable-next-line @next/next/no-img-element -- admin preview of an uploaded or linked picture
                   ? <img src={promo.image} alt="" className="aspect-8/7 w-full border border-[#e5e5e5] object-cover" />
-                  : <div className="flex aspect-8/7 w-full items-center justify-center border border-dashed border-[#d9d9d9] text-[12px] text-[#8c8c8c]">No picture</div>}
-                <p className="mt-1 truncate text-[13px] font-medium text-black">{promo.title || "Untitled"}</p>
+                  : <div className="flex aspect-8/7 w-full items-center justify-center border border-dashed border-[#d9d9d9] text-[12px] text-[#8c8c8c]">{t("noPicture")}</div>}
+                <p className="mt-1 truncate text-[13px] font-medium text-black">{promo.title || t("untitled")}</p>
                 {promo.copy && <p className="truncate text-[12px] text-[#595959]">{promo.copy}</p>}
               </div>
             ))}
@@ -82,10 +84,11 @@ export function MenuPreview({ items, activeKey, model }: { items: { key: string;
 
 /** Accessories and Series: the list in the order customers and the product editor see it, the edited row outlined. */
 export function ListPreview({ caption, entries }: { caption: string; entries: { id: string; label: string; off?: boolean; selected: boolean }[] }) {
+  const t = useTranslations("categories.menuPreview");
   return (
     <div data-list-preview className="border border-[#d9d9d9] bg-white p-4">
       <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-[#595959]">{caption}</p>
-      {entries.length === 0 ? <p className="mt-2 text-[13px] text-[#8c8c8c]">Nothing here yet.</p> : (
+      {entries.length === 0 ? <p className="mt-2 text-[13px] text-[#8c8c8c]">{t("nothing")}</p> : (
         <ul className="mt-3 flex flex-wrap gap-2">
           {entries.map(entry => (
             <li key={entry.id} className={cn("border border-[#d9d9d9] px-2.5 py-1 text-[13px] text-black", entry.off && "text-[#8c8c8c] line-through", entry.selected && "border-black outline-2 outline-offset-1 outline-black")}>{entry.label}</li>

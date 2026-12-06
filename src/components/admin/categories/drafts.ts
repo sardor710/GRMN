@@ -59,20 +59,23 @@ export function initialDraft(resolved: Resolved): Draft | null {
 
 export const sameDraft = (a: Draft | null, b: Draft | null) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The same checks (and messages) the old dialogs ran before saving; null when the draft can be saved. */
-export function draftError(draft: Draft, options: { products?: boolean }): string | null {
+/** Why a draft cannot be saved, as a message key under `categories.errors`. */
+export type DraftProblem = "nameRequired" | "headingRequired" | "chooseCategory" | "hrefInvalid" | "hrefTextRequired" | "imageInvalid" | "titleRequired" | "linkInvalid";
+
+/** The same checks the old dialogs ran before saving; null when the draft can be saved. */
+export function draftError(draft: Draft, options: { products?: boolean }): DraftProblem | null {
   switch (draft.type) {
-    case "node": return draft.en.trim() ? null : "An English name is required.";
-    case "heading": return !options.products && !draft.texts.en.trim() ? "An English heading is required." : null;
+    case "node": return draft.en.trim() ? null : "nameRequired";
+    case "heading": return !options.products && !draft.texts.en.trim() ? "headingRequired" : null;
     case "link":
-      if (draft.mode === "category" && !draft.category) return "Choose the category this link opens.";
-      if (draft.mode === "href" && !HREF.test(draft.href.trim())) return "The address must start with / (a page of this store) or https://";
-      if (draft.mode === "href" && !clean(draft.texts).en) return "An English text is required for a web address.";
+      if (draft.mode === "category" && !draft.category) return "chooseCategory";
+      if (draft.mode === "href" && !HREF.test(draft.href.trim())) return "hrefInvalid";
+      if (draft.mode === "href" && !clean(draft.texts).en) return "hrefTextRequired";
       return null;
     case "promo":
-      if (!HREF.test(draft.image.trim())) return "Upload a picture or paste a link that starts with / or https://";
-      if (!draft.title.en.trim()) return "An English title is required.";
-      if (!HREF.test(draft.href.trim())) return "The link must start with / (a page of this store) or https://";
+      if (!HREF.test(draft.image.trim())) return "imageInvalid";
+      if (!draft.title.en.trim()) return "titleRequired";
+      if (!HREF.test(draft.href.trim())) return "linkInvalid";
       return null;
   }
 }

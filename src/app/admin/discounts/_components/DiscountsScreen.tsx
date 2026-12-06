@@ -1,7 +1,8 @@
 "use client";
 
-import { formatRecordAmount } from "@/lib/money";
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import {
   Search,
   Copy,
@@ -38,13 +39,13 @@ type PromoRecord = Omit<Discount, "applyType"> & {
   groups?: { id: string; name: string }[];
 };
 type Tab = "codes" | "campaigns" | "report";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "codes", label: "Promo codes" },
-  { id: "campaigns", label: "Automatic discounts" },
-  { id: "report", label: "Report" },
-];
+// Tab labels: discounts.tabs.<id>.
+const TABS: Tab[] = ["codes", "campaigns", "report"];
 
 export default function AdminDiscountsPage() {
+  const t = useTranslations("discounts");
+  const tc = useTranslations("common");
+  const format = useAdminFormat();
   const [actionError,setActionError]=useState<string|null>(null);
   const [discounts, setDiscounts] = useState<PromoRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,13 +85,13 @@ export default function AdminDiscountsPage() {
     try {
       setLoading(true);
       const discRes = await fetch("/api/admin/discounts");
-      if(!discRes.ok)throw new Error("Discounts are unavailable for the selected backend or your current access.");
+      if(!discRes.ok)throw new Error(t("errors.listUnavailable"));
       const discData = await discRes.json();
 
       if (discData.discounts) setDiscounts(discData.discounts);
       setBackend(typeof discData.backend === "string" ? discData.backend : "legacy");
     } catch (err) {
-      setActionError(err instanceof Error?err.message:"Discounts are unavailable.");
+      setActionError(err instanceof Error?err.message:t("errors.unavailable"));
     } finally {
       setLoading(false);
     }
@@ -110,7 +111,8 @@ export default function AdminDiscountsPage() {
     setEditingDiscount(null);
     setFormData({
       code: "GARMIN" + Math.floor(10 + Math.random() * 90),
-      description: "Promotional campaign discount voucher",
+      // A starting text staff can overwrite; prefilled in the admin language (it is the code's stored description).
+      description: t("form.defaultDescription"),
       type: "percentage",
       value: 15,
       minSpend: 100,
@@ -161,10 +163,10 @@ export default function AdminDiscountsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this discount coupon?")) return;
+    if (!confirm(t("codes.confirmDelete"))) return;
     try {
       const res = await fetch(`/api/admin/discounts?id=${id}`, { method: "DELETE" });
-      if (!res.ok) { setActionError("The discount could not be deleted. Reload and try again."); return; }
+      if (!res.ok) { setActionError(t("errors.deleteFailed")); return; }
       setDiscounts(discounts.filter((d) => d.id !== id));
     } catch (err) {
       console.error("Failed to delete discount:", err);
@@ -178,7 +180,7 @@ export default function AdminDiscountsPage() {
     e.preventDefault();
     const { target, restricted } = formData;
     if (restricted && formData.customerIds.length + formData.groupIds.length === 0) {
-      setFormError("Choose at least one customer or group, or untick \u201cOnly for chosen customers\u201d.");
+      setFormError(t("errors.chooseAudience"));
       return;
     }
     setSaving(true);
@@ -214,11 +216,11 @@ export default function AdminDiscountsPage() {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok){const data=await res.json().catch(()=>null) as {error?:{message?:string}|string}|null;const message=typeof data?.error==="string"?data.error:data?.error?.message;throw new Error(message||(res.status===409?"Record changed. Reload before saving.":"Discount changes are unavailable."));}
+      if (!res.ok){const data=await res.json().catch(()=>null) as {error?:{message?:string}|string}|null;const message=typeof data?.error==="string"?data.error:data?.error?.message;throw new Error(message||(res.status===409?t("errors.recordChanged"):t("errors.saveUnavailable")));}
       setIsModalOpen(false);
       fetchData();
     } catch (err) {
-      setFormError(err instanceof Error?err.message:"Discount changes are unavailable.");
+      setFormError(err instanceof Error?err.message:t("errors.saveUnavailable"));
     } finally {
       setSaving(false);
     }
@@ -230,17 +232,17 @@ export default function AdminDiscountsPage() {
       d.description.toLowerCase().includes(search.toLowerCase())
   );
 
-  if(actionError)return <div role="alert" className="border border-garmin-error bg-white p-4 text-garmin-error">{actionError}<button type="button" className="ml-3 underline" onClick={()=>{setActionError(null);fetchData();}}>Reload</button></div>;
+  if(actionError)return <div role="alert" className="border border-garmin-error bg-white p-4 text-garmin-error">{actionError}<button type="button" className="ml-3 underline" onClick={()=>{setActionError(null);fetchData();}}>{t("reload")}</button></div>;
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="g-heading g-h2 text-black">Discounts</h1>
+            <h1 className="g-heading g-h2 text-black">{t("title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Promo codes for checkout, automatic discounts on prices, and which of them sold the most.
+            {t("intro")}
           </p>
         </div>
 
@@ -249,36 +251,36 @@ export default function AdminDiscountsPage() {
             type="button"
             onClick={handleOpenAdd}
           >
-            <span>Create Promotion</span>
+            <span>{t("codes.create")}</span>
           </Button>
         )}
       </div>
 
-      <div role="tablist" aria-label="Discount sections" className="flex flex-wrap gap-0 border-b border-[#d9d9d9]">
+      <div role="tablist" aria-label={t("tabs.label")} className="flex flex-wrap gap-0 border-b border-[#d9d9d9]">
         {TABS.map((item) => (
           <button
-            key={item.id}
+            key={item}
             type="button"
             role="tab"
-            id={`discounts-tab-${item.id}`}
-            aria-selected={tab === item.id}
-            aria-controls={`discounts-panel-${item.id}`}
-            onClick={() => setTab(item.id)}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black ${tab === item.id ? "border-black text-black" : "border-transparent text-neutral-600 hover:text-black"}`}
+            id={`discounts-tab-${item}`}
+            aria-selected={tab === item}
+            aria-controls={`discounts-panel-${item}`}
+            onClick={() => setTab(item)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black ${tab === item ? "border-black text-black" : "border-transparent text-neutral-600 hover:text-black"}`}
           >
-            {item.label}
+            {t(`tabs.${item}`)}
           </button>
         ))}
       </div>
 
       {tab === "campaigns" && (
         <div role="tabpanel" id="discounts-panel-campaigns" aria-labelledby="discounts-tab-campaigns">
-          {backend === "postgres" ? <CampaignsPanel /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">Automatic discounts need the PostgreSQL store.</p>}
+          {backend === "postgres" ? <CampaignsPanel /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">{t("needsPostgres.campaigns")}</p>}
         </div>
       )}
       {tab === "report" && (
         <div role="tabpanel" id="discounts-panel-report" aria-labelledby="discounts-tab-report">
-          {backend === "postgres" ? <CampaignReport /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">The report needs the PostgreSQL store.</p>}
+          {backend === "postgres" ? <CampaignReport /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">{t("needsPostgres.report")}</p>}
         </div>
       )}
 
@@ -293,12 +295,12 @@ export default function AdminDiscountsPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search coupon codes or description..."
+              placeholder={t("codes.search")}
               className="h-10 w-full border border-border bg-white pl-9 pr-3 text-sm text-black placeholder-neutral-400 focus:border-black focus:outline-none rounded-none"
             />
           </div>
           <span className="text-xs font-semibold text-muted-foreground">
-            {filteredDiscounts.length} Active Rules
+            {t("codes.activeRules", { count: filteredDiscounts.length })}
           </span>
         </div>
 
@@ -306,26 +308,26 @@ export default function AdminDiscountsPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-muted text-black text-xs font-bold uppercase tracking-[-0.2px]">
-                <th className="py-3.5 px-4 font-semibold">Coupon Code</th>
-                <th className="py-3.5 px-4 font-semibold">Rule Value</th>
-                <th className="py-3.5 px-4 font-semibold">Target Scope</th>
-                <th className="py-3.5 px-4 font-semibold">Validity Period</th>
-                <th className="py-3.5 px-4 font-semibold">Redemptions</th>
-                <th className="py-3.5 px-4 font-semibold">Status</th>
-                <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                <th className="py-3.5 px-4 font-semibold">{t("codes.columns.code")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("codes.columns.value")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("codes.columns.scope")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("codes.columns.validity")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("codes.columns.redemptions")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("codes.columns.status")}</th>
+                <th className="py-3.5 px-4 font-semibold text-right">{t("codes.columns.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-black">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                    Loading promotional vouchers...
+                    {t("codes.loading")}
                   </td>
                 </tr>
               ) : filteredDiscounts.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                    No promotional rules found.
+                    {t("codes.empty")}
                   </td>
                 </tr>
               ) : (
@@ -340,7 +342,7 @@ export default function AdminDiscountsPage() {
                           type="button"
                           onClick={() => handleCopy(disc.id, disc.code)}
                           className="text-muted-foreground hover:text-black p-1 transition-colors"
-                          title="Copy Code"
+                          title={t("codes.copy")}
                         >
                           {copiedId === disc.id ? (
                             <Check className="h-3.5 w-3.5 text-black" />
@@ -352,18 +354,18 @@ export default function AdminDiscountsPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       <p className="font-semibold text-black text-sm">
-                        {disc.type === "percentage" ? `${disc.value}% off` : `${formatRecordAmount(disc.value, discountCurrency(disc))} off`}
+                        {disc.type === "percentage" ? t("codes.percentOff", { value: disc.value }) : t("codes.amountOff", { amount: format.amount(disc.value, discountCurrency(disc)) })}
                       </p>
                       <p className="text-xs text-muted-foreground line-clamp-1">{disc.description}</p>
                       {disc.minSpend ? (
-                        <p className="text-xs text-muted-foreground mt-0.5">Minimum order: {formatRecordAmount(disc.minSpend, discountCurrency(disc))}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{t("codes.minOrder", { amount: format.amount(disc.minSpend, discountCurrency(disc)) })}</p>
                       ) : null}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="space-y-1">
                       {disc.applyType === "all" ? (
                         <span className="text-xs font-semibold px-2 py-0.5 bg-neutral-100 text-neutral-700 border border-border rounded-none">
-                          Entire catalogue
+                          {t("codes.entireCatalogue")}
                         </span>
                       ) : backend === "postgres" ? (
                         <TargetSummary value={disc.applyType === "categories"
@@ -371,28 +373,28 @@ export default function AdminDiscountsPage() {
                           : { scope: "products", categoryIds: [], productIds: disc.productIds ?? [], variantIds: disc.variantIds ?? [] }} />
                       ) : disc.applyType === "categories" ? (
                         <p className="text-xs text-muted-foreground line-clamp-1">
-                          {disc.targetCategories?.length || 0} categories: {disc.targetCategories?.join(", ")}
+                          {t("codes.legacyCategories", { count: disc.targetCategories?.length || 0, list: disc.targetCategories?.join(", ") ?? "" })}
                         </p>
                       ) : (
                         <p className="text-xs tabular-nums text-muted-foreground line-clamp-1">
-                          {disc.targetSkus?.length || 0} SKUs: {disc.targetSkus?.join(", ")}
+                          {t("codes.legacySkus", { count: disc.targetSkus?.length || 0, list: disc.targetSkus?.join(", ") ?? "" })}
                         </p>
                       )}
                       {(disc.customers?.length ?? 0) + (disc.groups?.length ?? 0) > 0 && (
                         <p className="text-xs text-black line-clamp-2">
-                          Only for: {[...(disc.customers ?? []).map((c) => c.name || c.phone || "customer"), ...(disc.groups ?? []).map((g) => `group ${g.name}`)].join(", ")}
+                          {t("codes.onlyFor", { list: [...(disc.customers ?? []).map((c) => c.name || c.phone || t("codes.customerFallback")), ...(disc.groups ?? []).map((g) => t("codes.groupEntry", { name: g.name }))].join(", ") })}
                         </p>
                       )}
-                      {disc.isStackable && <p className="text-xs text-muted-foreground">Combinable with automatic discounts</p>}
+                      {disc.isStackable && <p className="text-xs text-muted-foreground">{t("codes.combinable")}</p>}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-xs text-neutral-600">
                       <div className="space-y-0.5">
                         <p>
-                          Start: <span className="font-medium text-black">{disc.startDate ? new Date(disc.startDate).toLocaleDateString() : "Immediate"}</span>
+                          {t("codes.start")} <span className="font-medium text-black">{disc.startDate ? format.date(disc.startDate) : t("codes.immediate")}</span>
                         </p>
                         <p>
-                          End: <span className="font-medium text-black">{disc.expiresAt ? new Date(disc.expiresAt).toLocaleDateString() : "Open"}</span>
+                          {t("codes.end")} <span className="font-medium text-black">{disc.expiresAt ? format.date(disc.expiresAt) : t("codes.open")}</span>
                         </p>
                       </div>
                     </td>
@@ -411,11 +413,11 @@ export default function AdminDiscountsPage() {
                             />
                           </div>
                           <span className="text-xs font-semibold text-black">
-                            {disc.usageCount} / {disc.usageLimit || "∞"}
+                            {format.number(disc.usageCount || 0)} / {disc.usageLimit ? format.number(disc.usageLimit) : "∞"}
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Limit {disc.perCustomerLimit || 1} / customer
+                          {t("codes.perCustomer", { count: disc.perCustomerLimit || 1 })}
                         </p>
                       </div>
                     </td>
@@ -429,7 +431,7 @@ export default function AdminDiscountsPage() {
                             : "bg-white text-garmin-error border border-garmin-error"
                         }`}
                       >
-                        {disc.status}
+                        {tc(`status.${disc.status}`)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -438,7 +440,7 @@ export default function AdminDiscountsPage() {
                           type="button"
                           onClick={() => handleOpenEdit(disc)}
                           className="p-2 text-muted-foreground hover:text-black hover:bg-neutral-100 transition-colors rounded-none"
-                          title="Edit Promotion"
+                          title={t("codes.edit")}
                         >
                           <Edit className="h-4 w-4" />
                         </button>
@@ -446,7 +448,7 @@ export default function AdminDiscountsPage() {
                           type="button"
                           onClick={() => handleDelete(disc.id)}
                           className="p-2 text-muted-foreground hover:text-garmin-error hover:bg-white transition-colors rounded-none"
-                          title="Delete Promotion"
+                          title={t("codes.delete")}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -468,14 +470,14 @@ export default function AdminDiscountsPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         maxWidth="3xl"
-        title={editingDiscount ? "Edit Promotion Campaign" : "Create Promotion Voucher"}
+        title={editingDiscount ? t("form.editTitle") : t("form.createTitle")}
       >
         <form id="promo-form" onSubmit={handleSubmit} className="space-y-5">
           {/* Row 1: Code & Type */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="promo-code" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Coupon Code *
+                {t("form.code")}
               </label>
               <input
                 id="promo-code"
@@ -483,21 +485,21 @@ export default function AdminDiscountsPage() {
                 required
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                placeholder="e.g. VIPMARQ20"
+                placeholder={t("form.codePlaceholder")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm tabular-nums font-semibold text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label htmlFor="promo-type" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Discount Rule
+                {t("form.rule")}
               </label>
               <Select
                 id="promo-type"
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as DiscountType })}
               >
-                <option value="percentage">Percentage Discount (% Off)</option>
-                <option value="fixed">Fixed amount off (₸)</option>
+                <option value="percentage">{t("form.rulePercent")}</option>
+                <option value="fixed">{t("form.ruleFixed")}</option>
               </Select>
             </div>
           </div>
@@ -506,7 +508,7 @@ export default function AdminDiscountsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div>
               <label htmlFor="promo-value" className="block text-xs font-semibold text-neutral-700 mb-1">
-                {formData.type === "percentage" ? "Percentage off (%)" : "Amount off (₸)"} *
+                {t(formData.type === "percentage" ? "form.percentOff" : "form.amountOff")} *
               </label>
               <input
                 id="promo-value"
@@ -519,20 +521,20 @@ export default function AdminDiscountsPage() {
             </div>
             <div>
               <label htmlFor="promo-min-spend" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Minimum order (₸)
+                {t("form.minOrder")}
               </label>
               <input
                 id="promo-min-spend"
                 type="number"
                 value={formData.minSpend}
                 onChange={(e) => setFormData({ ...formData, minSpend: Number(e.target.value) })}
-                placeholder="0 = No Min"
+                placeholder={t("form.minOrderPlaceholder")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label htmlFor="promo-usage-limit" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Total Limit
+                {t("form.totalLimit")}
               </label>
               <input
                 id="promo-usage-limit"
@@ -544,7 +546,7 @@ export default function AdminDiscountsPage() {
             </div>
             <div>
               <label htmlFor="promo-customer-limit" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Per-Client Limit
+                {t("form.perClientLimit")}
               </label>
               <input
                 id="promo-customer-limit"
@@ -559,12 +561,12 @@ export default function AdminDiscountsPage() {
           {/* Row 3: Validity Period */}
           <div className="border border-border bg-neutral-50/50 p-4 space-y-3 rounded-none">
             <h4 className="font-sans text-xs font-semibold text-black flex items-center gap-1.5">
-              <span>Schedule Validity Period</span>
+              <span>{t("form.schedule")}</span>
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="promo-start" className="block text-xs font-semibold text-neutral-600 mb-1">
-                  Start Date
+                  {t("form.startDate")}
                 </label>
                 <input
                   id="promo-start"
@@ -576,7 +578,7 @@ export default function AdminDiscountsPage() {
               </div>
               <div>
                 <label htmlFor="promo-end" className="block text-xs font-semibold text-neutral-600 mb-1">
-                  End / Expiry Date
+                  {t("form.endDate")}
                 </label>
                 <input
                   id="promo-end"
@@ -590,7 +592,7 @@ export default function AdminDiscountsPage() {
           </div>
 
           {/* Row 4: what the code applies to (owner 2026-11-27: catalogue, categories, or products/SKUs) */}
-          <TargetPicker value={formData.target} onChange={setTarget} label="Applies to" />
+          <TargetPicker value={formData.target} onChange={setTarget} label={t("form.appliesTo")} />
 
           {/* Row 5: combining with automatic discounts */}
           <div className="border border-border bg-white p-4 space-y-1 rounded-none">
@@ -603,10 +605,10 @@ export default function AdminDiscountsPage() {
                 aria-describedby="promo-stackable-hint"
                 className="h-4 w-4 accent-black rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
               />
-              <span className="font-semibold">Can be combined with other discounts</span>
+              <span className="font-semibold">{t("form.stackable")}</span>
             </label>
             <p id="promo-stackable-hint" className="pl-6 text-xs text-muted-foreground">
-              Off: the customer gets whichever is larger in tenge — this code or the automatic discount. On: the code applies on top of the automatic discount price.
+              {t("form.stackableHint")}
             </p>
           </div>
 
@@ -620,8 +622,8 @@ export default function AdminDiscountsPage() {
                 onChange={(e) => setFormData({ ...formData, restricted: e.target.checked })}
                 className="h-4 w-4 accent-black rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
               />
-              <span className="font-semibold">Only for chosen customers</span>
-              <span className="text-xs text-muted-foreground">(customers must sign in to use the code)</span>
+              <span className="font-semibold">{t("form.restricted")}</span>
+              <span className="text-xs text-muted-foreground">{t("form.restrictedHint")}</span>
             </label>
             {formData.restricted && (
               <CustomerPicker
@@ -637,29 +639,29 @@ export default function AdminDiscountsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="promo-description" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Promotion Description
+                {t("form.description")}
               </label>
               <input
                 id="promo-description"
                 type="text"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="e.g. 10% off watches"
+                placeholder={t("form.descriptionPlaceholder")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label htmlFor="promo-status" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Status
+                {t("form.status")}
               </label>
               <Select
                 id="promo-status"
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as DiscountStatus })}
               >
-                <option value="active">Active</option>
-                <option value="disabled">Disabled</option>
-                <option value="expired">Expired</option>
+                <option value="active">{tc("status.active")}</option>
+                <option value="disabled">{tc("status.disabled")}</option>
+                <option value="expired">{tc("status.expired")}</option>
               </Select>
             </div>
           </div>
@@ -672,13 +674,13 @@ export default function AdminDiscountsPage() {
               type="button"
               onClick={() => setIsModalOpen(false)}
             >
-              Cancel
+              {tc("actions.cancel")}
             </Button>
             <Button variant="primary" size="md"
               type="submit"
               loading={saving}
             >
-              {editingDiscount ? "Save Promotion" : "Deploy Promotion"}
+              {editingDiscount ? t("form.save") : t("form.deploy")}
             </Button>
           </div>
         </form>

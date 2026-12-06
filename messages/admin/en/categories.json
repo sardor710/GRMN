@@ -1,1 +1,280 @@
-{}
+{
+  "title": "Categories",
+  "needsPostgres": "Categories need the PostgreSQL catalog (<code>{setting}</code>).",
+  "loading": "Loading…",
+  "tabs": {
+    "label": "Category sections",
+    "menu": {
+      "label": "Menu categories",
+      "hint": "The storefront top menu exactly as visitors see it: each top item with every heading (Products, Maps, Accessories…) and every link under it."
+    },
+    "accessories": {
+      "label": "Accessories",
+      "hint": "Accessory categories and their types (band sizes, charger types). Watches link to a type in the product editor's Accessories & compatibility tab."
+    },
+    "series": {
+      "label": "Series (filters)",
+      "hint": "Watch series for the Series filter on category pages (fēnix, Forerunner, MARQ…). Not shown in the menu."
+    }
+  },
+  "previewStore": {
+    "button": "Preview as customer",
+    "title": "Opens the store in a new tab. It shows saved changes only."
+  },
+  "confirmDiscard": "Discard your unsaved changes?",
+  "products": "{count, plural, one {# product} other {# products}}",
+  "errors": {
+    "loadFailed": "Categories could not be loaded.",
+    "saveFailed": "Could not save.",
+    "http": "Categories could not be saved (HTTP {status}).",
+    "conflict": "Someone else changed categories — the list was reloaded. Try again.",
+    "thisCategory": "This category",
+    "nameRequired": "An English name is required.",
+    "headingRequired": "An English heading is required.",
+    "chooseCategory": "Choose the category this link opens.",
+    "hrefInvalid": "The address must start with / (a page of this store) or https://",
+    "hrefTextRequired": "An English text is required for a web address.",
+    "imageInvalid": "Upload a picture or paste a link that starts with / or https://",
+    "titleRequired": "An English title is required.",
+    "linkInvalid": "The link must start with / (a page of this store) or https://",
+    "translateUnavailable": "Automatic translation is unavailable right now.",
+    "translateFailed": "Automatic translation failed."
+  },
+  "blocked": {
+    "title": "“{name}” cannot be deleted yet",
+    "intro": "It is still in use. Move or remove these first, then delete it:",
+    "usage": {
+      "products": "{count, plural, one {# product filed under it} other {# products filed under it}}",
+      "children": "{count, plural, one {# subcategory or type inside it} other {# subcategories or types inside it}}",
+      "typeLinks": "{count, plural, one {# device linked to it as an accessory type} other {# devices linked to it as an accessory type}}",
+      "promotions": "{count, plural, one {# discount limited to it} other {# discounts limited to it}}",
+      "priceRules": "{count, plural, one {# price rule limited to it} other {# price rules limited to it}}",
+      "presets": "{count, plural, one {# category page that filters by this series} other {# category pages that filter by this series}}"
+    },
+    "hint": "To take it out of the menu without deleting it, select it and tick “Hidden from the menu”.",
+    "ok": "OK"
+  },
+  "placement": {
+    "title": "Show “{name}” under",
+    "subtitle": "It is added at the end of each menu you tick; reorder it there."
+  },
+  "guide": {
+    "menu": {
+      "title": "How the menu works",
+      "line1": "Top items are the words in the black menu bar of the store (Smartwatches, Sports & Fitness…).",
+      "line2": "Opening a top item shows its dropdown: headings in up to three columns, links under each heading. The Products heading lists the item’s subcategories.",
+      "line3": "Pick any row on the left to edit it. Your changes show in the live preview at once; nothing changes in the store until you press Save."
+    },
+    "accessories": {
+      "title": "How accessories work",
+      "line1": "Accessory categories (Bands, Chargers…) group accessory products.",
+      "line2": "Types inside them (band sizes, charger types) say what fits what: a watch links to a type in the product editor’s Accessories & compatibility tab.",
+      "line3": "Pick a row on the left to rename, reorder or delete it; press Save to apply."
+    },
+    "series": {
+      "title": "How series work",
+      "line1": "Series (fēnix, Forerunner, MARQ…) are the options of the Series filter on category pages.",
+      "line2": "They are not shown in the menu; the order here is the order of the filter.",
+      "line3": "Pick a row on the left to rename, reorder or delete it; press Save to apply."
+    }
+  },
+  "breadcrumb": "You are editing",
+  "chip": {
+    "item": "Top item",
+    "heading": "Heading",
+    "link": "Link",
+    "category": "Category",
+    "type": "Type",
+    "series": "Series",
+    "promo": "Promo",
+    "group": "Group"
+  },
+  "headingName": {
+    "products": "Products",
+    "none": "(no heading)"
+  },
+  "tree": {
+    "label": "Categories tree",
+    "fold": "Fold {name}",
+    "unfold": "Unfold {name}",
+    "ownPage": "own page",
+    "external": "external",
+    "linkedFromHeading": "linked from a heading",
+    "nestedType": "nested type",
+    "column": "column {column}",
+    "inList": "{count} in list",
+    "links": "{count, plural, one {# link} other {# links}}",
+    "categoryHidden": "Category hidden",
+    "categoryDeleted": "Category deleted",
+    "promoPictures": "Promo pictures",
+    "untitled": "(untitled)",
+    "moreCategories": "More categories",
+    "add": {
+      "subcategory": "Add subcategory",
+      "link": "Add link",
+      "promo": "Add promo picture",
+      "heading": "Add heading",
+      "type": "Add type",
+      "item": "Add top item",
+      "accessory": "Add accessory category",
+      "series": "Add series"
+    }
+  },
+  "editor": {
+    "titles": {
+      "newItem": "New top item",
+      "newHeading": "New heading",
+      "newSubcategory": "New subcategory",
+      "newLink": "New link",
+      "promoPictures": "Promo pictures",
+      "promoPicture": "Promo picture",
+      "newPromo": "New promo picture",
+      "moreCategories": "More categories",
+      "moreCategoriesUnder": "More categories under {item}",
+      "newAccessory": "New accessory category",
+      "newType": "New type",
+      "newSeries": "New series",
+      "seriesFilter": "Series filter"
+    },
+    "typeLine": {
+      "item": "Top item in the menu bar",
+      "headings": "{count, plural, one {# heading} other {# headings}}",
+      "opens": "opens {href}",
+      "newItem": "New top item — added at the end of the menu bar",
+      "newHeading": "New heading in menu column {column} of {item}",
+      "productsHeading": "Products heading in menu column {column} · lists {count, plural, one {# subcategory} other {# subcategories}}",
+      "heading": "Heading in menu column {column} · {count, plural, one {# link} other {# links}}",
+      "newSubcategory": "New subcategory — listed at the end of the Products column of {item}",
+      "ownPage": "This top item’s own page, listed in its Products column",
+      "placement": "Category in the Products column of {item}",
+      "shownAs": "shown as “{label}”",
+      "opensCategory": "opens category {name}",
+      "chooseTarget": "choose what it opens",
+      "link": "Link in menu column {column}, under “{heading}”",
+      "newLink": "New link in menu column {column}, under “{heading}”",
+      "ownText": "own text",
+      "promos": "Right of the open menu · 600 × 525 px · {count} of up to {max}",
+      "promo": "Promo picture right of the open {item} menu · 600 × 525 px",
+      "newPromo": "New promo picture right of the open {item} menu · 600 × 525 px",
+      "others": "{count, plural, one {# category} other {# categories}} not in its Products list",
+      "other": "Category under {item}, not in its Products list",
+      "accessory": "Accessory category",
+      "types": "{count, plural, one {# type} other {# types}}",
+      "newAccessory": "New accessory category — added at the end",
+      "type": "Accessory type in {accessory}",
+      "newType": "New type in {accessory} — added at the end",
+      "series": "Option of the Series filter on category pages",
+      "newSeries": "New series — added at the end of the filter"
+    },
+    "actions": {
+      "label": "Actions that apply at once",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moveHeadingHint": "Headings move within their column",
+      "moveHint": "Changes the order customers see",
+      "showUnder": "Show under other menus…",
+      "restore": "Restore original menu",
+      "deleteItem": "Delete top item",
+      "deleteCategory": "Delete category",
+      "deleteHeading": "Delete heading",
+      "deleteLink": "Delete link",
+      "deletePromo": "Delete promo picture",
+      "deleteAccessory": "Delete accessory category",
+      "deleteType": "Delete type",
+      "deleteSeries": "Delete series",
+      "lockedDirty": "Save or cancel your changes first.",
+      "dirtyNote": "Save or cancel your changes to move or delete."
+    },
+    "confirm": {
+      "deleteNode": "Delete “{name}”? This cannot be undone.",
+      "deleteHeading": "Delete the heading “{heading}” and its {count, plural, one {# link} other {# links}} from the {item} menu? Categories are not deleted.",
+      "deleteLink": "Delete the link “{label}” from the {item} menu? The page or category itself is not deleted.",
+      "deletePromo": "Delete the promo picture “{title}” from the {item} menu?",
+      "restore": "Restore the original columns of “{item}”? Every heading and link you added, edited or deleted there goes back to how it was. Products subcategories are not affected."
+    },
+    "unsaved": "Unsaved changes — already shown in the preview. Save to apply, Cancel to undo.",
+    "promosIntro": "Pictures shown to the right of the open {item} menu, up to {max}. Pick one on the left to edit it.",
+    "addPromo": "Add promo picture",
+    "othersIntro": "Categories under {item} that are not in its Products list (some are linked from a heading). Rename, hide or delete them here; “Show under other menus…” adds one to a Products list.",
+    "headingOption": "{name} (column {column})",
+    "nameHelp": {
+      "item": "The word in the black menu bar and the title of its page.",
+      "series": "The option in the Series filter.",
+      "type": "The type name staff pick in the product editor (e.g. QuickFit 22 mm).",
+      "category": "The category’s name in the menu and on its page."
+    },
+    "preview": {
+      "title": "Live preview",
+      "menuHint": "What customers see when this menu opens. Outlined = what you are editing; faded = not shown to customers.",
+      "listHint": "The order customers and staff see. Outlined = what you are editing.",
+      "series": "Series filter on category pages",
+      "accessories": "Accessory categories",
+      "types": "Types in {accessory} (product editor)"
+    }
+  },
+  "fields": {
+    "machineTranslation": "Machine translation — check it before saving.",
+    "english": "English (EN)",
+    "russian": "Russian (RU)",
+    "kazakh": "Kazakh (KZ)",
+    "name": "Name",
+    "nameOtherPlaceholder": "Uses the English name when empty",
+    "fixedLink": "Opens <code>{href}</code> — this link is fixed.",
+    "hidden": "Hidden from the menu",
+    "hiddenHelp": "Hiding takes it out of every menu it is in. To remove it from one menu only, use “Show under other menus…”.",
+    "serial": "Serial number at packing",
+    "serialInherit": "Same as parent category",
+    "serialRequired": "Needs a serial (electronic devices)",
+    "serialNone": "No serial (bands, cables, chargers, cases)",
+    "serialHelp": "Products here ask for one serial per unit when packed. A product can override this on its General tab.",
+    "warranty": "Warranty (months)",
+    "warrantyPlaceholder": "Same as parent (12 if none)",
+    "warrantyHelp": "Shown in customers’ My devices from the delivery or pickup day. Empty = same as the parent category; 12 months when nothing is set. A product can override this on its General tab.",
+    "column": "Column",
+    "columnOption": "Column {number}",
+    "columnHelp": "Which of the three dropdown columns the heading sits in (1 = left).",
+    "headingText": "Heading text",
+    "textOtherPlaceholder": "Uses the English text when empty",
+    "headingHelpProducts": "The Products heading lists this top item’s subcategories; its text is optional.",
+    "headingHelp": "Shown in capitals above the links of this heading.",
+    "headingHiddenHelp": "Customers do not see this heading or any link under it.",
+    "opens": "Opens",
+    "opensCategory": "A category page",
+    "opensHref": "A web address",
+    "category": "Category",
+    "choose": "Choose…",
+    "deletedCategory": "{key} (deleted)",
+    "target": "{name} — /c/{slug}",
+    "targetHidden": "{name} — /c/{slug} (hidden)",
+    "categoryHelp": "The category page customers land on. A hidden category’s link is not shown.",
+    "address": "Address",
+    "addressPlaceholder": "/minisite/fenix-8 or https://…",
+    "addressHelp": "A page of this store (starts with /) or another site (starts with https://).",
+    "linkText": "Link text",
+    "categoryNamePlaceholder": "The category's name when empty",
+    "linkHelpCategory": "Leave empty to use the category’s own name.",
+    "linkHelpHref": "Required in English for a web address.",
+    "underHeading": "Under heading",
+    "underHeadingHelp": "Moving it to another heading puts it at the end of that heading.",
+    "linkHiddenHelp": "Customers do not see this link; the page or category itself stays.",
+    "picture": "Picture",
+    "promoTitle": "Title",
+    "titleOtherPlaceholder": "Uses the English title when empty",
+    "promoTitleHelp": "Bold line under the picture.",
+    "promoCopy": "Short text (optional)",
+    "promoCopyHelp": "One short line under the title.",
+    "promoHrefPlaceholder": "/c/promotions, /p/… or https://…",
+    "promoHrefHelp": "Where a click on the picture goes.",
+    "promoHiddenHelp": "Customers do not see this picture."
+  },
+  "menuPreview": {
+    "noColumns": "This menu has no columns yet — add a heading.",
+    "noHeading": "(no heading)",
+    "noLinks": "No links yet",
+    "noPicture": "No picture",
+    "untitled": "Untitled",
+    "nothing": "Nothing here yet.",
+    "newSubcategory": "New subcategory",
+    "chooseCategory": "Choose a category"
+  }
+}
