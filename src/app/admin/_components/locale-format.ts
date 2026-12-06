@@ -8,10 +8,26 @@ type AdminLocale = AdminFormat["locale"];
 /** The locale argument for `formatMinor` / `formatKzt`: en-US for English (unchanged), ru-KZ / kk-KZ otherwise. */
 export const moneyLocale = (locale: AdminLocale): string => (locale === "en" ? "en-US" : kztIntlLocale(locale));
 
+// CLDR's abbreviated Kazakh months. Browsers without Kazakh date data (QA Chromium) print "M12 6" for kk-KZ, and the
+// server (full ICU) prints "6 жел.", which would also break hydration; so the Kazakh day + month is built here.
+const KK_MONTHS = ["қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел."];
+
+function dayMonthFormatter(locale: AdminLocale, timeZone: string): (date: Date) => string {
+  if (locale === "kk") {
+    const parts = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "numeric", timeZone });
+    return date => {
+      const values = Object.fromEntries(parts.formatToParts(date).map(part => [part.type, part.value]));
+      return `${values.day} ${KK_MONTHS[Number(values.month) - 1]}`;
+    };
+  }
+  const format = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "short", timeZone });
+  return date => format.format(date);
+}
+
 /** "6 Dec" (en), "6 дек." (ru), "6 жел." (kk) for a YYYY-MM-DD calendar day; never shifted by the time zone. */
 export function shortDay(locale: AdminLocale): (date: string) => string {
-  const format = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale === "ru" ? "ru-RU" : "kk-KZ", { day: "numeric", month: "short", timeZone: "UTC" });
-  return date => format.format(new Date(date + "T00:00:00Z"));
+  const format = dayMonthFormatter(locale, "UTC");
+  return date => format(new Date(date + "T00:00:00Z"));
 }
 
 /**
@@ -27,6 +43,6 @@ export function axisTick(value: number, format: AdminFormat, suffix: (unit: "tho
 
 /** "6 Dec" / "6 дек." / "6 жел." for an instant, as the day it was in the store's zone (Asia/Almaty). */
 export function dayMonth(locale: AdminLocale): (iso: string) => string {
-  const format = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale === "ru" ? "ru-RU" : "kk-KZ", { day: "numeric", month: "short", timeZone: "Asia/Almaty" });
-  return iso => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? "—" : format.format(date); };
+  const format = dayMonthFormatter(locale, "Asia/Almaty");
+  return iso => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? "—" : format(date); };
 }

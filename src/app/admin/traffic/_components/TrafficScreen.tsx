@@ -185,7 +185,7 @@ function TopProducts({ rows }: { rows: ProductRow[] }) {
       {halves.map((half, part) => (
         // Fixed column widths keep the two halves aligned when they stack below xl.
         <table key={part} className="w-full table-fixed text-sm tabular-nums">
-          <colgroup><col className="w-7" /><col /><col className="hidden w-[28%] sm:table-column" /><col className="w-14" /><col className="w-16" /></colgroup>
+          <colgroup><col className="w-7" /><col /><col className="hidden w-[28%] sm:table-column" /><col className="w-20" /><col className="w-20" /></colgroup>
           <thead className={cn(part > 0 && "max-xl:sr-only")}>
             <tr className="border-b border-garmin-rule text-left text-xs text-neutral-600">
               <th className="py-1.5 font-medium"><span className="sr-only">{t("products.rank")}</span><span aria-hidden>#</span></th><th className="py-1.5 font-medium">{t("products.product")}</th>
