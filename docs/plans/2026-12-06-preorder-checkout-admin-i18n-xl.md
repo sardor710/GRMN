@@ -7,7 +7,7 @@ Branch `preorder-checkout-admin-i18n` (worktree `/home/nick/worktrees/grmn-disco
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 5 | 9/11 modules (M1–M8, M10 done) | 2026-12-06 | Running: M9 agent. Lead: M11 prep (integration, build) |
+| Done | 6 | 11/11 modules | 2026-12-06 | Waiting for the owner's "deploy" (candidate grmn:0f5527e / grmn-ops:0f5527e) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -191,10 +191,10 @@ Lead re-verified after the merge: unit 931/932 (1 skipped), typecheck clean. Age
   ✅ Desktop header dropdown in `LanguageSwitcher.tsx` (links stay in the HTML with hreflang; keyboard, Esc, click-outside); mobile and footer unchanged. Browser QA `language` 9/9 (dropdown, crawlable, Esc, RU remembered, /kz arrival remembered, 1-year cookie, hover/prefetch doesn't change it, mobile hidden). Screenshots in `docs/plans/assets/2026-12-06-language/` (commit 6d2c95b).
 ### M6 / M7 / M8 / M9 — Admin i18n sweeps (waves 3–5, owner: `i18n-engineer` agents in worktrees)
 Same recipe for each section, only inside its write scope:
-- [ ] **Tn.1** Run `node scripts/check-admin-i18n.mjs --scope <section>`; record the count.
-- [ ] **Tn.2** Replace every user-visible string with `useTranslations("<section>")` (client) or `getAdminTranslator("<section>")` (server); keys grouped by screen (`products.list.*`, `products.editor.*` …). Status/stage/role codes from the API are mapped to labels by code (`<section>.status.<code>`); if an API sends only English text for a label staff see, add the code to the response (additive) and translate client-side. Replace `toLocaleString("en-US")`/hard-coded date formats with `useAdminFormat()`. `confirm()`/`alert()` texts too. Error messages from the server stay as sent, except the known codes the screen already handles.
-- [ ] **Tn.3** Write `messages/admin/en/<section>.json`, then `ru` and `kk` translations (Russian business/admin terminology; Kazakh in Cyrillic, consistent terms: Тапсырыс=order, Тауар=product, Қойма қалдығы=stock, Сақтау=save, Жою=delete, Мұрағаттау=archive; Russian: Заказ, Товар, Остаток, Сохранить, Удалить, В архив). ICU plurals.
-- [ ] **Tn.4** Verify: checker `--scope <section>` → 0; `npm run test:unit` (key parity); `npm run typecheck && npm run lint`; screenshots of each screen of the section in RU and KK (via `scripts/qa/qa-server-2026-12-06.mjs` + browser) saved to `docs/plans/assets/2026-12-06-admin-i18n/`.
+- [x] **Tn.1** Run `node scripts/check-admin-i18n.mjs --scope <section>`; record the count.
+- [x] **Tn.2** Replace every user-visible string with `useTranslations("<section>")` (client) or `getAdminTranslator("<section>")` (server); keys grouped by screen (`products.list.*`, `products.editor.*` …). Status/stage/role codes from the API are mapped to labels by code (`<section>.status.<code>`); if an API sends only English text for a label staff see, add the code to the response (additive) and translate client-side. Replace `toLocaleString("en-US")`/hard-coded date formats with `useAdminFormat()`. `confirm()`/`alert()` texts too. Error messages from the server stay as sent, except the known codes the screen already handles.
+- [x] **Tn.3** Write `messages/admin/en/<section>.json`, then `ru` and `kk` translations (Russian business/admin terminology; Kazakh in Cyrillic, consistent terms: Тапсырыс=order, Тауар=product, Қойма қалдығы=stock, Сақтау=save, Жою=delete, Мұрағаттау=archive; Russian: Заказ, Товар, Остаток, Сохранить, Удалить, В архив). ICU plurals.
+- [x] **Tn.4** Verify: checker `--scope <section>` → 0; `npm run test:unit` (key parity); `npm run typecheck && npm run lint`; screenshots of each screen of the section in RU and KK (via `scripts/qa/qa-server-2026-12-06.mjs` + browser) saved to `docs/plans/assets/2026-12-06-admin-i18n/`.
 - M6 Products: sections `products` (CatalogScreen, ProductsScreen, StockFile*, product-editor/**, catalog/**, products/**). ✅ merged c5a1ad9; checker products 985 → 0 (63 files); screenshots `m6-*` (RU).
 - M7 Orders/Clients/Staff: `orders` (OrdersScreen, FulfillmentScreen, board/**, requests/**), `clients` (ClientsScreen, GroupsPanel, ClientDetailPanel), `staff` (admins page). ✅ merged 8d0b517. Checker: orders 280 → 0, clients 134 → 0, staff 3 → 0. No server changes; `auth-entrypoints` test now reads the notice from the catalog. Screenshots `m7-*`. Seen in review: the KK payment filter label is cut off (fix in M11).
   After the M6+M7 merge: typecheck clean, unit 946/947 (1 skipped). Both agents stopped at a session restart after their last code commit; the lead committed their screenshots and verified.
@@ -217,7 +217,14 @@ Same recipe for each section, only inside its write scope:
   - products-admin 6/6
   - **admin-i18n 34/34**: all 15 sidebar sections plus login, in RU and KK. Each has the right `<html lang>`, no leftover English interface words, and there are no page or hydration errors.
   - Screenshots in `docs/plans/assets/2026-12-06-*/`, incl. `2026-12-06-admin-i18n/final/final-{ru,kk}-*.png`.
-- [ ] **T11.2** Full checks: `npm run check`, `npm test`, `npm run test:cms-ui` with `CMS_TEST_BUNDLER=webpack CMS_TEST_CHROME=… CMS_TEST_CHROME_NO_SANDBOX=1` (rerun failing blocks alone with `CMS_SMOKE_ONLY`). Existing cms-ui selectors that match English text are updated to keep English default (cookie absent → en, so they should pass unchanged).
+- [x] **T11.2** Full checks: `npm run check`, `npm test`, `npm run test:cms-ui` with `CMS_TEST_BUNDLER=webpack CMS_TEST_CHROME=… CMS_TEST_CHROME_NO_SANDBOX=1` (rerun failing blocks alone with `CMS_SMOKE_ONLY`). Existing cms-ui selectors that match English text are updated to keep English default (cookie absent → en, so they should pass unchanged).
+  ✅ At 0f5527e:
+  - `npm test` (before the rename-only commit): legacy 364/364, unit 946/947 (1 skipped), integration 812/812, check:boundaries passed.
+  - `npm run lint`: 0 errors, 43 warnings (pre-existing class).
+  - typecheck clean.
+  - `npm run test:cms-ui` (webpack, QA Chromium): the full run passed every block up to compare, which hit the known dev-compile flake (text-transform). Then each block alone (`CMS_SMOKE_ONLY`): compare, dashboard, traffic, orders, delivery, discounts-admin, discounts, homepage-archive, variant-delete, search-words, variant-photos and categories all passed.
+  - Smoke updated for the new UI: icon buttons are found by aria-label, the timeline shows the translated 'Order placed', and the account page is opened explicitly at /en after a /kz visit (the site now remembers the last language).
+  - Production Docker build (Turbopack) passes. **Deploy candidates: grmn:0f5527e and grmn-ops:0f5527e** (built from `git archive`, NEXT_PUBLIC_SITE_URL=https://garmin.2well.cloud, Yandex key from production.env).
 - [x] **T11.3** Migration rehearsal on the staging prod copy: migrate 41 → 43, run the new image, then switch back to bdb09fe image and confirm cart/checkout works (rollback safety, AC1c live).
   ✅ Rehearsal on grmn-staging, a production copy from 2026-11-26, started and then stopped again; the env file was not changed and images were overridden from the shell. Compose was run from /home/nick/GRMN.
   - Staging was at 39 migrations. `grmn-ops:bdb09fe` migrated it to 41 (the live level), then `grmn-ops:verify-8797218` migrated it to 43: 0039 and 0040 applied cleanly on real data.
@@ -226,7 +233,7 @@ Same recipe for each section, only inside its write scope:
   - The **new image grmn:verify-8797218**: `/api/cart` and `/api/cart?cart=preorder` 200, `/ru/preorder` 200 (lang ru), `/kz` 200, `/api/account/devices` 401 (needs a session), `/admin/login` 200 with `<html lang="kk">` under the GRMN_ADMIN_LOCALE=kk cookie.
   - The rehearsal rows were deleted and staging stopped. Staging stays at 43 migrations (additive).
   - The production Docker build (Turbopack, `--target runner`) passes at 8797218, before M9: images `grmn:verify-8797218` and `grmn-ops:verify-8797218`. It gets rebuilt at the final commit.
-- [~] **T11.4** `code-reviewer` agent on the whole branch diff (`git diff f4df228...HEAD`); fix confirmed findings (one round); `superpowers:verification-before-completion`; fill Result + Handoff; update memory.
+- [x] **T11.4** `code-reviewer` agent on the whole branch diff (`git diff f4df228...HEAD`); fix confirmed findings (one round); `superpowers:verification-before-completion`; fill Result + Handoff; update memory.
 
   The code-reviewer looked at f4df228..8797218 (everything before M9) and found no blockers. All 8 findings are fixed:
   - (1) **Confirmed:** a refunded or partially refunded order kept an undelivered unit 'on the way' forever. Now a refunded or closed order leaves nothing pending (7e505d7, tests in order-board).
@@ -265,7 +272,37 @@ Same recipe for each section, only inside its write scope:
 - 2026-12-06 (review fix, M1): the regular cart's checkout now refuses any pre-order line, including carts saved before the deploy and lines whose stock sold out. The cart page moves such a line to /preorder ("Pre-order this item"). This replaces the earlier note "carts that already hold a pre-order line keep it and can still check out", and matches the owner rule that a pre-order is never bought together with other products.
 
 ## Result
-Delivered: – · Checks run: – · Gaps: – · Follow-ups: –
+**Delivered** (branch `preorder-checkout-admin-i18n`, HEAD 0f5527e, local, not pushed, not deployed):
+1. **Pre-order skips the cart.** /[lang]/preorder has a one-product checkout, the quantity can change, and the regular cart is never touched. The regular cart refuses pre-order lines, and the cart page moves old ones with "Pre-order this item". Migration 0039 (carts.status 'preorder') is rollback-safe.
+2. **Header language dropdown** (KZ/RU/EN). The last language *viewed* is remembered for a year, including when the visitor arrives on a /ru or /kz link, and prefetches never change it.
+3. **My devices** shows confirmed orders: "On the way" until delivered, then serial + warranty. Unpaid, cancelled, refunded and closed orders are hidden. Customers add devices from the catalog or by name ("Added by you") and can remove them; staff see them in Clients ▸ history. Migration 0040. HRMs already count as devices (staging check).
+4. **Whole admin in EN/RU/KZ** with a switch at the top right and on login, cookie GRMN_ADMIN_LOCALE, English by default. Dates, numbers and ₸ follow the language; Kazakh dates are built from parts, so they match in every browser. The checker finds 0 hard-coded English in 146 files (2477 before).
+5. **The collapse button** sits on the "Overview" heading.
+6. **Products list:** Edit and Archive are icons.
+7. **Translations review.** The product editor has an EN | RU | KZ switch on General, Overview, Specs, In the box, Variants (new "Variant texts") and SEO. Auto-translate in the header fills everything, then staff review and edit; RU/KK rows stay aligned with the English rows. The old Translations button is gone, and /admin/products/content still works by URL.
+8. **Grouped and All SKUs** share one column set, and expanded SKU rows show the full Stock and Updated columns.
+
+**Checks run:** see T1.x–T11.x. In short:
+- full `npm test` green (unit 946, integration 812, legacy 364)
+- cms-ui smoke green: full run plus the remaining blocks one by one
+- browser QA: preorder 11/11, language 9/9, devices 5/6 (the 6th was a check bug), products-admin 6/6, admin RU/KK walkthrough 34/34
+- staging migration plus a rollback rehearsal on production data
+- production build green
+- two reviews (payments + code), all findings fixed
+
+**Gaps / not done:**
+- Kazakh and Russian wording was written by Claude. A native speaker should review it, especially Kazakh terms like Жоба (draft), Ақау (exception), Иесі (owner), Өтулер (clicks), «{total} SKU-дың {picked}».
+- Date inputs show the browser's own format (mm/dd/yyyy); the app can't change that.
+- The live data check for HRMs used a 2026-11-26 copy.
+
+**Follow-ups (not in scope):**
+- The storefront's own Kazakh dates (account order page) print "2026 M12 6" in browsers without kk date data (QA Chromium). They need the same parts-based formatter as the admin.
+- Two first-time guest requests firing at once (add to cart and pre-order) can mint two cookies (existing behaviour class).
+- When deploying: Telegram order alerts are unchanged; pre-orders arrive as normal orders.
 
 ## Handoff
-Plan drafted 2026-12-06 on branch `preorder-checkout-admin-i18n` (worktree /home/nick/worktrees/grmn-discounts-photos, off beta5 f4df228). Awaiting owner approval of sections 4–7; then start Wave 1 (M1 lead ‖ M2 agent in its own worktree).
+Done 2026-12-06. Branch `preorder-checkout-admin-i18n` (worktree /home/nick/worktrees/grmn-discounts-photos) at 0f5527e, off beta5 f4df228. Local, not pushed.
+- Deploy candidates are built: grmn:0f5527e / grmn-ops:0f5527e. Migrations 0039 and 0040 are additive (41 → 43), rehearsed on staging, and rollback to bdb09fe is verified.
+- To deploy, on the owner's "deploy": back up the DB, set APP_IMAGE/OPS_IMAGE, migrate with the ops image, then `up -d app worker proxy` and `restart proxy`. Always run compose from /home/nick/GRMN.
+- Then push the branch and fast-forward beta5.
+- Staging was left stopped at 43 migrations (its app container references grmn:verify-8797218).
