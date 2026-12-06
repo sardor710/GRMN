@@ -194,6 +194,52 @@ await step("devices", async () => {
   }
 });
 
+await step("products-admin", async () => {
+  const ctx = await context();
+  await ctx.addCookies([{ name: "grmn-auth.session_token", value: qa.staffCookie, domain: "localhost", path: "/" }]);
+  const page = current = await ctx.newPage();
+  await page.goto(`/admin/products`, { waitUntil: "networkidle", timeout: 180000 });
+  const headers = async () => (await page.locator("table thead th").allTextContents()).map(t => t.trim());
+  await page.getByRole("button", { name: "Grouped" }).click(); await page.waitForTimeout(1500);
+  const grouped = await headers();
+  await page.getByRole("button", { name: "All SKUs" }).click(); await page.waitForTimeout(2000);
+  const skus = await headers();
+  check("Grouped and All SKUs have the same columns", JSON.stringify(grouped) === JSON.stringify(skus), `${grouped.join("|")} vs ${skus.join("|")}`);
+  await shot(page, "pa01-all-skus");
+  await page.getByRole("button", { name: "Grouped" }).click(); await page.waitForTimeout(1500);
+  check("Edit and Archive are icon buttons", await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).count() === 1 && await page.getByRole("button", { name: /^Archive QA fēnix 9 Pro$/ }).count() === 1
+    && !(await page.locator("table tbody").innerText()).match(/\bEdit\b|\bArchive\b/));
+  await page.getByRole("button", { name: /Show variants of QA fēnix 9 Pro/ }).click();
+  await page.locator('[data-sku-row="nested"]').first().waitFor({ timeout: 30000 });
+  const nestedCells = await page.locator('[data-sku-row="nested"]').first().locator("td").count();
+  const nestedText = await page.locator('[data-sku-row="nested"]').first().innerText();
+  check("expanded SKU row has every column (incl. Stock and Updated)", nestedCells === grouped.length && /\d/.test(nestedText), `${nestedCells} cells vs ${grouped.length} headers: ${nestedText.replace(/\s+/g, " ")}`);
+  await shot(page, "pa02-grouped-expanded");
+  // Product editor: switch General to RU, type a Russian name, save, reopen → kept; storefront /ru shows it.
+  await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).click();
+  await page.locator("[data-language-switch]").first().waitFor({ timeout: 60000 });
+  await page.locator("[data-language-switch]").first().getByRole("button", { name: "RU" }).click();
+  const ruName = `QA феникс 9 Про ${Date.now() % 100000}`;
+  await page.locator("#product-name-localized").fill(ruName);
+  await shot(page, "pa03-editor-general-ru");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.waitForTimeout(3000);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).click();
+  await page.locator("[data-language-switch]").first().getByRole("button", { name: "RU" }).click();
+  check("RU name kept after save", (await page.locator("#product-name-localized").inputValue()) === ruName);
+  const store = await ctx.newPage();
+  await store.goto(`/ru/p/${qa.product.code}`, { waitUntil: "networkidle", timeout: 120000 });
+  check("storefront /ru shows the RU name", (await store.locator("h1").first().innerText()).includes(ruName));
+  await store.goto(`/en/p/${qa.product.code}`, { waitUntil: "networkidle", timeout: 120000 });
+  check("storefront /en keeps the English name", /QA fēnix 9 Pro/.test(await store.locator("h1").first().innerText()));
+  // Specs window in RU: structure disabled.
+  if (!(await page.getByRole("tab", { name: /Specs/ }).count())) await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).click();
+  await page.getByRole("tab", { name: /Specs/ }).click();
+  await page.waitForTimeout(800);
+  await shot(page, "pa04-editor-specs-ru", { fullPage: true });
+});
+
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 await browser.close();
