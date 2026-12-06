@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import { EditorDialog } from "./EditorDialog";
-import { formatKzt, inputClass, labelClass, primaryButtonClass, secondaryButtonClass, type ProductDraft } from "./shared";
+import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass, type ProductDraft } from "./shared";
 
 interface GarminImportDialogProps {
   open: boolean;
@@ -20,13 +22,17 @@ interface ImportResult {
 
 const DEFAULT_RATE = 500;
 
+/** Message key of the progress line for the seconds spent so far. */
 const progressHint = (seconds: number, downloading: boolean) => {
-  if (seconds < 6) return "Fetching the product page from garmin.com…";
-  if (seconds < 10 || !downloading) return "Reading variants, specs and prices…";
-  return "Downloading photos into the store (big families take ~30 s)…";
+  if (seconds < 6) return "garminImport.progressFetch";
+  if (seconds < 10 || !downloading) return "garminImport.progressRead";
+  return "garminImport.progressPhotos";
 };
 
 export function GarminImportDialog({ open, onClose, formHasData, onApply }: GarminImportDialogProps) {
+  const t = useTranslations("products");
+  const tc = useTranslations("common");
+  const { kzt } = useAdminFormat();
   const [url, setUrl] = useState("");
   const [rate, setRate] = useState<string>(String(DEFAULT_RATE));
   const [downloadImages, setDownloadImages] = useState(true);
@@ -55,8 +61,8 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
   useEffect(() => {
     if (!busy) return;
     const started = Date.now();
-    const t = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => window.clearInterval(timer);
   }, [busy]);
 
   const close = () => {
@@ -70,7 +76,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
     setResult(null);
     const rateNum = Number(rate);
     if (!(rateNum > 0)) {
-      setError("Enter how many tenge equal 1 USD (a positive number).");
+      setError(t("garminImport.errorRate"));
       return;
     }
     const controller = new AbortController();
@@ -88,15 +94,15 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
       if (!res.ok || !data.draft) {
         setError(
           res.status === 401
-            ? "Your admin session expired — sign in again."
-            : data.error || `Import failed (HTTP ${res.status}).`,
+            ? t("garminImport.errorSession")
+            : data.error || t("garminImport.errorHttp", { status: String(res.status) }),
         );
         return;
       }
       setResult({ draft: data.draft, warnings: data.warnings || [] });
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") setError("Import cancelled.");
-      else setError(err instanceof Error ? err.message : "Import failed.");
+      if (err instanceof DOMException && err.name === "AbortError") setError(t("garminImport.cancelled"));
+      else setError(err instanceof Error ? err.message : t("garminImport.failed"));
     } finally {
       setBusy(false);
       abortRef.current = null;
@@ -105,7 +111,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
 
   const apply = () => {
     if (!result) return;
-    if (formHasData && !window.confirm("Replace the current form contents with the imported product? Unsaved edits will be lost.")) {
+    if (formHasData && !window.confirm(t("garminImport.confirmReplace"))) {
       return;
     }
     onApply(result.draft);
@@ -123,16 +129,16 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
     <EditorDialog
       open={open}
       onClose={close}
-      title="Import from garmin.com"
-      subtitle="Paste a garmin.com product link — you get an editable draft; nothing is saved until you save the product."
+      title={t("garminImport.title")}
+      subtitle={t("garminImport.subtitle")}
       footer={
         <>
           <button type="button" onClick={close} className={secondaryButtonClass}>
-            {busy ? "Cancel import" : "Close"}
+            {busy ? t("garminImport.cancelImport") : tc("actions.close")}
           </button>
           {result && (
             <button type="button" onClick={apply} className={primaryButtonClass}>
-              Apply to form
+              {t("garminImport.apply")}
             </button>
           )}
         </>
@@ -141,7 +147,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
       <form onSubmit={runImport} className="space-y-4">
         <div>
           <label className={labelClass} htmlFor="garmin-url">
-            Product link
+            {t("garminImport.link")}
           </label>
           <input
             id="garmin-url"
@@ -149,7 +155,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
             required
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://www.garmin.com/en-US/p/1953453"
+            placeholder={"https://www.garmin.com/en-US/p/1953453" /* i18n-ignore: example URL */}
             disabled={busy}
             className={`mt-1 ${inputClass} font-mono`}
           />
@@ -157,7 +163,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
           <div>
             <label className={labelClass} htmlFor="garmin-rate">
-              Tenge per 1 USD
+              {t("garminImport.rate")}
             </label>
             <input
               id="garmin-rate"
@@ -170,7 +176,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
               disabled={busy}
               className={`mt-1 ${inputClass}`}
             />
-            <p className="mt-1 text-xs text-muted-foreground">Garmin USD prices × rate → KZT. The rate is remembered.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("garminImport.rateHint")}</p>
           </div>
           <label className="flex items-center gap-2 pb-6 text-[13px] text-black">
             <input
@@ -180,22 +186,22 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
               disabled={busy}
               className="h-4 w-4 accent-black"
             />
-            Download photos into our store
+            {t("garminImport.downloadPhotos")}
           </label>
         </div>
         <button type="submit" disabled={busy || !url.trim()} className={primaryButtonClass}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-          {busy ? "Importing…" : result ? "Import again" : "Import"}
+          {busy ? t("garminImport.importing") : result ? t("garminImport.importAgain") : t("garminImport.import")}
         </button>
       </form>
 
       {busy && (
         <div className="mt-4 border border-garmin-control bg-muted p-3 text-xs text-black" role="status" aria-live="polite">
           <div className="flex items-center justify-between">
-            <span>{progressHint(elapsed, downloadImages)}</span>
-            <span className="tabular-nums">{elapsed}s</span>
+            <span>{t(progressHint(elapsed, downloadImages))}</span>
+            <span className="tabular-nums">{t("garminImport.seconds", { seconds: elapsed })}</span>
           </div>
-          <progress className="mt-2 h-1 w-full accent-garmin-blue" aria-label="Import in progress" />
+          <progress className="mt-2 h-1 w-full accent-garmin-blue" aria-label={t("garminImport.inProgress")} />
         </div>
       )}
 
@@ -215,23 +221,23 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
             )}
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-xs text-black">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Draft ready
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> {t("garminImport.draftReady")}
               </p>
               <p className="g-heading text-[18px] leading-tight text-black">{draft.name}</p>
               <p className="text-xs text-muted-foreground">
                 {[draft.family, draft.category, draft.subCategory].filter(Boolean).join(" · ")}
               </p>
               <p className="mt-1 text-[13px] text-black">
-                {minPrice === maxPrice ? formatKzt(minPrice) : `${formatKzt(minPrice)} – ${formatKzt(maxPrice)}`}
+                {minPrice === maxPrice ? kzt(minPrice) : `${kzt(minPrice)} – ${kzt(maxPrice)}`}
               </p>
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             {[
-              ["Variants", draft.variants?.length ?? 0],
-              ["Photos", draft.images?.length ?? 0],
-              ["Spec groups", draft.specGroups?.length ?? 0],
-              ["In the box", draft.inTheBox?.length ?? 0],
+              [t("fields.variants"), draft.variants?.length ?? 0],
+              [t("fields.photos"), draft.images?.length ?? 0],
+              [t("garminImport.specGroups"), draft.specGroups?.length ?? 0],
+              [t("fields.inTheBox"), draft.inTheBox?.length ?? 0],
             ].map(([label, value]) => (
               <div key={label} className="border border-border bg-neutral-50 px-2 py-1.5">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -241,7 +247,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
           </dl>
           {(draft.options?.length ?? 0) > 0 && (
             <div>
-              <p className={labelClass}>Options</p>
+              <p className={labelClass}>{t("garminImport.options")}</p>
               <ul className="mt-1 space-y-0.5 text-xs text-neutral-700">
                 {draft.options?.map((o) => (
                   <li key={o.id}>
@@ -255,7 +261,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
           {result.warnings.length > 0 && (
             <details className="border border-garmin-badge-gold bg-garmin-badge-gold/20 p-2 text-xs text-black">
               <summary className="cursor-pointer font-semibold">
-                {result.warnings.length} warning{result.warnings.length === 1 ? "" : "s"}
+                {t("garminImport.warnings", { count: result.warnings.length })}
               </summary>
               <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5">
                 {result.warnings.map((w, i) => (

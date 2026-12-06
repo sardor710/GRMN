@@ -17,7 +17,9 @@ import { GarminBadge } from "@/components/GarminBadge";
 import { OverviewContent } from "@/components/product/OverviewContent";
 import { previewSafeHtml } from "@/lib/admin/preview-html";
 import { EditorDialog } from "./EditorDialog";
-import { formatKzt, galleryFor, secondaryButtonClass } from "./shared";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
+import { galleryFor, secondaryButtonClass } from "./shared";
 
 export interface PreviewProduct {
   name: string;
@@ -52,22 +54,23 @@ interface ProductPreviewModalProps {
 const PREVIEW_LOCALES: { id: Locale; label: string }[] = [
   { id: "en", label: "EN" },
   { id: "ru", label: "RU" },
-  { id: "kk", label: "KK" },
+  { id: "kk", label: "KZ" },
 ];
 
 // TODO(M5): switch to ProductTop + buildDetailFromCms once the storefront helper exists, so the preview
 // is rendered by the exact storefront components instead of this faithful re-creation.
 export function ProductPreviewModal({ open, onClose, product, initialLocale = "en" }: ProductPreviewModalProps) {
+  const t = useTranslations("products");
   return (
     <EditorDialog
       open={open}
       onClose={onClose}
       wide
-      title="Preview — product page"
-      subtitle="Unsaved changes, shown as on the product page."
+      title={t("preview.title")}
+      subtitle={t("preview.subtitle")}
       footer={
         <button type="button" onClick={onClose} className={secondaryButtonClass}>
-          Back to editor
+          {t("preview.back")}
         </button>
       }
     >
@@ -79,6 +82,7 @@ export function ProductPreviewModal({ open, onClose, product, initialLocale = "e
 
 /** Language selector; the body renders the storefront-localized product (overlay applied, English fallback). */
 function LocalizedPreview({ product, initialLocale }: { product: PreviewProduct; initialLocale: Locale }) {
+  const t = useTranslations("products");
   const [locale, setLocale] = useState<Locale>(initialLocale);
   // In the box items are { label, image } here (the catalog editor's shape), not the document's strings, so
   // they stay in English in the preview; every other translatable field takes the RU/KK overlay.
@@ -88,7 +92,7 @@ function LocalizedPreview({ product, initialLocale }: { product: PreviewProduct;
   }, [product, locale]);
   return (
     <div className="space-y-6">
-      <div role="radiogroup" aria-label="Preview language" className="inline-flex border border-border">
+      <div role="radiogroup" aria-label={t("preview.language")} className="inline-flex border border-border">
         {PREVIEW_LOCALES.map((l) => (
           <button
             key={l.id}
@@ -112,15 +116,17 @@ function LocalizedPreview({ product, initialLocale }: { product: PreviewProduct;
 
 // Overview, Specs and In the box from unsaved state, laid out like the storefront product tabs
 // (src/components/ProductTabs.tsx is reused read-only through its overview stylesheet).
-const PREVIEW_TABS = ["Overview", "Specs", "In the Box"] as const;
+const PREVIEW_TABS = ["Overview", "Specs", "In the Box"] as const; // i18n-ignore: tab ids, labels come from preview.tabs.*
+const PREVIEW_TAB_KEY = { Overview: "overview", Specs: "specs", "In the Box": "box" } as const;
 function PreviewTabs({ product }: { product: PreviewProduct }) {
+  const t = useTranslations("products");
   const [tab, setTab] = useState<(typeof PREVIEW_TABS)[number]>("Overview");
   const overview = useMemo(() => previewSafeHtml(product.overviewHtml ?? ""), [product.overviewHtml]);
   const groups = (product.specGroups ?? []).filter((group) => group.items.some((item) => item.label || item.value));
   const box = (product.inTheBox ?? []).filter((item) => item.label.trim());
   return (
     <section className="mt-10 overflow-x-clip border-t border-neutral-200">
-      <div className="flex gap-8 overflow-x-auto border-b border-neutral-200 bg-[#f2f2f2] px-4" role="tablist" aria-label="Product page tabs">
+      <div className="flex gap-8 overflow-x-auto border-b border-neutral-200 bg-[#f2f2f2] px-4" role="tablist" aria-label={t("preview.tabsAria")}>
         {PREVIEW_TABS.map((name) => (
           <button
             key={name}
@@ -130,7 +136,7 @@ function PreviewTabs({ product }: { product: PreviewProduct }) {
             onClick={() => setTab(name)}
             className={`relative whitespace-nowrap py-4 text-[14px] font-medium uppercase tracking-[0.06em] ${tab === name ? "text-black" : "text-neutral-500 hover:text-black"}`}
           >
-            {name}
+            {t(`preview.tabs.${PREVIEW_TAB_KEY[name]}`)}
             {tab === name && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-black" />}
           </button>
         ))}
@@ -140,7 +146,7 @@ function PreviewTabs({ product }: { product: PreviewProduct }) {
           (overview ? (
             <OverviewContent html={overview} />
           ) : (
-            <p className="text-[14px] text-neutral-500">No overview yet.</p>
+            <p className="text-[14px] text-neutral-500">{t("preview.noOverview")}</p>
           ))}
         {tab === "Specs" &&
           (groups.length ? (
@@ -162,7 +168,7 @@ function PreviewTabs({ product }: { product: PreviewProduct }) {
               ))}
             </div>
           ) : (
-            <p className="text-[14px] text-neutral-500">No specs yet.</p>
+            <p className="text-[14px] text-neutral-500">{t("preview.noSpecs")}</p>
           ))}
         {tab === "In the Box" &&
           (box.length ? (
@@ -172,7 +178,7 @@ function PreviewTabs({ product }: { product: PreviewProduct }) {
                   <li key={index} className="text-center">
                     <div className="flex aspect-square items-center justify-center bg-white">
                       {/* eslint-disable-next-line @next/next/no-img-element -- preview of unsaved upload/import paths */}
-                      {item.image ? <img src={item.image} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[12px] text-neutral-400">No photo</span>}
+                      {item.image ? <img src={item.image} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[12px] text-neutral-400">{t("preview.noPhoto")}</span>}
                     </div>
                     <p className="mt-2 text-[14px] text-black">{item.label}</p>
                   </li>
@@ -184,7 +190,7 @@ function PreviewTabs({ product }: { product: PreviewProduct }) {
               </ul>
             )
           ) : (
-            <p className="text-[14px] text-neutral-500">Nothing listed in the box.</p>
+            <p className="text-[14px] text-neutral-500">{t("preview.noBox")}</p>
           ))}
       </div>
     </section>
@@ -198,6 +204,8 @@ function initialSelections(product: PreviewProduct): Record<string, string> {
 }
 
 function PreviewBody({ product }: { product: PreviewProduct }) {
+  const t = useTranslations("products");
+  const { kzt } = useAdminFormat();
   const [selections, setSelections] = useState<Record<string, string>>(() => initialSelections(product));
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -240,7 +248,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
                 <button
                   type="button"
                   onClick={() => setActiveIndex(i)}
-                  aria-label={`Show photo ${i + 1}`}
+                  aria-label={t("preview.showPhoto", { index: i + 1 })}
                   aria-current={i === activeIndex}
                   className={`block h-16 w-16 border bg-white ${i === activeIndex ? "border-black" : "border-neutral-200"}`}
                 >
@@ -257,7 +265,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
               // eslint-disable-next-line @next/next/no-img-element -- preview of unsaved upload/import paths
               <img src={current.src} alt={current.alt || product.name} className="max-h-full max-w-full object-contain" />
             ) : (
-              <span className="text-[13px] text-muted-foreground">No photo</span>
+              <span className="text-[13px] text-muted-foreground">{t("preview.noPhoto")}</span>
             )}
           </div>
           {gallery.length > 1 && (
@@ -265,7 +273,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
               <button
                 type="button"
                 onClick={() => setActiveIndex((i) => (i - 1 + gallery.length) % gallery.length)}
-                aria-label="Previous photo"
+                aria-label={t("preview.previousPhoto")}
                 className="grid h-9 w-9 place-items-center bg-white/80 hover:bg-white"
               >
                 <ChevronLeft className="h-5 w-5" />
@@ -273,7 +281,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
               <button
                 type="button"
                 onClick={() => setActiveIndex((i) => (i + 1) % gallery.length)}
-                aria-label="Next photo"
+                aria-label={t("preview.nextPhoto")}
                 className="grid h-9 w-9 place-items-center bg-white/80 hover:bg-white"
               >
                 <ChevronRight className="h-5 w-5" />
@@ -290,16 +298,16 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
             <GarminBadge badge={product.badge} variant="pill" />
           </div>
         )}
-        <h1 className="g-heading text-[32px] leading-tight text-black">{product.name || "Untitled product"}</h1>
+        <h1 className="g-heading text-[32px] leading-tight text-black">{product.name || t("preview.untitled")}</h1>
         {variant && <p className="mt-2 text-[16px] text-neutral-700">{variant.title}</p>}
         <p className="mt-3 text-xs font-medium text-muted-foreground">
-          {product.family} · Part number: <span className="tabular-nums">{sku || "—"}</span>
+          {t.rich("preview.partNumber", { family: product.family, sku: sku || "—", num: (chunks) => <span className="tabular-nums">{chunks}</span> })}
         </p>
 
         <p className="mt-4 text-xl font-bold leading-6 tabular-nums text-black">
-          {formatKzt(price)}
+          {kzt(price)}
           {compareAt !== undefined && price !== null && compareAt > price && (
-            <span className="ml-3 text-sm font-normal text-muted-foreground line-through">{formatKzt(compareAt)}</span>
+            <span className="ml-3 text-sm font-normal text-muted-foreground line-through">{kzt(compareAt)}</span>
           )}
           {product.priceSuffix && <span className="ml-2 text-sm font-normal text-muted-foreground">{product.priceSuffix}</span>}
         </p>
@@ -324,7 +332,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
                   {option.values.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.label}
-                      {available && !available.has(v.id) ? " (unavailable)" : ""}
+                      {available && !available.has(v.id) ? ` ${t("preview.unavailable")}` : ""}
                     </option>
                   ))}
                 </select>
@@ -340,7 +348,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
                           type="button"
                           role="radio"
                           aria-checked={isSelected}
-                          aria-label={`${v.label}${isAvailable ? "" : " (unavailable)"}`}
+                          aria-label={isAvailable ? v.label : t("preview.valueUnavailable", { value: v.label })}
                           title={v.label}
                           onClick={() => choose(option.id, v.id)}
                           className={`relative h-10 w-10 overflow-hidden rounded-garmin-pill border-2 p-0.5 ${
@@ -382,15 +390,15 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
         })}
 
         {hasVariants && !variant && (
-          <p className="mt-4 text-[13px] text-garmin-error">This combination is not available.</p>
+          <p className="mt-4 text-[13px] text-garmin-error">{t("preview.comboUnavailable")}</p>
         )}
 
         <p className="mt-6 text-sm text-neutral-700">
-          {stock > 0 ? "Available to ship in 1–3 business days." : "Currently out of stock."}
+          {stock > 0 ? t("preview.shipsSoon") : t("preview.outOfStock")}
         </p>
         <div className="mt-4 flex items-center gap-3">
           <button type="button" disabled={stock <= 0} className="g-btn bg-[#5bc2e7] text-black disabled:opacity-50">
-            Add to Cart
+            {t("preview.addToCart")}
           </button>
         </div>
         {product.description && (

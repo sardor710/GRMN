@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, CheckCircle2, Download, Eye, X } from "lucide-react";
 import type { CMSProduct } from "@/lib/cms/types";
 import { Button, StatusBadge } from "@/components/admin/ui";
@@ -41,6 +42,7 @@ export interface ProductEditorProps {
 // The product editor (plan M3.2): a full-viewport sheet with a sticky header (name, status, unsaved
 // indicator, Preview, Import) and a sticky save bar. Tabs are separate files under ./tabs.
 export function ProductEditor({ productKey, initialTab = "general", focusSku = null, onClose, onSaved, onOpenProduct }: ProductEditorProps) {
+  const t = useTranslations("products");
   const editor = useProductEditorState(productKey);
   const { form, load, dirty, saving, saveError, update } = editor;
   const [tab, setTab] = useState<EditorTab>(initialTab);
@@ -52,7 +54,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   const titleId = useId();
 
   const requestClose = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes to this product?")) return;
+    if (dirty && !window.confirm(t("editor.confirmDiscard"))) return;
     onClose();
   };
 
@@ -73,12 +75,12 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (dirty && !window.confirm("Discard your unsaved changes to this product?")) return;
+      if (dirty && !window.confirm(t("editor.confirmDiscard"))) return;
       onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dirty, onClose]);
+  }, [dirty, onClose, t]);
 
   const skuConflicts = useMemo(() => (saveError?.kind === "sku" ? saveError.conflicts.map((sku) => sku.toUpperCase()) : []), [saveError]);
 
@@ -86,7 +88,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
     setNotice(null);
     const invalid = validateForm(form);
     if (invalid) {
-      setNotice({ tone: "error", text: invalid.message });
+      setNotice({ tone: "error", text: t(`editor.formError.${invalid.code}`, invalid.values ?? {}) });
       setContentLocale("en");
       setTab(invalid.tab);
       return;
@@ -115,20 +117,20 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
     const taxonomy = await loadTaxonomy().catch(() => null);
     editor.importDraft(draft, taxonomy);
     setTab(draft.variants?.length ? "variants" : "general");
-    setNotice({ tone: "info", text: "Imported from garmin.com as a draft. Check prices, stock and categories, then save." });
+    setNotice({ tone: "info", text: t("editor.imported") });
   };
 
   const rows = form.specGroups.reduce((total, group) => total + group.items.length, 0);
   const tabs: { id: EditorTab; label: string; count?: number; gap?: boolean }[] = [
-    { id: "general", label: "General" },
-    { id: "media", label: "Photos", count: form.images.length },
-    { id: "variants", label: "Variants", count: form.variants.length },
-    { id: "specs", label: "Specs", count: rows },
-    { id: "overview", label: "Overview" },
-    { id: "box", label: "In the box", count: form.inTheBox.length },
-    { id: "accessories", label: "Accessories & compatibility", count: compatibilityCount(form.compatibility, fineAccessoryLinks(editor.base)) + form.related.length },
-    { id: "seo", label: "SEO" },
-    { id: "search", label: "Search words", count: splitSearchWords(form.searchWords.en).length + splitSearchWords(form.searchWords.ru).length + splitSearchWords(form.searchWords.kk).length },
+    { id: "general", label: t("tabs.general") },
+    { id: "media", label: t("tabs.media"), count: form.images.length },
+    { id: "variants", label: t("tabs.variants"), count: form.variants.length },
+    { id: "specs", label: t("tabs.specs"), count: rows },
+    { id: "overview", label: t("tabs.overview") },
+    { id: "box", label: t("tabs.box"), count: form.inTheBox.length },
+    { id: "accessories", label: t("tabs.accessories"), count: compatibilityCount(form.compatibility, fineAccessoryLinks(editor.base)) + form.related.length },
+    { id: "seo", label: t("tabs.seo") },
+    { id: "search", label: t("tabs.search"), count: splitSearchWords(form.searchWords.en).length + splitSearchWords(form.searchWords.ru).length + splitSearchWords(form.searchWords.kk).length },
   ];
 
   // While RU/KZ is shown, a dot marks the text windows that still miss that language.
@@ -136,24 +138,27 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   if (contentLocale !== "en" && load.status === "ready") for (const item of tabs) { const window = TEXT_WINDOWS[item.id]; if (window) item.gap = windowMissing(form, contentLocale, window); }
   const localeProps = { locale: contentLocale, onLocale: setContentLocale };
 
-  const title = form.name.trim() || (editor.isNew ? "New product" : "Untitled product");
-  const message = notice ?? (saveError ? { tone: "error" as const, text: saveError.message } : null);
+  const title = form.name.trim() || (editor.isNew ? t("editor.newProduct") : t("editor.untitled"));
+  // M6: a known save error reads in the admin language; a server message inside it stays as sent.
+  const saveErrorText = (error: NonNullable<typeof saveError>) => (error.code ? t(`editor.saveError.${error.code}`, error.values ?? {}) : error.message);
+  const message = notice ?? (saveError ? { tone: "error" as const, text: saveErrorText(saveError) } : null);
+  const loadErrorText = load.status === "error" ? t(`editor.loadError.${load.code}`, { status: String(load.httpStatus ?? "") }) : "";
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 flex flex-col bg-[#f7f7f7] font-sans text-black">
       {/* Sticky header */}
       <header className="flex shrink-0 items-center gap-3 border-b border-[#d9d9d9] bg-white px-3 py-2.5 sm:px-5">
-        <Button size="icon" variant="ghost" onClick={requestClose} aria-label="Close editor" className="-ml-1">
+        <Button size="icon" variant="ghost" onClick={requestClose} aria-label={t("editor.closeEditor")} className="-ml-1">
           <X className="h-5 w-5" />
         </Button>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] uppercase tracking-[0.06em] text-[#666]">{editor.isNew ? "Create product" : "Edit product"}</p>
+          <p className="text-[11px] uppercase tracking-[0.06em] text-[#666]">{editor.isNew ? t("editor.createProduct") : t("editor.editProduct")}</p>
           <div className="flex min-w-0 items-center gap-2">
             <h2 id={titleId} className="g-heading truncate text-[22px] uppercase leading-tight tracking-[0.02em] sm:text-[26px]">{title}</h2>
             {load.status === "ready" && <StatusBadge status={form.status} className="hidden sm:inline-flex" />}
             {dirty && (
               <span className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-[#8a6100] md:inline-flex" role="status">
-                <span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> Unsaved changes
+                <span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> {t("editor.unsaved")}
               </span>
             )}
           </div>
@@ -165,20 +170,20 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
               <AutoTranslateButton kind="product" record={() => toTranslatableRecord(form)} onTranslated={(translations) => update((previous) => ({ ...previous, translations: translationsFromPayload(translations) }))} />
             </div>
           )}
-          <Button size="sm" variant="outline" onClick={() => setImportOpen(true)} disabled={load.status !== "ready"} aria-label="Import from garmin.com">
+          <Button size="sm" variant="outline" onClick={() => setImportOpen(true)} disabled={load.status !== "ready"} aria-label={t("editor.importGarmin")}>
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Import from garmin.com</span>
+            <span className="hidden md:inline">{t("editor.importGarmin")}</span>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)} disabled={load.status !== "ready"} aria-label="Preview">
+          <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)} disabled={load.status !== "ready"} aria-label={t("editor.preview")}>
             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Preview</span>
+            <span className="hidden md:inline">{t("editor.preview")}</span>
           </Button>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Tabs: a scrollable strip on small screens, a left rail on large ones */}
-        <nav aria-label="Editor sections" className="shrink-0 border-b border-[#d9d9d9] bg-white lg:w-56 lg:border-b-0 lg:border-r">
+        <nav aria-label={t("editor.sections")} className="shrink-0 border-b border-[#d9d9d9] bg-white lg:w-56 lg:border-b-0 lg:border-r">
           <ul className="flex overflow-x-auto lg:flex-col lg:overflow-visible lg:py-3" role="tablist">
             {tabs.map((item) => {
               const active = tab === item.id;
@@ -197,7 +202,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
                   >
                     <span className="inline-flex items-center gap-1.5">
                       {item.label}
-                      {item.gap && <><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#d97a00]" /><span className="sr-only">(not fully translated)</span></>}
+                      {item.gap && <><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#d97a00]" /><span className="sr-only">{t("editor.notTranslated")}</span></>}
                     </span>
                     {item.count ? <span className="text-[12px] font-normal tabular-nums text-[#8c8c8c]">{item.count}</span> : null}
                   </button>
@@ -210,17 +215,17 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
         <main className="min-h-0 flex-1 overflow-y-auto" id="product-editor-main">
           <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
             {load.status === "loading" ? (
-              <div className="space-y-4" aria-busy="true" aria-label="Loading product">
+              <div className="space-y-4" aria-busy="true" aria-label={t("editor.loading")}>
                 <div className="h-7 w-48 animate-pulse bg-[#e5e5e5]" />
                 <div className="grid gap-4 md:grid-cols-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-16 animate-pulse bg-[#ececec]" />)}</div>
                 <div className="h-64 animate-pulse bg-[#ececec]" />
               </div>
             ) : load.status === "error" ? (
               <div role="alert" className="mx-auto max-w-lg border border-[#c20f2f] bg-white p-6">
-                <p className="flex items-center gap-2 font-bold text-[#c20f2f]"><AlertTriangle className="h-4 w-4" aria-hidden="true" /> {load.message}</p>
+                <p className="flex items-center gap-2 font-bold text-[#c20f2f]"><AlertTriangle className="h-4 w-4" aria-hidden="true" /> {loadErrorText}</p>
                 <div className="mt-4 flex gap-2">
-                  <Button variant="primary" size="sm" onClick={editor.reload}>Try again</Button>
-                  <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
+                  <Button variant="primary" size="sm" onClick={editor.reload}>{t("editor.tryAgain")}</Button>
+                  <Button variant="outline" size="sm" onClick={onClose}>{t("editor.close")}</Button>
                 </div>
               </div>
             ) : (
@@ -235,7 +240,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
                   <CompatibilityTab
                     editor={editor}
                     onOpenProduct={onOpenProduct ? (key) => {
-                      if (dirty && !window.confirm("Open the accessory? Your unsaved changes to this product will be lost.")) return;
+                      if (dirty && !window.confirm(t("editor.confirmOpenAccessory"))) return;
                       onOpenProduct(key, "accessories");
                     } : undefined}
                   />
@@ -257,23 +262,23 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
                 {message.tone === "error" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#6b7a00]" aria-hidden="true" />}
                 <span>{message.text}</span>
                 {!notice && saveError?.reloadable && (
-                  <Button size="sm" variant="link" className="h-auto px-0" onClick={() => { if (!dirty || window.confirm("Reload the product? Your unsaved changes will be lost.")) editor.reload(); }}>
-                    Reload product
+                  <Button size="sm" variant="link" className="h-auto px-0" onClick={() => { if (!dirty || window.confirm(t("editor.confirmReload"))) editor.reload(); }}>
+                    {t("editor.reloadProduct")}
                   </Button>
                 )}
               </p>
             ) : dirty ? (
-              <p className="flex items-center gap-2 text-[#8a6100]"><span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> Unsaved changes</p>
+              <p className="flex items-center gap-2 text-[#8a6100]"><span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> {t("editor.unsaved")}</p>
             ) : editor.savedAt ? (
-              <p className="flex items-center gap-2 text-[#4d5900]"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Saved{editor.version ? ` · version ${editor.version}` : ""}</p>
+              <p className="flex items-center gap-2 text-[#4d5900]"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {editor.version ? t("editor.savedVersion", { version: String(editor.version) }) : t("editor.saved")}</p>
             ) : (
-              <p className="text-[#666]">{editor.isNew ? "Not saved yet." : "No changes."}</p>
+              <p className="text-[#666]">{editor.isNew ? t("editor.notSavedYet") : t("editor.noChanges")}</p>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button variant="ghost" onClick={requestClose}>{dirty ? "Cancel" : "Close"}</Button>
+            <Button variant="ghost" onClick={requestClose}>{dirty ? t("editor.cancel") : t("editor.close")}</Button>
             <Button variant="primary" onClick={save} loading={saving} disabled={load.status !== "ready" || (!dirty && !editor.isNew)}>
-              {saving ? "Saving" : editor.isNew ? "Create product" : "Save changes"}
+              {saving ? t("editor.saving") : editor.isNew ? t("editor.createProduct") : t("editor.saveChanges")}
             </Button>
           </div>
         </div>

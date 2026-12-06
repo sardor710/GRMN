@@ -248,6 +248,7 @@ export function toTranslatableRecord(state: LocalizedState): Record<string, unkn
 }
 
 const ERROR_TABS: Record<string, TranslationWindow> = {
+  // i18n-ignore: field name → editor tab code, not interface text
   name: "general", description: "general", priceSuffix: "general",
   overviewHtml: "overview", specGroups: "specs", specs: "specs", features: "specs", inTheBox: "box",
   variants: "variants", variantTitles: "variants", optionNames: "variants", valueLabels: "variants",

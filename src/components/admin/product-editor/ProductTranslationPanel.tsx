@@ -12,7 +12,10 @@ import type {
 import { SharedAcrossLanguages } from "@/components/admin/LocaleTabs";
 import { TranslationField } from "@/components/admin/TranslationField";
 import { getOverlayString, setOverlayValue, type OverlayPath } from "@/lib/cms/translation-edit";
-import { formatKzt, labelClass } from "./shared";
+import { useTranslations } from "next-intl";
+import { useStatusLabel } from "@/components/admin/ui";
+import { useAdminFormat } from "@/lib/admin/format";
+import { labelClass } from "./shared";
 
 export type ProductTranslations = Translations<ProductTranslatable>;
 
@@ -47,6 +50,9 @@ const sectionClass = "space-y-3 border border-border p-4";
 const sectionTitle = "text-xs font-semibold text-black";
 
 export function ProductTranslationPanel({ locale, product, translations, onChange }: ProductTranslationPanelProps) {
+  const t = useTranslations("products");
+  const { kzt } = useAdminFormat();
+  const statusLabel = useStatusLabel();
   const get = (path: OverlayPath) => getOverlayString(translations, locale, path);
   const set = (path: OverlayPath) => (value: string) => onChange(setOverlayValue(translations, locale, path, value));
   const hasVariants = product.variants.length > 0;
@@ -57,7 +63,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
       {/* Shared, read-only */}
       <section className="space-y-2 border border-dashed border-border bg-neutral-50 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className={sectionTitle}>Shared fields</h3>
+          <h3 className={sectionTitle}>{t("translation.sharedFields")}</h3>
           <SharedAcrossLanguages />
         </div>
         <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
@@ -66,36 +72,36 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
             <dd className="mt-1 tabular-nums text-black">{product.sku || "—"}</dd>
           </div>
           <div>
-            <dt className={labelClass}>Price</dt>
-            <dd className="mt-1 text-black">{formatKzt(hasVariants ? defaultVariant?.price : product.price)}</dd>
+            <dt className={labelClass}>{t("translation.price")}</dt>
+            <dd className="mt-1 text-black">{kzt(hasVariants ? defaultVariant?.price : product.price)}</dd>
           </div>
           <div>
-            <dt className={labelClass}>Stock</dt>
+            <dt className={labelClass}>{t("fields.stock")}</dt>
             <dd className="mt-1 text-black">{hasVariants ? defaultVariant?.stock ?? 0 : product.stock}</dd>
           </div>
           <div>
-            <dt className={labelClass}>Status</dt>
-            <dd className="mt-1 text-black">{product.status}</dd>
+            <dt className={labelClass}>{t("fields.status")}</dt>
+            <dd className="mt-1 text-black">{statusLabel(product.status)}</dd>
           </div>
         </dl>
         {product.images.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1" aria-label="Product photos (shared)">
+          <div className="flex flex-wrap gap-2 pt-1" aria-label={t("translation.sharedPhotos")}>
             {product.images.slice(0, 12).map((img) => (
               // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of uploaded/imported paths
               <img key={img.id} src={img.src} alt="" className="h-12 w-12 border border-border bg-white object-contain p-0.5" />
             ))}
             {product.images.length > 12 && (
-              <span className="self-center text-xs text-muted-foreground">+{product.images.length - 12} more</span>
+              <span className="self-center text-xs text-muted-foreground">{t("translation.morePhotos", { count: product.images.length - 12 })}</span>
             )}
           </div>
         )}
       </section>
 
       <section className={sectionClass}>
-        <h3 className={sectionTitle}>Title & description</h3>
-        <TranslationField label="Product title" field="name" value={get(["name"])} source={product.name} onChange={set(["name"])} />
+        <h3 className={sectionTitle}>{t("translation.titleDescription")}</h3>
+        <TranslationField label={t("translation.productTitle")} field="name" value={get(["name"])} source={product.name} onChange={set(["name"])} />
         <TranslationField
-          label="Short description"
+          label={t("translation.shortDescription")}
           field="description"
           multiline
           rows={3}
@@ -104,14 +110,14 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
           onChange={set(["description"])}
         />
         <TranslationField
-          label="Price suffix"
+          label={t("translation.priceSuffix")}
           field="priceSuffix"
           value={get(["priceSuffix"])}
           source={product.priceSuffix}
           onChange={set(["priceSuffix"])}
         />
         <TranslationField
-          label="Overview (HTML, sanitized on save)"
+          label={t("translation.overviewHtml")}
           field="overviewHtml"
           multiline
           rows={8}
@@ -123,10 +129,10 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
       </section>
 
       <section className={sectionClass}>
-        <h3 className={sectionTitle}>Search & social</h3>
-        <TranslationField label="SEO title" field="seoTitle" value={get(["seoTitle"])} source={product.seoTitle} onChange={set(["seoTitle"])} />
+        <h3 className={sectionTitle}>{t("translation.searchSocial")}</h3>
+        <TranslationField label={t("translation.seoTitle")} field="seoTitle" value={get(["seoTitle"])} source={product.seoTitle} onChange={set(["seoTitle"])} />
         <TranslationField
-          label="SEO description"
+          label={t("translation.seoDescription")}
           field="seoDescription"
           multiline
           rows={3}
@@ -138,11 +144,11 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
 
       {product.options.length > 0 && (
         <section className={sectionClass}>
-          <h3 className={sectionTitle}>Options</h3>
+          <h3 className={sectionTitle}>{t("translation.options")}</h3>
           {product.options.map((option) => (
             <div key={option.id} className="space-y-2">
               <TranslationField
-                label={`Option name — ${option.name}`}
+                label={t("translation.optionName", { name: option.name })}
                 field="optionNames"
                 value={get(["optionNames", option.id])}
                 source={option.name}
@@ -153,7 +159,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
                   <TranslationField
                     key={value.id}
                     compact
-                    label={`${option.name}: ${value.label}`}
+                    label={t("translation.optionValue", { option: option.name, value: value.label })}
                     field="valueLabels"
                     value={get(["valueLabels", value.id])}
                     source={value.label}
@@ -168,13 +174,13 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
 
       {product.variants.length > 0 && (
         <details className={sectionClass}>
-          <summary className={`${sectionTitle} cursor-pointer`}>Variant titles ({product.variants.length})</summary>
+          <summary className={`${sectionTitle} cursor-pointer`}>{t("translation.variantTitles", { count: product.variants.length })}</summary>
           <div className="grid grid-cols-1 gap-2 pt-2">
             {product.variants.map((variant) => (
               <TranslationField
                 key={variant.id}
                 compact
-                label={`Variant ${variant.sku}: ${variant.title}`}
+                label={t("translation.variantTitle", { sku: variant.sku, title: variant.title })}
                 field="variantTitles"
                 value={get(["variantTitles", variant.id])}
                 source={variant.title}
@@ -187,7 +193,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
 
       {product.images.length > 0 && (
         <details className={sectionClass}>
-          <summary className={`${sectionTitle} cursor-pointer`}>Photo alt text ({product.images.length})</summary>
+          <summary className={`${sectionTitle} cursor-pointer`}>{t("translation.photoAlts", { count: product.images.length })}</summary>
           <div className="space-y-2 pt-2">
             {product.images.map((img) => (
               <div key={img.id} className="flex items-center gap-2">
@@ -196,7 +202,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
                 <div className="flex-1">
                   <TranslationField
                     compact
-                    label={`Alt text for ${img.alt || img.id}`}
+                    label={t("translation.altFor", { photo: img.alt || img.id })}
                     field="imageAlts"
                     value={get(["imageAlts", img.id])}
                     source={img.alt}
@@ -211,12 +217,12 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
 
       {product.inTheBox.length > 0 && (
         <section className={sectionClass}>
-          <h3 className={sectionTitle}>In the box</h3>
+          <h3 className={sectionTitle}>{t("fields.inTheBox")}</h3>
           {product.inTheBox.map((item, i) => (
             <TranslationField
               key={i}
               compact
-              label={`In the box row ${i + 1}: ${item}`}
+              label={t("translation.boxRow", { row: i + 1, item })}
               field="inTheBox"
               value={get(["inTheBox", i])}
               source={item}
@@ -228,13 +234,13 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
 
       {product.specs.length > 0 && (
         <details className={sectionClass}>
-          <summary className={`${sectionTitle} cursor-pointer`}>Tech specs ({product.specs.length} rows)</summary>
+          <summary className={`${sectionTitle} cursor-pointer`}>{t("translation.techSpecs", { count: product.specs.length })}</summary>
           <div className="space-y-2 pt-2">
             {product.specs.map((spec, i) => (
               <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <TranslationField
                   compact
-                  label={`Spec ${i + 1} label: ${spec.label}`}
+                  label={t("translation.specLabel", { row: i + 1, text: spec.label })}
                   field="label"
                   value={get(["specs", i, "label"])}
                   source={spec.label}
@@ -242,7 +248,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
                 />
                 <TranslationField
                   compact
-                  label={`Spec ${i + 1} value: ${spec.value}`}
+                  label={t("translation.specValue", { row: i + 1, text: spec.value })}
                   field="value"
                   value={get(["specs", i, "value"])}
                   source={spec.value}
@@ -256,13 +262,13 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
 
       {product.specGroups.length > 0 && (
         <details className={sectionClass}>
-          <summary className={`${sectionTitle} cursor-pointer`}>Grouped specs ({product.specGroups.length} sections)</summary>
+          <summary className={`${sectionTitle} cursor-pointer`}>{t("translation.groupedSpecs", { count: product.specGroups.length })}</summary>
           <div className="space-y-4 pt-2">
             {product.specGroups.map((group, g) => (
               <div key={g} className="space-y-2">
                 <TranslationField
                   compact
-                  label={`Spec section ${g + 1}: ${group.title}`}
+                  label={t("translation.specSection", { section: g + 1, title: group.title })}
                   field="title"
                   value={get(["specGroups", g, "title"])}
                   source={group.title}
@@ -273,7 +279,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
                     <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <TranslationField
                         compact
-                        label={`${group.title} row ${i + 1} label: ${item.label}`}
+                        label={t("translation.groupRowLabel", { group: group.title, row: i + 1, text: item.label })}
                         field="label"
                         value={get(["specGroups", g, "items", i, "label"])}
                         source={item.label}
@@ -281,7 +287,7 @@ export function ProductTranslationPanel({ locale, product, translations, onChang
                       />
                       <TranslationField
                         compact
-                        label={`${group.title} row ${i + 1} value: ${item.value}`}
+                        label={t("translation.groupRowValue", { group: group.title, row: i + 1, text: item.value })}
                         field="value"
                         value={get(["specGroups", g, "items", i, "value"])}
                         source={item.value}

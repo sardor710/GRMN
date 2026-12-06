@@ -2,6 +2,7 @@
 
 import { useEffect, useId } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface EditorDialogProps {
   open: boolean;
@@ -18,6 +19,7 @@ interface EditorDialogProps {
  * only this dialog and never the editor underneath (which would discard unsaved form state).
  */
 export function EditorDialog({ open, onClose, title, subtitle, children, footer, wide }: EditorDialogProps) {
+  const tc = useTranslations("common");
   const titleId = useId();
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function EditorDialog({ open, onClose, title, subtitle, children, footer,
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={tc("actions.close")}
             className="p-1.5 text-muted-foreground transition-colors hover:bg-neutral-100 hover:text-black rounded-none"
           >
             <X className="h-5 w-5" />

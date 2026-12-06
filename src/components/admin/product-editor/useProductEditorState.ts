@@ -20,7 +20,10 @@ import { newId } from "./shared";
 // One hook owns the whole editor state; every tab receives `editor` and edits through `update`.
 export type EditorTab = "general" | "media" | "variants" | "specs" | "overview" | "box" | "accessories" | "seo" | "search";
 
-type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready" };
+/** M6: `code` (+ `httpStatus`) names the load error for the admin language; `message` stays the English text. */
+export type LoadErrorCode = "notFound" | "auth" | "http" | "unknown";
+type LoadState = { status: "loading" } | { status: "error"; message: string; code: LoadErrorCode; httpStatus?: number } | { status: "ready" };
+class LoadError extends Error { constructor(message: string, readonly code: LoadErrorCode, readonly httpStatus?: number) { super(message); } }
 
 export function useProductEditorState(productKey: string | null) {
   const [load, setLoad] = useState<LoadState>(productKey ? { status: "loading" } : { status: "ready" });
@@ -43,7 +46,7 @@ export function useProductEditorState(productKey: string | null) {
     fetch(`/api/admin/catalog/products/${encodeURIComponent(key)}`, { cache: "no-store" })
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as { product?: RawPayload } | null;
-        if (!response.ok || !body?.product) throw new Error(response.status === 404 ? "This product no longer exists." : response.status === 401 ? "Your admin session expired. Sign in again." : `The product could not be loaded (HTTP ${response.status}).`);
+        if (!response.ok || !body?.product) throw response.status === 404 ? new LoadError("This product no longer exists.", "notFound") : response.status === 401 ? new LoadError("Your admin session expired. Sign in again.", "auth") : new LoadError(`The product could not be loaded (HTTP ${response.status}).`, "http", response.status);
         if (!active) return;
         const next = formFromPayload(body.product, newId);
         setBase(body.product);
@@ -52,7 +55,7 @@ export function useProductEditorState(productKey: string | null) {
         setSaveError(null);
         setLoad({ status: "ready" });
       })
-      .catch((error: unknown) => { if (active) setLoad({ status: "error", message: error instanceof Error ? error.message : "The product could not be loaded." }); });
+      .catch((error: unknown) => { if (active) setLoad(error instanceof LoadError ? { status: "error", message: error.message, code: error.code, httpStatus: error.httpStatus } : { status: "error", message: "The product could not be loaded.", code: "unknown" }); });
     return () => { active = false; };
   }, [key, revision]);
 

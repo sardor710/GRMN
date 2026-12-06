@@ -106,6 +106,7 @@ export function specGroupsFrom(payload: RawPayload): SpecGroup[] {
   const groups = arr<SpecGroup>(payload.specGroups).filter(group => group && typeof group === "object" && Array.isArray(group.items));
   if (groups.length) return groups.map(group => ({ title: str(group.title), items: group.items.map(item => ({ label: str(item.label), value: str(item.value) })) }));
   const flat = arr<{ label?: unknown; value?: unknown }>(payload.specs).map(item => ({ label: str(item?.label), value: str(item?.value) })).filter(item => item.label || item.value);
+  // i18n-ignore: stored spec-group title (product data in the EN base), not interface text
   return flat.length ? [{ title: "General", items: flat }] : [];
 }
 
@@ -203,19 +204,21 @@ export function cleanSpecGroups(groups: SpecGroup[]): SpecGroup[] {
 }
 
 /** Validation the server would reject anyway, reported with the tab to open. */
-export function validateForm(form: EditorForm): { tab: "general" | "variants" | "media" | "box"; message: string } | null {
-  if (!form.name.trim()) return { tab: "general", message: "Give the product a name." };
+/** M6: `code` (+ `values`) names the message for the admin language; `message` stays the English text. */
+export type FormErrorCode = "name" | "sku" | "price" | "productCode" | "variantSku" | "variantPrice" | "primaryCategory" | "boxName";
+export function validateForm(form: EditorForm): { tab: "general" | "variants" | "media" | "box"; code: FormErrorCode; values?: Record<string, string>; message: string } | null {
+  if (!form.name.trim()) return { tab: "general", code: "name", message: "Give the product a name." };
   if (!form.variants.length) {
-    if (!form.sku.trim()) return { tab: "general", message: "A product without variants needs a SKU." };
-    if (form.price === null || form.price < 0) return { tab: "general", message: "A product without variants needs a price." };
+    if (!form.sku.trim()) return { tab: "general", code: "sku", message: "A product without variants needs a SKU." };
+    if (form.price === null || form.price < 0) return { tab: "general", code: "price", message: "A product without variants needs a price." };
   }
-  if (form.productCode.trim() && !/^[0-9]{1,12}$/.test(form.productCode.trim())) return { tab: "general", message: "The product code is 1 to 12 digits." };
-  if (form.variants.some(variant => !variant.sku.trim())) return { tab: "variants", message: "Every variant needs a SKU." };
+  if (form.productCode.trim() && !/^[0-9]{1,12}$/.test(form.productCode.trim())) return { tab: "general", code: "productCode", message: "The product code is 1 to 12 digits." };
+  if (form.variants.some(variant => !variant.sku.trim())) return { tab: "variants", code: "variantSku", message: "Every variant needs a SKU." };
   // A variant may have no price (null round-trips as null, never 0 KZT); only an active one must have one.
   const unpriced = form.variants.find(variant => variant.status === "active" && variant.price === null);
-  if (unpriced) return { tab: "variants", message: `Active variant ${unpriced.sku.trim()} needs a price (or set it to draft).` };
-  if (form.categories.length && form.categories.filter(category => category.primary).length !== 1) return { tab: "general", message: "Mark exactly one category as primary." };
-  if (form.inTheBox.some(item => !item.label.trim())) return { tab: "box", message: "Every in-the-box item needs a name (or delete the empty row)." };
+  if (unpriced) return { tab: "variants", code: "variantPrice", values: { sku: unpriced.sku.trim() }, message: `Active variant ${unpriced.sku.trim()} needs a price (or set it to draft).` };
+  if (form.categories.length && form.categories.filter(category => category.primary).length !== 1) return { tab: "general", code: "primaryCategory", message: "Mark exactly one category as primary." };
+  if (form.inTheBox.some(item => !item.label.trim())) return { tab: "box", code: "boxName", message: "Every in-the-box item needs a name (or delete the empty row)." };
   return null;
 }
 
@@ -341,7 +344,12 @@ export function applyImportedDraft(form: EditorForm, draft: Partial<CMSProduct>,
 }
 
 export type SaveErrorKind = "version" | "stock" | "sku" | "invalid" | "auth" | "notFound" | "network" | "other";
-export interface SaveError { kind: SaveErrorKind; message: string; conflicts: string[]; reloadable: boolean }
+/**
+ * M6: `code` names the message for the admin language (products.editor.saveError.<code>) and `values` fills it;
+ * `server` is a server message shown as sent. `message` stays the English text (tests and translationErrorTarget).
+ */
+export type SaveErrorCode = "stock" | "skuList" | "skuServer" | "sku" | "productCodeServer" | "productCode" | "version" | "invalidServer" | "invalid" | "authExpired" | "authRole" | "notFound" | "network" | "server" | "http";
+export interface SaveError { kind: SaveErrorKind; message: string; conflicts: string[]; reloadable: boolean; code?: SaveErrorCode; values?: Record<string, string> }
 
 /** Maps an API error body to a message a content manager can act on. */
 export function describeSaveError(status: number, body: unknown): SaveError {
@@ -351,19 +359,19 @@ export function describeSaveError(status: number, body: unknown): SaveError {
   const serverMessage = str(error.message) || (typeof record.error === "string" ? record.error : "");
   const conflicts = arr<string>(error.conflicts ?? record.conflicts).filter(item => typeof item === "string");
   if (status === 409 && code === "STOCK_CONFLICT")
-    return { kind: "stock", conflicts, reloadable: true, message: "Stock changed while you were editing (an order or a restock). Nothing was saved. Reload to see the current stock, then enter your change again." };
+    return { kind: "stock", code: "stock", conflicts, reloadable: true, message: "Stock changed while you were editing (an order or a restock). Nothing was saved. Reload to see the current stock, then enter your change again." };
   if (status === 409 && code === "SKU_CONFLICT")
-    return { kind: "sku", conflicts, reloadable: false, message: conflicts.length ? `These SKUs already belong to another product: ${conflicts.join(", ")}. Change them and save again.` : serverMessage || "A SKU already belongs to another product." };
+    return { kind: "sku", code: conflicts.length ? "skuList" : serverMessage ? "skuServer" : "sku", values: { skus: conflicts.join(", "), server: serverMessage }, conflicts, reloadable: false, message: conflicts.length ? `These SKUs already belong to another product: ${conflicts.join(", ")}. Change them and save again.` : serverMessage || "A SKU already belongs to another product." };
   if (status === 409 && code === "PRODUCT_CODE_CONFLICT")
-    return { kind: "invalid", conflicts, reloadable: false, message: `${serverMessage || "This product code is already used by another product."} Choose another code (General tab) and save again.` };
+    return { kind: "invalid", code: serverMessage ? "productCodeServer" : "productCode", values: { server: serverMessage }, conflicts, reloadable: false, message: `${serverMessage || "This product code is already used by another product."} Choose another code (General tab) and save again.` };
   if (status === 409)
-    return { kind: "version", conflicts, reloadable: true, message: "Someone else saved this product after you opened it. Nothing was saved. Reload to get their version, then redo your change." };
-  if (status === 400) return { kind: "invalid", conflicts, reloadable: false, message: serverMessage ? `Check the form: ${serverMessage}` : "Some fields are not valid." };
-  if (status === 401) return { kind: "auth", conflicts, reloadable: false, message: "Your admin session expired. Sign in again in another tab, then save." };
-  if (status === 403) return { kind: "auth", conflicts, reloadable: false, message: "Your role cannot change products or stock." };
-  if (status === 404) return { kind: "notFound", conflicts, reloadable: false, message: "This product no longer exists." };
-  if (status === 0) return { kind: "network", conflicts, reloadable: false, message: "Network error: the product was not saved. Check the connection and try again." };
-  return { kind: "other", conflicts, reloadable: false, message: serverMessage || `Save failed (HTTP ${status}).` };
+    return { kind: "version", code: "version", conflicts, reloadable: true, message: "Someone else saved this product after you opened it. Nothing was saved. Reload to get their version, then redo your change." };
+  if (status === 400) return { kind: "invalid", code: serverMessage ? "invalidServer" : "invalid", values: { server: serverMessage }, conflicts, reloadable: false, message: serverMessage ? `Check the form: ${serverMessage}` : "Some fields are not valid." };
+  if (status === 401) return { kind: "auth", code: "authExpired", conflicts, reloadable: false, message: "Your admin session expired. Sign in again in another tab, then save." };
+  if (status === 403) return { kind: "auth", code: "authRole", conflicts, reloadable: false, message: "Your role cannot change products or stock." };
+  if (status === 404) return { kind: "notFound", code: "notFound", conflicts, reloadable: false, message: "This product no longer exists." };
+  if (status === 0) return { kind: "network", code: "network", conflicts, reloadable: false, message: "Network error: the product was not saved. Check the connection and try again." };
+  return { kind: "other", code: serverMessage ? "server" : "http", values: { server: serverMessage, status: String(status) }, conflicts, reloadable: false, message: serverMessage || `Save failed (HTTP ${status}).` };
 }
 
 /**

@@ -4,6 +4,7 @@
 // ("marq" → MARQ); a name that does not exist yet can be created from here (it then appears in Categories ▸ Series).
 import { useId, useMemo, useRef, useState } from "react";
 import { Loader2, Plus, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { matchSeries, type SeriesOption } from "@/lib/series-match";
 import { categoryApi } from "@/components/admin/categories/category-api";
 import { invalidateTaxonomy } from "@/components/admin/catalog/useTaxonomy";
@@ -21,6 +22,7 @@ export function SeriesCombobox({ id, series: given, value, onChange, onCreated, 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [creating, setCreating] = useState(false);
+  const t = useTranslations("products");
   const [error, setError] = useState<string | null>(null);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,14 +43,14 @@ export function SeriesCombobox({ id, series: given, value, onChange, onCreated, 
       const before = new Set(tree.series.map(node => node.key));
       const next = await categoryApi.create(tree.epoch, { section: "series", name: { en: row.name } });
       const created = next.series.find(node => !before.has(node.key)) ?? next.series.find(node => node.name.en.trim().toLowerCase() === row.name.toLowerCase());
-      if (!created) throw new Error("The new series was not found after saving.");
+      if (!created) throw new Error(t("series.notFoundAfterSave"));
       invalidateTaxonomy();
       setCreated({ key: created.key, name: created.name.en });
       onChange(created.key);
       onCreated?.();
       close();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The series could not be created.");
+      setError(failure instanceof Error ? failure.message : t("series.createFailed"));
     } finally { setCreating(false); }
   };
 
@@ -65,7 +67,7 @@ export function SeriesCombobox({ id, series: given, value, onChange, onCreated, 
           aria-activedescendant={open && rows[active] ? `${listId}-${active}` : undefined}
           autoComplete="off"
           value={shown}
-          placeholder="Type a series, e.g. MARQ"
+          placeholder={t("series.placeholder")}
           disabled={creating}
           onFocus={() => setOpen(true)}
           onChange={event => { setText(event.target.value); setOpen(true); setActive(0); setError(null); }}
@@ -80,13 +82,13 @@ export function SeriesCombobox({ id, series: given, value, onChange, onCreated, 
         />
         {creating ? <Loader2 aria-hidden="true" className="absolute right-3 top-3 h-4 w-4 animate-spin text-[#595959]" />
           : selected && text === null && (
-            <button type="button" aria-label="Remove series" title="No series" onClick={() => { onChange(null); inputRef.current?.focus(); }} className="absolute right-2 top-2 grid h-6 w-6 place-items-center text-[#595959] hover:text-black">
+            <button type="button" aria-label={t("series.remove")} title={t("series.none")} onClick={() => { onChange(null); inputRef.current?.focus(); }} className="absolute right-2 top-2 grid h-6 w-6 place-items-center text-[#595959] hover:text-black">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
       </div>
       {open && rows.length > 0 && (
-        <ul id={listId} role="listbox" aria-label="Series" className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto border border-black bg-white py-1 shadow-[0_4px_12px_rgba(0,0,0,0.12)]">
+        <ul id={listId} role="listbox" aria-label={t("series.list")} className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto border border-black bg-white py-1 shadow-[0_4px_12px_rgba(0,0,0,0.12)]">
           {rows.map((row, index) => (
             <li
               key={row.kind === "option" ? row.option.key : `create:${row.name}`}
@@ -97,8 +99,8 @@ export function SeriesCombobox({ id, series: given, value, onChange, onCreated, 
               onMouseEnter={() => setActive(index)}
               className={cn("flex cursor-pointer items-center gap-2 px-3 py-2 text-[14px]", index === active && "bg-[#f2f2f2]", row.kind === "create" && "border-t border-[#e5e5e5] font-medium")}
             >
-              {row.kind === "option" ? <>{row.option.name}{row.option.key === value && <span className="ml-auto text-[12px] text-[#595959]">current</span>}</>
-                : <><Plus className="h-4 w-4" aria-hidden="true" />Create series “{row.name}”</>}
+              {row.kind === "option" ? <>{row.option.name}{row.option.key === value && <span className="ml-auto text-[12px] text-[#595959]">{t("series.current")}</span>}</>
+                : <><Plus className="h-4 w-4" aria-hidden="true" />{t("series.create", { name: row.name })}</>}
             </li>
           ))}
         </ul>
