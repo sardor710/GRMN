@@ -2,7 +2,7 @@
 // ETA as DD.MM.YY; customers see the weeks until it as a range "N–N+2 weeks".
 import assert from "node:assert/strict";
 import test from "node:test";
-import { almatyToday, formatEta, parseEtaInput, weeksUntil } from "../../src/lib/preorder-eta.ts";
+import { almatyToday, formatEta, parseEtaInput, preorderAdminText, weeksUntil } from "../../src/lib/preorder-eta.ts";
 
 const TODAY = "2026-12-06";
 
@@ -39,4 +39,10 @@ test("eta: today is the Almaty calendar date", () => {
   // 2026-12-06 20:30 UTC is already 2026-12-07 in Almaty (UTC+5).
   assert.equal(almatyToday(new Date("2026-12-06T20:30:00Z")), "2026-12-07");
   assert.equal(almatyToday(new Date("2026-12-06T10:00:00Z")), "2026-12-06");
+});
+
+test("eta: admin label", () => {
+  assert.equal(preorderAdminText("2027-01-31", TODAY), "Pre-order · ETA 31.01.27 (8–10 weeks)");
+  assert.equal(preorderAdminText("2026-12-01", TODAY), "Pre-order · ETA 01.12.26 (due now)");
+  assert.equal(preorderAdminText(null, TODAY), "Pre-order · no ETA");
 });

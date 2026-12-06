@@ -21,6 +21,7 @@ import type { ProductOption, ProductVariant } from "@/lib/cms/types";
 import type { ProductOptionDTO } from "@/contracts/catalog-browse";
 import { Price } from "@/components/ui/price";
 import { RequestButton } from "@/components/product/RequestDialog";
+import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 import { badgeClass } from "@/components/ui/badge";
 import { formatKzt, isKztSale, toMinor, type KztAmount } from "@/lib/money";
 import { useAppLocale } from "@/i18n/useAppLocale";
@@ -208,6 +209,13 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
     ? serverCart && variant?.availability === "preorder_full" ? t("preorderFull")
       : (serverCart && variant?.availability === "out_of_stock") || (!serverCart && cmsVariant && !isPurchasable(cmsVariant)) ? t("availabilityOutOfStock") : t("purchasingUnavailable")
     : added ? t("added") : preorder ? t("preorder") : t("addToCart");
+  const etaWeeks = variant?.availability === "preorder" && variant.preorderEta ? weeksUntil(variant.preorderEta, almatyToday()) : null;
+  const availabilityLine = product.commerce
+    ? variant?.availability === "available" ? null
+      : variant?.availability === "preorder" ? etaWeeks ? t("preorderEta", etaWeeks) : t("preorderNote")
+      : variant?.availability === "request" || variant?.availability === "out_of_stock" || variant?.availability === "preorder_full" ? t("availabilityOutOfStock")
+      : t("availabilityUnknown")
+    : sellable ? null : cmsVariant && cmsVariant.stock <= 0 ? t("outOfStockNote") : null;
   const delivery = product.commerce?.delivery;
   const deliveryLine = !delivery || requestOnly ? null
     : delivery.mode === "fixed" && delivery.feeMinor ? t("deliveryFixed", { amount: formatKzt({ minor: delivery.feeMinor }, locale) })
@@ -422,9 +430,6 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
                 {addLabel}
               </button>
             )}
-            <button className="g-btn g-btn--lg g-btn--secondary w-full md:w-auto">
-              {t("customize")}
-            </button>
             {mode === "server" && (
               <button
                 type="button" onClick={handleWishlist} disabled={wish === "saving"}
@@ -453,21 +458,10 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
             {compareBlocked && <p id={COMPARE_LIMIT_ID} className="py-[10px]">{tc("limit", { max: COMPARE_MAX_ITEMS })}</p>}
             <p role="status" className="sr-only">{compareActed ? tc("status", { count: compareItems.length, max: COMPARE_MAX_ITEMS }) : ""}</p>
           </div>
-          <p className="mt-4 mb-4 text-[14px] leading-[21px] text-black">
-            {/* PostgreSQL catalog: report real stock only — no delivery promise the server has not made */}
-            {product.commerce
-              ? variant?.availability === "available"
-                ? t("inStock")
-                : variant?.availability === "preorder" ? t("preorderNote")
-                : variant?.availability === "request" ? t("requestNote")
-                : variant?.availability === "out_of_stock" || variant?.availability === "preorder_full"
-                  ? t("availabilityOutOfStock")
-                  : t("availabilityUnknown")
-              : cmsVariant && cmsVariant.stock <= 0
-                ? t("outOfStockNote")
-                : t("shipsIn")}
-          </p>
-          {deliveryLine && <p data-delivery-line className="-mt-2 mb-4 text-[14px] leading-[21px] text-black">{deliveryLine}</p>}
+          {/* Owner 2026-12-06: no stock line while the buy button works; sold-out and request models say "Out of stock";
+              a pre-order shows the weeks until its ETA (range N–N+2). */}
+          {availabilityLine && <p data-availability-line suppressHydrationWarning className="mt-4 mb-4 text-[14px] leading-[21px] text-black">{availabilityLine}</p>}
+          {deliveryLine && <p data-delivery-line className={`${availabilityLine ? "-mt-2" : "mt-4"} mb-4 text-[14px] leading-[21px] text-black`}>{deliveryLine}</p>}
           {notice && <p role="status" className="mb-4 text-[14px] leading-[21px] text-black">{notice}</p>}
         </div>
       </div>

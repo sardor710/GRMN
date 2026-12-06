@@ -254,6 +254,8 @@ export interface CartLineDTO {
   previousUnitPrice: Money | null;
   lineTotal: Money | null;
   availability: Availability;
+  /** 0038: on a pre-order line, the expected shipment date (YYYY-MM-DD) or null when none is set. */
+  preorderEta?: string | null;
 }
 
 export type CartNoticeCode = "price_changed" | "quantity_adjusted" | "item_unavailable";

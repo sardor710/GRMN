@@ -214,7 +214,9 @@
     "outOfStock": "Қоймада жоқ",
     "wasEach": "Бұрын бір данасы <old>{price}</old>",
     "checkoutUnavailable": "Онлайн тапсырыс беру әзірге қолжетімсіз. Себетіңіз осы браузерде сақталған.",
-    "startShopping": "Сатып алуды бастау"
+    "startShopping": "Сатып алуды бастау",
+    "preorderEta": "Алдын ала тапсырыс · жеткізу {from}–{to} аптада",
+    "preorderLine": "Алдын ала тапсырыс · жеткізу күнін қоңырау шалып хабарлаймыз"
   },
   "CatalogueGrid": {
     "compare": "Салыстыру",
@@ -779,7 +781,6 @@
     "outOfStock": "Қоймада жоқ",
     "added": "Қосылды",
     "addToCart": "Себетке салу",
-    "customize": "Баптау",
     "purchasingUnavailable": "Сатып алу қолжетімсіз",
     "addFailed": "Тауарды қосу мүмкін болмады",
     "saveToWishlist": "Таңдаулыларға қосу",
@@ -800,7 +801,8 @@
     "priceOnRequest": "Бағасы сұрау бойынша",
     "requestNote": "Тапсырыс бойынша қолжетімді. Бағасы мен жеткізу мерзімін айту үшін сізбен байланысамыз.",
     "deliveryFixed": "Жеткізу: {amount}",
-    "deliveryFreeFrom": "{amount} бастап тегін жеткізу"
+    "deliveryFreeFrom": "{amount} бастап тегін жеткізу",
+    "preorderEta": "Алдын ала тапсырыс · жеткізу {from}–{to} аптада"
   },
   "RelatedProducts": {
     "heading": "Сізге мыналар да ұнауы мүмкін"
@@ -1014,7 +1016,9 @@
       "deliveryMethod": "Мекенжайға жеткізу",
       "itemsTitle": "Тауарлар",
       "serialLabel": "Сериялық нөмір",
-      "free": "Тегін"
+      "free": "Тегін",
+      "preorderEta": "Алдын ала тапсырыс · болжамды жеткізу {from}–{to} апта",
+      "preorderSoon": "Алдын ала тапсырыс · жақында келеді"
     },
     "addressForm": {
       "editLabel": "Жеткізу мекенжайын өзгерту",
@@ -1134,7 +1138,7 @@
       "countryCode": "Ел коды",
       "city": "Қала",
       "line1": "Мекенжай",
-      "email": "Email (міндетті емес)",
+      "email": "Email",
       "coupon": "Промокод (міндетті емес)",
       "pickupName": "Тапсырысты алатын адам"
     },
@@ -1216,7 +1220,10 @@
       "COUPON_NOT_FOR_ACCOUNT": "Бұл промокод сіздің аккаунтыңыз үшін қолжетімсіз.",
       "COUPON_NOT_BETTER": "Қазіргі жеңілдігіңіз ({current}) бұл промокодтан ({offered}) тиімдірек."
     },
-    "codeNotBetter": "{code} {offered} үнемдейді; қазіргі жеңілдігіңіз {current} үнемдейді, сондықтан біз соны қалдырдық."
+    "codeNotBetter": "{code} {offered} үнемдейді; қазіргі жеңілдігіңіз {current} үнемдейді, сондықтан біз соны қалдырдық.",
+    "preorderReceived": "Тапсырыста алдын ала тапсырыс бар. Болжамды жеткізу: {from}–{to} апта.",
+    "preorderReceivedSoon": "Тапсырыста алдын ала тапсырыс бар; тауар келгенде қоңырау шаламыз.",
+    "emailRequired": "Тапсырыс беру үшін email енгізіңіз."
   },
   "Locations": {
     "metaTitle": "Елді таңдау | Garmin Қазақстан",

@@ -15,6 +15,7 @@ import { formatDate as formatLocaleDate } from "@/i18n/format";
 import { useAppLocale } from "@/i18n/useAppLocale";
 import type { CustomerGender, CustomerProfileDTO, DeviceDTO, OrderDetailDTO, OrderStage, OrderSummaryDTO, SavedAddressDTO, WishlistItemDTO } from "@/contracts/commerce";
 import { pickupMapUrl, pickupText } from "@/lib/pickup";
+import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 import { AddressForm } from "@/components/address/AddressForm";
 import { findKzCityAnywhere, kzRegionLabel } from "@/lib/kz-regions";
 import {
@@ -900,6 +901,7 @@ export function AccountDashboard() {
                                   {href ? <Link href={href} className="font-bold text-black hover:text-garmin-blue hover:underline">{item.name}</Link> : <p className="font-bold">{item.name}</p>}
                                   {options.length > 0 && <p className="text-garmin-text-muted">{options.join(" · ")}</p>}
                                   <p className="mt-1 tabular-nums">{item.quantity} × {formatKztLocal(item.unitPrice)}</p>
+                                  {item.preorder && <p data-preorder-line suppressHydrationWarning className="mt-1 text-[13px]">{(() => { const weeks = item.preorder.eta ? weeksUntil(item.preorder.eta, almatyToday()) : null; return weeks ? t("order.preorderEta", weeks) : t("order.preorderSoon"); })()}</p>}
                                   {(item.serials?.length ?? 0) > 0 && <p className="mt-1 text-[13px]">{t("order.serialLabel")} <span className="font-mono">{item.serials.join(", ")}</span></p>}
                                   <p className="mt-1 text-right font-bold tabular-nums sm:hidden">{formatKztLocal(item.total)}</p>
                                 </div>

@@ -97,12 +97,12 @@ export function SignUpForm() {
         ) : (
           <form name="sign-up" noValidate onSubmit={submit} className="mt-6 space-y-5">
             <div>
-              <label className="g-label text-black" htmlFor="signUpName">{t("signIn.fullName")}</label>
+              <label className="g-label text-black" htmlFor="signUpName">{t("signIn.fullName")} <span aria-hidden="true">*</span></label>
               <input id="signUpName" name="name" autoComplete="name" maxLength={200} value={values.name} aria-invalid={invalid("name")} aria-describedby={describedBy("name")} onChange={event => set("name")(event.target.value)} className={inputClass("name")} />
               {hint("name")}
             </div>
             <div>
-              <label className="g-label text-black" htmlFor="signUpPhone">{t("signIn.phone")}</label>
+              <label className="g-label text-black" htmlFor="signUpPhone">{t("signIn.phone")} <span aria-hidden="true">*</span></label>
               <div className="flex gap-2">
                 <input id="signUpPhone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+77001234567" value={values.phone} aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onChange={event => set("phone")(event.target.value)} className={`${inputClass("phone")} min-w-0 flex-1`} />
                 <button type="button" onClick={() => void sendCode()} disabled={busy !== null || wait > 0} className="g-btn g-btn--secondary shrink-0 whitespace-nowrap">
@@ -117,8 +117,8 @@ export function SignUpForm() {
               {hint("code") ?? <p id="signup-code-help" className="mt-1 text-[13px] text-neutral-600">{challenge ? (wait > 0 ? t("signUpPage.sentWait", { phone: challenge.phone, seconds: wait }) : t("signUpPage.sent", { phone: challenge.phone })) : t("signUpPage.codeHelp")}</p>}
             </div>
             <div>
-              <label className="g-label text-black" htmlFor="signUpEmail">{t("signIn.email")}</label>
-              <input id="signUpEmail" name="email" type="email" autoComplete="email" maxLength={254} value={values.email} aria-invalid={invalid("email")} aria-describedby={describedBy("email")} onChange={event => set("email")(event.target.value)} className={inputClass("email")} />
+              <label className="g-label text-black" htmlFor="signUpEmail">{t("signIn.email")} <span aria-hidden="true">*</span></label>
+              <input id="signUpEmail" name="email" type="email" autoComplete="email" required aria-required="true" maxLength={254} value={values.email} aria-invalid={invalid("email")} aria-describedby={describedBy("email")} onChange={event => set("email")(event.target.value)} className={inputClass("email")} />
               {hint("email")}
             </div>
             <fieldset>

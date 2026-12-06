@@ -1,5 +1,6 @@
 "use client";
 
+import { preorderAdminText } from "@/lib/preorder-eta";
 import Link from "next/link";
 
 import { createRequestGate } from "@/lib/admin/dashboard";
@@ -444,7 +445,7 @@ export default function FulfillmentScreen() {
                     <tbody>
                       {detail.items.map(item => (
                         <tr key={item.id} className="border-t border-garmin-rule [&>td]:px-2">
-                          <td className="py-1.5">{item.name}{item.sku ? <span className="ml-1 tabular-nums text-xs text-muted-foreground">{item.sku}</span> : null}</td>
+                          <td className="py-1.5">{item.name}{item.sku ? <span className="ml-1 tabular-nums text-xs text-muted-foreground">{item.sku}</span> : null}{item.supply === "preorder" && <span data-preorder-line className="block text-xs text-[#9a3412]">{preorderAdminText(item.preorderEta)}</span>}</td>
                           <td>{item.quantity}</td><td>{item.shipped}</td>
                           <td className="text-xs text-muted-foreground">{item.serialRequired ? "Needed" : "Not needed"}</td>
                         </tr>

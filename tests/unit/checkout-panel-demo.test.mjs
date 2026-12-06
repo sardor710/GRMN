@@ -24,6 +24,8 @@ const i18nModules = {
 const source = fs.readFileSync(new URL("../../src/components/CheckoutPanel.tsx", import.meta.url), "utf8");
 const kzt = amountMinor => ({ amountMinor, currency: "KZT" });
 const CART = { id: "c1", version: 3, owner: "guest", pendingMerge: false, expiresAt: "2026-12-01T00:00:00.000Z", subtotal: kzt("200000"), lines: [], notices: [], paymentMethods: ["manual"] };
+// Owner 2026-12-06: email is required at checkout; the form slot (0) carries one.
+const FORM = { name: "Buyer", phone: "+77011234567", email: "buyer@example.test", coupon: "" };
 const quote = paymentMethod => ({
   id: "00000000-0000-4000-8000-0000000000a1", cartId: "c1", cartVersion: 3, payableCurrency: "KZT", displayCurrency: "KZT", lines: [],
   subtotal: kzt("200000"), discount: kzt("0"), shipping: kzt("2000"), tax: kzt("0"), includedTax: kzt("0"), total: kzt("202000"),
@@ -48,7 +50,7 @@ function load(name, seed = {}, { placeOrder } = {}) {
 }
 
 test("demo purchases: the panel shows the no-real-payment notice and sends the sandbox method", async () => {
-  const panel = load("CheckoutPanel", { 1: quote("sandbox") });
+  const panel = load("CheckoutPanel", { 0: FORM, 1: quote("sandbox") });
   const placed = [];
   const tree = panel.render({ cart: CART, disabled: false, onPlaced: order => placed.push(order) }), text = nodeText(tree);
   // Owner 2026-11-22: customers never read "demo"; one neutral line plus the hold time.
@@ -59,17 +61,18 @@ test("demo purchases: the panel shows the no-real-payment notice and sends the s
   await button.props.onClick();
   assert.equal(panel.calls.length, 1);
   assert.equal(panel.calls[0].command.paymentMethod, "sandbox", "the method comes from the server quote");
+  assert.equal(panel.calls[0].command.contactEmail, "buyer@example.test");
   assert.deepEqual(placed, [{ orderId: "o1", orderNumber: "GRM-1", statusToken: "t".repeat(43) }]);
 });
 
 test("without demo purchases the demo-checkout (Task 3.3) and manual (O07) copy and methods stay", async () => {
-  const panel = load("CheckoutPanel", { 1: quote("demo") });
+  const panel = load("CheckoutPanel", { 0: FORM, 1: quote("demo") });
   const tree = panel.render({ cart: CART, disabled: false, onPlaced: () => {} }), text = nodeText(tree);
   assert.match(text, /No payment is taken for this order\./);
   assert.doesNotMatch(text, /demo/i);
   await nodes(tree).find(node => node.type === "button" && /^Pay$/.test(nodeText(node).trim())).props.onClick();
   assert.equal(panel.calls[0].command.paymentMethod, "demo");
-  const manual = load("CheckoutPanel", { 1: quote("manual") });
+  const manual = load("CheckoutPanel", { 0: FORM, 1: quote("manual") });
   const manualTree = manual.render({ cart: CART, disabled: false, onPlaced: () => {} });
   assert.match(nodeText(manualTree), /No payment is taken online/);
   await nodes(manualTree).find(node => node.type === "button" && /^Place order$/.test(nodeText(node).trim())).props.onClick();
@@ -96,7 +99,7 @@ test("the receipt shows Paid only from a paid sandbox server status, with the ne
 // Final review 2026-11-22: the server's English PAYMENT_UNAVAILABLE text says "Demo purchases are not available…";
 // customers must not read it — the panel shows its own neutral "checkout options changed" line instead.
 test("a payment-unavailable refusal never shows the server's demo wording", async () => {
-  const panel = load("CheckoutPanel", { 1: quote("sandbox") }, { placeOrder: async () => { throw new CartRequestError("Demo purchases are not available while the store takes live payments", "PAYMENT_UNAVAILABLE"); } });
+  const panel = load("CheckoutPanel", { 0: FORM, 1: quote("sandbox") }, { placeOrder: async () => { throw new CartRequestError("Demo purchases are not available while the store takes live payments", "PAYMENT_UNAVAILABLE"); } });
   const tree = panel.render({ cart: CART, disabled: false, onPlaced: () => {} });
   await nodes(tree).find(node => node.type === "button" && /^Place order$/.test(nodeText(node).trim())).props.onClick();
   const text = nodeText(panel.render({ cart: CART, disabled: false, onPlaced: () => {} }));
@@ -109,14 +112,14 @@ test("a payment-unavailable refusal never shows the server's demo wording", asyn
 test("checkout summary shows one Discount line per campaign code next to the promo code line", () => {
   const withCampaigns = { ...quote("manual"), subtotal: kzt("180000"), discount: kzt("18000"), total: kzt("164000"), coupon: { code: "spring10", discount: kzt("18000") },
     campaigns: [{ code: "BLACKFRIDAY", name: "Black Friday", amount: kzt("15000") }, { code: "SPRING SALE", name: "Spring sale", amount: kzt("5000") }] };
-  const text = nodeText(load("CheckoutPanel", { 1: withCampaigns }).render({ cart: CART, disabled: false, onPlaced() {} })).replace(/[  ]/g, " ");
+  const text = nodeText(load("CheckoutPanel", { 0: FORM, 1: withCampaigns }).render({ cart: CART, disabled: false, onPlaced() {} })).replace(/[  ]/g, " ");
   assert.match(text, /Review order\s+Subtotal\s+KZT 2,000\.00/);
   assert.match(text, /Discount BLACKFRIDAY\s+−\s*KZT 150\.00/);
   assert.match(text, /Discount SPRING SALE\s+−\s*KZT 50\.00/);
   assert.match(text, /Discount\s+\(spring10\)\s+−\s*KZT 180\.00/);
   assert.doesNotMatch(text, /\$/);
   // Without campaigns the summary is unchanged.
-  const none = nodeText(load("CheckoutPanel", { 1: { ...quote("manual"), campaigns: [] } }).render({ cart: CART, disabled: false, onPlaced() {} })).replace(/[  ]/g, " ");
+  const none = nodeText(load("CheckoutPanel", { 0: FORM, 1: { ...quote("manual"), campaigns: [] } }).render({ cart: CART, disabled: false, onPlaced() {} })).replace(/[  ]/g, " ");
   assert.match(none, /Review order\s+Subtotal\s+KZT 2,000\.00/);
   assert.doesNotMatch(none, /Discount/);
 });
@@ -127,4 +130,12 @@ test("RU and KK carry the campaign discount line", () => {
     assert.match(messages.Checkout.campaignDiscount, /\{code\}/, locale);
     assert.match(messages.AccountPortal.order.discountCode, /\{code\}/, locale);
   }
+});
+
+test("without an email the panel refuses to place the order and says why", async () => {
+  const panel = load("CheckoutPanel", { 0: { ...FORM, email: "  " }, 1: quote("sandbox") });
+  const tree = panel.render({ cart: CART, disabled: false, onPlaced() {} });
+  await nodes(tree).find(node => node.type === "button" && /^Place order$/.test(nodeText(node).trim())).props.onClick();
+  assert.equal(panel.calls.length, 0);
+  assert.match(nodeText(panel.render({ cart: CART, disabled: false, onPlaced() {} })), /Enter your email to place the order\./);
 });

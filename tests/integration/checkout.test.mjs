@@ -54,7 +54,7 @@ async function cartService(){
 }
 async function fill(headers,lines){let version=0,cookie;for(const [variantId,quantity] of lines){const result=await(await cartService()).addLine(headers,{variantId,quantity,expectedCartVersion:version});version=result.cart.version;cookie=result.cookie?.token??cookie;if(cookie)headers=guestHeaders(cookie);}return{version,cookie,headers};}
 async function quoted(headers,lines,extra={}){const filled=await fill(headers,lines);const quote=await(await cartService()).quote(filled.headers,{cartVersion:filled.version,displayCurrency:"KZT",delivery:KZ,...extra});return{...filled,quote};}
-const body=(quote,extra={})=>({quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",...extra});
+const body=(quote,extra={})=>({quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test",...extra});
 const count=async(sql,args=[])=>(await q(sql,args)).rows[0].n;
 const balance=async variant=>(await q("SELECT on_hand,reserved FROM inventory_balances WHERE variant_id=$1",[variant])).rows[0];
 
@@ -157,10 +157,10 @@ test("a stale, expired, foreign or unpayable checkout is refused before anything
   await rejectsWith(api.checkout(buyer.headers,key(),body(quote)),409,"QUOTE_STALE");
   const fresh=await api.quote(buyer.headers,{cartVersion:version+1,displayCurrency:"KZT",delivery:KZ});
   await rejectsWith(api.checkout(buyer.headers,key(),body(fresh,{cartVersion:version})),409);
-  await rejectsWith(api.checkout(buyer.headers,key(),body(fresh,{paymentMethod:"kaspi"})),409,"PAYMENT_UNAVAILABLE");
+  await rejectsWith(api.checkout(buyer.headers,key(),body(fresh,{paymentMethod:"kaspi",contactEmail:"buyer@example.test"})),409,"PAYMENT_UNAVAILABLE");
   // M7/D03a: "sandbox" is a known method now, but without the registered sandbox adapter (demo purchases off) it is refused like kaspi.
   assert.equal(fresh.paymentMethod,"demo","with demo purchases off the quote keeps the demo method");
-  await rejectsWith(api.checkout(buyer.headers,key(),body(fresh,{paymentMethod:"sandbox"})),409,"PAYMENT_UNAVAILABLE");
+  await rejectsWith(api.checkout(buyer.headers,key(),body(fresh,{paymentMethod:"sandbox",contactEmail:"buyer@example.test"})),409,"PAYMENT_UNAVAILABLE");
   for(const forged of [{total:{amountMinor:"1",currency:"KZT"}},{lines:[]},{paymentMethod:"cash"},{contactEmail:"not-an-email"}])await rejectsWith(api.checkout(buyer.headers,key(),body(fresh,forged)),400,"INVALID_INPUT");
   for(const bad of ["short","x".repeat(129),"bad\u0001key-with-control"])await rejectsWith(api.checkout(buyer.headers,bad,body(fresh)),400,"INVALID_INPUT");
   const stranger=await owner();await rejectsWith(api.checkout(stranger.headers,key(),body(fresh)),404,"NOT_FOUND");
@@ -224,7 +224,7 @@ test("the worker expires overdue coupon holds on a schedule",async()=>{
   // Task 3.2: a demo order consumes its coupon at once, so the held coupon belongs to a manual order.
   await q("UPDATE store_settings SET payment_mode='live',version=version+1 WHERE id=1");
   let result;
-  try{result=await api.checkout(buyer.headers,key(),body(quote,{paymentMethod:"manual"}));}
+  try{result=await api.checkout(buyer.headers,key(),body(quote,{paymentMethod:"manual",contactEmail:"buyer@example.test"}));}
   finally{await q("UPDATE store_settings SET payment_mode='demo',version=version+1 WHERE id=1");}
   const attempt=(await q("SELECT checkout_attempt_id FROM orders WHERE id=$1",[result.orderId])).rows[0].checkout_attempt_id;
   await q("ALTER TABLE promotion_redemptions DISABLE TRIGGER USER");

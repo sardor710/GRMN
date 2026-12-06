@@ -78,7 +78,7 @@ async function paidOrder(lines){
   const provider=sandbox(),providers=payments.createPaymentProviders([provider]);
   const buyer=await owner();
   const quote=await quoted(buyer.headers,lines);
-  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi"},{payments:providers});
+  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi",contactEmail:"buyer@example.test"},{payments:providers});
   const attemptId=(await q("SELECT id FROM payment_attempts WHERE order_id=$1",[result.orderId])).rows[0].id;
   await payments.startPaymentSession(database.pool,providers,attemptId);
   const attempt=(await q("SELECT merchant_reference,provider_session_id,amount_minor::text AS amount FROM payment_attempts WHERE id=$1",[attemptId])).rows[0];
@@ -164,7 +164,7 @@ test("unpaid, legacy summary, exception and cancel-requested orders cannot ship"
   const buyer=await owner(),quote=await quoted(buyer.headers,[[p.variant,1]]);
   await q("UPDATE store_settings SET payment_mode='live',version=version+1 WHERE id=1");
   let unpaid;
-  try{unpaid=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual"});}
+  try{unpaid=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual",contactEmail:"buyer@example.test"});}
   finally{await q("UPDATE store_settings SET payment_mode='demo',version=version+1 WHERE id=1");}
   const unpaidItem=(await q("SELECT id FROM order_items WHERE order_id=$1",[unpaid.orderId])).rows[0].id;
   await rejectsWith(ship(unpaid.orderId,[{orderItemId:unpaidItem,quantity:1}]),409,"ORDER_NOT_PAID");
@@ -177,7 +177,7 @@ test("unpaid, legacy summary, exception and cancel-requested orders cannot ship"
   await q(`CREATE FUNCTION test_fail_demo_capture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.provider='demo' THEN RAISE EXCEPTION 'injected demo capture failure' USING ERRCODE='P0001'; END IF; RETURN NEW; END; $$`);
   await q("CREATE TRIGGER test_fail_demo_capture BEFORE INSERT ON payment_transactions FOR EACH ROW EXECUTE FUNCTION test_fail_demo_capture()");
   let uncaptured;
-  try{uncaptured=await carts.checkout(demoBuyer.headers,key(),{quoteId:demoQuote.id,cartVersion:demoQuote.cartVersion,paymentMethod:"demo"});}
+  try{uncaptured=await carts.checkout(demoBuyer.headers,key(),{quoteId:demoQuote.id,cartVersion:demoQuote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});}
   finally{await q("DROP TRIGGER test_fail_demo_capture ON payment_transactions");await q("DROP FUNCTION test_fail_demo_capture()");}
   assert.deepEqual([uncaptured.status,uncaptured.paymentMode],["pending_payment","demo"]);
   const uncapturedItem=(await q("SELECT id FROM order_items WHERE order_id=$1",[uncaptured.orderId])).rows[0].id;
@@ -353,7 +353,7 @@ test("a captured sandbox demo purchase ships and is delivered; the admin list sh
   const p=await product({stock:3}),buyer=await owner();
   let version=0;version=(await demoCarts.addLine(buyer.headers,{variantId:p.variant,quantity:2,expectedCartVersion:version})).cart.version;
   const quote=await demoCarts.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
-  const placed=await demoCarts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:quote.paymentMethod});
+  const placed=await demoCarts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:quote.paymentMethod,contactEmail:"buyer@example.test"});
   assert.equal(placed.paymentMode,"sandbox");assert.equal(placed.paymentState,"captured");
   const detail=await fulfillment.getOrder(fulfiller,placed.orderId);
   assert.equal(detail.paymentMode,"sandbox");assert.equal(detail.fulfillable.allowed,true);
@@ -374,7 +374,7 @@ test("listOrders({paymentMode:'demo'}) returns only demo orders, and the account
   const live=await paidOrder([[p.variant,1]]);
   // A new store starts in demo checkout, so this purchase is a captured demo order (Task 3.2).
   const buyer=await owner(),quote=await quoted(buyer.headers,[[p.variant,1]]);
-  const demo=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const demo=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   assert.deepEqual([demo.paymentMode,demo.status],["demo","confirmed"]);
   const demoOnly=await fulfillment.listOrders(support,{paymentMode:"demo"});
   assert.ok(demoOnly.items.length>=1);

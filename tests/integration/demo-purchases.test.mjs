@@ -74,7 +74,7 @@ async function quoted(carts,headers,lines,extra={}){
   const filled=await fill(carts,headers,lines);
   return{headers:filled.headers,quote:await carts.quote(filled.headers,{cartVersion:filled.version,displayCurrency:"KZT",delivery:KZ,...extra})};
 }
-const body=(quote,extra={})=>({quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:quote.paymentMethod,...extra});
+const body=(quote,extra={})=>({quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:quote.paymentMethod,contactEmail:"buyer@example.test",...extra});
 const balance=async variant=>(await q("SELECT on_hand,reserved FROM inventory_balances WHERE variant_id=$1",[variant])).rows[0];
 const orderRow=async id=>(await q("SELECT order_status,payment_status,fulfillment_status,payment_mode,order_number,total_minor::text AS total FROM orders WHERE id=$1",[id])).rows[0];
 const captures=async id=>(await q("SELECT provider,environment,merchant_account,kind,amount_minor::text AS amount,external_id FROM payment_transactions WHERE order_id=$1 ORDER BY created_at",[id])).rows;
@@ -220,7 +220,7 @@ test("refused in production (without the override), next to a live provider, and
   const carts=cartsWith(production),buyer=await owner(),p=await product();
   const {quote}=await quoted(carts,buyer.headers,[[p.variant,1]]);
   assert.equal(quote.paymentMethod,"demo");
-  await rejectsWith(carts.checkout(buyer.headers,key(),body(quote,{paymentMethod:"sandbox"})),409,"PAYMENT_UNAVAILABLE");
+  await rejectsWith(carts.checkout(buyer.headers,key(),body(quote,{paymentMethod:"sandbox",contactEmail:"buyer@example.test"})),409,"PAYMENT_UNAVAILABLE");
   assert.equal(payments.createPaymentProviders(registry.configuredPaymentProviders({DEMO_PURCHASES:"1",NODE_ENV:"production",DEMO_PURCHASES_ALLOW_PRODUCTION:"1"})).has("sandbox"),true);
   // A live provider: the registry refuses the pair, and checkout refuses it even if handed such a map.
   const live={name:"kaspi",environment:"live",merchantAccount:"live-merchant",simulated:false,startSession:async()=>{throw new Error("no network in tests");},verifySignature:()=>false,parseEvent:()=>null,lookup:async()=>({state:"pending"}),refund:async()=>({state:"failed",providerRefundId:null})};
@@ -307,7 +307,7 @@ test("a demo order is paid only by its demo capture, sandbox facts stay in the s
   // A live order cannot take a sandbox attempt either (the new pairing trigger).
   const liveAdapter={name:"kaspi",environment:"sandbox",merchantAccount:"test-merchant",simulated:false,startSession:async r=>({sessionId:"s-"+r.attemptId,redirectUrl:null,provenance:{provider:"kaspi",environment:"sandbox",merchantAccount:"test-merchant",simulated:false}}),verifySignature:()=>false,parseEvent:()=>null,lookup:async()=>({state:"pending"}),refund:async()=>({state:"failed",providerRefundId:null})};
   const third=await owner(),{quote:q3}=await quoted(carts,third.headers,[[p.variant,1]]);
-  const liveOrder=await checkout.placeOrder(database.pool,secret,{userId:third.id,guestTokenHash:null},key(),body(q3,{paymentMethod:"kaspi"}),{payments:payments.createPaymentProviders([liveAdapter])});
+  const liveOrder=await checkout.placeOrder(database.pool,secret,{userId:third.id,guestTokenHash:null},key(),body(q3,{paymentMethod:"kaspi",contactEmail:"buyer@example.test"}),{payments:payments.createPaymentProviders([liveAdapter])});
   assert.equal((await orderRow(liveOrder.orderId)).payment_mode,"live");
   await rejectsSql(q("INSERT INTO payment_attempts(id,order_id,provider,environment,merchant_account,merchant_reference,idempotency_key,request_hash,amount_minor,status) VALUES($1,$2,'sandbox','sandbox','m',$3,$4,$5,$6,'cancelled')",
     [randomUUID(),liveOrder.orderId,"ref-"+randomUUID(),"payment-test-"+randomUUID(),"a".repeat(64),(await orderRow(liveOrder.orderId)).total]),"23514",/sandbox orders only/);

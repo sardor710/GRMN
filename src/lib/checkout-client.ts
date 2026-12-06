@@ -154,12 +154,12 @@ export async function resumePendingCheckout(client: Pick<CheckoutClient, "placeO
   }
 }
 
-export interface PlacedOrder { orderId: string; orderNumber: string; statusToken: string | null }
+export interface PlacedOrder { orderId: string; orderNumber: string; statusToken: string | null; /** 0038: the order has pre-order lines; eta = latest ETA among them (YYYY-MM-DD) or null. */ preorder?: { eta: string | null } }
 export function rememberOrder(storage: CheckoutStorage, order: PlacedOrder): void { storage.set(ORDER_KEY, JSON.stringify(order)); }
 export function lastOrder(storage: CheckoutStorage): PlacedOrder | null {
   try {
     const value = JSON.parse(storage.get(ORDER_KEY) ?? "null") as Partial<PlacedOrder> | null;
-    return value && typeof value.orderId === "string" && typeof value.orderNumber === "string" ? { orderId: value.orderId, orderNumber: value.orderNumber, statusToken: typeof value.statusToken === "string" ? value.statusToken : null } : null;
+    return value && typeof value.orderId === "string" && typeof value.orderNumber === "string" ? { orderId: value.orderId, orderNumber: value.orderNumber, statusToken: typeof value.statusToken === "string" ? value.statusToken : null, ...(value.preorder && typeof value.preorder === "object" ? { preorder: { eta: typeof value.preorder.eta === "string" ? value.preorder.eta : null } } : {}) } : null;
   } catch { return null; }
 }
 

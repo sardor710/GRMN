@@ -22,6 +22,7 @@ import { kzRegionLabel } from "@/lib/kz-regions";
 import { AddressForm, type AddressFormValue } from "@/components/address/AddressForm";
 import { DemoDot } from "@/components/DemoDot";
 import { pickupMapUrl, pickupText, type PickupLocation } from "@/lib/pickup";
+import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 
 /** Task 5.2: a cart line as a GA4 item at the given KZT minor unit price (item_id = SKU, item_group_id = product code). */
 const gaLineItem = (line: CartLineDTO, unitMinor: string, quantity: number): GaItem =>
@@ -192,11 +193,15 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
     setBusy(true); setError(null);
     const email = form.email.trim();
     try {
-      const command = { quoteId: current.id, cartVersion: current.cartVersion, paymentMethod: method, ...(email ? { contactEmail: email } : {}) };
+      // Owner 2026-12-06: email is required at checkout (prefilled from the signed-in profile).
+      if (!email) { setError(t("emailRequired")); return; }
+      const command = { quoteId: current.id, cartVersion: current.cartVersion, paymentMethod: method, contactEmail: email };
       const result = await client.placeOrder(command, beginCheckout(session, command));
       // A demo order whose capture failed keeps its key for the receipt's "Try again" (Task 3.3).
       settleCheckoutKey(session, result);
-      const placed = { orderId: result.orderId, orderNumber: result.orderNumber, statusToken: result.statusToken };
+      const preorderLines = cart.lines.filter(line => line.availability === "preorder");
+      const etas = preorderLines.flatMap(line => line.preorderEta ? [line.preorderEta] : []).sort();
+      const placed: PlacedOrder = { orderId: result.orderId, orderNumber: result.orderNumber, statusToken: result.statusToken, ...(preorderLines.length ? { preorder: { eta: etas.length === preorderLines.length ? etas[etas.length - 1] : null } } : {}) };
       rememberOrder(session, placed);
       // Task 5.2: GA4 purchase with the server's quote (prices, totals), once per order number (a retried or
       // replayed checkout returns the same order and sends nothing more).
@@ -248,7 +253,7 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
       )}
       <label className="g-label text-black">
         {t("fields.email")}
-        <input name="email" type="email" value={form.email} autoComplete="email" maxLength={254} disabled={locked} onChange={event => edit("email", event.target.value)} className={input} />
+        <input name="email" type="email" value={form.email} autoComplete="email" required maxLength={254} disabled={locked} onChange={event => edit("email", event.target.value)} className={input} />
       </label>
     </div>
   );
@@ -372,6 +377,7 @@ export function OrderReceived({ order }: { order: PlacedOrder }) {
   const [reads, setReads] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const preorderWeeks = order.preorder?.eta ? weeksUntil(order.preorder.eta, almatyToday()) : null;
   useEffect(() => {
     const signal = { aborted: false };
     void pollOrderStatus(client, order, { signal, onUpdate: next => { if (!signal.aborted) setStatus(next); } }).catch(() => { /* the receipt stays; status is retried on reload */ });
@@ -399,6 +405,7 @@ export function OrderReceived({ order }: { order: PlacedOrder }) {
     <div className="mx-auto max-w-[640px] px-4 py-24 text-center">
       {(demo || sandbox) && <DemoDot label={t("demoBadge")} className="mb-4 h-2.5 w-2.5" />}
       <h1 className="g-heading g-h2 m-0 text-black">{t("received", { number: order.orderNumber })}</h1>
+      {order.preorder && <p data-preorder-note suppressHydrationWarning className="mt-4 text-[16px] leading-[24px] text-black">{preorderWeeks ? t("preorderReceived", preorderWeeks) : t("preorderReceivedSoon")}</p>}
       <p className="mt-4 text-[16px] leading-[24px] text-black">{t("statusLine", { status: statusText })}{status ? ` · ${t("totalLine", { total: kzt(status.total) })}` : ""}</p>
       {status?.paymentMethod === "manual" && status.status === "pending_payment" && (
         <div className="mx-auto mt-6 max-w-[520px] border border-garmin-control p-4 text-left">

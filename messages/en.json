@@ -214,7 +214,9 @@
     "outOfStock": "Out of stock",
     "wasEach": "Was <old>{price}</old> each",
     "checkoutUnavailable": "Online checkout is not available yet. Your cart is saved in this browser.",
-    "startShopping": "Start Shopping"
+    "startShopping": "Start Shopping",
+    "preorderEta": "Pre-order · delivery in {from}–{to} weeks",
+    "preorderLine": "Pre-order · we will call you with the delivery date"
   },
   "CatalogueGrid": {
     "compare": "Compare",
@@ -779,7 +781,6 @@
     "outOfStock": "Out of Stock",
     "added": "Added",
     "addToCart": "Add To Cart",
-    "customize": "Customize",
     "purchasingUnavailable": "Purchasing unavailable",
     "addFailed": "This item could not be added",
     "saveToWishlist": "Save to Wishlist",
@@ -800,7 +801,8 @@
     "priceOnRequest": "Price on request",
     "requestNote": "Available on request. We will contact you with the price and delivery time.",
     "deliveryFixed": "Delivery: {amount}",
-    "deliveryFreeFrom": "Free delivery from {amount}"
+    "deliveryFreeFrom": "Free delivery from {amount}",
+    "preorderEta": "Pre-order · delivery in {from}–{to} weeks"
   },
   "RelatedProducts": {
     "heading": "You May Also Like"
@@ -1014,7 +1016,9 @@
       "deliveryMethod": "Delivery to your address",
       "itemsTitle": "Items",
       "serialLabel": "Serial number",
-      "free": "Free"
+      "free": "Free",
+      "preorderEta": "Pre-order · estimated delivery {from}–{to} weeks",
+      "preorderSoon": "Pre-order · arriving soon"
     },
     "addressForm": {
       "editLabel": "Edit shipping address",
@@ -1134,7 +1138,7 @@
       "countryCode": "Country code",
       "city": "City",
       "line1": "Address",
-      "email": "Email (optional)",
+      "email": "Email",
       "coupon": "Promo code (optional)",
       "pickupName": "Name of the person collecting"
     },
@@ -1216,7 +1220,10 @@
       "COUPON_NOT_FOR_ACCOUNT": "This promo code is not available for your account.",
       "COUPON_NOT_BETTER": "Your current discount ({current}) is already better than this promo code ({offered})."
     },
-    "codeNotBetter": "{code} saves {offered}; your current discount saves {current}, so we kept it."
+    "codeNotBetter": "{code} saves {offered}; your current discount saves {current}, so we kept it.",
+    "preorderReceived": "Your order includes a pre-order. Estimated delivery: {from}–{to} weeks.",
+    "preorderReceivedSoon": "Your order includes a pre-order; we will call you when it arrives.",
+    "emailRequired": "Enter your email to place the order."
   },
   "Locations": {
     "metaTitle": "Select a Location | Garmin Kazakhstan",

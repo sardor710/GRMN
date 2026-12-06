@@ -80,7 +80,7 @@ async function placeLive(provider,{lines,couponCode}={}){
   const buyer=await owner(),p=lines?null:await product();
   const quote=await quoted(buyer.headers,lines??[[p.variant,1]],couponCode?{couponCode}:{});
   const providers=payments.createPaymentProviders([provider]);
-  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:provider.name},{payments:providers});
+  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:provider.name,contactEmail:"buyer@example.test"},{payments:providers});
   const [attempt]=await attempts(result.orderId);
   await payments.startPaymentSession(database.pool,providers,attempt.id);
   return{buyer,product:p,quote,providers,orderId:result.orderId,attempt:(await attempts(result.orderId))[0],result};
@@ -115,7 +115,7 @@ test("the demo adapter is explicitly simulated: a demo order is captured once wi
   const registry=await import("../../src/server/operations/registry.ts");
   const buyer=await owner(),p=await product();
   const quote=await quoted(buyer.headers,[[p.variant,1]]);
-  const placed=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const placed=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   const demo=payments.createDemoProvider();
   assert.deepEqual([demo.name,demo.environment,demo.simulated],["demo","demo",true]);
   const job=(await q("SELECT j.id,j.kind,j.dedupe_key,j.event_id,e.topic,e.payload FROM job_runs j JOIN outbox_events e ON e.id=j.event_id WHERE e.aggregate_id=$1",[placed.orderId])).rows[0];
@@ -149,7 +149,7 @@ test("an unpaid order whose holds expired is cancelled: attempt cancelled, stock
   // Task 3.2: a demo order is captured at checkout, so an unpaid order is a manual one (demo off).
   await q("UPDATE store_settings SET payment_mode='live',version=version+1 WHERE id=1");
   let placed;
-  try{placed=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual"});}
+  try{placed=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual",contactEmail:"buyer@example.test"});}
   finally{await q("UPDATE store_settings SET payment_mode='demo',version=version+1 WHERE id=1");}
   assert.deepEqual(await balance(p.variant),{on_hand:5,reserved:2});
   const early=await payments.expireUnpaidOrders(database.pool,{limit:50});
@@ -302,7 +302,7 @@ test("a lost provider response is retried with the same attempt key and yields o
   const provider=sandbox(),buyer=await owner(),p=await product();
   const quote=await quoted(buyer.headers,[[p.variant,1]]);
   const providers=payments.createPaymentProviders([provider]);
-  const placed=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi"},{payments:providers});
+  const placed=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi",contactEmail:"buyer@example.test"},{payments:providers});
   const [attempt]=await attempts(placed.orderId);
   assert.deepEqual([attempt.provider,attempt.environment,attempt.status],["kaspi","sandbox","created"]);
   provider.loseNextResponse();

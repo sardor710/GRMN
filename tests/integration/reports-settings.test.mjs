@@ -82,7 +82,7 @@ async function quoted(headers,lines,extra={}){
 async function placedOrder(lines,{couponCode}={}){
   await load();
   const buyer=await owner(),quote=await quoted(buyer.headers,lines,couponCode?{couponCode}:{});
-  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi"},{payments:providers});
+  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi",contactEmail:"buyer@example.test"},{payments:providers});
   const attemptId=(await q("SELECT id FROM payment_attempts WHERE order_id=$1",[result.orderId])).rows[0].id;
   await payments.startPaymentSession(database.pool,providers,attemptId);
   const items=(await q("SELECT id,variant_id FROM order_items WHERE order_id=$1",[result.orderId])).rows;
@@ -350,7 +350,7 @@ test("the order export has a payment_mode column that marks demo orders",async()
   const p=await product();
   const live=await paidOrder([[p.variant,1]]);
   const buyer=await owner(),quote=await quoted(buyer.headers,[[p.variant,1]]);
-  const demo=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const demo=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   assert.equal(demo.paymentMode,"demo");
   const job=await svc.request(exporter,{kind:"orders",from:today(),to:today()});
   await exportsApi.generateExport(database.pool,storage,job.id);
@@ -368,7 +368,7 @@ test("the order export has a payment_mode column that marks demo orders",async()
 async function demoOrder(lines){
   await load();
   const buyer=await owner(),quote=await quoted(buyer.headers,lines);
-  const placed=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const placed=await carts.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   assert.equal(placed.paymentMode,"demo");
   return placed;
 }

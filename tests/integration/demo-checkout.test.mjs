@@ -51,7 +51,7 @@ async function setDemo(on){
   const wanted=on?"demo":"live";
   return current.paymentMode===wanted?current:settings.update(as("settings"),{expectedVersion:current.version,paymentMode:wanted});
 }
-const place=(who,quote,paymentMethod)=>checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod});
+const place=(who,quote,paymentMethod)=>checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod,contactEmail:"buyer@example.test"});
 
 before(async()=>{
   temporary=await startTemporaryPostgres();
@@ -134,7 +134,7 @@ test("placing a demo order while demo is off is refused and reserves nothing",as
     await setDemo(false);
     const who=await buyer(),p=await product({stock:5}),quote=await quoted(who.headers,[[p.variant,2]]);
     await rejectsWith(place(who,quote,"demo"),409,"PAYMENT_METHOD_UNAVAILABLE");
-    await rejectsWith(carts.checkout(who.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"}),409,"PAYMENT_METHOD_UNAVAILABLE");
+    await rejectsWith(carts.checkout(who.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"}),409,"PAYMENT_METHOD_UNAVAILABLE");
     assert.deepEqual(await balance(p.variant),{on_hand:5,reserved:0});
     assert.equal(await count("SELECT count(*)::int AS n FROM checkout_attempts WHERE quote_id=$1",[quote.id]),0);
     assert.equal(await count("SELECT count(*)::int AS n FROM order_items WHERE variant_id=$1",[p.variant]),0);
@@ -154,6 +154,15 @@ test("placing manual while demo is on is refused",async()=>{
   const placed=await place(who,quote,"demo");
   // Task 3.2: the demo order is captured at once, so its hold is consumed.
   assert.equal(placed.paymentMode,"demo");assert.deepEqual(await balance(p.variant),{on_hand:4,reserved:0});
+});
+
+// Owner 2026-12-06: email is required at checkout; without it nothing is reserved or created.
+test("placing an order without an email is refused",async()=>{
+  await setDemo(true);
+  const who=await buyer(),p=await product({stock:5}),quote=await quoted(who.headers,[[p.variant,1]]);
+  await rejectsWith(checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"}),400,"INVALID_INPUT");
+  assert.deepEqual(await balance(p.variant),{on_hand:5,reserved:0});
+  assert.equal(await count("SELECT count(*)::int AS n FROM checkout_attempts WHERE quote_id=$1",[quote.id]),0);
 });
 
 test("a quote made while demo was on cannot be placed as demo after demo is turned off; nothing is reserved",async()=>{
@@ -237,7 +246,7 @@ test("a demo purchase becomes confirmed and paid and consumes its stock reservat
 test("submitting the same demo attempt twice records one capture and consumes stock once",async()=>{
   await setDemo(true);
   const who=await buyer(),p=await product({stock:5}),quote=await quoted(who.headers,[[p.variant,1]]);
-  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},actor={userId:who.id,guestTokenHash:null};
+  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},actor={userId:who.id,guestTokenHash:null};
   // A double click: two concurrent submissions with the same key.
   const [first,second]=await Promise.all([0,1].map(()=>checkout.placeOrder(database.pool,secret,actor,idem,input)));
   assert.equal(first.orderId,second.orderId);
@@ -335,7 +344,7 @@ const LATER=()=>new Date(Date.now()+2*60*60*1000);
 test("a demo capture that fails after checkout still returns the order, and a same-key retry captures it once",async()=>{
   await setDemo(true);
   const who=await buyer(),p=await product({stock:5}),quote=await quoted(who.headers,[[p.variant,2]]);
-  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},actor={userId:who.id,guestTokenHash:null};
+  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},actor={userId:who.id,guestTokenHash:null};
   const placed=await withDemoCaptureFailing(()=>checkout.placeOrder(database.pool,secret,actor,idem,input));
   // The shopper gets their order back, not an error: pending, demo, nothing captured, stock still held.
   assert.deepEqual([placed.status,placed.paymentMode,placed.replayed],["pending_payment","demo",false]);
@@ -364,7 +373,7 @@ test("a demo capture that fails after checkout still returns the order, and a sa
 test("a demo order left unpaid is cancelled by the unpaid-order sweep and its stock is released",async()=>{
   await setDemo(true);
   const who=await buyer(),p=await product({stock:5}),quote=await quoted(who.headers,[[p.variant,1]]);
-  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},actor={userId:who.id,guestTokenHash:null};
+  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},actor={userId:who.id,guestTokenHash:null};
   const placed=await withDemoCaptureFailing(()=>checkout.placeOrder(database.pool,secret,actor,idem,input));
   assert.equal(placed.status,"pending_payment");
   assert.deepEqual(await balance(p.variant),{on_hand:5,reserved:1});
@@ -392,7 +401,7 @@ test("a demo capture that finds no stock cancels the order, settles its demo ref
   const p=await product({stock:1});
   // A's capture fails after checkout, then its hold ends and B buys the last unit.
   const a=await buyer(),aQuote=await quoted(a.headers,[[p.variant,1]]);
-  const idem=key(),input={quoteId:aQuote.id,cartVersion:aQuote.cartVersion,paymentMethod:"demo"},actor={userId:a.id,guestTokenHash:null};
+  const idem=key(),input={quoteId:aQuote.id,cartVersion:aQuote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},actor={userId:a.id,guestTokenHash:null};
   const placed=await withDemoCaptureFailing(()=>checkout.placeOrder(database.pool,secret,actor,idem,input));
   const hold=(await q("SELECT id FROM inventory_reservations WHERE order_id=$1",[placed.orderId])).rows[0].id;
   await inventory.withInventoryTransaction(database.pool,client=>inventory.expireReservation(client,{reservationId:hold,asOf:LATER()}));
@@ -456,12 +465,12 @@ test("demo orders are capped per customer and per client address in 24 h",async(
   // Per address: different customers on one connection, racing; the advisory lock lets exactly cap through.
   const address="198.51.100."+(++serial%250),buyers=await Promise.all(Array.from({length:cap+2},()=>buyer()));
   const quotes=[];for(const b of buyers)quotes.push(await quoted(b.headers,[[p.variant,1]]));
-  const results=await Promise.allSettled(buyers.map((b,i)=>checkout.placeOrder(database.pool,secret,{userId:b.id,guestTokenHash:null},key(),{quoteId:quotes[i].id,cartVersion:quotes[i].cartVersion,paymentMethod:"demo"},{clientAddress:address})));
+  const results=await Promise.allSettled(buyers.map((b,i)=>checkout.placeOrder(database.pool,secret,{userId:b.id,guestTokenHash:null},key(),{quoteId:quotes[i].id,cartVersion:quotes[i].cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},{clientAddress:address})));
   assert.equal(results.filter(r=>r.status==="fulfilled").length,cap,JSON.stringify(results.map(r=>r.status==="fulfilled"?"ok":r.reason.code)));
   for(const r of results.filter(r=>r.status==="rejected")){assert.equal(r.reason.status,429);assert.equal(r.reason.code,"TOO_MANY_DEMO_ORDERS");assert.match(r.reason.message,/from this connection/);}
   // Another address is unaffected.
   const fresh=await buyer(),freshQuote=await quoted(fresh.headers,[[p.variant,1]]);
-  assert.equal((await checkout.placeOrder(database.pool,secret,{userId:fresh.id,guestTokenHash:null},key(),{quoteId:freshQuote.id,cartVersion:freshQuote.cartVersion,paymentMethod:"demo"},{clientAddress:"203.0.113.77"})).status,"confirmed");
+  assert.equal((await checkout.placeOrder(database.pool,secret,{userId:fresh.id,guestTokenHash:null},key(),{quoteId:freshQuote.id,cartVersion:freshQuote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},{clientAddress:"203.0.113.77"})).status,"confirmed");
   assert.equal(await count("SELECT count(*)::int AS n FROM orders WHERE user_id=$1 AND payment_mode='demo'",[who.id]),cap+1);
 });
 
@@ -469,7 +478,7 @@ test("demo orders are capped per customer and per client address in 24 h",async(
 test("a same-key replay of a pending demo order does not capture after demo checkout is turned off",async()=>{
   await setDemo(true);
   const who=await buyer(),p=await product({stock:5}),quote=await quoted(who.headers,[[p.variant,1]]);
-  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},actor={userId:who.id,guestTokenHash:null};
+  const idem=key(),input={quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},actor={userId:who.id,guestTokenHash:null};
   const placed=await withDemoCaptureFailing(()=>checkout.placeOrder(database.pool,secret,actor,idem,input));
   assert.equal(placed.status,"pending_payment");
   try{
@@ -526,7 +535,7 @@ test("DEMO_ORDER_LIMIT=2 allows exactly 2 demo orders per customer and per addre
     // Per address too: the third customer on one connection is refused.
     const address="198.51.100."+(++serial%250),buyers=await Promise.all([buyer(),buyer(),buyer()]);
     const results=[];
-    for(const b of buyers){const quote=await quoted(b.headers,[[p.variant,1]]);results.push(await checkout.placeOrder(database.pool,secret,{userId:b.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},{clientAddress:address}).then(r=>r.status,e=>e.code));}
+    for(const b of buyers){const quote=await quoted(b.headers,[[p.variant,1]]);results.push(await checkout.placeOrder(database.pool,secret,{userId:b.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},{clientAddress:address}).then(r=>r.status,e=>e.code));}
     assert.deepEqual(results,["confirmed","confirmed","TOO_MANY_DEMO_ORDERS"]);
   });
 });
@@ -537,7 +546,7 @@ test("DEMO_ORDER_LIMIT=0 means no cap (7 demo orders from one customer and addre
   await withDemoLimit("0",async()=>{
     for(let i=0;i<7;i++){
       const quote=await quoted(who.headers,[[p.variant,1]]);
-      assert.equal((await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},{clientAddress:address})).status,"confirmed");
+      assert.equal((await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},{clientAddress:address})).status,"confirmed");
     }
   });
   assert.equal(await count("SELECT count(*)::int AS n FROM orders WHERE user_id=$1 AND payment_mode='demo'",[who.id]),7);
@@ -563,11 +572,11 @@ test("a signed-in staff session is exempt from the demo cap; a customer over it 
     // Through the cart service, as the route does: the session is resolved by requirePrincipal.
     for(let i=0;i<4;i++){
       const quote=await quoted(staff.headers,[[p.variant,1]]);
-      assert.equal((await carts.checkout(staff.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"})).status,"confirmed");
+      assert.equal((await carts.checkout(staff.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"})).status,"confirmed");
     }
     for(let i=0;i<2;i++){
       const quote=await quoted(staff.headers,[[p.variant,1]]);
-      assert.equal((await checkout.placeOrder(database.pool,secret,{userId:staff.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},{clientAddress:address})).status,"confirmed");
+      assert.equal((await checkout.placeOrder(database.pool,secret,{userId:staff.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},{clientAddress:address})).status,"confirmed");
     }
     const customer=await buyer();
     for(let i=0;i<2;i++)assert.equal((await place(customer,await quoted(customer.headers,[[p.variant,1]]),"demo")).status,"confirmed");
@@ -580,7 +589,7 @@ test("a signed-in staff session is exempt from the demo cap; a customer over it 
 test("staff demo orders at an address do not count toward that address's customer cap",async()=>{
   await setDemo(true);
   const p=await product({stock:100}),staff=await staffBuyer(),address="198.51.100."+(++serial%250);
-  const at=async who=>{const quote=await quoted(who.headers,[[p.variant,1]]);return checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"},{clientAddress:address});};
+  const at=async who=>{const quote=await quoted(who.headers,[[p.variant,1]]);return checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},{clientAddress:address});};
   await withDemoLimit("2",async()=>{
     for(let i=0;i<2;i++)assert.equal((await at(staff)).status,"confirmed");
     const customer=await buyer();

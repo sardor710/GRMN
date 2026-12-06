@@ -48,7 +48,7 @@ async function checkoutWithOffer(token){
   const api=await cartService(),buyer=await owner();
   const added=await api.addOfferLine(buyer.headers,{token});
   const quote=await api.quote(buyer.headers,{cartVersion:added.cart.version,displayCurrency:"KZT",delivery:KZ});
-  const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   return{buyer,quote,result,added};
 }
 
@@ -193,7 +193,7 @@ test("review: an order cancelled unpaid reopens its request; a staff note doesn'
   // A newer offer between quote and checkout: the old quote can no longer close the request.
   const other=await owner(),added2=await api.addOfferLine(other.headers,{token:token2});
   const quote2=await api.quote(other.headers,{cartVersion:added2.cart.version,displayCurrency:"KZT",delivery:KZ});
-  const placed=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const placed=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   assert.equal(placed.status,"confirmed");
-  await rejectsWith(api.checkout(other.headers,key(),{quoteId:quote2.id,cartVersion:quote2.cartVersion,paymentMethod:"demo"}),409);
+  await rejectsWith(api.checkout(other.headers,key(),{quoteId:quote2.id,cartVersion:quote2.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"}),409);
 });

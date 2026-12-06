@@ -48,3 +48,10 @@ export function weeksUntil(iso: string, today: string): { from: number; to: numb
   const from = Math.max(1, Math.ceil((eta - now) / DAY_MS / 7));
   return { from, to: from + 2 };
 }
+
+/** Admin (English) label for a pre-order line: "Pre-order · ETA 10.08.27 (8–10 weeks)". */
+export function preorderAdminText(eta: string | null, today: string = almatyToday()): string {
+  if (!eta) return "Pre-order · no ETA";
+  const weeks = weeksUntil(eta, today);
+  return `Pre-order · ETA ${formatEta(eta)} (${weeks ? `${weeks.from}–${weeks.to} weeks` : "due now"})`;
+}

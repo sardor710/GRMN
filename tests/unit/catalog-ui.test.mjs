@@ -130,3 +130,25 @@ test("article form preserves a Unicode title when deriving its public slug",asyn
  const fixture=componentFixture("src/app/admin/blogs/_components/BlogsScreen.tsx");let tree=fixture.render();const title=nodes(tree).find(n=>n.props?.placeholder==="e.g. Meet the new fēnix 8");
  const input=title??nodes(tree).find(n=>n.type==="input"&&n.props.required&&n.props.value==="");assert.ok(input);input.props.onChange({target:{value:"Қазақша жаттығу"}});tree=fixture.render();await nodes(tree).find(n=>n.type==="form").props.onSubmit({preventDefault(){}});assert.equal(fixture.writes[0]?.body.slug,"қазақша-жаттығу");
 });
+
+// Owner 2026-12-06: no Customize button; no stock line while the buy button works; request and sold-out variants say
+// "Out of stock"; a pre-order with an ETA shows the weeks until it as a range.
+test("buy box: no Customize, no In stock, Out of stock for request/sold-out, pre-order weeks from the ETA",async()=>{
+ const eta=new Date(Date.now()+8*7*86400000).toISOString().slice(0,10);
+ const variants=[
+  {id:"a",sku:"A",name:"Small",options:{size:"Small"},availability:"available",price:{selling:{amountMinor:"1000"}},gallery:[]},
+  {id:"b",sku:"B",name:"Large",options:{size:"Large"},availability:"preorder",preorderEta:eta,price:{selling:{amountMinor:"2500"}},gallery:[]},
+  {id:"c",sku:"C",name:"XL",options:{size:"XL"},availability:"request",price:{selling:{amountMinor:"0"}},gallery:[]},
+  {id:"d",sku:"D",name:"XXL",options:{size:"XXL"},availability:"out_of_stock",price:{selling:{amountMinor:"2500"}},gallery:[]},
+  {id:"e",sku:"E",name:"S",options:{size:"S"},availability:"preorder",price:{selling:{amountMinor:"2500"}},gallery:[]}];
+ const fixture=componentFixture("src/components/ProductTop.tsx",{modules:{...variantModules("a"),"@/lib/cart":{useCart:()=>({mode:"server",add:async()=>{}})},"@/lib/cart-client":{createCartClient:()=>({}),CartRequestError:Error},"@/lib/public-catalog":{minorToMajor:v=>String(BigInt(v)/100n),catalogPriceLabel:p=>p.selling.amountMinor+" KZT"},"@/lib/cms/commerce-variant-model":commerceVariantModel,"@/lib/cms/product-variants":productVariants,"@/lib/preorder-eta":await import("../../src/lib/preorder-eta.ts")}});
+ const props={product:{id:"fixture",title:"Model",price:"10.00",priceLabel:"1000 KZT",currency:"KZT",purchasable:false,breadcrumb:[],gallery:[],caseSizes:[],versions:[],colors:[],commerce:{selectedVariantId:"a",variants}}};
+ const line=tree=>nodes(tree).find(n=>n.props?.["data-availability-line"]);
+ let tree=fixture.render(props);
+ assert.doesNotMatch(nodeText(tree),/Customize/);assert.doesNotMatch(nodeText(tree),/In stock/);assert.equal(line(tree),undefined);
+ choose(tree,"Large");tree=fixture.render(props);
+ assert.match(nodeText(line(tree)),/Pre-order · delivery in (8|9)–(10|11) weeks/);
+ choose(tree,"XL");tree=fixture.render(props);assert.equal(nodeText(line(tree)).trim(),"Out of stock");
+ choose(tree,"XXL");tree=fixture.render(props);assert.equal(nodeText(line(tree)).trim(),"Out of stock");
+ choose(tree,"S");tree=fixture.render(props);assert.match(nodeText(line(tree)),/Available to pre-order/,"no ETA → the old pre-order note");
+});

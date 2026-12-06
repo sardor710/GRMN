@@ -46,7 +46,8 @@ const checkoutInput = z.strictObject({
   quoteId: z.string().regex(UUID),
   cartVersion: z.number().int().min(1).max(2147483647),
   paymentMethod: z.enum(["demo", "manual", "kaspi", "secondary", "sandbox"]),
-  contactEmail: z.string().trim().max(254).email().optional(),
+  // Owner 2026-12-06: email is required at checkout.
+  contactEmail: z.string().trim().max(254).email(),
 });
 const statusInput = z.strictObject({ orderId: z.string().regex(UUID), statusToken: z.string().regex(STATUS_TOKEN).optional() });
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {

@@ -214,7 +214,9 @@
     "outOfStock": "Нет в наличии",
     "wasEach": "Было <old>{price}</old> за шт.",
     "checkoutUnavailable": "Онлайн-оформление заказа пока недоступно. Корзина сохранена в этом браузере.",
-    "startShopping": "Начать покупки"
+    "startShopping": "Начать покупки",
+    "preorderEta": "Предзаказ · доставка через {from}–{to} нед.",
+    "preorderLine": "Предзаказ · мы позвоним и сообщим дату доставки"
   },
   "CatalogueGrid": {
     "compare": "Сравнить",
@@ -779,7 +781,6 @@
     "outOfStock": "Нет в наличии",
     "added": "Добавлено",
     "addToCart": "В корзину",
-    "customize": "Настроить",
     "purchasingUnavailable": "Покупка недоступна",
     "addFailed": "Не удалось добавить товар",
     "saveToWishlist": "В избранное",
@@ -800,7 +801,8 @@
     "priceOnRequest": "Цена по запросу",
     "requestNote": "Доступно под заказ. Мы свяжемся с вами и сообщим цену и срок доставки.",
     "deliveryFixed": "Доставка: {amount}",
-    "deliveryFreeFrom": "Бесплатная доставка от {amount}"
+    "deliveryFreeFrom": "Бесплатная доставка от {amount}",
+    "preorderEta": "Предзаказ · доставка через {from}–{to} нед."
   },
   "RelatedProducts": {
     "heading": "Вам также может понравиться"
@@ -1014,7 +1016,9 @@
       "deliveryMethod": "Доставка по адресу",
       "itemsTitle": "Товары",
       "serialLabel": "Серийный номер",
-      "free": "Бесплатно"
+      "free": "Бесплатно",
+      "preorderEta": "Предзаказ · ориентировочная доставка {from}–{to} нед.",
+      "preorderSoon": "Предзаказ · скоро поступит"
     },
     "addressForm": {
       "editLabel": "Изменить адрес доставки",
@@ -1134,7 +1138,7 @@
       "countryCode": "Код страны",
       "city": "Город",
       "line1": "Адрес",
-      "email": "Email (необязательно)",
+      "email": "Email",
       "coupon": "Промокод (необязательно)",
       "pickupName": "Кто заберёт заказ"
     },
@@ -1216,7 +1220,10 @@
       "COUPON_NOT_FOR_ACCOUNT": "Этот промокод недоступен для вашего аккаунта.",
       "COUPON_NOT_BETTER": "Ваша текущая скидка ({current}) уже выгоднее этого промокода ({offered})."
     },
-    "codeNotBetter": "{code} даёт скидку {offered}; ваша текущая скидка — {current}, поэтому мы оставили её."
+    "codeNotBetter": "{code} даёт скидку {offered}; ваша текущая скидка — {current}, поэтому мы оставили её.",
+    "preorderReceived": "В заказе есть предзаказ. Ориентировочная доставка: {from}–{to} нед.",
+    "preorderReceivedSoon": "В заказе есть предзаказ; мы позвоним, когда товар поступит.",
+    "emailRequired": "Укажите email, чтобы оформить заказ."
   },
   "Locations": {
     "metaTitle": "Выбор страны | Garmin Казахстан",

@@ -9,6 +9,7 @@ import { Check, PackageCheck, RotateCcw, ScanLine, Truck } from "lucide-react";
 import type { AdminOrderDetailDTO, ShipmentDTO } from "@/contracts/commerce";
 import { Button } from "@/components/admin/ui";
 import { returnLines } from "./stage";
+import { preorderAdminText } from "@/lib/preorder-eta";
 
 type Post = (body: Record<string, unknown>) => Promise<boolean>;
 const field = "h-10 w-full border border-garmin-control bg-white px-3 text-sm text-black placeholder:text-[#9a9a9a] focus:border-black focus:outline-none";
@@ -53,7 +54,7 @@ export function PackPanel({ detail, busy, error, post }: { detail: AdminOrderDet
         {items.map(item => (
           <li key={item.id} className="px-4 py-3">
             <div className="flex items-baseline justify-between gap-3">
-              <p className="text-sm font-medium text-black">{item.name}{item.sku && <span className="ml-2 text-xs tabular-nums text-muted-foreground">{item.sku}</span>}</p>
+              <p className="text-sm font-medium text-black">{item.name}{item.sku && <span className="ml-2 text-xs tabular-nums text-muted-foreground">{item.sku}</span>}{item.supply === "preorder" && <span className="block text-xs font-normal text-[#9a3412]">{preorderAdminText(item.preorderEta)}</span>}</p>
               <span className="shrink-0 text-xs text-muted-foreground">× {item.remaining}</span>
             </div>
             {item.serialRequired ? (

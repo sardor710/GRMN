@@ -14,6 +14,7 @@ import type { CartDTO } from "@/contracts/commerce";
 import { formatKzt as formatKztAmount, formatUnconverted } from "@/lib/money";
 import { INTL_LOCALE } from "@/i18n/config";
 import { useAppLocale } from "@/i18n/useAppLocale";
+import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 
 /** Localized display names by product id (and variant titles by sku). Never written back to the cart. */
 export type CartCatalog = Record<string, { name: string; variants: Record<string, string> }>;
@@ -81,6 +82,7 @@ function serverCart(t: Translate, kzt: (money: Parameters<typeof formatKzt>[0]) 
                       {line.variantName && <p className="text-[14px] leading-[21px] text-black">{line.variantName}</p>}
                       {line.availability === "unavailable" && <p className="text-[14px] leading-[21px] text-garmin-error">{t("lineUnavailable")}</p>}
                       {line.availability === "out_of_stock" && <p className="text-[14px] leading-[21px] text-garmin-error">{t("outOfStock")}</p>}
+                      {line.availability === "preorder" && <p data-preorder-line suppressHydrationWarning className="text-[14px] leading-[21px] text-black">{(() => { const weeks = line.preorderEta ? weeksUntil(line.preorderEta, almatyToday()) : null; return weeks ? t("preorderEta", weeks) : t("preorderLine"); })()}</p>}
                       <button type="button" disabled={busy} onClick={() => remove(line.variantId)} className="mt-1 block text-[14px] text-garmin-blue underline hover:text-garmin-blue-hover disabled:opacity-50">{t("remove")}</button>
                     </div>
                   </div>

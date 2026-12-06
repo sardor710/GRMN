@@ -77,7 +77,7 @@ async function quoted(headers,lines){
 async function manualOrder(lines,{options={}}={}){
   await load();
   const who=await buyer(),quote=await quoted(who.headers,lines);
-  const result=await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual"},options);
+  const result=await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual",contactEmail:"buyer@example.test"},options);
   return{...result,buyer:who,quote};
 }
 const orderRow=async id=>(await q("SELECT order_status,payment_status,fulfillment_status,payment_mode,version,total_minor::text AS total FROM orders WHERE id=$1",[id])).rows[0];
@@ -143,8 +143,8 @@ test("O07 checkout: the hold time comes from settings, and the demo method is re
   }
   // Demo checkout off (Task 3.1): demo is refused, manual works.
   const p=await product(),who=await buyer(),quote=await quoted(who.headers,[[p.variant,1]]);
-  await rejectsWith(checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"}),409,"PAYMENT_METHOD_UNAVAILABLE");
-  const placed=await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual"});
+  await rejectsWith(checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"}),409,"PAYMENT_METHOD_UNAVAILABLE");
+  const placed=await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual",contactEmail:"buyer@example.test"});
   assert.equal(placed.status,"pending_payment");
 });
 
@@ -300,7 +300,7 @@ test("O07 confirm is refused for an amount mismatch, cancelled, expired and demo
   // Task 3.1: a demo order needs the "Demo checkout" setting on while it is placed.
   await q("UPDATE store_settings SET payment_mode='demo',version=version+1 WHERE id=1");
   let demo;
-  try{demo=await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});}
+  try{demo=await checkout.placeOrder(database.pool,secret,{userId:who.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});}
   finally{await q("UPDATE store_settings SET payment_mode='live',version=version+1 WHERE id=1");}
   await rejectsWith(confirm(demo),409,"PAYMENT_NOT_MANUAL");
   assert.equal((await orderRow(demo.orderId)).payment_status,"paid");
@@ -330,7 +330,7 @@ async function cartOrder(headers,lines,{ip,idempotencyKey=key()}={}){
   let h=new Headers(headers),version=0;if(ip)h.set("x-test-ip",ip);
   for(const [variantId,quantity] of lines){const r=await carts.addLine(h,{variantId,quantity,expectedCartVersion:version});version=r.cart.version;if(r.cookie?.token)h.set("cookie","grmn-cart="+r.cookie.token);}
   const quote=await carts.quote(h,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
-  const place=(k=idempotencyKey)=>carts.checkout(h,k,{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual"});
+  const place=(k=idempotencyKey)=>carts.checkout(h,k,{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"manual",contactEmail:"buyer@example.test"});
   return{place,headers:h};
 }
 const cancel=async orderId=>refundsApi.cancelOrder(fulfiller,{orderId,expectedOrderVersion:(await orderRow(orderId)).version,idempotencyKey:key(),reason:"Customer did not pay"});

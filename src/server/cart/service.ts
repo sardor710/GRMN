@@ -89,7 +89,7 @@ export interface CartResult { cart: CartDTO; cookie?: CartCookie }
 type Notice = { code: CartNoticeCode; variantId: string };
 interface Actor { userId: string | null; staff?: boolean; token: string | null; tokenHash: string | null }
 interface CartRow { id: string; version: number; expires_at: Date }
-interface Offer { variantId: string; productKey: string; productCode: string; sku: string; name: string; variantName: string; image: string | null; amount: string | null; availability: Availability; free: number; /** 0037: pre-order units still open. */ preorderRemaining: number }
+interface Offer { variantId: string; productKey: string; productCode: string; sku: string; name: string; variantName: string; image: string | null; amount: string | null; availability: Availability; free: number; /** 0037: pre-order units still open. */ preorderRemaining: number; /** 0038 */ preorderEta: string | null }
 type Queryable = Pick<PoolClient, "query">;
 
 const money = (amountMinor: string | bigint): Money => ({ amountMinor: String(amountMinor), currency: "KZT" });
@@ -99,7 +99,7 @@ const money = (amountMinor: string | bigint): Money => ({ amountMinor: String(am
 const OFFER_SQL = `SELECT v.id,v.sku,v.name AS variant_name,p.public_key,p.product_code,p.name,p.id AS product_id,
  COALESCE((SELECT array_agg(pc.category_id::text) FROM product_categories pc WHERE pc.product_id=p.id),'{}'::text[]) AS categories,
  CASE WHEN p.status='published' AND v.status='active' AND NOT EXISTS(SELECT 1 FROM product_options po WHERE po.product_id=p.id AND NOT EXISTS(SELECT 1 FROM variant_option_values vo WHERE vo.variant_id=v.id AND vo.option_id=po.id)) THEN pr.amount_minor::text END AS amount,
- balance.known,balance.free,balance.preorder_used,v.preorder_enabled,v.preorder_limit,v.request_only,
+ balance.known,balance.free,balance.preorder_used,v.preorder_enabled,v.preorder_limit,v.request_only,to_char(v.preorder_eta,'YYYY-MM-DD') AS preorder_eta,
  COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.legacy_content->>'image') AS image
  FROM product_variants v JOIN products p ON p.id=v.product_id
  LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2
@@ -181,7 +181,7 @@ export function createCartService({ database, secret, identify, market = "defaul
 
   async function offers(db: Queryable, variantIds: readonly string[]): Promise<Map<string, Offer>> {
     if (!variantIds.length) return new Map();
-    const rows = (await db.query<{ id: string; sku: string; variant_name: string; public_key: string; product_code: string; name: string; product_id: string; categories: string[]; amount: string | null; known: number; free: number; preorder_used: number; preorder_enabled: boolean; preorder_limit: number | null; request_only: boolean; image: string | null }>(OFFER_SQL, [variantIds, market])).rows;
+    const rows = (await db.query<{ id: string; sku: string; variant_name: string; public_key: string; product_code: string; name: string; product_id: string; categories: string[]; amount: string | null; known: number; free: number; preorder_used: number; preorder_enabled: boolean; preorder_limit: number | null; preorder_eta: string | null; request_only: boolean; image: string | null }>(OFFER_SQL, [variantIds, market])).rows;
     // 0034 (owner 2026-11-27): the cart shows the same automatic-campaign price as the product page and checkout.
     const campaigns = rows.some(row => row.amount !== null) ? await loadActiveCampaigns(db as PoolClient) : [];
     const priced = (row: (typeof rows)[number]) => {
@@ -191,7 +191,7 @@ export function createCartService({ database, secret, identify, market = "defaul
     };
     return new Map(rows.map(row => [row.id, {
       variantId: row.id, productKey: row.public_key, productCode: row.product_code, sku: row.sku, name: row.name, variantName: row.variant_name, image: publicImage(row.image), amount: priced(row), free: row.free,
-      preorderRemaining: preorderRemaining({ preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used }),
+      preorderRemaining: preorderRemaining({ preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used }), preorderEta: row.preorder_enabled ? row.preorder_eta : null,
       availability: row.amount === null ? "unavailable" : sellState({ zeroPrice: row.amount === "0", requestOnly: row.request_only, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, preorderUsed: row.preorder_used, known: row.known, free: row.free }),
     } satisfies Offer]));
   }
@@ -228,6 +228,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         variantId: row.variant_id, productKey: offer?.productKey ?? "", productCode: offer?.productCode ?? "", sku: offer?.sku ?? "", name: offer?.name ?? "Unavailable product", variantName: offer?.variantName ?? "", image: offer?.image ?? null,
         quantity: row.quantity, unitPrice: amount === null ? null : money(amount), previousUnitPrice: changed ? money(row.seen as string) : null,
         lineTotal: amount === null ? null : money(BigInt(amount) * BigInt(row.quantity)), availability,
+        ...(availability === "preorder" ? { preorderEta: offer?.preorderEta ?? null } : {}),
       };
     });
     return { id: cart.id, version: cart.version, owner, lines, subtotal: money(subtotal), expiresAt: cart.expires_at.toISOString(), pendingMerge, notices: all, paymentMethods };

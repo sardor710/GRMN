@@ -41,7 +41,7 @@ async function buy(lines){
   const buyer=await owner(),api=await cartService();let version=0;
   for(const [variantId,quantity] of lines)version=(await api.addLine(buyer.headers,{variantId,quantity,expectedCartVersion:version})).cart.version;
   const quote=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
-  const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+  const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   return{buyer,quote,result};
 }
 async function availability(productKey){
@@ -150,7 +150,7 @@ test("two checkouts for the last pre-order place: exactly one wins",async()=>{
   const api=await cartService(),a=await owner(),b=await owner();
   const prepare=async who=>{const v=(await api.addLine(who.headers,{variantId:pre.variant,quantity:1,expectedCartVersion:0})).cart.version;return api.quote(who.headers,{cartVersion:v,displayCurrency:"KZT",delivery:KZ});};
   const [qa,qb]=await Promise.all([prepare(a),prepare(b)]);
-  const results=await Promise.allSettled([api.checkout(a.headers,key(),{quoteId:qa.id,cartVersion:qa.cartVersion,paymentMethod:"demo"}),api.checkout(b.headers,key(),{quoteId:qb.id,cartVersion:qb.cartVersion,paymentMethod:"demo"})]);
+  const results=await Promise.allSettled([api.checkout(a.headers,key(),{quoteId:qa.id,cartVersion:qa.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"}),api.checkout(b.headers,key(),{quoteId:qb.id,cartVersion:qb.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"})]);
   assert.equal(results.filter(r=>r.status==="fulfilled").length,1,JSON.stringify(results.map(r=>r.reason?.code)));
   assert.ok(["PREORDER_LIMIT","QUOTE_STALE","CART_NOT_QUOTABLE"].includes(results.find(r=>r.status==="rejected").reason.code));
 });
