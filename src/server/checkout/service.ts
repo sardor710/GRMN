@@ -46,8 +46,9 @@ const checkoutInput = z.strictObject({
   quoteId: z.string().regex(UUID),
   cartVersion: z.number().int().min(1).max(2147483647),
   paymentMethod: z.enum(["demo", "manual", "kaspi", "secondary", "sandbox"]),
-  // Owner 2026-12-06: email is required at checkout.
-  contactEmail: z.string().trim().max(254).email(),
+  // Owner 2026-12-06: email is required for a NEW order (checked after the replay lookup, so a checkout started
+  // before the rule — resent from sessionStorage without an email — still gets its existing order back).
+  contactEmail: z.string().trim().max(254).email().optional(),
 });
 const statusInput = z.strictObject({ orderId: z.string().regex(UUID), statusToken: z.string().regex(STATUS_TOKEN).optional() });
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -230,6 +231,7 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
   const placed = await withInventoryTransaction(pool, async client => {
     const replayed = await replay(client, secret, scope, idempotencyKey, requestHash);
     if (replayed) return replayed;
+    if (!command.contactEmail) fail("INVALID_INPUT", 400, "Enter your email to place the order.");
     if (sandbox && (await client.query("SELECT 1 FROM store_settings WHERE id=1 AND payment_mode='live'")).rowCount)
       fail("PAYMENT_UNAVAILABLE", 409, "Demo purchases are not available while the store takes live payments");
     // Task 3.1: demo, sandbox and manual are never offered together. A retried key still replays its order

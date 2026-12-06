@@ -110,9 +110,15 @@ export function createSellingService({ pool, authorize }: { pool: Pool; authoriz
         if (command.preorderEta !== undefined && command.preorderEta !== null) {
           if (!weeksUntil(command.preorderEta, almatyToday())) invalid("The ETA must be a real date after today (DD.MM.YY)");
         }
-        if (command.preorderEnabled === true && command.preorderEta == null) {
-          const missing = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND preorder_eta IS NULL", [productId, command.variantIds])).rows[0].n;
-          if (missing || command.preorderEta === null) invalid(NEED_ETA);
+        // Turning pre-order on without a new date: every targeted variant needs a stored ETA after today.
+        if (command.preorderEnabled === true && command.preorderEta === undefined) {
+          const missing = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND (preorder_eta IS NULL OR preorder_eta<=$3::date)", [productId, command.variantIds, almatyToday()])).rows[0].n;
+          if (missing) invalid(NEED_ETA);
+        }
+        // Clearing the ETA is allowed only where pre-order ends up off.
+        if (command.preorderEta === null && command.preorderEnabled !== false) {
+          const enabled = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND preorder_enabled", [productId, command.variantIds])).rows[0].n;
+          if (enabled || command.preorderEnabled === true) invalid("An ETA is needed while pre-order is on; turn pre-order off first");
         }
         await client.query(`UPDATE product_variants SET
             preorder_eta=CASE WHEN $7::boolean THEN $8::date ELSE preorder_eta END,

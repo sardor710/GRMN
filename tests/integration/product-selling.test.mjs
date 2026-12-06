@@ -109,6 +109,13 @@ test("eta: stored and read back; pre-order on needs an ETA; past dates refused; 
   await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEta: "2020-01-01" }), "INVALID_INPUT");
   await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEta: "2027-02-31" }), "INVALID_INPUT");
   await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEnabled: true, preorderEta: null }), "INVALID_INPUT");
+  // review 2026-12-06: a stored ETA that has passed does not allow turning pre-order on; clearing the ETA of an
+  // enabled variant is refused
+  await q("UPDATE product_variants SET preorder_enabled=false,preorder_eta='2020-01-01' WHERE id=$1", [p.variants[0]]);
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEnabled: true }), "INVALID_INPUT");
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[1]], preorderEta: null }), "INVALID_INPUT");
+  dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEta: null });
+  assert.equal(dto.variants.find(v => v.id === p.variants[0]).preorderEta, null, "clearing is fine while pre-order is off");
   // a live pre-order variant from before 0038 (no ETA) still takes limit / request-only / off edits
   await q("UPDATE product_variants SET preorder_eta=NULL WHERE id=$1", [p.variants[1]]);
   dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[1]], preorderLimit: 4 });

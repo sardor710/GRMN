@@ -14,7 +14,7 @@ import { altFromFileName } from "./ProductImagesEditor";
 import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadImageFile } from "./upload";
 import { VariantSellingCell } from "./VariantSellingCell";
 import type { VariantSellingApi, VariantSellingDTO } from "./useVariantSelling";
-import { almatyToday, parseEtaInput } from "@/lib/preorder-eta";
+import { almatyToday, parseEtaInput, weeksUntil } from "@/lib/preorder-eta";
 
 // Step 2/3 of the Variants tab (plan M6.2): a responsive variant list (a CSS grid row at ≥1024 px, a card
 // below; never a forced-width table), "ready to sell" per row, the default-variant star, a "more" panel
@@ -598,7 +598,7 @@ function SellingBulk({ selling, rows }: { selling: VariantSellingApi; rows: (Var
   const preorderOn = () => {
     const parsed = eta.trim() ? parseEtaInput(eta, almatyToday()) : null;
     if (parsed && !parsed.ok) { setMessage({ tone: "error", text: parsed.error === "past" ? "The ETA must be after today." : "Type the ETA as DD.MM.YY, e.g. 10.08.27." }); return; }
-    if (!parsed && saved.some((row) => !row.preorderEta)) { setMessage({ tone: "error", text: "Type one ETA (DD.MM.YY) for the selected variants." }); return; }
+    if (!parsed && saved.some((row) => !row.preorderEta || !weeksUntil(row.preorderEta, almatyToday()))) { setMessage({ tone: "error", text: "Type one ETA (DD.MM.YY) for the selected variants." }); return; }
     void run(parsed ? { preorderEnabled: true, preorderEta: parsed.iso } : { preorderEnabled: true }, "Pre-order on");
   };
   const button = "h-8 border border-white/60 bg-transparent px-2.5 text-[13px] text-white hover:border-white hover:bg-white/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-white";

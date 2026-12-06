@@ -6,8 +6,11 @@ import { useSyncExternalStore } from "react";
 
 const KEY = "grmn-admin-sidebar";
 const listeners = new Set<() => void>();
+/** Used when this browser refuses localStorage (private mode): the choice lasts until the page reloads. */
+let memory: boolean | null = null;
 
 function read(): boolean {
+  if (memory !== null) return memory;
   try { return window.localStorage.getItem(KEY) === "collapsed"; } catch { return false; }
 }
 function subscribe(listener: () => void): () => void {
@@ -18,7 +21,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function setSidebarCollapsed(collapsed: boolean): void {
-  try { window.localStorage.setItem(KEY, collapsed ? "collapsed" : "expanded"); } catch { /* private mode: this page only */ }
+  try { window.localStorage.setItem(KEY, collapsed ? "collapsed" : "expanded"); memory = null; } catch { memory = collapsed; }
   for (const listener of listeners) listener();
 }
 
