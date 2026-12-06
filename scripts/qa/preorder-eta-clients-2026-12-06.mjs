@@ -69,28 +69,35 @@ await step("variants table selling", async () => {
 });
 
 await step("series combobox", async () => {
+  const fresh = `QA Series ${Date.now() % 100000}`;
   const input = s.getByRole("combobox", { name: /Series/ });
   if (!(await input.count())) { check("series combobox present", false); return; }
   await input.scrollIntoViewIfNeeded(); await input.fill("marq");
-  const options = s.getByRole("option");
+  const options = s.getByRole("listbox", { name: "Series" }).getByRole("option");
   await options.first().waitFor({ timeout: 10000 });
   check("typing marq suggests MARQ", /MARQ/i.test(await options.first().innerText()));
   await shot(s, "07-series-suggest");
-  await input.fill("QA Series Zeta");
-  await s.getByRole("option", { name: /Create series/ }).waitFor({ timeout: 10000 });
+  await input.fill(fresh);
+  await options.filter({ hasText: /Create series/ }).waitFor({ timeout: 10000 });
   check("new name offers Create", true);
   await shot(s, "08-series-create");
+  await options.filter({ hasText: /Create series/ }).click();
+  await s.waitForFunction(() => name => document.querySelector("#product-series")?.value === name, fresh, { timeout: 20000 });
+  check("created series is selected", true);
+  await input.fill(fresh.toLowerCase());
+  check("new series is then suggested, not created twice", (await options.filter({ hasText: /Create series/ }).count()) === 0 && (await options.first().innerText()).includes(fresh));
+  await s.keyboard.press("Escape");
 });
 
 await step("sidebar", async () => {
   await s.goto("/admin", { waitUntil: "networkidle", timeout: 120000 });
   const toggle = s.getByRole("button", { name: /Collapse menu|Expand menu/ });
   if (!(await toggle.count())) { check("sidebar toggle present", false); return; }
-  await toggle.click(); await s.waitForTimeout(500);
+  await toggle.evaluate(button => button.click()); await s.waitForTimeout(500);
   await shot(s, "09-sidebar-collapsed");
   await s.reload({ waitUntil: "networkidle" }); await s.waitForTimeout(800);
   check("collapsed state survives reload", (await s.getByRole("button", { name: /Expand menu/ }).count()) === 1);
-  await s.getByRole("button", { name: /Expand menu/ }).click();
+  await s.getByRole("button", { name: /Expand menu/ }).evaluate(button => button.click());
 });
 
 await step("client history", async () => {

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { CategoryPicker } from "../CategoryPicker";
 import { SerialSettingField } from "../SerialSettingField";
 import { SellingPanel } from "../SellingPanel";
+import { SeriesCombobox } from "../SeriesCombobox";
 import { withSeries } from "../editor-state";
 import { productPath } from "@/lib/catalog/product-url";
 import { Field, Section } from "../Field";
@@ -24,10 +25,11 @@ const SITE_HOST = (process.env.NEXT_PUBLIC_SITE_URL || "https://garmin.tigr.uz")
 
 export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: ProductEditorState; skuConflicts: string[]; onOpenTab: (tab: EditorTab) => void }) {
   const { form, update, base } = editor;
-  const { nodes } = useTaxonomy();
+  const { nodes, retry: reloadTaxonomy } = useTaxonomy();
   // Owner 2026-11-22: series come from Admin ▸ Categories ▸ Series, in that order.
   const series = useMemo(() => (nodes ?? []).filter((node) => node.parentKey === "watch-series").sort((a, b) => a.position - b.position || a.name.localeCompare(b.name)), [nodes]);
   const seriesKeys = useMemo(() => series.map((node) => node.key), [series]);
+  const seriesOptions = useMemo(() => series.map((node) => ({ key: node.key, name: node.name })), [series]);
   const currentSeries = form.categories.find((category) => seriesKeys.includes(category.key))?.key ?? "";
   const hasVariants = form.variants.length > 0;
   const skuConflict = skuConflicts.includes(form.sku.trim().toUpperCase());
@@ -45,11 +47,8 @@ export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: Produc
           <Field label="Product code" htmlFor="product-code" hint={form.productCode.trim() ? `Page address: ${SITE_HOST}${productPath(form.productCode.trim())} — each variant is ${SITE_HOST}${productPath(form.productCode.trim())}/<SKU>.` : "Digits only. Leave empty on a new product to get one automatically (imported products keep their garmin.com number)."}>
             <input id="product-code" inputMode="numeric" value={form.productCode} onChange={(event) => update({ productCode: event.target.value.replace(/\s+/g, "") })} placeholder="e.g. 1953727" className={inputClass} />
           </Field>
-          <Field label="Series" htmlFor="product-series" hint="Used by the Series filter on category pages. Manage the list in Categories ▸ Series.">
-            <Select id="product-series" value={currentSeries} onChange={(event) => update({ categories: withSeries(form.categories, event.target.value || null, seriesKeys) })}>
-              <option value="">No series</option>
-              {series.map((node) => <option key={node.key} value={node.key}>{node.name}</option>)}
-            </Select>
+          <Field label="Series" htmlFor="product-series" hint="One series per model, used by the Series filter. Type to find it (e.g. marq → MARQ) or create a new one; the list is in Categories ▸ Series.">
+            <SeriesCombobox id="product-series" series={seriesOptions} value={currentSeries} onChange={(key) => update({ categories: withSeries(form.categories, key, seriesKeys) })} onCreated={reloadTaxonomy} />
           </Field>
           <Field label="Model name" htmlFor="product-family" hint="Shown under the product title, e.g. fēnix 8 or Forerunner 970.">
             <input id="product-family" value={form.family} onChange={(event) => update({ family: event.target.value })} placeholder="e.g. fēnix 8" className={inputClass} />

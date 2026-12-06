@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { useSidebarCollapsed } from "@/components/admin/sidebar-state";
 
 interface AdminLayoutShellProps {
   children: React.ReactNode;
@@ -20,6 +21,7 @@ interface AdminLayoutShellProps {
 export function AdminLayoutShell({ children, user }: AdminLayoutShellProps) {
   const pathname = usePathname();
   const isLoginPage = pathname === "/admin/login";
+  const collapsed = useSidebarCollapsed();
 
   if (isLoginPage) {
     return <div className="min-h-screen bg-white font-sans text-black antialiased">{children}</div>;
@@ -29,7 +31,7 @@ export function AdminLayoutShell({ children, user }: AdminLayoutShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-white font-sans text-black antialiased">
       <AdminSidebar permissions={user.permissions ?? []} />
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
+      <div className={`flex min-h-screen min-w-0 flex-1 flex-col transition-[padding] ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
         <AdminHeader user={user} />
         <main className="flex-1 overflow-x-hidden px-4 py-6 md:px-8 md:py-8">
           {children}
