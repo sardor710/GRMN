@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, foreignKey, index, integer, jsonb, numeric, pgSequence, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgSequence, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().$defaultFn(randomUUID);
@@ -109,6 +109,8 @@ export const productVariants = pgTable("product_variants", {
   preorderEnabled: boolean("preorder_enabled").notNull().default(false),
   preorderLimit: integer("preorder_limit"),
   requestOnly: boolean("request_only").notNull().default(false),
+  /** 0038 (owner 2026-12-06): expected pre-order shipment date; the storefront shows the weeks until it. */
+  preorderEta: date("preorder_eta", { mode: "string" }),
   version: integer("version").notNull().default(1),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

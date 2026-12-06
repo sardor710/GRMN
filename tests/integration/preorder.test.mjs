@@ -101,6 +101,20 @@ test("a pre-order-only order captures with an empty hold",async()=>{
   assert.deepEqual((await items(result.orderId)).map(i=>i.supply),["preorder"]);
 });
 
+// 0038 (owner 2026-12-06): the variant's ETA is copied onto the pre-order line; the product page gets it too.
+test("a pre-order line keeps the variant ETA; stock lines and variants without pre-order have none",async()=>{
+  const pre=await product({preorder:true}),stocked=await product({stock:5});
+  await q("UPDATE product_variants SET preorder_eta='2099-08-10' WHERE id=ANY($1::uuid[])",[[pre.variant,stocked.variant]]);
+  const {createCatalogService}=await import("../../src/server/catalog/service.ts");
+  const catalog=createCatalogService({pool:database.pool});
+  assert.equal((await catalog.getProductByPublicKey(pre.key,"default","KZT")).variants[0].preorderEta,"2099-08-10");
+  assert.equal((await catalog.getProductByPublicKey(stocked.key,"default","KZT")).variants[0].preorderEta,undefined,"no pre-order → no ETA on the page");
+  const {result}=await buy([[pre.variant,1],[stocked.variant,1]]);
+  const rows=(await q("SELECT variant_id,supply,to_char(preorder_eta,'YYYY-MM-DD') AS eta FROM order_items WHERE order_id=$1",[result.orderId])).rows;
+  assert.deepEqual(rows.find(r=>r.variant_id===pre.variant),{variant_id:pre.variant,supply:"preorder",eta:"2099-08-10"});
+  assert.deepEqual(rows.find(r=>r.variant_id===stocked.variant),{variant_id:stocked.variant,supply:"stock",eta:null});
+});
+
 test("incoming stock serves pre-orders first; allocation consumes it and reconciles; lowered limit never goes negative",async()=>{
   const pre=await product({preorder:true,limit:5});
   const {result}=await buy([[pre.variant,2]]);

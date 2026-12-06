@@ -348,8 +348,8 @@ export function createFulfillmentService({ pool, authorize }: Options) {
       const order = (await pool.query<OrderRow & BoardColumns & { shown_at: Date; total_minor: string; contact_name: string; contact_phone: string | null; contact_email: string | null }>(
         `SELECT ${ORDER_COLUMNS},COALESCE(o.placed_at,o.created_at) AS shown_at,o.total_minor::text AS total_minor,o.contact_name,o.contact_phone,o.contact_email,${BOARD_COLUMNS} FROM orders o WHERE o.id=$1`, [orderId])).rows[0] ?? notFound();
       const [items, address, shipments, events] = await Promise.all([
-        pool.query<{ id: string; product_id: string | null; name: string; sku: string | null; quantity: number; allocated: string; claimed: string; shipped: string; remaining: string }>(`
-          SELECT i.id,i.product_id,i.name,i.sku,i.quantity,
+        pool.query<{ id: string; product_id: string | null; name: string; sku: string | null; quantity: number; allocated: string; claimed: string; shipped: string; remaining: string; supply: "stock" | "preorder" | "request"; preorder_eta: string | null }>(`
+          SELECT i.id,i.product_id,i.name,i.sku,i.quantity,i.supply,to_char(i.preorder_eta,'YYYY-MM-DD') AS preorder_eta,
             COALESCE((SELECT sum(a.quantity-a.restored_quantity) FROM inventory_allocations a WHERE a.order_item_id=i.id),0)::text AS allocated,
             COALESCE((SELECT sum(si.quantity) FROM shipment_items si JOIN shipments s ON s.id=si.shipment_id WHERE si.order_item_id=i.id AND s.status<>'cancelled'),0)::text AS claimed,
             COALESCE((SELECT sum(si.quantity) FROM shipment_items si JOIN shipments s ON s.id=si.shipment_id WHERE si.order_item_id=i.id AND s.status IN ('dispatched','delivered')),0)::text AS shipped,
@@ -386,7 +386,7 @@ export function createFulfillmentService({ pool, authorize }: Options) {
           const allocated = Number(row.allocated), claimed = Number(row.claimed);
           const decision = row.product_id ? serialDecisions.get(row.product_id) : undefined;
           return { id: row.id, name: row.name, sku: row.sku, quantity: row.quantity, allocated, claimed, shipped: Number(row.shipped), remaining: Math.max(allocated - claimed, 0),
-            serialRequired: decision?.required ?? true, serialSource: decision?.source ?? "default" };
+            serialRequired: decision?.required ?? true, serialSource: decision?.source ?? "default", supply: row.supply, preorderEta: row.preorder_eta };
         }),
         shipments: shipments.rows.map(row => shipmentDTO(row, lines.get(row.id) ?? [], staffDetail)),
         timeline: events.rows.map(row => {

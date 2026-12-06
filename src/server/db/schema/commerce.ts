@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgSequence, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgSequence, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { user } from "./identity.ts";
 import { customerProfiles } from "./customers.ts";
@@ -133,6 +133,8 @@ export const orderItems = pgTable("order_items", {
   discountMinor: money("discount_minor").notNull(), taxMinor: money("tax_minor").notNull(), totalMinor: money("total_minor").notNull(),
   /** 0037: 'stock' = reserved at checkout; 'preorder'/'request' = allocated by staff later (an inventory_allocations row). */
   supply: text("supply", { enum: ["stock", "preorder", "request"] }).notNull().default("stock"),
+  /** 0038: the variant's pre-order ETA copied onto a pre-order line at checkout. */
+  preorderEta: date("preorder_eta", { mode: "string" }),
 }, t => [
   check("order_items_supply_valid", sql`${t.supply} IN ('stock','preorder','request')`),
   unique("order_items_identity_variant_unique").on(t.id, t.variantId),

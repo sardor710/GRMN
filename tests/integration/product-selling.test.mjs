@@ -11,6 +11,7 @@ import { bootstrapFirstStaff } from "../../src/server/auth/bootstrap.ts";
 import { requirePermission, requireStaffPrincipal } from "../../src/server/auth/principal.ts";
 
 // Owner 2026-12-04 (plan F2/F4/F5): the product editor's Selling panel — delivery line and variant pre-order/request.
+const FUTURE = "2099-08-10", FUTURE2 = "2099-09-01";
 let temporary, database, runtime, admin, service, http;
 const baseURL = "http://localhost:3000";
 const config = parseAuthConfig({ AUTH_ENABLED: "1", AUTH_SECRET: randomBytes(32).toString("hex"), AUTH_BASE_URL: baseURL, NODE_ENV: "test" });
@@ -65,7 +66,7 @@ test("delivery: fixed fee saved and audited, free clears it, bad input refused",
 
 test("variants: pre-order and request-only set per variant, limit cleared with null, foreign variant refused", async () => {
   const p = await product(2), other = await product(1);
-  let dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEnabled: true, preorderLimit: 10 });
+  let dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEnabled: true, preorderLimit: 10, preorderEta: FUTURE });
   const first = dto.variants.find(v => v.id === p.variants[0]), second = dto.variants.find(v => v.id === p.variants[1]);
   assert.deepEqual([first.preorderEnabled, first.preorderLimit, first.requestOnly, first.preorderOutstanding], [true, 10, false, 0]);
   assert.deepEqual([second.preorderEnabled, second.preorderLimit], [false, null]);
@@ -92,6 +93,30 @@ test("http: GET and POST through the handler; cross-origin POST refused", async 
   assert.equal(anon.status, 401);
 });
 
+// Owner 2026-12-06 (0038): pre-order ETA. Rules apply only to what a command sets.
+test("eta: stored and read back; pre-order on needs an ETA; past dates refused; older rows still editable", async () => {
+  const p = await product(2);
+  let dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEta: FUTURE });
+  assert.equal(dto.variants.find(v => v.id === p.variants[0]).preorderEta, FUTURE);
+  assert.equal(dto.variants.find(v => v.id === p.variants[1]).preorderEta, null);
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[1]], preorderEnabled: true }), "INVALID_INPUT");
+  // bulk on where one variant lacks an ETA and none is sent: nothing changes
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: p.variants, preorderEnabled: true }), "INVALID_INPUT");
+  assert.equal((await q("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND preorder_enabled", [p.id])).rows[0].n, 0);
+  // bulk on with one shared ETA sets every row
+  dto = await service.setVariants(admin, { productId: p.id, variantIds: p.variants, preorderEnabled: true, preorderEta: FUTURE2 });
+  assert.ok(dto.variants.every(v => v.preorderEnabled && v.preorderEta === FUTURE2));
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEta: "2020-01-01" }), "INVALID_INPUT");
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEta: "2027-02-31" }), "INVALID_INPUT");
+  await refused(service.setVariants(admin, { productId: p.id, variantIds: [p.variants[0]], preorderEnabled: true, preorderEta: null }), "INVALID_INPUT");
+  // a live pre-order variant from before 0038 (no ETA) still takes limit / request-only / off edits
+  await q("UPDATE product_variants SET preorder_eta=NULL WHERE id=$1", [p.variants[1]]);
+  dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[1]], preorderLimit: 4 });
+  assert.equal(dto.variants.find(v => v.id === p.variants[1]).preorderLimit, 4);
+  dto = await service.setVariants(admin, { productId: p.id, variantIds: [p.variants[1]], preorderEnabled: false });
+  assert.equal(dto.variants.find(v => v.id === p.variants[1]).preorderEnabled, false);
+});
+
 // Fix 2026-12-05: the product editor identifies a product by its public key (live keys differ from products.id);
 // the Selling panel must load and save by that key, and still by id.
 test("selling: works by the editor's public key as well as by id", async () => {
@@ -102,7 +127,7 @@ test("selling: works by the editor's public key as well as by id", async () => {
   const dto = await service.setDelivery(admin, { productId: key, mode: "fixed", feeMinor: "1500000" });
   assert.equal(dto.productId, key);
   assert.deepEqual((await q("SELECT delivery_mode, delivery_fee_minor::text AS fee FROM products WHERE id=$1", [p.id])).rows[0], { delivery_mode: "fixed", fee: "1500000" });
-  const variants = await service.setVariants(admin, { productId: key, variantIds: [p.variants[1]], preorderEnabled: true, preorderLimit: 3 });
+  const variants = await service.setVariants(admin, { productId: key, variantIds: [p.variants[1]], preorderEnabled: true, preorderLimit: 3, preorderEta: FUTURE });
   assert.equal(variants.variants.find(v => v.id === p.variants[1]).preorderLimit, 3);
   assert.equal((await service.get(admin, p.id)).delivery.feeMinor, "1500000");
   const response = await http(new Request(`${baseURL}/api/admin/products/selling?productId=${encodeURIComponent(key)}`, { headers: admin }));

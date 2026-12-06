@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AuthFailure } from "../auth/config.ts";
 import { outstandingSQL } from "../inventory/outstanding.ts";
+import { almatyToday, weeksUntil } from "../../lib/preorder-eta.ts";
 
 // Owner 2026-12-04 (plan F2/F4/F5): how a product sells — its delivery line (free / fixed fee per unit) and, per
 // variant, pre-order (tick + limit) and request-only. Saved on change from the product editor's "Selling" panel,
@@ -11,6 +12,8 @@ import { outstandingSQL } from "../inventory/outstanding.ts";
 export interface VariantSellingDTO {
   id: string; sku: string; name: string | null; status: string;
   preorderEnabled: boolean; preorderLimit: number | null; requestOnly: boolean;
+  /** 0038: expected pre-order shipment date (YYYY-MM-DD) or null. */
+  preorderEta: string | null;
   /** Pre-order units sold and not yet served from stock. */
   preorderOutstanding: number;
 }
@@ -36,7 +39,10 @@ const variantsInput = z.strictObject({
   preorderEnabled: z.boolean().optional(),
   preorderLimit: z.number().int().min(0).max(100000).nullable().optional(),
   requestOnly: z.boolean().optional(),
-}).refine(value => value.preorderEnabled !== undefined || value.preorderLimit !== undefined || value.requestOnly !== undefined, "Nothing to change");
+  /** 0038: ISO date (YYYY-MM-DD) after today in Almaty, or null to clear. */
+  preorderEta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+}).refine(value => value.preorderEnabled !== undefined || value.preorderLimit !== undefined || value.requestOnly !== undefined || value.preorderEta !== undefined, "Nothing to change");
+const NEED_ETA = "Set the ETA (DD.MM.YY) to turn pre-order on";
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -61,12 +67,12 @@ async function resolveProductId(db: Pick<Pool, "query">, key: string): Promise<s
 export async function readProductSelling(db: Pick<Pool, "query">, key: string): Promise<ProductSellingDTO> {
   const productId = await resolveProductId(db, key);
   const product = (await db.query<{ mode: "free" | "fixed"; fee: string | null }>("SELECT delivery_mode AS mode,delivery_fee_minor::text AS fee FROM products WHERE id=$1", [productId])).rows[0] ?? notFound();
-  const variants = (await db.query<{ id: string; sku: string; name: string | null; status: string; preorder_enabled: boolean; preorder_limit: number | null; request_only: boolean; outstanding: number }>(
-    `SELECT v.id,v.sku,v.name,v.status,v.preorder_enabled,v.preorder_limit,v.request_only,${outstandingSQL("v.id", ["preorder"])} AS outstanding
+  const variants = (await db.query<{ id: string; sku: string; name: string | null; status: string; preorder_enabled: boolean; preorder_limit: number | null; request_only: boolean; preorder_eta: string | null; outstanding: number }>(
+    `SELECT v.id,v.sku,v.name,v.status,v.preorder_enabled,v.preorder_limit,v.request_only,to_char(v.preorder_eta,'YYYY-MM-DD') AS preorder_eta,${outstandingSQL("v.id", ["preorder"])} AS outstanding
      FROM product_variants v WHERE v.product_id=$1 AND v.status<>'archived' ORDER BY v.is_default DESC,v.sku`, [productId])).rows;
   return {
     productId: key.trim(), delivery: { mode: product!.mode, feeMinor: product!.fee },
-    variants: variants.map(row => ({ id: row.id, sku: row.sku, name: row.name, status: row.status, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, requestOnly: row.request_only, preorderOutstanding: row.outstanding })),
+    variants: variants.map(row => ({ id: row.id, sku: row.sku, name: row.name, status: row.status, preorderEnabled: row.preorder_enabled, preorderLimit: row.preorder_limit, requestOnly: row.request_only, preorderEta: row.preorder_eta, preorderOutstanding: row.outstanding })),
   };
 }
 
@@ -98,19 +104,30 @@ export function createSellingService({ pool, authorize }: { pool: Pool; authoriz
         const productId = await resolveProductId(client, command.productId);
         const owned = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND status<>'archived'", [productId, command.variantIds])).rows[0].n;
         if (owned !== new Set(command.variantIds.map(id => id.toLowerCase())).size) notFound();
+        // 0038: the ETA rules apply only to what this command sets. A date must be after today (Almaty); turning
+        // pre-order on needs an ETA (sent now or stored). Limit / request-only / off edits on older pre-order
+        // variants without an ETA still save.
+        if (command.preorderEta !== undefined && command.preorderEta !== null) {
+          if (!weeksUntil(command.preorderEta, almatyToday())) invalid("The ETA must be a real date after today (DD.MM.YY)");
+        }
+        if (command.preorderEnabled === true && command.preorderEta == null) {
+          const missing = (await client.query<{ n: number }>("SELECT count(*)::int AS n FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[]) AND preorder_eta IS NULL", [productId, command.variantIds])).rows[0].n;
+          if (missing || command.preorderEta === null) invalid(NEED_ETA);
+        }
         await client.query(`UPDATE product_variants SET
+            preorder_eta=CASE WHEN $7::boolean THEN $8::date ELSE preorder_eta END,
             preorder_enabled=COALESCE($3::boolean,preorder_enabled),
             preorder_limit=CASE WHEN $4::boolean THEN $5::integer ELSE preorder_limit END,
             request_only=COALESCE($6::boolean,request_only),updated_at=now()
           WHERE product_id=$1 AND id=ANY($2::uuid[])`,
-          [productId, command.variantIds, command.preorderEnabled ?? null, command.preorderLimit !== undefined, command.preorderLimit ?? null, command.requestOnly ?? null]);
+          [productId, command.variantIds, command.preorderEnabled ?? null, command.preorderLimit !== undefined, command.preorderLimit ?? null, command.requestOnly ?? null, command.preorderEta !== undefined, command.preorderEta ?? null]);
         // Request models have no public price: a variant without an active price gets a hidden 0 price so the catalog
         // lists it; a 0 price is never for sale unless the variant is request-only (sellState).
         if (command.requestOnly === true) await client.query(
           `INSERT INTO prices(id,variant_id,amount_minor) SELECT gen_random_uuid(),v.id,0 FROM product_variants v
            WHERE v.product_id=$1 AND v.id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM prices p WHERE p.variant_id=v.id AND p.is_active AND p.currency='KZT' AND p.market='default')`,
           [productId, command.variantIds]);
-        await audit(client, principal.userId, "catalog.variant_selling", productId, { variantIds: command.variantIds, preorderEnabled: command.preorderEnabled, preorderLimit: command.preorderLimit, requestOnly: command.requestOnly });
+        await audit(client, principal.userId, "catalog.variant_selling", productId, { variantIds: command.variantIds, preorderEnabled: command.preorderEnabled, preorderLimit: command.preorderLimit, requestOnly: command.requestOnly, preorderEta: command.preorderEta });
       });
       return readProductSelling(pool, command.productId);
     },

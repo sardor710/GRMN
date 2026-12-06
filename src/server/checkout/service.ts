@@ -303,8 +303,8 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
     for (const line of quote.lines_snapshot) {
       const variant = variants.get(line.variantId) ?? stale(), itemId = randomUUID();
       await client.query(
-        `INSERT INTO order_items(id,order_id,product_id,variant_id,product_key,sku,name,options,quantity,unit_price_minor,discount_minor,tax_minor,total_minor,supply)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        `INSERT INTO order_items(id,order_id,product_id,variant_id,product_key,sku,name,options,quantity,unit_price_minor,discount_minor,tax_minor,total_minor,supply,preorder_eta)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,CASE WHEN $14='preorder' THEN (SELECT preorder_eta FROM product_variants WHERE id=$4) END)`,
         [itemId, orderId, line.productId, line.variantId, variant.public_key, variant.sku, variant.name, JSON.stringify({ variant: variant.variant_name }),
           line.quantity, line.unitMinor, line.discountMinor, line.taxMinor, line.totalMinor, line.supply ?? "stock"]);
       if (BigInt(line.discountMinor) > BigInt(0) && coupon) await client.query(

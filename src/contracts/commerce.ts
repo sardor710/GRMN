@@ -84,6 +84,8 @@ export interface VariantDTO {
   options: Readonly<Record<string, string>>;
   price: PriceDTO;
   availability: Availability;
+  /** 0038: expected pre-order shipment date (YYYY-MM-DD) while pre-order is on and an ETA is set. */
+  preorderEta?: string;
   gallery?: MediaDTO[];
 }
 
@@ -422,6 +424,8 @@ export interface OrderItemDTO {
   variantSku: string | null;
   /** 0033: the variant's (else the product's) picture. */
   image: string | null;
+  /** 0038: present on a pre-order line; eta = the expected shipment date (YYYY-MM-DD) copied at checkout, or null. */
+  preorder?: { eta: string | null };
 }
 
 /** 0033 (owner 2026-11-26): a serialised device the customer received, for "My devices". */
@@ -592,7 +596,9 @@ export interface AdminOrderDetailDTO extends AdminOrderSummaryDTO {
   deliveryAddress: Record<string, string> | null;
   items: { id: string; name: string; sku: string | null; quantity: number; allocated: number; claimed: number; shipped: number; remaining: number;
     /** 0030: whether packing asks for a serial per unit, and what decided it. */
-    serialRequired: boolean; serialSource: "product" | "category" | "legacy-category" | "default" }[];
+    serialRequired: boolean; serialSource: "product" | "category" | "legacy-category" | "default";
+    /** 0038: how the line is supplied and, for a pre-order, the ETA copied at checkout (YYYY-MM-DD). */
+    supply: "stock" | "preorder" | "request"; preorderEta: string | null }[];
   shipments: ShipmentDTO[];
   timeline: TimelineEventDTO[];
   /** Task 16B: refunds of this order (reserved, pending, unknown, succeeded, failed, cancelled). */
