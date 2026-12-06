@@ -7,7 +7,7 @@ Branch `preorder-checkout-admin-i18n` (worktree `/home/nick/worktrees/grmn-disco
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 4–5 | 6/11 modules (M1, M2, M3, M4, M5, M8 done) | 2026-12-06 | Running: M6 agent ‖ M7 agent. Next: M9, M10, M11 |
+| Executing | 5 | 9/11 modules (M1–M8, M10 done) | 2026-12-06 | Running: M9 agent. Lead: M11 prep (integration, build) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -195,8 +195,9 @@ Same recipe for each section, only inside its write scope:
 - [ ] **Tn.2** Replace every user-visible string with `useTranslations("<section>")` (client) or `getAdminTranslator("<section>")` (server); keys grouped by screen (`products.list.*`, `products.editor.*` …). Status/stage/role codes from the API are mapped to labels by code (`<section>.status.<code>`); if an API sends only English text for a label staff see, add the code to the response (additive) and translate client-side. Replace `toLocaleString("en-US")`/hard-coded date formats with `useAdminFormat()`. `confirm()`/`alert()` texts too. Error messages from the server stay as sent, except the known codes the screen already handles.
 - [ ] **Tn.3** Write `messages/admin/en/<section>.json`, then `ru` and `kk` translations (Russian business/admin terminology; Kazakh in Cyrillic, consistent terms: Тапсырыс=order, Тауар=product, Қойма қалдығы=stock, Сақтау=save, Жою=delete, Мұрағаттау=archive; Russian: Заказ, Товар, Остаток, Сохранить, Удалить, В архив). ICU plurals.
 - [ ] **Tn.4** Verify: checker `--scope <section>` → 0; `npm run test:unit` (key parity); `npm run typecheck && npm run lint`; screenshots of each screen of the section in RU and KK (via `scripts/qa/qa-server-2026-12-06.mjs` + browser) saved to `docs/plans/assets/2026-12-06-admin-i18n/`.
-- M6 Products: sections `products` (CatalogScreen, ProductsScreen, StockFile*, product-editor/**, catalog/**, products/**).
-- M7 Orders/Clients/Staff: `orders` (OrdersScreen, FulfillmentScreen, board/**, requests/**), `clients` (ClientsScreen, GroupsPanel, ClientDetailPanel), `staff` (admins page).
+- M6 Products: sections `products` (CatalogScreen, ProductsScreen, StockFile*, product-editor/**, catalog/**, products/**). ✅ merged c5a1ad9; checker products 985 → 0 (63 files); screenshots `m6-*` (RU).
+- M7 Orders/Clients/Staff: `orders` (OrdersScreen, FulfillmentScreen, board/**, requests/**), `clients` (ClientsScreen, GroupsPanel, ClientDetailPanel), `staff` (admins page). ✅ merged 8d0b517. Checker: orders 280 → 0, clients 134 → 0, staff 3 → 0. No server changes; `auth-entrypoints` test now reads the notice from the catalog. Screenshots `m7-*`. Seen in review: the KK payment filter label is cut off (fix in M11).
+  After the M6+M7 merge: typecheck clean, unit 946/947 (1 skipped). Both agents stopped at a session restart after their last code commit; the lead committed their screenshots and verified.
 - M8 Content: `homepage`, `banners`, `blog`, `seo` (+ SEOEditor, HomepageTranslationPanel). ✅ merged 2ca5cb5. The lead then translated the SEO analyzer messages (9ae6659: messageKey + params, 44 keys, `tests/unit/seo-analyzer-keys.test.mjs`). Checker counts went to 0 for homepage (from 180), banners (44), blog (58) and seo (111). Unit 945/946, typecheck clean. RU/KK screenshots `m8-*`. Gap: the SEO analyzer check messages (`src/lib/seo/analyzer.ts`) are still English. The agent stopped (session restart) before doing them; the lead does them in M11.
 - M9 Rest: `dashboard` (DashboardScreen, ReportsScreen, DailyRevenueChart), `traffic`, `discounts` (+ components/admin/discounts/**), `settings` (+ StoreSettings, StorePickup), `categories` (+ components/admin/categories/**).
 
