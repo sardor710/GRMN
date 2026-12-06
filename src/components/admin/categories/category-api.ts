@@ -29,13 +29,24 @@ export class CategoryRequestError extends Error {
   constructor(message: string, readonly status: number, readonly code: string, readonly counts?: CategoryUsage) { super(message); }
 }
 
+/** A translator of the admin "categories" catalog (next-intl's `t`), for helpers that are not components. */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** What to show for a failed request: the server's message as sent, else "could not be saved (HTTP …)" or `fallback`. */
+export function requestErrorText(error: unknown, fallback: string, t: Translate): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (error instanceof CategoryRequestError) return t("errors.http", { status: error.status });
+  return fallback;
+}
+
 const BASE = "/api/admin/catalog/categories";
 
 async function send(path: string, init: RequestInit, epoch?: string): Promise<CategoryTree> {
   const response = await fetch(path, { ...init, cache: "no-store", headers: { "content-type": "application/json", ...(epoch ? { "if-match": `W/"taxonomy-${epoch}"` } : {}) } });
   const body = await response.json().catch(() => null) as (CategoryTree & { error?: { code?: string; message?: string; counts?: CategoryUsage } }) | null;
   if (!response.ok || !body || !Array.isArray(body.menu)) {
-    throw new CategoryRequestError(body?.error?.message ?? `Categories could not be saved (HTTP ${response.status}).`, response.status, body?.error?.code ?? "ERROR", body?.error?.counts);
+    // No server message: empty, and the screen says "could not be saved (HTTP …)" in the admin language.
+    throw new CategoryRequestError(body?.error?.message ?? "", response.status, body?.error?.code ?? "ERROR", body?.error?.counts);
   }
   return body;
 }
@@ -59,7 +70,8 @@ export const categoryApi = {
 export async function translateName(en: string): Promise<{ ru?: string; kk?: string }> {
   const response = await fetch("/api/admin/translate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "product", record: { name: en } }) });
   const body = await response.json().catch(() => null) as { translations?: { ru?: { name?: string }; kk?: { name?: string } }; error?: { message?: string } } | null;
-  if (!response.ok || !body?.translations) throw new Error(body?.error?.message ?? "Automatic translation is unavailable right now.");
+  // No server message: empty, and the field says "unavailable" in the admin language.
+  if (!response.ok || !body?.translations) throw new Error(body?.error?.message ?? "");
   return { ru: body.translations.ru?.name, kk: body.translations.kk?.name };
 }
 

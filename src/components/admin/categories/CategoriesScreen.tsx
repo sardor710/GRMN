@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button, buttonClass } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { invalidateTaxonomy } from "@/components/admin/catalog/useTaxonomy";
-import { categoryApi, CategoryRequestError, type AdminNode, type CategoryTree as Tree, type CategoryUsage } from "./category-api";
+import { categoryApi, CategoryRequestError, requestErrorText, type AdminNode, type CategoryTree as Tree, type CategoryUsage } from "./category-api";
 import { DeleteBlockedDialog, PlacementDialog } from "./CategoryDialogs";
 import { CategoryEditorPane, type RunOptions } from "./CategoryEditorPane";
 import { CategoryTree } from "./CategoryTree";
@@ -28,11 +29,8 @@ import { savePlacements, type Write } from "./writes";
 
 type Dialog = { type: "blocked"; name: string; counts: CategoryUsage } | { type: "placements"; node: AdminNode };
 
-const TABS: { id: Tab; label: string; hint: string }[] = [
-  { id: "menu", label: "Menu categories", hint: "The storefront top menu exactly as visitors see it: each top item with every heading (Products, Maps, Accessories…) and every link under it." },
-  { id: "accessories", label: "Accessories", hint: "Accessory categories and their types (band sizes, charger types). Watches link to a type in the product editor's Accessories & compatibility tab." },
-  { id: "series", label: "Series (filters)", hint: "Watch series for the Series filter on category pages (fēnix, Forerunner, MARQ…). Not shown in the menu." },
-];
+// Labels and hints: categories.tabs.<id>.label / .hint.
+const TABS: Tab[] = ["menu", "accessories", "series"];
 
 /** Admin header (64 px) plus a 16 px gap: where the two panes line up when something is selected. */
 const HEADER_OFFSET = 80;
@@ -41,6 +39,8 @@ const HEADER_OFFSET = 80;
 const UNFOLDS: Selection["kind"][] = ["item", "group", "promos", "others", "accessory"];
 
 export function CategoriesScreen() {
+  const t = useTranslations("categories");
+  const tc = useTranslations("common");
   const [tree, setTree] = useState<Tree | null>(null);
   const [tab, setTab] = useState<Tab>("menu");
   const [busy, setBusy] = useState(false);
@@ -54,8 +54,8 @@ export function CategoriesScreen() {
   const gridRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
-    try { setTree(await categoryApi.load()); } catch (error) { setNotice({ tone: "error", text: error instanceof Error ? error.message : "Categories could not be loaded." }); }
-  }, []);
+    try { setTree(await categoryApi.load()); } catch (error) { setNotice({ tone: "error", text: requestErrorText(error, t("errors.loadFailed"), t) }); }
+  }, [t]);
   useEffect(() => { void reload(); }, [reload]);
 
   /** Runs one write; a stale tree reloads, an in-use delete opens the explanation. `fromDialog` re-throws other errors so the editor shows them. */
@@ -64,10 +64,10 @@ export function CategoriesScreen() {
     setBusy(true); setNotice(null);
     try { const next = await write(tree.epoch); setTree(next); invalidateTaxonomy(); setDialog(null); return next; }
     catch (error) {
-      if (error instanceof CategoryRequestError && error.code === "VERSION_CONFLICT") { await reload(); setDialog(null); setEdit(null); setNotice({ tone: "info", text: "Someone else changed categories — the list was reloaded. Try again." }); return null; }
-      if (error instanceof CategoryRequestError && error.code === "IN_USE" && error.counts) { setDialog({ type: "blocked", name: options.name ?? "This category", counts: error.counts }); return null; }
+      if (error instanceof CategoryRequestError && error.code === "VERSION_CONFLICT") { await reload(); setDialog(null); setEdit(null); setNotice({ tone: "info", text: t("errors.conflict") }); return null; }
+      if (error instanceof CategoryRequestError && error.code === "IN_USE" && error.counts) { setDialog({ type: "blocked", name: options.name ?? t("errors.thisCategory"), counts: error.counts }); return null; }
       if (options.fromDialog) throw error;
-      setNotice({ tone: "error", text: error instanceof Error ? error.message : "Could not save." });
+      setNotice({ tone: "error", text: requestErrorText(error, t("errors.saveFailed"), t) });
       return null;
     } finally { setBusy(false); }
   };
@@ -83,7 +83,7 @@ export function CategoriesScreen() {
   const select = (next: Selection | null, force = false) => {
     // A save in flight would reset the editor when it lands: wait for it.
     if (busy || (next && currentId === selectionId(next))) return;
-    if (dirty && !force && !window.confirm("Discard your unsaved changes?")) return;
+    if (dirty && !force && !window.confirm(t("confirmDiscard"))) return;
     setEdit(null); setPaneError(""); setSelection(next);
     if (!next) return;
     setTab(tabOf(next)); unfold(next);
@@ -100,7 +100,7 @@ export function CategoriesScreen() {
   };
   const switchTab = (next: Tab) => {
     if (busy || next === tab) return;
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+    if (dirty && !window.confirm(t("confirmDiscard"))) return;
     setEdit(null); setPaneError(""); setSelection(null); setTab(next);
   };
   const toggle = (id: string) => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -108,7 +108,7 @@ export function CategoriesScreen() {
   const save = async () => {
     if (!tree || !current || !draft) return;
     const problem = draftError(draft, { products: current.resolved.kind === "group" && current.resolved.group.products });
-    if (problem) { setPaneError(problem); return; }
+    if (problem) { setPaneError(t(`errors.${problem}`)); return; }
     const plan = saveDraft(tree, current.selection, current.resolved, draft);
     if (!plan) return;
     setPaneError("");
@@ -119,7 +119,7 @@ export function CategoriesScreen() {
       const next = plan.next(after) ?? parentOf(current.selection);
       setSelection(next);
       if (next) unfold(next);
-    } catch (error) { setPaneError(error instanceof Error ? error.message : "Could not save."); }
+    } catch (error) { setPaneError(requestErrorText(error, t("errors.saveFailed"), t)); }
   };
   const cancel = () => {
     setEdit(null); setPaneError("");
@@ -138,30 +138,30 @@ export function CategoriesScreen() {
   if (!tree) {
     return (
       <div className="font-sans">
-        <h1 className="g-heading text-[28px] uppercase text-black">Categories</h1>
-        {notice ? <p role="alert" className="mt-4 text-[14px] text-[#c20f2f]">{notice.text} <Button variant="link" onClick={() => { setNotice(null); void reload(); }}>Retry</Button></p> : <p className="mt-4 text-[14px] text-[#595959]">Loading…</p>}
+        <h1 className="g-heading text-[28px] uppercase text-black">{t("title")}</h1>
+        {notice ? <p role="alert" className="mt-4 text-[14px] text-[#c20f2f]">{notice.text} <Button variant="link" onClick={() => { setNotice(null); void reload(); }}>{tc("actions.retry")}</Button></p> : <p className="mt-4 text-[14px] text-[#595959]">{t("loading")}</p>}
       </div>
     );
   }
 
-  const hint = TABS.find(entry => entry.id === tab)?.hint ?? "";
+  const hint = t(`tabs.${tab}.hint`);
   return (
     <div className="font-sans text-black">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="g-heading text-[28px] uppercase">Categories</h1>
+          <h1 className="g-heading text-[28px] uppercase">{t("title")}</h1>
           <p className="mt-1 max-w-2xl text-[14px] text-[#595959]">{hint}</p>
         </div>
-        <a href="/" target="_blank" rel="noopener noreferrer" title="Opens the store in a new tab. It shows saved changes only." className={buttonClass({ variant: "secondary", size: "md" })}>
-          Preview as customer<ExternalLink className="h-4 w-4" aria-hidden />
+        <a href="/" target="_blank" rel="noopener noreferrer" title={t("previewStore.title")} className={buttonClass({ variant: "secondary", size: "md" })}>
+          {t("previewStore.button")}<ExternalLink className="h-4 w-4" aria-hidden />
         </a>
       </div>
 
-      <div role="tablist" aria-label="Category sections" className="mt-5 flex flex-wrap border-b border-[#d9d9d9]">
+      <div role="tablist" aria-label={t("tabs.label")} className="mt-5 flex flex-wrap border-b border-[#d9d9d9]">
         {TABS.map(entry => (
-          <button key={entry.id} role="tab" type="button" aria-selected={tab === entry.id} onClick={() => switchTab(entry.id)}
-            className={cn("-mb-px border-b-4 px-4 py-2.5 text-[14px] font-medium uppercase tracking-[0.04em]", tab === entry.id ? "border-black text-black" : "border-transparent text-[#595959] hover:border-[#d9d9d9]")}>
-            {entry.label}
+          <button key={entry} role="tab" type="button" aria-selected={tab === entry} onClick={() => switchTab(entry)}
+            className={cn("-mb-px border-b-4 px-4 py-2.5 text-[14px] font-medium uppercase tracking-[0.04em]", tab === entry ? "border-black text-black" : "border-transparent text-[#595959] hover:border-[#d9d9d9]")}>
+            {t(`tabs.${entry}.label`)}
           </button>
         ))}
       </div>
