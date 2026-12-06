@@ -21,6 +21,20 @@ import * as analyticsEvents from "../../src/lib/analytics/events.ts";
 // Storefront components read their text through next-intl. Fixtures render with the real English
 // catalog so assertions keep reading the English interface (ru/kk are covered by the i18n tests).
 const enMessages = JSON.parse(fs.readFileSync(new URL("../../messages/en.json", import.meta.url), "utf8"));
+// Plan 2026-12-06 M2: admin screens read their own English catalogs (messages/admin/en/<section>.json, lower-case
+// namespaces that never collide with the storefront's), so admin fixtures render the English admin interface.
+const adminDir = new URL("../../messages/admin/en/", import.meta.url);
+for (const file of fs.readdirSync(adminDir).filter((name) => name.endsWith(".json"))) enMessages[file.slice(0, -5)] = JSON.parse(fs.readFileSync(new URL(file, adminDir), "utf8"));
+// The admin formatters in English (src/lib/admin/format.ts), same output as the real module for "en".
+const adminDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "Asia/Almaty" }), adminDateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Almaty" });
+const adminWhen = (value, format) => { if (value === null || value === undefined || value === "") return "—"; const date = value instanceof Date ? value : new Date(value); return Number.isNaN(date.getTime()) ? "—" : format.format(date); };
+const adminFormatEn = {
+  locale: "en",
+  number: (value, options = {}) => Number.isFinite(value) ? new Intl.NumberFormat("en-US", { maximumFractionDigits: options.maximumFractionDigits ?? 0 }).format(value) : "—",
+  date: (value) => adminWhen(value, adminDate), dateTime: (value) => adminWhen(value, adminDateTime),
+  kzt: (value) => value === null || value === undefined || value === "" ? "—" : money.formatKzt({ major: value }, "en"),
+  amount: (value, currency) => value === null || value === undefined || value === "" ? "—" : currency === "KZT" ? money.formatKzt({ major: value }, "en") : money.formatUnconverted({ major: value }, "en"),
+};
 const i18nModules = {
   "next-intl": { useTranslations: namespace => createTranslator({ locale: "en", messages: enMessages, namespace }), useLocale: () => "en" },
   "@/i18n/useAppLocale": { useAppLocale: () => "en" },
@@ -48,6 +62,7 @@ const i18nModules = {
   "@/lib/analytics/events": analyticsEvents,
   // 0039: the product page's Pre-order button navigates with the locale-aware router (no Link stub: tests pass their own).
   "@/i18n/navigation": { useRouter: () => ({ push() {}, replace() {}, refresh() {} }) },
+  "@/lib/admin/format": { useAdminFormat: () => adminFormatEn, adminFormatters: () => adminFormatEn },
 };
 
 // Task 5a.2: shared primitives (Price, Badge) are real, and render inline so fixtures read their text.
@@ -79,7 +94,7 @@ export function componentFixture(file,{backend="postgres",items=[],fetcher=async
   new Function("require","exports","fetch","confirm","setTimeout",code)(name=>{
     if(name in modules)return modules[name];if(name in i18nModules)return i18nModules[name];if(name in primitives)return primitives[name];if(name==="react")return hooks;if(name==="react/jsx-runtime")return jsx;
     // Shared admin control primitives render as the native element they wrap (shallow fixture).
-    if(name==="@/components/admin/ui")return{Button:"button",Select:"select",StatusSelect:"select",StatusBadge:"span",GarminChevron:"svg",buttonClass:()=>"",statusLabel:value=>String(value),toneForStatus:()=>"neutral",toneDot:{},controlRadius:"",ADMIN_CONTROL_SHAPE:"square"};
+    if(name==="@/components/admin/ui")return{Button:"button",Select:"select",StatusSelect:"select",StatusBadge:"span",GarminChevron:"svg",buttonClass:()=>"",statusLabel:value=>String(value),useStatusLabel:()=>value=>String(value),toneForStatus:()=>"neutral",toneDot:{},controlRadius:"",ADMIN_CONTROL_SHAPE:"square"};
     if(name.includes("useAdminCollection"))return{useAdminCollection:(resource,input)=>collectionFactory?collectionFactory(resource,input,collection):collection};
     if(name.includes("admin-collection"))return{writeAdminRecord:async(_fetch,resource,body,method)=>{writes.push({resource,body,method});return{success:true};},archiveAdminRecord:async()=>({success:true})};
     return{};

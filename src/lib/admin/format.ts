@@ -5,7 +5,7 @@
 import { useLocale } from "next-intl";
 import { INTL_LOCALE } from "@/i18n/config";
 import { ADMIN_TIME_ZONE, resolveAdminLocale, type AdminLocale } from "@/i18n/admin";
-import { formatUnconverted, type KztAmount } from "@/lib/money";
+import { formatKzt, formatUnconverted, type KztAmount } from "@/lib/money";
 
 const NBSP = " ";
 /** Every space-like separator ICU may print becomes U+00A0, so server and browser text match. */
@@ -19,7 +19,7 @@ export interface AdminFormat {
   date(iso: string | number | Date | null | undefined): string;
   /** Date and time in the store's zone. "—" when missing or invalid. */
   dateTime(iso: string | number | Date | null | undefined): string;
-  /** A tenge amount with two decimals and the ₸ sign: "1,350,000.00 ₸" (en), "1 350 000,00 ₸" (ru, kk). */
+  /** A tenge amount, the store's one money format: "KZT 1,350,000.00" (en), "1 350 000,00 ₸" (ru, kk). Never "$". */
   kzt(value: number | string | null | undefined): string;
   /**
    * A stored amount: tenge when its record is in KZT, otherwise a plain number with no currency sign (the 5a.2
@@ -47,10 +47,8 @@ export function adminFormatters(locale: AdminLocale): AdminFormat {
   const dateFormat = new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeZone: ADMIN_TIME_ZONE });
   const dateTimeFormat = new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short", timeZone: ADMIN_TIME_ZONE });
   const clean = (text: string) => text.replace(SPACE_LIKE, NBSP);
-  const kzt = (value: number | string | null | undefined) => {
-    const number = plain(value, locale);
-    return number === "—" ? number : `${number}${NBSP}₸`;
-  };
+  // Lead decision 2026-12-06: the same format as the rest of the admin and the storefront (formatKzt).
+  const kzt = (value: number | string | null | undefined) => value === null || value === undefined || value === "" ? "—" : formatKzt({ major: value } as KztAmount, locale);
   return {
     locale,
     number(value, options = {}) {
