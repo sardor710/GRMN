@@ -1,1 +1,73 @@
-{}
+{
+  "title": "Blog",
+  "intro": "Articles on the storefront blog.",
+  "add": "Write New Article",
+  "browseCategories": "Browse category choices",
+  "searchPlaceholder": "Search article titles or categories...",
+  "loading": "Loading articles...",
+  "empty": "No articles found matching your query.",
+  "reload": "Reload records",
+  "changeFailed": "Change failed",
+  "seoHeading": "Search and sharing",
+  "confirm": {
+    "archive": "Archive this record?",
+    "delete": "Permanently delete this record? This cannot be undone."
+  },
+  "filter": {
+    "category": "Category:",
+    "all": "All Categories"
+  },
+  "table": {
+    "article": "Article Details",
+    "category": "Category",
+    "author": "Author",
+    "readTime": "Read Time",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "row": {
+    "view": "View on Store",
+    "edit": "Edit Article",
+    "delete": "Delete Article"
+  },
+  "modal": {
+    "editTitle": "Edit Article",
+    "createTitle": "Write Editorial Story",
+    "save": "Save Article",
+    "publish": "Publish Article"
+  },
+  "fields": {
+    "titleRequired": "Article Title *",
+    "slug": "URL Slug",
+    "category": "Category",
+    "coverImage": "Cover Image URL",
+    "readingTime": "Reading Time",
+    "author": "Author Name",
+    "excerptRequired": "Summary / Excerpt *",
+    "contentRequired": "Full Article Body (Markdown) *"
+  },
+  "placeholders": {
+    "title": "e.g. How to Train for Your First Marathon with Garmin",
+    "slug": "train-for-first-marathon",
+    "category": "Running & Fitness",
+    "readingTime": "5 min read",
+    "author": "Garmin Editorial Team",
+    "excerpt": "Short teaser paragraph for cards and social previews...",
+    "content": "Write the full story, training insights, and heart rate pacing methods..."
+  },
+  "shared": {
+    "slug": "Slug",
+    "coverImage": "Cover image",
+    "author": "Author",
+    "status": "Status"
+  },
+  "translation": {
+    "title": "Article title",
+    "category": "Category",
+    "readingTime": "Reading time",
+    "excerpt": "Summary / excerpt",
+    "content": "Full article body (markdown, shown as plain text)",
+    "seoTitle": "SEO title",
+    "seoDescription": "SEO description"
+  }
+}
