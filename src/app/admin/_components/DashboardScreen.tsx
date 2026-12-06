@@ -4,12 +4,14 @@ import { readDashboardCollection } from "@/lib/dashboard-access";
 
 import { useState, useEffect, useCallback, useMemo, type ReactNode } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import { DashboardHeader } from "@/components/admin/DashboardHeader";
 import { LowStockAlerts } from "@/components/admin/LowStockAlerts";
-import { formatCount, formatRecordAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { Order, Client, CMSProduct } from "@/lib/cms/types";
 import { createActionGuard, outcomeOf, type ActionOutcome } from "@/lib/admin/action-guard";
+import { dayMonth } from "./locale-format";
 
 // Legacy JSON mode dashboard. Task 5b.1: it shows only what the store file holds (paid order totals,
 // counts, recent orders, low stock, recent clients) in the same Garmin styling as the PostgreSQL
@@ -32,11 +34,7 @@ interface DashboardData {
 }
 
 type OrderFilter = "all" | "processing" | "delivered";
-const ORDER_FILTERS: { id: OrderFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "processing", label: "Processing" },
-  { id: "delivered", label: "Delivered" },
-];
+const ORDER_FILTERS: OrderFilter[] = ["all", "processing", "delivered"];
 
 function Tile({ title, value, foot }: { title: string; value: ReactNode; foot?: ReactNode }) {
   return (
@@ -61,6 +59,10 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
 }
 
 export default function AdminDashboardPage() {
+  const t = useTranslations("dashboard");
+  const fmt = useAdminFormat();
+  const day = dayMonth(fmt.locale);
+  const fulfillmentLabel = (code: string) => t.has(`fulfillment.${code}`) ? t(`fulfillment.${code}`) : code.replace(/_/g, " ");
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState<string | null>(null);
@@ -114,12 +116,12 @@ export default function AdminDashboardPage() {
       });
     } catch (err) {
       setData(null);
-      setUnavailable(err instanceof Error ? err.message : "Dashboard data is currently unavailable.");
+      setUnavailable(err instanceof Error && err.message ? err.message : t("legacy.unavailableText"));
     } finally {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadDashboard();
@@ -165,13 +167,13 @@ export default function AdminDashboardPage() {
             ),
           };
         });
-        showToast(`Restocked ${target.name} (+${addedStock} units)`);
+        showToast(t("legacy.restocked", { name: target.name, count: addedStock }));
       } else {
-        showToast(outcome === "unknown" ? `Restock may not have been saved; press +${addedStock} again to retry safely.` : "Error updating stock.");
+        showToast(outcome === "unknown" ? t("legacy.restockUnknown", { count: addedStock }) : t("legacy.restockFailed"));
       }
     } catch (err) {
       console.error("Failed to restock:", err);
-      showToast(`Restock may not have been saved; press +${addedStock} again to retry safely.`);
+      showToast(t("legacy.restockUnknown", { count: addedStock }));
     } finally {
       restockGuard.settle(productId, outcome);
     }
@@ -195,9 +197,9 @@ export default function AdminDashboardPage() {
 
   if (unavailable) return (
     <div role="alert" className="space-y-4 border border-garmin-control bg-white p-6">
-      <h1 className="g-heading g-h2 text-black">Dashboard unavailable</h1>
+      <h1 className="g-heading g-h2 text-black">{t("legacy.unavailable")}</h1>
       <p className="text-sm text-muted-foreground">{unavailable}</p>
-      <button type="button" onClick={loadDashboard} disabled={isRefreshing} className="g-btn g-btn--secondary">Retry dashboard</button>
+      <button type="button" onClick={loadDashboard} disabled={isRefreshing} className="g-btn g-btn--secondary">{t("legacy.retry")}</button>
     </div>
   );
 
@@ -213,39 +215,39 @@ export default function AdminDashboardPage() {
 
       <DashboardHeader onRefresh={loadDashboard} isRefreshing={isRefreshing} />
 
-      <section aria-label="Totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile title="Revenue" value={pending ? "…" : formatRecordAmount(data.totalRevenue, data.revenueCurrency)} foot="Paid orders in the store file" />
-        <Tile title="Orders" value={pending ? "…" : formatCount(data.totalOrders)} foot={pending ? null : `${formatCount(data.pendingOrders)} processing`} />
-        <Tile title="Clients" value={pending ? "…" : formatCount(data.totalClients)} />
-        <Tile title="Products" value={pending ? "…" : formatCount(data.publishedProducts)} foot={pending ? null : `published of ${formatCount(data.totalProducts)}`} />
+      <section aria-label={t("totals")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile title={t("tiles.revenue")} value={pending ? "…" : fmt.amount(data.totalRevenue, data.revenueCurrency)} foot={t("legacy.paidInStoreFile")} />
+        <Tile title={t("tiles.orders")} value={pending ? "…" : fmt.number(data.totalOrders)} foot={pending ? null : t("legacy.processingCount", { count: fmt.number(data.pendingOrders) })} />
+        <Tile title={t("legacy.clients")} value={pending ? "…" : fmt.number(data.totalClients)} />
+        <Tile title={t("legacy.products")} value={pending ? "…" : fmt.number(data.publishedProducts)} foot={pending ? null : t("legacy.publishedOf", { total: fmt.number(data.totalProducts) })} />
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card
-            title="Recent orders"
-            action={<Link href="/admin/orders" className="text-sm tracking-[0.64px] text-black underline hover:no-underline">All orders</Link>}
+            title={t("recent.title")}
+            action={<Link href="/admin/orders" className="text-sm tracking-[0.64px] text-black underline hover:no-underline">{t("legacy.allOrders")}</Link>}
           >
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div role="group" aria-label="Fulfillment filter" className="flex gap-2">
+              <div role="group" aria-label={t("legacy.fulfillmentFilter")} className="flex gap-2">
                 {ORDER_FILTERS.map((tab) => (
                   <button
-                    key={tab.id}
+                    key={tab}
                     type="button"
-                    aria-pressed={orderFilter === tab.id}
-                    onClick={() => setOrderFilter(tab.id)}
-                    className={cn("g-btn g-btn--sm", orderFilter === tab.id ? "g-btn--black" : "g-btn--secondary")}
+                    aria-pressed={orderFilter === tab}
+                    onClick={() => setOrderFilter(tab)}
+                    className={cn("g-btn g-btn--sm", orderFilter === tab ? "g-btn--black" : "g-btn--secondary")}
                   >
-                    {tab.label}
+                    {t(`legacy.filter.${tab}`)}
                   </button>
                 ))}
               </div>
               <input
                 type="search"
-                aria-label="Search orders"
+                aria-label={t("legacy.searchOrders")}
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
-                placeholder="Order number or customer"
+                placeholder={t("legacy.searchPlaceholder")}
                 className="h-10 w-full border border-garmin-control bg-white px-3 text-sm text-black focus:border-black focus:outline-none sm:w-64"
               />
             </div>
@@ -254,18 +256,18 @@ export default function AdminDashboardPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="bg-muted text-xs font-bold tracking-[-0.2px] text-black">
-                    <th className="px-3 py-2">Order</th>
-                    <th className="px-3 py-2">Customer</th>
-                    <th className="px-3 py-2 text-right">Total</th>
-                    <th className="px-3 py-2">Fulfillment</th>
-                    <th className="px-3 py-2">Date</th>
+                    <th className="px-3 py-2">{t("recent.order")}</th>
+                    <th className="px-3 py-2">{t("legacy.customer")}</th>
+                    <th className="px-3 py-2 text-right">{t("recent.total")}</th>
+                    <th className="px-3 py-2">{t("recent.fulfillment")}</th>
+                    <th className="px-3 py-2">{t("byDay.date")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-garmin-rule">
                   {pending ? (
-                    <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Loading orders…</td></tr>
+                    <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">{t("legacy.loadingOrders")}</td></tr>
                   ) : filteredOrders.length === 0 ? (
-                    <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">No orders found.</td></tr>
+                    <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">{t("legacy.noOrders")}</td></tr>
                   ) : (
                     filteredOrders.slice(0, 5).map((ord) => (
                       <tr key={ord.id}>
@@ -274,10 +276,10 @@ export default function AdminDashboardPage() {
                           <p>{ord.clientName}</p>
                           <p className="max-w-[180px] truncate text-muted-foreground">{ord.clientEmail}</p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums">{formatRecordAmount(ord.total, ord.currency)}</td>
-                        <td className="px-3 py-3 capitalize">{ord.fulfillmentStatus}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums">{fmt.amount(ord.total, ord.currency)}</td>
+                        <td className="px-3 py-3">{fulfillmentLabel(ord.fulfillmentStatus)}</td>
                         <td className="whitespace-nowrap px-3 py-3 tabular-nums text-muted-foreground">
-                          {new Date(ord.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                          {day(ord.createdAt)}
                         </td>
                       </tr>
                     ))
@@ -292,22 +294,22 @@ export default function AdminDashboardPage() {
           <LowStockAlerts products={data?.products || []} onRestockProduct={handleRestockProduct} />
 
           <Card
-            title="Recent clients"
-            action={<Link href="/admin/clients" className="text-sm tracking-[0.64px] text-black underline hover:no-underline">All clients</Link>}
+            title={t("legacy.recentClients")}
+            action={<Link href="/admin/clients" className="text-sm tracking-[0.64px] text-black underline hover:no-underline">{t("legacy.allClients")}</Link>}
           >
             {pending ? (
-              <p className="text-sm text-muted-foreground">Loading clients…</p>
+              <p className="text-sm text-muted-foreground">{t("legacy.loadingClients")}</p>
             ) : data.recentClients.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No clients yet.</p>
+              <p className="text-sm text-muted-foreground">{t("legacy.noClients")}</p>
             ) : (
               <ul className="divide-y divide-garmin-rule text-sm">
                 {data.recentClients.slice(0, 4).map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
                       <p className="truncate">{c.name}</p>
-                      <p className="text-muted-foreground">{c.country} · {formatCount(c.ordersCount ?? 0)} {c.ordersCount === 1 ? "order" : "orders"}</p>
+                      <p className="text-muted-foreground">{c.country} · {t("legacy.orderCount", { count: c.ordersCount ?? 0 })}</p>
                     </div>
-                    <span className="whitespace-nowrap font-bold tabular-nums">{formatRecordAmount(c.totalSpent, c.currency)}</span>
+                    <span className="whitespace-nowrap font-bold tabular-nums">{fmt.amount(c.totalSpent, c.currency)}</span>
                   </li>
                 ))}
               </ul>

@@ -1,1 +1,175 @@
-{}
+{
+  "title": "Трафик",
+  "loading": "Загрузка…",
+  "requestFailed": "Ошибка запроса ({status})",
+  "postgresOnly": "Для трафика нужна база PostgreSQL (CMS_BACKEND=postgres).",
+  "campaignLinks": "Ссылки кампаний",
+  "intro": "Время — {zone}. Просмотры сотрудников не учитываются.",
+  "totals": "Итоги",
+  "noVisits": "За этот период посещений нет.",
+  "nothingYet": "За этот период посещений пока нет. Подсчёт начался в день запуска отслеживания — попробуйте период длиннее.",
+  "percent": "{value} %",
+  "range": {
+    "label": "Период",
+    "today": "Сегодня",
+    "last": "Последние {days} дн.",
+    "short": "{days} дн.",
+    "from": "С",
+    "to": "По",
+    "fromDate": "Дата начала",
+    "toDate": "Дата окончания"
+  },
+  "columns": {
+    "clicks": "Переходы",
+    "visitors": "Посетители"
+  },
+  "tiles": {
+    "clicks": "Переходы",
+    "clicksFoot": "Заходы в магазин",
+    "visitors": "Посетители",
+    "visitorsFoot": "Разные браузеры",
+    "pageViews": "Просмотры",
+    "pageViewsFoot": "Каждая открытая страница",
+    "perVisitor": "Страниц на посетителя",
+    "perVisitorFoot": "В среднем на посетителя"
+  },
+  "groups": {
+    "where": "Откуда приходят посетители",
+    "when": "Когда заходят",
+    "what": "Что смотрят"
+  },
+  "platforms": {
+    "direct": "Прямые заходы",
+    "otherReferral": "Другие сайты"
+  },
+  "mediums": {
+    "ad": "Реклама",
+    "organic": "Поиск",
+    "referral": "Ссылка без метки",
+    "link": "Ссылка с меткой",
+    "story": "Сторис",
+    "post": "Пост",
+    "reels": "Reels",
+    "bio": "Ссылка в профиле",
+    "message": "Сообщение",
+    "other": "Другое"
+  },
+  "sources": {
+    "title": "Источники",
+    "hint": "Откройте источник, чтобы увидеть форматы и кампании. Метки для ссылок — в разделе <link>Ссылки кампаний</link>.",
+    "source": "Источник",
+    "shareBar": "Полоса доли",
+    "share": "Доля",
+    "total": "Всего",
+    "noCampaign": "Без кампании",
+    "platformBar": "{platform}: {share} переходов",
+    "mediumBar": "{medium}: {share} от {platform}",
+    "ofPlatform": "от {platform}",
+    "campaignBar": "{campaign}: {count, plural, one {# переход} few {# перехода} many {# переходов} other {# перехода}}"
+  },
+  "devices": {
+    "title": "Устройства",
+    "hint": "Доля переходов по устройствам и системам",
+    "device": "Устройство",
+    "system": "Система",
+    "types": {
+      "mobile": "Телефон",
+      "tablet": "Планшет",
+      "desktop": "Компьютер"
+    }
+  },
+  "byDay": {
+    "title": "Трафик по дням",
+    "hint": "Переходы (заходы) или просмотры по дням"
+  },
+  "busiest": {
+    "title": "Часы пик",
+    "label": "Часы и дни недели с наибольшим трафиком",
+    "hint": "Просмотры по дням недели и часам; темнее — больше"
+  },
+  "products": {
+    "title": "Топ-{count} товаров",
+    "hint": "Самые просматриваемые страницы товаров",
+    "empty": "За этот период страницы товаров не просматривали.",
+    "rank": "Место",
+    "product": "Товар",
+    "viewsBar": "Полоса просмотров",
+    "views": "Просмотры",
+    "deleted": "Удалённый товар",
+    "bar": "{name}: {count, plural, one {# просмотр} few {# просмотра} many {# просмотров} other {# просмотра}}"
+  },
+  "chart": {
+    "series": "Ряд графика",
+    "clicks": "Переходы",
+    "pageViews": "Просмотры",
+    "table": "Таблица",
+    "day": "День",
+    "readoutClicks": "<b>{count, number}</b> {count, plural, one {переход} few {перехода} many {переходов} other {перехода}} · {date}",
+    "readoutViews": "<b>{count, number}</b> {count, plural, one {просмотр} few {просмотра} many {просмотров} other {просмотра}} · {date}",
+    "total": "Всего <b>{total}</b> · {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "aria": "{series} по дням. Всего {total}.",
+    "barClicks": "{date}: {count, plural, one {# переход} few {# перехода} many {# переходов} other {# перехода}}",
+    "barViews": "{date}: {count, plural, one {# просмотр} few {# просмотра} many {# просмотров} other {# просмотра}}",
+    "axis": {
+      "thousand": "{value} тыс.",
+      "million": "{value} млн",
+      "billion": "{value} млрд"
+    }
+  },
+  "heatmap": {
+    "day": "День",
+    "weekdays": {
+      "mon": "Пн",
+      "tue": "Вт",
+      "wed": "Ср",
+      "thu": "Чт",
+      "fri": "Пт",
+      "sat": "Сб",
+      "sun": "Вс"
+    },
+    "cell": "{day} {hour}: {count, plural, one {# просмотр} few {# просмотра} many {# просмотров} other {# просмотра}}",
+    "readout": "<b>{count, number}</b> {count, plural, one {просмотр} few {просмотра} many {просмотров} other {просмотра}} · {day} {from}–{to}",
+    "busiest": "Пик: <b>{when}</b> ({count, plural, one {# просмотр} few {# просмотра} many {# просмотров} other {# просмотра}})",
+    "fewer": "Меньше",
+    "more": "Больше"
+  },
+  "links": {
+    "title": "Ссылки кампаний",
+    "postgresOnly": "Для ссылок кампаний нужна база PostgreSQL (CMS_BACKEND=postgres).",
+    "intro": "Создайте ссылку для каждого поста, сторис или объявления. Переходы по ней считаются под её платформой, форматом и кампанией.",
+    "newLink": "Новая ссылка",
+    "platform": "Платформа",
+    "otherPlatform": "Другая…",
+    "platformName": "Название платформы",
+    "platformPlaceholder": "например, Рассылка",
+    "format": "Формат",
+    "formats": {
+      "story": "Сторис",
+      "post": "Пост",
+      "reels": "Reels",
+      "bio": "Ссылка в профиле",
+      "ad": "Реклама (платная)",
+      "message": "Сообщение",
+      "other": "Другое"
+    },
+    "campaignName": "Название кампании",
+    "campaignPlaceholder": "например, fenix9-december",
+    "storePage": "Страница магазина",
+    "storePagePlaceholder": "/p/… или вставьте адрес магазина",
+    "creating": "Создание…",
+    "create": "Создать ссылку",
+    "checkFields": "Проверьте поля: страница должна быть адресом магазина (например, /p/… или /c/…), а в названии кампании нужны буквы или цифры.",
+    "copy": "Копировать",
+    "copied": "Скопировано",
+    "metaTitle": "Для рекламы Meta (Instagram и Facebook)",
+    "metaHelp": "В Ads Manager откройте объявление, найдите <b>Параметры URL</b> и вставьте одну из этих строк. Каждое объявление появится отдельной кампанией в разделе «Реклама».",
+    "saved": "Сохранённые ссылки",
+    "empty": "Ссылок пока нет. Создайте первую выше.",
+    "clicksInRange": "Переходы за период:",
+    "campaign": "Кампания",
+    "page": "Страница",
+    "actions": "Действия",
+    "remove": "Удалить ссылку {campaign}",
+    "confirmRemove": "Удалить ссылку «{campaign}»? Её переходы останутся в разделе «Трафик»."
+  }
+}

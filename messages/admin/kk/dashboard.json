@@ -1,1 +1,171 @@
-{}
+{
+  "loading": "Жүктелуде…",
+  "requestFailed": "Сұрау орындалмады ({status})",
+  "demoBadge": "ДЕМО",
+  "totals": "Қорытынды",
+  "noOrdersInRange": "Бұл кезеңде әзірге тапсырыс жоқ.",
+  "reports": {
+    "title": "Жиынтық",
+    "intro": "Түскен төлемдер, қайтарымдарды шегергенде, күн бойынша ({zone}). Демо түсім бөлек көрсетіледі және түсімге қосылмайды."
+  },
+  "range": {
+    "label": "Кезең",
+    "last": "{days} күн",
+    "from": "Бастап",
+    "to": "Дейін",
+    "fromDate": "Басталу күні",
+    "toDate": "Аяқталу күні"
+  },
+  "tiles": {
+    "revenue": "Түсім",
+    "demoRevenue": "Демо түсім",
+    "orders": "Тапсырыстар",
+    "awaitingShipment": "Жөнелтуді күтуде",
+    "placedInRange": "Осы кезеңде рәсімделген",
+    "paidNotShipped": "Төленген, әлі жөнелтілмеген",
+    "noPayments": "Бұл кезеңде әзірге төлем жоқ.",
+    "noDemoPayments": "Бұл кезеңде әзірге демо төлем жоқ.",
+    "moneyFoot": "Түсті {captured} · Қайтарылды {refunded} · Төленді: {paid}",
+    "moneyFootDemo": "Түсті {captured} · Қайтарылды {refunded} · Төленді: {paid} · ақша алынбады",
+    "plusDemo": "Тағы {count, plural, one {# тапсырыс} other {# тапсырыс}}"
+  },
+  "daily": {
+    "title": "Күндік түсім · {currency}",
+    "name": "Күндік түсім"
+  },
+  "chart": {
+    "series": "График қатары",
+    "revenue": "Түсім",
+    "demoRevenue": "Демо түсім",
+    "total": "Барлығы <b>{amount}</b> · {days, plural, one {# күн} other {# күн}}",
+    "noRevenue": "Бұл кезеңде әзірге түсім жоқ.",
+    "noDemoRevenue": "Бұл кезеңде әзірге демо түсім жоқ.",
+    "aria": "{series} күн бойынша, {currency}. Барлығы {total}.",
+    "bar": "{date}: {amount}",
+    "axis": {
+      "thousand": "{value} мың",
+      "million": "{value} млн",
+      "billion": "{value} млрд"
+    }
+  },
+  "byStatus": {
+    "title": "Мәртебе бойынша тапсырыстар",
+    "order": "Тапсырыс",
+    "fulfillment": "Орындалуы",
+    "includesDemo": "Оның ішінде {count, plural, one {# демо тапсырыс} other {# демо тапсырыс}}."
+  },
+  "recent": {
+    "title": "Соңғы тапсырыстар",
+    "order": "Тапсырыс",
+    "placed": "Рәсімделді",
+    "payment": "Төлем",
+    "fulfillment": "Орындалуы",
+    "total": "Сомасы"
+  },
+  "best": {
+    "title": "Көп сатылатындар",
+    "real": "Нақты",
+    "demo": "Демо",
+    "noSales": "Бұл кезеңде әзірге сатылым жоқ.",
+    "noDemoSales": "Бұл кезеңде әзірге демо сатылым жоқ.",
+    "product": "Тауар",
+    "units": "Дана",
+    "itemRevenue": "Тауар түсімі",
+    "note": "Тауар түсімі — қайтарымдарды шегергенде, салықпен, жеткізусіз."
+  },
+  "byDay": {
+    "title": "Күн бойынша",
+    "name": "Күн бойынша түсім",
+    "empty": "Бұл кезеңде әзірге төлем жоқ.",
+    "date": "Күні",
+    "captured": "Түсті",
+    "refunded": "Қайтарылды",
+    "net": "Таза"
+  },
+  "lowStock": {
+    "title": "Қойма қалдығы аз",
+    "empty": "Қалдық жазбалары әзірге жоқ.",
+    "retryRestock": "Толықтыруды қайталау",
+    "restock": "Толықтыру +{count}",
+    "correctionFor": "Қалдықты түзету: {name}",
+    "quantityPlaceholder": "±дана",
+    "apply": "Қолдану",
+    "wholeQuantity": "Нөлден өзге бүтін санды енгізіңіз (есептен шығару үшін теріс сан)"
+  },
+  "exports": {
+    "title": "Экспорт",
+    "noPermission": "Экспорт үшін экспорт құқығы қажет.",
+    "includeDemo": "Тапсырыстар экспортына демо (құмсалғыш) тапсырыстарды қосу",
+    "orders": "Тапсырыстарды экспорттау (кезең)",
+    "catalog": "Каталогты экспорттау",
+    "download": "CSV жүктеп алу",
+    "expires": "{date} дейін қолжетімді"
+  },
+  "orderStatus": {
+    "pending_payment": "Төлемді күтуде",
+    "confirmed": "Расталды",
+    "cancel_requested": "Бас тарту сұралды",
+    "cancelled": "Бас тартылды",
+    "closed": "Жабылды"
+  },
+  "fulfillment": {
+    "unfulfilled": "Орындалмаған",
+    "processing": "Өңделуде",
+    "partially_shipped": "Ішінара жөнелтілді",
+    "shipped": "Жөнелтілді",
+    "delivered": "Жеткізілді",
+    "exception": "Ақау"
+  },
+  "payment": {
+    "unpaid": "Төленбеген",
+    "pending": "Күтуде",
+    "authorized": "Авторизацияланды",
+    "paid": "Төленді",
+    "partially_refunded": "Ішінара қайтарылды",
+    "refunded": "Қайтарылды",
+    "failed": "Төлем қатесі"
+  },
+  "exportKind": {
+    "orders": "тапсырыстар",
+    "customers": "клиенттер",
+    "catalog": "каталог",
+    "audit": "аудит журналы"
+  },
+  "exportStatus": {
+    "pending": "кезекте",
+    "running": "дайындалуда",
+    "completed": "дайын",
+    "failed": "қате",
+    "expired": "мерзімі өтті"
+  },
+  "legacy": {
+    "unavailable": "Жиынтық қолжетімсіз",
+    "unavailableText": "Жиынтық деректері қазір қолжетімсіз.",
+    "retry": "Жиынтықты жаңарту",
+    "restocked": "{name} толықтырылды (+{count, plural, one {# дана} other {# дана}})",
+    "restockUnknown": "Толықтыру сақталмаған болуы мүмкін; +{count} қайта басыңыз — қайталау қауіпсіз.",
+    "restockFailed": "Қалдықты жаңарту мүмкін болмады.",
+    "paidInStoreFile": "Дүкен файлындағы төленген тапсырыстар",
+    "processingCount": "Өңделуде: {count}",
+    "clients": "Клиенттер",
+    "products": "Тауарлар",
+    "publishedOf": "{total} ішінен жарияланған",
+    "allOrders": "Барлық тапсырыстар",
+    "fulfillmentFilter": "Орындалу сүзгісі",
+    "filter": {
+      "all": "Барлығы",
+      "processing": "Өңделуде",
+      "delivered": "Жеткізілген"
+    },
+    "searchOrders": "Тапсырыстарды іздеу",
+    "searchPlaceholder": "Тапсырыс нөмірі немесе клиент",
+    "customer": "Клиент",
+    "loadingOrders": "Тапсырыстар жүктелуде…",
+    "noOrders": "Тапсырыстар табылмады.",
+    "recentClients": "Жаңа клиенттер",
+    "allClients": "Барлық клиенттер",
+    "loadingClients": "Клиенттер жүктелуде…",
+    "noClients": "Әзірге клиент жоқ.",
+    "orderCount": "{count, plural, one {# тапсырыс} other {# тапсырыс}}"
+  }
+}

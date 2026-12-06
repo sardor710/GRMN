@@ -1,1 +1,151 @@
-{}
+{
+  "title": "Settings",
+  "loading": "Loading settings…",
+  "requestFailed": "Request failed ({status})",
+  "summary": "Version {version} · base currency {currency} · payment mode {mode}",
+  "paymentMode": {
+    "demo": "demo",
+    "live": "live"
+  },
+  "general": {
+    "storeName": "Store name",
+    "contactEmail": "Contact e-mail",
+    "supportPhone": "Support phone",
+    "seoTitle": "SEO title",
+    "seoDescription": "SEO description",
+    "showUsd": "Show USD equivalents",
+    "maintenance": "Maintenance mode",
+    "save": "Save settings",
+    "saved": "Settings saved"
+  },
+  "delivery": {
+    "title": "Delivery",
+    "fee": "Delivery fee:",
+    "feeNotSet": "not set",
+    "freeFrom": "Free delivery from a minimum order",
+    "minimum": "Minimum order for free delivery (₸)",
+    "freeHelp": "Orders whose goods total (after discounts) reaches this amount ship free; smaller orders pay the delivery fee. Store pickup is always free.",
+    "paidHelp": "Every delivered order pays the delivery fee. Store pickup is always free.",
+    "save": "Save delivery",
+    "minimumInvalid": "Enter the minimum order for free delivery in ₸, e.g. 30000",
+    "turnedOff": "Free delivery turned off",
+    "saved": "Free delivery minimum saved"
+  },
+  "pickup": {
+    "title": "Store pickup",
+    "offer": "Offer “Pick up at store” at checkout",
+    "intro": "Pickup orders are paid at checkout and cost no shipping. On the order board they go New → Ready for pickup → Picked up. Customers see this store on checkout and on their order.",
+    "fields": {
+      "name": "Store name",
+      "address": "Address",
+      "hours": "Opening hours"
+    },
+    "phone": "Store phone",
+    "latitude": "Map latitude",
+    "longitude": "Map longitude",
+    "mapHelp": "Without coordinates the “Open in maps” link searches the Russian address.",
+    "checkMap": "Check the saved store on the map",
+    "save": "Save store pickup",
+    "saved": "Store pickup saved",
+    "bothCoordinates": "Set both map coordinates or leave both empty.",
+    "fillAll": "Fill the store name, address and hours in all three languages; the phone may be empty."
+  },
+  "google": {
+    "title": "Google & analytics",
+    "intro": "The storefront loads only what is set here; admin pages never load tags. Leave a field empty to turn it off. Changes show on the next storefront page load.",
+    "fields": {
+      "ga4Id": {
+        "label": "GA4 measurement id",
+        "placeholder": "G-ABC123XYZ",
+        "help": "Google Analytics ▸ Admin ▸ Data streams ▸ your web stream. Loads gtag.js on the storefront unless a Tag Manager container is set.",
+        "error": "Enter a GA4 measurement id like G-ABC123XYZ (Universal Analytics UA- ids are not supported)"
+      },
+      "gtmId": {
+        "label": "Tag Manager container id",
+        "placeholder": "GTM-ABC1234",
+        "help": "When set, only Tag Manager loads: configure GA4 inside the container (ecommerce events arrive in its dataLayer).",
+        "error": "Enter a Tag Manager container id like GTM-ABC1234"
+      },
+      "googleVerification": {
+        "label": "Google Search Console token",
+        "placeholder": "the content value only",
+        "help": "Search Console ▸ HTML tag method: paste the content=\"…\" value of the google-site-verification tag, not the whole tag.",
+        "error": "Paste only the content value of the google-site-verification tag (10–100 letters, digits, - or _)"
+      },
+      "yandexVerification": {
+        "label": "Yandex Webmaster token",
+        "placeholder": "the content value only",
+        "help": "Yandex Webmaster ▸ Meta tag method: paste the content=\"…\" value of the yandex-verification tag.",
+        "error": "Paste only the content value of the yandex-verification tag (10–100 letters, digits, - or _)"
+      }
+    },
+    "gtmNote": "Tag Manager is set, so the GA4 id above is not loaded directly. Add a Google tag with this GA4 id inside the container instead.",
+    "save": "Save Google settings",
+    "saved": "Google settings saved",
+    "fixFields": "Fix the highlighted Google & analytics fields"
+  },
+  "payments": {
+    "title": "Payments",
+    "demoCheckout": "Demo checkout",
+    "demoOn": "Demo checkout turned on",
+    "demoOff": "Demo checkout turned off",
+    "demoHelp": "While demo checkout is on, customers can only place demo orders: no real money is taken and manual payment is not offered. Turn it off to take real orders with manual payment.",
+    "forcedOff": "The server sets DEMO_CHECKOUT_DISABLED=1, so demo checkout is off whatever this setting says.",
+    "offers": "Checkout now offers:",
+    "demoOnly": "demo orders only",
+    "manualOnly": "manual payment only"
+  },
+  "manual": {
+    "title": "Manual payment",
+    "intro": "Shown on the receipt while an order awaits payment. Staff confirm each payment on the order page. Unpaid orders expire, and their stock is released, when the hold ends.",
+    "instructions": "Payment instructions",
+    "instructionsPlaceholder": "Kaspi: +7 … · Bank transfer: IBAN …, put your order number in the reference",
+    "hold": "Hold unpaid orders for (hours)",
+    "save": "Save payment instructions",
+    "saved": "Payment instructions saved",
+    "holdInvalid": "The hold must be a whole number of hours from 1 to 168"
+  },
+  "rate": {
+    "title": "USD display rate",
+    "current": "Current: {rate} KZT per 1 USD (version {version}, {date})",
+    "none": "No rate set: USD equivalents are hidden.",
+    "help": "Display only. Payable amounts stay in KZT, and past quotes, orders and refunds keep the rate they were shown with.",
+    "label": "KZT per USD",
+    "save": "Save rate",
+    "saved": "Rate saved"
+  },
+  "legacy": {
+    "loading": "Loading store settings…",
+    "intro": "Store details, currency, payments and SEO defaults.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "savedNotice": "Store settings have been updated and persisted to configuration.",
+    "saveFailed": "Save failed (HTTP {status}).",
+    "networkError": "Network error — settings were not saved.",
+    "general": "General information",
+    "storeName": "Storefront name *",
+    "contactEmail": "Support contact e-mail *",
+    "supportPhone": "Support helpline phone",
+    "freeShipping": "Free shipping threshold ({currency})",
+    "currencyTax": "Currency & tax rates",
+    "currencyCode": "Currency code",
+    "currencies": {
+      "KZT": "KZT (Kazakhstani tenge)",
+      "SGD": "SGD (Singapore dollar)",
+      "USD": "USD (US dollar)",
+      "EUR": "EUR (euro)",
+      "GBP": "GBP (British pound)"
+    },
+    "currencySymbol": "Currency symbol",
+    "taxRate": "GST / sales tax rate (%)",
+    "gateways": "Payment gateways & operations",
+    "garminPay": "Garmin Pay™ Contactless Sandbox",
+    "garminPayHelp": "Enable test payment transactions for watch tokenization",
+    "stripe": "Stripe / credit card gateway",
+    "stripeHelp": "Accept Visa, Mastercard, and American Express",
+    "maintenanceHelp": "Show maintenance splash page to storefront visitors",
+    "seo": "Search engine optimization (SEO)",
+    "seoTitle": "Default SEO meta title",
+    "seoDescription": "Default SEO meta description"
+  }
+}

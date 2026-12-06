@@ -1,1 +1,175 @@
-{}
+{
+  "title": "Трафик",
+  "loading": "Жүктелуде…",
+  "requestFailed": "Сұрау орындалмады ({status})",
+  "postgresOnly": "Трафик үшін PostgreSQL дерекқоры қажет (CMS_BACKEND=postgres).",
+  "campaignLinks": "Науқан сілтемелері",
+  "intro": "Уақыт — {zone}. Қызметкерлердің қаралымдары есептелмейді.",
+  "totals": "Қорытынды",
+  "noVisits": "Бұл кезеңде кіру болған жоқ.",
+  "nothingYet": "Бұл кезеңде әзірге кіру жоқ. Есеп бақылау іске қосылған күннен басталды — ұзағырақ кезеңді таңдаңыз.",
+  "percent": "{value} %",
+  "range": {
+    "label": "Кезең",
+    "today": "Бүгін",
+    "last": "Соңғы {days} күн",
+    "short": "{days} күн",
+    "from": "Бастап",
+    "to": "Дейін",
+    "fromDate": "Басталу күні",
+    "toDate": "Аяқталу күні"
+  },
+  "columns": {
+    "clicks": "Өтулер",
+    "visitors": "Келушілер"
+  },
+  "tiles": {
+    "clicks": "Өтулер",
+    "clicksFoot": "Дүкенге кірулер",
+    "visitors": "Келушілер",
+    "visitorsFoot": "Әртүрлі браузерлер",
+    "pageViews": "Қаралымдар",
+    "pageViewsFoot": "Ашылған әр бет",
+    "perVisitor": "Бет / келуші",
+    "perVisitorFoot": "Бір келушіге орташа"
+  },
+  "groups": {
+    "where": "Келушілер қайдан келеді",
+    "when": "Қашан кіреді",
+    "what": "Не қарайды"
+  },
+  "platforms": {
+    "direct": "Тікелей кіру",
+    "otherReferral": "Басқа сайттар"
+  },
+  "mediums": {
+    "ad": "Жарнама",
+    "organic": "Іздеу",
+    "referral": "Белгісіз сілтеме",
+    "link": "Белгілі сілтеме",
+    "story": "Сторис",
+    "post": "Пост",
+    "reels": "Reels",
+    "bio": "Профильдегі сілтеме",
+    "message": "Хабарлама",
+    "other": "Басқа"
+  },
+  "sources": {
+    "title": "Дереккөздер",
+    "hint": "Форматтары мен науқандарын көру үшін дереккөзді ашыңыз. Сілтемелерге белгі қою — <link>Науқан сілтемелері</link> бөлімінде.",
+    "source": "Дереккөз",
+    "shareBar": "Үлес жолағы",
+    "share": "Үлесі",
+    "total": "Барлығы",
+    "noCampaign": "Науқансыз",
+    "platformBar": "{platform}: өтулердің {share}",
+    "mediumBar": "{medium}: {platform} ішінен {share}",
+    "ofPlatform": "{platform} ішінен",
+    "campaignBar": "{campaign}: {count, plural, one {# өту} other {# өту}}"
+  },
+  "devices": {
+    "title": "Құрылғылар",
+    "hint": "Құрылғы және жүйе бойынша өтулер үлесі",
+    "device": "Құрылғы",
+    "system": "Жүйе",
+    "types": {
+      "mobile": "Телефон",
+      "tablet": "Планшет",
+      "desktop": "Компьютер"
+    }
+  },
+  "byDay": {
+    "title": "Күн бойынша трафик",
+    "hint": "Күн сайынғы өтулер (кірулер) немесе қаралымдар"
+  },
+  "busiest": {
+    "title": "Қарбалас сағаттар",
+    "label": "Ең көп кіретін сағаттар мен апта күндері",
+    "hint": "Апта күні мен сағат бойынша қаралымдар; қоюырақ — көбірек"
+  },
+  "products": {
+    "title": "Үздік {count} тауар",
+    "hint": "Ең көп қаралған тауар беттері",
+    "empty": "Бұл кезеңде тауар беттері қаралмады.",
+    "rank": "Орны",
+    "product": "Тауар",
+    "viewsBar": "Қаралым жолағы",
+    "views": "Қаралымдар",
+    "deleted": "Жойылған тауар",
+    "bar": "{name}: {count, plural, one {# қаралым} other {# қаралым}}"
+  },
+  "chart": {
+    "series": "График қатары",
+    "clicks": "Өтулер",
+    "pageViews": "Қаралымдар",
+    "table": "Кесте",
+    "day": "Күн",
+    "readoutClicks": "<b>{count, number}</b> {count, plural, one {өту} other {өту}} · {date}",
+    "readoutViews": "<b>{count, number}</b> {count, plural, one {қаралым} other {қаралым}} · {date}",
+    "total": "Барлығы <b>{total}</b> · {days, plural, one {# күн} other {# күн}}",
+    "aria": "{series} күн бойынша. Барлығы {total}.",
+    "barClicks": "{date}: {count, plural, one {# өту} other {# өту}}",
+    "barViews": "{date}: {count, plural, one {# қаралым} other {# қаралым}}",
+    "axis": {
+      "thousand": "{value} мың",
+      "million": "{value} млн",
+      "billion": "{value} млрд"
+    }
+  },
+  "heatmap": {
+    "day": "Күн",
+    "weekdays": {
+      "mon": "Дс",
+      "tue": "Сс",
+      "wed": "Ср",
+      "thu": "Бс",
+      "fri": "Жм",
+      "sat": "Сб",
+      "sun": "Жс"
+    },
+    "cell": "{day} {hour}: {count, plural, one {# қаралым} other {# қаралым}}",
+    "readout": "<b>{count, number}</b> {count, plural, one {қаралым} other {қаралым}} · {day} {from}–{to}",
+    "busiest": "Ең қарбалас: <b>{when}</b> ({count, plural, one {# қаралым} other {# қаралым}})",
+    "fewer": "Аз",
+    "more": "Көп"
+  },
+  "links": {
+    "title": "Науқан сілтемелері",
+    "postgresOnly": "Науқан сілтемелері үшін PostgreSQL дерекқоры қажет (CMS_BACKEND=postgres).",
+    "intro": "Әр пост, сторис немесе жарнама үшін сілтеме жасаңыз. Ондағы өтулер оның платформасы, форматы және науқаны бойынша есептеледі.",
+    "newLink": "Жаңа сілтеме",
+    "platform": "Платформа",
+    "otherPlatform": "Басқа…",
+    "platformName": "Платформа атауы",
+    "platformPlaceholder": "мысалы, Таратылым",
+    "format": "Формат",
+    "formats": {
+      "story": "Сторис",
+      "post": "Пост",
+      "reels": "Reels",
+      "bio": "Профиль сілтемесі",
+      "ad": "Жарнама (ақылы)",
+      "message": "Хабарлама",
+      "other": "Басқа"
+    },
+    "campaignName": "Науқан атауы",
+    "campaignPlaceholder": "мысалы, fenix9-december",
+    "storePage": "Дүкен беті",
+    "storePagePlaceholder": "/p/… немесе дүкен мекенжайын қойыңыз",
+    "creating": "Жасалуда…",
+    "create": "Сілтеме жасау",
+    "checkFields": "Өрістерді тексеріңіз: бет дүкен мекенжайы болуы керек (мысалы, /p/… немесе /c/…), ал науқан атауында әріп не сан болуы керек.",
+    "copy": "Көшіру",
+    "copied": "Көшірілді",
+    "metaTitle": "Meta жарнамасы үшін (Instagram және Facebook)",
+    "metaHelp": "Ads Manager-де жарнаманы ашып, <b>URL параметрлері</b> өрісін тауып, осы жолдардың бірін қойыңыз. Әр жарнама «Жарнама» ішінде жеке науқан болып көрінеді.",
+    "saved": "Сақталған сілтемелер",
+    "empty": "Әзірге сілтеме жоқ. Жоғарыда біріншісін жасаңыз.",
+    "clicksInRange": "Кезеңдегі өтулер:",
+    "campaign": "Науқан",
+    "page": "Бет",
+    "actions": "Әрекеттер",
+    "remove": "{campaign} сілтемесін жою",
+    "confirmRemove": "«{campaign}» сілтемесін жою керек пе? Оның өтулері «Трафик» бөлімінде қалады."
+  }
+}

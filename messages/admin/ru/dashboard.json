@@ -1,1 +1,171 @@
-{}
+{
+  "loading": "Загрузка…",
+  "requestFailed": "Ошибка запроса ({status})",
+  "demoBadge": "ДЕМО",
+  "totals": "Итоги",
+  "noOrdersInRange": "За этот период заказов пока нет.",
+  "reports": {
+    "title": "Сводка",
+    "intro": "Поступившие платежи за вычетом возвратов, по дням ({zone}). Демо-выручка показана отдельно и не входит в выручку."
+  },
+  "range": {
+    "label": "Период",
+    "last": "{days} дн.",
+    "from": "С",
+    "to": "По",
+    "fromDate": "Дата начала",
+    "toDate": "Дата окончания"
+  },
+  "tiles": {
+    "revenue": "Выручка",
+    "demoRevenue": "Демо-выручка",
+    "orders": "Заказы",
+    "awaitingShipment": "Ждут отправки",
+    "placedInRange": "Оформлены за период",
+    "paidNotShipped": "Оплачены, ещё не отправлены",
+    "noPayments": "За этот период платежей пока нет.",
+    "noDemoPayments": "За этот период демо-платежей пока нет.",
+    "moneyFoot": "Поступило {captured} · Возвращено {refunded} · Оплачено: {paid}",
+    "moneyFootDemo": "Поступило {captured} · Возвращено {refunded} · Оплачено: {paid} · деньги не списывались",
+    "plusDemo": "Ещё {count, plural, one {# заказ} few {# заказа} many {# заказов} other {# заказа}}"
+  },
+  "daily": {
+    "title": "Выручка по дням · {currency}",
+    "name": "Выручка по дням"
+  },
+  "chart": {
+    "series": "Ряд графика",
+    "revenue": "Выручка",
+    "demoRevenue": "Демо-выручка",
+    "total": "Итого <b>{amount}</b> · {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "noRevenue": "За этот период выручки пока нет.",
+    "noDemoRevenue": "За этот период демо-выручки пока нет.",
+    "aria": "{series} по дням, {currency}. Итого {total}.",
+    "bar": "{date}: {amount}",
+    "axis": {
+      "thousand": "{value} тыс.",
+      "million": "{value} млн",
+      "billion": "{value} млрд"
+    }
+  },
+  "byStatus": {
+    "title": "Заказы по статусам",
+    "order": "Заказ",
+    "fulfillment": "Выполнение",
+    "includesDemo": "В том числе {count, plural, one {# демо-заказ} few {# демо-заказа} many {# демо-заказов} other {# демо-заказа}}."
+  },
+  "recent": {
+    "title": "Последние заказы",
+    "order": "Заказ",
+    "placed": "Оформлен",
+    "payment": "Оплата",
+    "fulfillment": "Выполнение",
+    "total": "Сумма"
+  },
+  "best": {
+    "title": "Хиты продаж",
+    "real": "Реальные",
+    "demo": "Демо",
+    "noSales": "За этот период продаж пока нет.",
+    "noDemoSales": "За этот период демо-продаж пока нет.",
+    "product": "Товар",
+    "units": "Шт.",
+    "itemRevenue": "Выручка по товару",
+    "note": "Выручка по товару — за вычетом возвратов, с налогом, без доставки."
+  },
+  "byDay": {
+    "title": "По дням",
+    "name": "Выручка по дням",
+    "empty": "За этот период платежей пока нет.",
+    "date": "Дата",
+    "captured": "Поступило",
+    "refunded": "Возвращено",
+    "net": "Итого"
+  },
+  "lowStock": {
+    "title": "Мало на складе",
+    "empty": "Записей об остатках пока нет.",
+    "retryRestock": "Повторить пополнение",
+    "restock": "Пополнить +{count}",
+    "correctionFor": "Корректировка остатка: {name}",
+    "quantityPlaceholder": "±шт.",
+    "apply": "Применить",
+    "wholeQuantity": "Введите целое ненулевое количество (отрицательное — чтобы списать)"
+  },
+  "exports": {
+    "title": "Выгрузки",
+    "noPermission": "Для выгрузок нужно право на экспорт.",
+    "includeDemo": "Включить демо-заказы (песочница) в выгрузку заказов",
+    "orders": "Выгрузить заказы (период)",
+    "catalog": "Выгрузить каталог",
+    "download": "Скачать CSV",
+    "expires": "доступно до {date}"
+  },
+  "orderStatus": {
+    "pending_payment": "Ожидает оплаты",
+    "confirmed": "Подтверждён",
+    "cancel_requested": "Запрошена отмена",
+    "cancelled": "Отменён",
+    "closed": "Закрыт"
+  },
+  "fulfillment": {
+    "unfulfilled": "Не выполнен",
+    "processing": "В обработке",
+    "partially_shipped": "Частично отправлен",
+    "shipped": "Отправлен",
+    "delivered": "Доставлен",
+    "exception": "Проблема"
+  },
+  "payment": {
+    "unpaid": "Не оплачен",
+    "pending": "Ожидает",
+    "authorized": "Авторизован",
+    "paid": "Оплачен",
+    "partially_refunded": "Частичный возврат",
+    "refunded": "Возвращён",
+    "failed": "Ошибка оплаты"
+  },
+  "exportKind": {
+    "orders": "заказы",
+    "customers": "клиенты",
+    "catalog": "каталог",
+    "audit": "журнал аудита"
+  },
+  "exportStatus": {
+    "pending": "в очереди",
+    "running": "формируется",
+    "completed": "готово",
+    "failed": "ошибка",
+    "expired": "истекла"
+  },
+  "legacy": {
+    "unavailable": "Сводка недоступна",
+    "unavailableText": "Данные сводки сейчас недоступны.",
+    "retry": "Обновить сводку",
+    "restocked": "{name} пополнен (+{count, plural, one {# шт.} few {# шт.} many {# шт.} other {# шт.}})",
+    "restockUnknown": "Пополнение могло не сохраниться; нажмите +{count} ещё раз — повтор безопасен.",
+    "restockFailed": "Не удалось обновить остаток.",
+    "paidInStoreFile": "Оплаченные заказы в файле магазина",
+    "processingCount": "В обработке: {count}",
+    "clients": "Клиенты",
+    "products": "Товары",
+    "publishedOf": "опубликовано из {total}",
+    "allOrders": "Все заказы",
+    "fulfillmentFilter": "Фильтр по выполнению",
+    "filter": {
+      "all": "Все",
+      "processing": "В обработке",
+      "delivered": "Доставлены"
+    },
+    "searchOrders": "Поиск заказов",
+    "searchPlaceholder": "Номер заказа или клиент",
+    "customer": "Клиент",
+    "loadingOrders": "Загрузка заказов…",
+    "noOrders": "Заказы не найдены.",
+    "recentClients": "Новые клиенты",
+    "allClients": "Все клиенты",
+    "loadingClients": "Загрузка клиентов…",
+    "noClients": "Клиентов пока нет.",
+    "orderCount": "{count, plural, one {# заказ} few {# заказа} many {# заказов} other {# заказа}}"
+  }
+}

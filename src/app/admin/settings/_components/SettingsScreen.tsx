@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import {
   Save,
   CheckCircle2,
@@ -14,6 +15,7 @@ import { SETTINGS_SPEC } from "@/i18n/translate-record";
 import { Button, Select } from "@/components/admin/ui";
 
 export default function AdminSettingsPage() {
+  const t = useTranslations("settings");
   const [settings, setSettings] = useState<StoreSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -57,18 +59,18 @@ export default function AdminSettingsPage() {
       } else {
         const data = (await res.json().catch(() => ({}))) as { error?: string | { message?: string } };
         const message = typeof data.error === "string" ? data.error : data.error?.message;
-        setSaveError(message || `Save failed (HTTP ${res.status}).`);
+        setSaveError(message || t("legacy.saveFailed", { status: res.status }));
       }
     } catch (err) {
       console.error("Failed to save settings:", err);
-      setSaveError("Network error — settings were not saved.");
+      setSaveError(t("legacy.networkError"));
     } finally {
       setSaving(false);
     }
   };
 
   if (loading || !settings) {
-    return <div className="py-12 text-center text-muted-foreground">Loading store settings...</div>;
+    return <div className="py-12 text-center text-muted-foreground">{t("legacy.loading")}</div>;
   }
 
   return (
@@ -77,10 +79,10 @@ export default function AdminSettingsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="g-heading g-h2 text-black">Settings</h1>
+            <h1 className="g-heading g-h2 text-black">{t("title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Store details, currency, payments and SEO defaults.
+            {t("legacy.intro")}
           </p>
         </div>
 
@@ -90,15 +92,15 @@ export default function AdminSettingsPage() {
           disabled={saving}
         >
           {saving ? (
-            <span>Saving...</span>
+            <span>{t("legacy.saving")}</span>
           ) : savedSuccess ? (
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 aria-hidden="true" className="h-4 w-4" /> Saved
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4" /> {t("legacy.saved")}
             </span>
           ) : (
             <>
               <Save className="h-4 w-4" />
-              <span>Save Settings</span>
+              <span>{t("general.save")}</span>
             </>
           )}
         </Button>
@@ -107,7 +109,7 @@ export default function AdminSettingsPage() {
       {savedSuccess && (
         <div className="border border-garmin-badge-lime bg-garmin-badge-lime/25 p-4 text-xs font-semibold text-black flex items-center gap-2.5 rounded-none">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-black" />
-          <span>Store settings have been updated and persisted to configuration.</span>
+          <span>{t("legacy.savedNotice")}</span>
         </div>
       )}
 
@@ -115,13 +117,13 @@ export default function AdminSettingsPage() {
         {/* General Store Details */}
         <div className="border border-border bg-white p-6 space-y-4 rounded-none">
           <div className="flex items-center gap-2 border-b border-border pb-3">
-            <h3 className="font-sans text-base font-bold text-black">General Information</h3>
+            <h3 className="font-sans text-base font-bold text-black">{t("legacy.general")}</h3>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Storefront Name *
+                {t("legacy.storeName")}
               </label>
               <input
                 type="text"
@@ -133,7 +135,7 @@ export default function AdminSettingsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Support Contact Email *
+                {t("legacy.contactEmail")}
               </label>
               <input
                 type="email"
@@ -148,7 +150,7 @@ export default function AdminSettingsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Support Helpline Phone
+                {t("legacy.supportPhone")}
               </label>
               <input
                 type="text"
@@ -159,7 +161,7 @@ export default function AdminSettingsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Free Shipping Threshold ($)
+                {t("legacy.freeShipping", { currency: settings.currency })}
               </label>
               <input
                 type="number"
@@ -174,13 +176,13 @@ export default function AdminSettingsPage() {
         {/* Currency & Tax */}
         <div className="border border-border bg-white p-6 space-y-4 rounded-none">
           <div className="flex items-center gap-2 border-b border-border pb-3">
-            <h3 className="font-sans text-base font-bold text-black">Currency & Tax Rates</h3>
+            <h3 className="font-sans text-base font-bold text-black">{t("legacy.currencyTax")}</h3>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Currency Code
+                {t("legacy.currencyCode")}
               </label>
               <Select
                 value={settings.currency}
@@ -191,17 +193,13 @@ export default function AdminSettingsPage() {
                   setSettings({ ...settings, currency: curr, currencySymbol: sym });
                 }}
               >
-                <option value="KZT">KZT (Kazakhstani tenge)</option>
-                <option value="SGD">SGD (Singapore Dollar)</option>
-                <option value="USD">USD (US Dollar)</option>
-                <option value="EUR">EUR (Euro)</option>
-                <option value="GBP">GBP (British Pound)</option>
+                {(["KZT", "SGD", "USD", "EUR", "GBP"] as const).map(code => <option key={code} value={code}>{t(`legacy.currencies.${code}`)}</option>)}
               </Select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Currency Symbol
+                {t("legacy.currencySymbol")}
               </label>
               <input
                 type="text"
@@ -213,7 +211,7 @@ export default function AdminSettingsPage() {
 
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                GST / Sales Tax Rate (%)
+                {t("legacy.taxRate")}
               </label>
               <input
                 type="number"
@@ -229,14 +227,14 @@ export default function AdminSettingsPage() {
         {/* Feature Switches & Gateway Toggles */}
         <div className="border border-border bg-white p-6 space-y-4 rounded-none">
           <div className="flex items-center gap-2 border-b border-border pb-3">
-            <h3 className="font-sans text-base font-bold text-black">Payment Gateways & Operations</h3>
+            <h3 className="font-sans text-base font-bold text-black">{t("legacy.gateways")}</h3>
           </div>
 
           <div className="space-y-3">
             <label className="flex items-center justify-between border border-border bg-neutral-50/70 p-4 cursor-pointer hover:bg-neutral-100/70 transition-colors rounded-none">
               <div>
-                <p className="text-xs font-semibold text-black">Garmin Pay™ Contactless Sandbox</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Enable test payment transactions for watch tokenization</p>
+                <p className="text-xs font-semibold text-black">{t("legacy.garminPay")}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t("legacy.garminPayHelp")}</p>
               </div>
               <input
                 type="checkbox"
@@ -248,8 +246,8 @@ export default function AdminSettingsPage() {
 
             <label className="flex items-center justify-between border border-border bg-neutral-50/70 p-4 cursor-pointer hover:bg-neutral-100/70 transition-colors rounded-none">
               <div>
-                <p className="text-xs font-semibold text-black">Stripe / Credit Card Gateway</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Accept Visa, Mastercard, and American Express</p>
+                <p className="text-xs font-semibold text-black">{t("legacy.stripe")}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t("legacy.stripeHelp")}</p>
               </div>
               <input
                 type="checkbox"
@@ -261,8 +259,8 @@ export default function AdminSettingsPage() {
 
             <label className="flex items-center justify-between border border-border bg-neutral-50/70 p-4 cursor-pointer hover:bg-neutral-100/70 transition-colors rounded-none">
               <div>
-                <p className="text-xs font-semibold text-black">Maintenance Mode</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Show maintenance splash page to storefront visitors</p>
+                <p className="text-xs font-semibold text-black">{t("general.maintenance")}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t("legacy.maintenanceHelp")}</p>
               </div>
               <input
                 type="checkbox"
@@ -277,7 +275,7 @@ export default function AdminSettingsPage() {
         {/* Global SEO Settings */}
         <div className="border border-border bg-white p-6 space-y-4 rounded-none">
           <div className="flex items-center gap-2 border-b border-border pb-3">
-            <h3 className="font-sans text-base font-bold text-black">Search Engine Optimization (SEO)</h3>
+            <h3 className="font-sans text-base font-bold text-black">{t("legacy.seo")}</h3>
           </div>
 
           <LocaleTabs
@@ -292,7 +290,7 @@ export default function AdminSettingsPage() {
           {seoLocale !== "en" ? (
             <div className="space-y-4">
               <TranslationField
-                label="Default SEO meta title"
+                label={t("legacy.seoTitle")}
                 field="seoTitle"
                 value={getOverlayString(settings.translations, seoLocale, ["seoTitle"])}
                 source={settings.seoTitle}
@@ -301,7 +299,7 @@ export default function AdminSettingsPage() {
                 }
               />
               <TranslationField
-                label="Default SEO meta description"
+                label={t("legacy.seoDescription")}
                 field="seoDescription"
                 multiline
                 rows={3}
@@ -319,7 +317,7 @@ export default function AdminSettingsPage() {
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Default SEO Meta Title
+                {t("legacy.seoTitle")}
               </label>
               <input
                 type="text"
@@ -331,7 +329,7 @@ export default function AdminSettingsPage() {
 
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Default SEO Meta Description
+                {t("legacy.seoDescription")}
               </label>
               <textarea
                 rows={3}

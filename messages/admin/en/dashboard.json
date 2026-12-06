@@ -1,1 +1,171 @@
-{}
+{
+  "loading": "Loading…",
+  "requestFailed": "Request failed ({status})",
+  "demoBadge": "DEMO",
+  "totals": "Totals",
+  "noOrdersInRange": "No orders in this date range yet.",
+  "reports": {
+    "title": "Dashboard",
+    "intro": "Captured payments minus refunds, by day in {zone}. Demo revenue is shown apart and never added to revenue."
+  },
+  "range": {
+    "label": "Date range",
+    "last": "Last {days} days",
+    "from": "From",
+    "to": "To",
+    "fromDate": "From date",
+    "toDate": "To date"
+  },
+  "tiles": {
+    "revenue": "Revenue",
+    "demoRevenue": "Demo revenue",
+    "orders": "Orders",
+    "awaitingShipment": "Awaiting shipment",
+    "placedInRange": "Placed in this range",
+    "paidNotShipped": "Paid, not yet shipped",
+    "noPayments": "No payments in this range yet.",
+    "noDemoPayments": "No demo payments in this range yet.",
+    "moneyFoot": "Captured {captured} · Refunded {refunded} · {paid} paid",
+    "moneyFootDemo": "Captured {captured} · Refunded {refunded} · {paid} paid · no money charged",
+    "plusDemo": "Plus {count, plural, one {# order} other {# orders}}"
+  },
+  "daily": {
+    "title": "Daily revenue · {currency}",
+    "name": "Daily revenue"
+  },
+  "chart": {
+    "series": "Chart series",
+    "revenue": "Revenue",
+    "demoRevenue": "Demo revenue",
+    "total": "Total <b>{amount}</b> · {days, plural, one {# day} other {# days}}",
+    "noRevenue": "No revenue in this date range yet.",
+    "noDemoRevenue": "No demo revenue in this date range yet.",
+    "aria": "{series} per day, {currency}. Total {total}.",
+    "bar": "{date}: {amount}",
+    "axis": {
+      "thousand": "{value}K",
+      "million": "{value}M",
+      "billion": "{value}B"
+    }
+  },
+  "byStatus": {
+    "title": "Orders by status",
+    "order": "Order",
+    "fulfillment": "Fulfillment",
+    "includesDemo": "Includes {count, plural, one {# order} other {# orders}} marked demo."
+  },
+  "recent": {
+    "title": "Recent orders",
+    "order": "Order",
+    "placed": "Placed",
+    "payment": "Payment",
+    "fulfillment": "Fulfillment",
+    "total": "Total"
+  },
+  "best": {
+    "title": "Best-sellers",
+    "real": "Real",
+    "demo": "Demo",
+    "noSales": "No sales in this date range yet.",
+    "noDemoSales": "No demo sales in this date range yet.",
+    "product": "Product",
+    "units": "Units",
+    "itemRevenue": "Item revenue",
+    "note": "Item revenue is net of refunds, incl. tax, excl. shipping."
+  },
+  "byDay": {
+    "title": "By day",
+    "name": "Revenue by day",
+    "empty": "No payments in this date range yet.",
+    "date": "Date",
+    "captured": "Captured",
+    "refunded": "Refunded",
+    "net": "Net"
+  },
+  "lowStock": {
+    "title": "Low stock",
+    "empty": "No stock records yet.",
+    "retryRestock": "Retry restock",
+    "restock": "Restock +{count}",
+    "correctionFor": "Stock correction for {name}",
+    "quantityPlaceholder": "±qty",
+    "apply": "Apply",
+    "wholeQuantity": "Enter a whole, non-zero quantity (negative to remove stock)"
+  },
+  "exports": {
+    "title": "Exports",
+    "noPermission": "Exports need the export permission.",
+    "includeDemo": "Include demo (sandbox) orders in the orders export",
+    "orders": "Export orders (period)",
+    "catalog": "Export catalog",
+    "download": "Download CSV",
+    "expires": "expires {date}"
+  },
+  "orderStatus": {
+    "pending_payment": "Awaiting payment",
+    "confirmed": "Confirmed",
+    "cancel_requested": "Cancel requested",
+    "cancelled": "Cancelled",
+    "closed": "Closed"
+  },
+  "fulfillment": {
+    "unfulfilled": "Unfulfilled",
+    "processing": "Processing",
+    "partially_shipped": "Partially shipped",
+    "shipped": "Shipped",
+    "delivered": "Delivered",
+    "exception": "Exception"
+  },
+  "payment": {
+    "unpaid": "Unpaid",
+    "pending": "Pending",
+    "authorized": "Authorized",
+    "paid": "Paid",
+    "partially_refunded": "Partially refunded",
+    "refunded": "Refunded",
+    "failed": "Failed"
+  },
+  "exportKind": {
+    "orders": "orders",
+    "customers": "customers",
+    "catalog": "catalog",
+    "audit": "audit"
+  },
+  "exportStatus": {
+    "pending": "pending",
+    "running": "running",
+    "completed": "completed",
+    "failed": "failed",
+    "expired": "expired"
+  },
+  "legacy": {
+    "unavailable": "Dashboard unavailable",
+    "unavailableText": "Dashboard data is currently unavailable.",
+    "retry": "Retry dashboard",
+    "restocked": "Restocked {name} (+{count, plural, one {# unit} other {# units}})",
+    "restockUnknown": "Restock may not have been saved; press +{count} again to retry safely.",
+    "restockFailed": "Error updating stock.",
+    "paidInStoreFile": "Paid orders in the store file",
+    "processingCount": "{count} processing",
+    "clients": "Clients",
+    "products": "Products",
+    "publishedOf": "published of {total}",
+    "allOrders": "All orders",
+    "fulfillmentFilter": "Fulfillment filter",
+    "filter": {
+      "all": "All",
+      "processing": "Processing",
+      "delivered": "Delivered"
+    },
+    "searchOrders": "Search orders",
+    "searchPlaceholder": "Order number or customer",
+    "customer": "Customer",
+    "loadingOrders": "Loading orders…",
+    "noOrders": "No orders found.",
+    "recentClients": "Recent clients",
+    "allClients": "All clients",
+    "loadingClients": "Loading clients…",
+    "noClients": "No clients yet.",
+    "orderCount": "{count, plural, one {# order} other {# orders}}"
+  }
+}
