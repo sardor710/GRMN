@@ -72,7 +72,7 @@ export function GeneralTab({ editor, skuConflicts, onOpenTab }: { editor: Produc
           </label>
         </div>
         <div className="mt-4"><SerialSettingField productId={typeof base.id === "string" ? base.id : undefined} /></div>
-        <div className="mt-4"><SellingPanel productId={typeof base.id === "string" ? base.id : undefined} /></div>
+        <div className="mt-4"><SellingPanel productId={typeof base.id === "string" ? base.id : undefined} simple={form.variants.length === 0} refresh={base.version} /></div>
       </Section>
 
       <Section id="general-price" title="Price and stock" description={hasVariants ? undefined : "Prices are in tenge (₸). Stock is the on-hand quantity at the main location; saving writes a stock movement."}>

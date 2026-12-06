@@ -6,10 +6,13 @@ import { VariantsStep } from "../VariantsStep";
 import type { VariantsUpdater } from "../VariantsTable";
 import { defaultImageSrc } from "../editor-state";
 import type { ProductEditorState } from "../useProductEditorState";
+import { useVariantSelling } from "../useVariantSelling";
 
 // Thin wrapper: the options/variants UI lives in VariantsStep (OptionsEditor + sync bar + VariantsTable).
 export function VariantsTab({ editor, skuConflicts, focusSku }: { editor: ProductEditorState; skuConflicts: string[]; focusSku?: string | null }) {
   const { form, update } = editor;
+  // Owner 2026-12-06: pre-order / ETA / limit / request-only live in the variant rows; reloaded after each product save.
+  const selling = useVariantSelling(typeof editor.base.id === "string" ? editor.base.id : undefined, editor.base.version);
   const base = useMemo(() => ({ sku: form.sku, price: form.price ?? 0, stock: form.stock }), [form.sku, form.price, form.stock]);
   const onOptions = useCallback((options: ProductOption[]) => update({ options }), [update]);
   const onVariants = useCallback((updater: VariantsUpdater) => update((previous) => ({ ...previous, variants: updater(previous.variants) })), [update]);
@@ -41,6 +44,7 @@ export function VariantsTab({ editor, skuConflicts, focusSku }: { editor: Produc
       onOptions={onOptions}
       onVariants={onVariants}
       onAddImages={onAddImages}
+      selling={selling}
     />
   );
 }

@@ -12,6 +12,9 @@ import {
 import { formatUsd, newId, smallInputClass } from "./shared";
 import { altFromFileName } from "./ProductImagesEditor";
 import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadImageFile } from "./upload";
+import { VariantSellingCell } from "./VariantSellingCell";
+import type { VariantSellingApi, VariantSellingDTO } from "./useVariantSelling";
+import { almatyToday, parseEtaInput } from "@/lib/preorder-eta";
 
 // Step 2/3 of the Variants tab (plan M6.2): a responsive variant list (a CSS grid row at ≥1024 px, a card
 // below; never a forced-width table), "ready to sell" per row, the default-variant star, a "more" panel
@@ -31,6 +34,8 @@ interface VariantsTableProps {
   onOptions?: (options: ProductOption[]) => void;
   /** Photos uploaded from a variant's photo panel: add them to the product gallery and to that variant (one update). */
   onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
+  /** Owner 2026-12-06: pre-order / ETA / limit / request-only per row (saved at once, matched by SKU). */
+  selling?: VariantSellingApi;
 }
 
 const STATUSES: VariantStatus[] = ["active", "draft", "archived"];
@@ -38,7 +43,7 @@ const STATUS_LABELS: Record<string, string> = { active: "Active", draft: "Draft"
 const PAGE = 100;
 const ROW_GRID = "lg:grid-cols-[20px_44px_minmax(0,1.45fr)_minmax(0,1.15fr)_minmax(92px,0.75fr)_72px_minmax(116px,0.8fr)_72px]";
 
-export function VariantsTable({ options, variants, images, conflicts, focusSku, onChange, onOptions, onAddImages }: VariantsTableProps) {
+export function VariantsTable({ options, variants, images, conflicts, focusSku, onChange, onOptions, onAddImages, selling }: VariantsTableProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [notReadyOnly, setNotReadyOnly] = useState(false);
@@ -197,6 +202,8 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
               onMakeDefault={makeDefault}
               onDelete={removeOne}
               onAddImages={onAddImages}
+              selling={selling}
+              sellingRow={selling?.bySku.get(variant.sku.trim().toLowerCase())}
             />
           ))}
         </ul>
@@ -213,6 +220,7 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
       {selectedIds.size > 0 && (
         <BulkBar
           count={selectedIds.size}
+          extra={selling && <SellingBulk selling={selling} rows={variants.filter((variant) => selectedIds.has(variant.id)).map((variant) => selling.bySku.get(variant.sku.trim().toLowerCase()))} />}
           onApply={(patchValue) => onChange((previous) => applyBulk(previous, selectedIds, patchValue))}
           onDelete={() => removeIds(selectedIds, `${selectedIds.size} selected variant${selectedIds.size === 1 ? "" : "s"}`)}
           onClear={() => setSelected(new Set())}
@@ -222,7 +230,7 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
   );
 }
 
-const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, images, selected, expanded, highlighted, onToggleSelected, onToggleExpanded, onPatch, onMakeDefault, onDelete, onAddImages }: {
+const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, images, selected, expanded, highlighted, onToggleSelected, onToggleExpanded, onPatch, onMakeDefault, onDelete, onAddImages, selling, sellingRow }: {
   variant: ProductVariant;
   chips: { optionName: string; label: string }[];
   issue: string;
@@ -237,10 +245,17 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
   onMakeDefault: (id: string) => void;
   onDelete: (id: string, name: string) => void;
   onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
+  selling?: VariantSellingApi;
+  sellingRow?: VariantSellingDTO;
 }) {
   const id = useId();
   const name = chips.map((chip) => chip.label).join(" / ") || variant.title || variant.sku || "variant";
-  const { ready, blockers } = variantReadiness(variant);
+  const readiness = variantReadiness(variant);
+  // Owner 2026-12-06: a pre-order or request-only variant sells without stock, so "Out of stock" is not a problem there.
+  const sellsWithoutStock = readiness.blockers[0] === "outOfStock" && readiness.blockers.length === 1 && (sellingRow?.preorderEnabled || sellingRow?.requestOnly);
+  const ready = readiness.ready || Boolean(sellsWithoutStock);
+  const blockers = readiness.blockers;
+  const readyLabel = sellsWithoutStock ? (sellingRow?.requestOnly ? "Request only" : "Pre-order") : "Ready to sell";
   const archived = variant.status === "archived";
   const blocker = blockers[0];
   const numberValue = (raw: string) => (raw.trim() === "" ? 0 : Math.max(0, Number(raw)));
@@ -281,7 +296,7 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
             </button>
             <span className={cn("inline-flex items-center gap-1.5", ready ? "text-[#4d5900]" : blocker === "draft" || blocker === "archived" ? "text-[#595959]" : "text-[#a30d28]")}>
               <span aria-hidden="true" data-status-dot className={cn("h-2 w-2 rounded-none", ready ? "bg-[#9aa62a]" : blocker === "draft" || blocker === "archived" ? "border border-[#8c8c8c]" : "bg-[#c20f2f]")} />
-              {ready ? "Ready to sell" : BLOCKER_LABELS[blocker]}
+              {ready ? readyLabel : BLOCKER_LABELS[blocker]}
             </span>
           </div>
         </div>
@@ -328,6 +343,12 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
             <StatusSelect size="sm" value={variant.status} options={STATUSES} labels={STATUS_LABELS} onChange={(value) => onPatch(variant.id, { status: value as VariantStatus })} aria-label={`Status for ${name}`} />
           </div>
         </div>
+        {selling && (
+          <div className="col-span-full border-t border-dashed border-[#e5e5e5] pt-2 lg:order-last lg:col-span-6 lg:col-start-3 lg:border-t-0 lg:pt-0">
+            <span aria-hidden="true" className="mr-3 inline-block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#595959]">Selling</span>
+            <VariantSellingCell name={name} row={sellingRow} api={selling} className="inline-flex" />
+          </div>
+        )}
       </div>
       {expanded && <MorePanel id={`${id}-more`} variant={variant} name={name} images={images} onPatch={onPatch} onAddImages={onAddImages} />}
     </li>
@@ -501,7 +522,7 @@ function VariantPhotoUpload({ variantId, name, onAddImages }: { variantId: strin
 }
 
 /** Step 3: appears only with a selection; sticky above the save bar. Blank fields are left unchanged. */
-function BulkBar({ count, onApply, onDelete, onClear }: { count: number; onDelete: () => void; onApply: (patch: { price?: number; originalPrice?: number | null; stock?: number; status?: VariantStatus }) => void; onClear: () => void }) {
+function BulkBar({ count, onApply, onDelete, onClear, extra }: { extra?: React.ReactNode; count: number; onDelete: () => void; onApply: (patch: { price?: number; originalPrice?: number | null; stock?: number; status?: VariantStatus }) => void; onClear: () => void }) {
   const [fields, setFields] = useState({ price: "", originalPrice: "", stock: "", status: "" });
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const id = useId();
@@ -556,6 +577,43 @@ function BulkBar({ count, onApply, onDelete, onClear }: { count: number; onDelet
         </div>
         <p aria-live="polite" className={cn("basis-full text-[12px] sm:basis-auto", message?.tone === "error" ? "text-[#ff9aa9]" : "text-[#e3ea9b]")}>{message?.text}</p>
       </div>
+      {extra}
+    </div>
+  );
+}
+
+/** Owner 2026-12-06: pre-order / request-only for the selected rows; "Pre-order on" takes one ETA for all of them. */
+function SellingBulk({ selling, rows }: { selling: VariantSellingApi; rows: (VariantSellingDTO | undefined)[] }) {
+  const [eta, setEta] = useState("");
+  const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
+  const id = useId();
+  const saved = rows.filter((row): row is VariantSellingDTO => Boolean(row));
+  const ids = saved.map((row) => row.id);
+  const skipped = rows.length - saved.length;
+  const run = async (change: Parameters<VariantSellingApi["setVariants"]>[1], label: string) => {
+    if (!ids.length) { setMessage({ tone: "error", text: "Save the product first: these variants are new." }); return; }
+    const ok = await selling.setVariants(ids, change);
+    setMessage(ok ? { tone: "ok", text: `${label} for ${ids.length} variant${ids.length === 1 ? "" : "s"}${skipped ? ` (${skipped} new, not saved yet, skipped)` : ""}.` } : { tone: "error", text: selling.error ?? "Could not save." });
+  };
+  const preorderOn = () => {
+    const parsed = eta.trim() ? parseEtaInput(eta, almatyToday()) : null;
+    if (parsed && !parsed.ok) { setMessage({ tone: "error", text: parsed.error === "past" ? "The ETA must be after today." : "Type the ETA as DD.MM.YY, e.g. 10.08.27." }); return; }
+    if (!parsed && saved.some((row) => !row.preorderEta)) { setMessage({ tone: "error", text: "Type one ETA (DD.MM.YY) for the selected variants." }); return; }
+    void run(parsed ? { preorderEnabled: true, preorderEta: parsed.iso } : { preorderEnabled: true }, "Pre-order on");
+  };
+  const button = "h-8 border border-white/60 bg-transparent px-2.5 text-[13px] text-white hover:border-white hover:bg-white/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-white";
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-white/20 pt-3" aria-label="Pre-order and request only for the selected variants">
+      <span className="mr-1 min-w-[110px] text-[11px] uppercase tracking-[0.06em] text-white/80">Selling (saves at once)</span>
+      <label htmlFor={`${id}-eta`} className="w-28">
+        <span className="mb-0.5 block text-[11px] uppercase tracking-[0.06em] text-white/80">Pre-order ETA</span>
+        <input id={`${id}-eta`} value={eta} placeholder="DD.MM.YY" onChange={(event) => setEta(event.target.value)} className="h-8 w-full border border-white/40 bg-white px-2 text-[13px] text-black tabular-nums placeholder:text-[#8c8c8c]" />
+      </label>
+      <button type="button" className={button} disabled={selling.saving} onClick={preorderOn}>Pre-order on</button>
+      <button type="button" className={button} disabled={selling.saving} onClick={() => void run({ preorderEnabled: false }, "Pre-order off")}>Pre-order off</button>
+      <button type="button" className={button} disabled={selling.saving} onClick={() => void run({ requestOnly: true }, "Request only on")}>Request only on</button>
+      <button type="button" className={button} disabled={selling.saving} onClick={() => void run({ requestOnly: false }, "Request only off")}>Request only off</button>
+      <p aria-live="polite" className={cn("basis-full text-[12px]", message?.tone === "error" ? "text-[#ff9aa9]" : "text-[#e3ea9b]")}>{message?.text}</p>
     </div>
   );
 }

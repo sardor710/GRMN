@@ -7,6 +7,7 @@ import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { OptionsEditor } from "./OptionsEditor";
 import { VariantsTable, type VariantsUpdater } from "./VariantsTable";
+import type { VariantSellingApi } from "./useVariantSelling";
 import { MAX_VARIANTS, previewGenerate, summarizeVariants, summaryLine, type GeneratePreview } from "./variants-state";
 
 // The Variants tab (plan M6.2): step 1 "What do customers choose?" (options as chips), step 2 the variant
@@ -24,9 +25,11 @@ interface VariantsStepProps {
   onVariants: (updater: VariantsUpdater) => void;
   /** Photos uploaded from a variant's photo panel: add to the gallery and assign to that variant. */
   onAddImages?: (images: ProductImage[], assignToVariantId: string) => void;
+  /** Owner 2026-12-06: per-variant pre-order / request-only (saved at once). */
+  selling?: VariantSellingApi;
 }
 
-export function VariantsStep({ options, variants, images, base, conflicts, focusSku, onOptions, onVariants, onAddImages }: VariantsStepProps) {
+export function VariantsStep({ options, variants, images, base, conflicts, focusSku, onOptions, onVariants, onAddImages, selling }: VariantsStepProps) {
   const preview = useMemo(() => previewGenerate(options, variants, base), [options, variants, base]);
   const summary = useMemo(() => summarizeVariants(variants, conflicts), [variants, conflicts]);
   const [result, setResult] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function VariantsStep({ options, variants, images, base, conflicts, focus
           title="Variants"
           aside={variants.length ? <p className="text-[13px] tabular-nums text-black" aria-live="polite">{summaryLine(summary)}</p> : null}
         >
-          Each variant has its own SKU, price, stock and status. A variant is <strong className="font-medium text-black">ready to sell</strong> when it is Active, has a price, stock and a SKU.
+          Each variant has its own SKU, price, stock and status, and its own pre-order (with ETA and limit) or request-only setting, which saves at once. A variant is <strong className="font-medium text-black">ready to sell</strong> when it is Active, has a price, stock and a SKU.
         </StepHeader>
         <SyncBar preview={preview} variantCount={variants.length} onApply={apply} />
         {result && preview.kind === "none" && (
@@ -65,7 +68,7 @@ export function VariantsStep({ options, variants, images, base, conflicts, focus
             No variants: this product is sold as one item. Its SKU, price and stock are on the General tab.
           </p>
         ) : (
-          <VariantsTable options={options} variants={variants} images={images} conflicts={conflicts} focusSku={focusSku} onChange={onVariants} onOptions={onOptions} onAddImages={onAddImages} />
+          <VariantsTable options={options} variants={variants} images={images} conflicts={conflicts} focusSku={focusSku} onChange={onVariants} onOptions={onOptions} onAddImages={onAddImages} selling={selling} />
         )}
       </section>
     </div>

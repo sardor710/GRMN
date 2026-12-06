@@ -7,6 +7,8 @@
 // Saved on change through /api/admin/products/selling, outside the editor's versioned Save (like the serial setting).
 import { useEffect, useRef, useState } from "react";
 import { Truck } from "lucide-react";
+import { VariantSellingCell } from "./VariantSellingCell";
+import { useVariantSelling } from "./useVariantSelling";
 
 interface VariantSelling { id: string; sku: string; name: string | null; status: string; preorderEnabled: boolean; preorderLimit: number | null; requestOnly: boolean; preorderOutstanding: number }
 interface Selling { productId: string; delivery: { mode: "free" | "fixed"; feeMinor: string | null }; variants: VariantSelling[] }
@@ -19,7 +21,7 @@ function tengeToMinor(raw: string): string | null {
 }
 const minorToTenge = (minor: string | null) => minor ? minor.replace(/00$/, "") : "";
 
-export function SellingPanel({ productId }: { productId: string | undefined }) {
+export function SellingPanel({ productId, simple = false, refresh }: { productId: string | undefined; simple?: boolean; refresh?: unknown }) {
   const [selling, setSelling] = useState<Selling | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -29,6 +31,8 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
   const feeTyped = useRef(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
+  const variantSelling = useVariantSelling(simple ? productId : undefined, refresh);
+  const single = simple ? [...variantSelling.bySku.values()][0] : undefined;
 
   useEffect(() => {
     if (!valid) return;
@@ -89,16 +93,6 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
     setSelling(current => current ? { ...current, delivery: { mode: "fixed", feeMinor: null } } : current);
     requestAnimationFrame(() => feeInput.current?.focus());
   }
-  const variants = selling?.variants ?? [];
-  const all = variants.map(variant => variant.id);
-  const setVariants = (variantIds: string[], change: Partial<Pick<VariantSelling, "preorderEnabled" | "preorderLimit" | "requestOnly">>) => void save({ action: "variants", variantIds, ...change });
-  function saveLimit(variant: VariantSelling, raw: string) {
-    const trimmed = raw.trim();
-    const limit = trimmed === "" ? null : Number(trimmed.replace(/\D/g, ""));
-    if (limit !== null && (!Number.isInteger(limit) || limit > 100000)) { setError("The pre-order limit is a whole number up to 100000."); return; }
-    if (limit !== variant.preorderLimit) setVariants([variant.id], { preorderLimit: limit });
-  }
-
   return (
     <div className="space-y-4 border border-garmin-control bg-[#fafafa] px-4 py-3" aria-label="Selling">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -121,39 +115,17 @@ export function SellingPanel({ productId }: { productId: string | undefined }) {
           : `Charged ${fee ? fee + " ₸ " : ""}for each unit of this product, whatever the order total. Several such items in one cart add up; free items ride along. Tick Free delivery to use the store rule.`}
       </p>
 
-      {variants.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-[13px]">
-            <thead className="text-xs uppercase tracking-wide text-muted-foreground">
-              <tr><th className="py-1 pr-3 font-medium">Variant</th><th className="py-1 pr-3 font-medium">Pre-order at 0 stock</th><th className="py-1 pr-3 font-medium">Limit</th><th className="py-1 pr-3 font-medium">Pre-ordered</th><th className="py-1 font-medium">Request only</th></tr>
-            </thead>
-            <tbody>
-              {variants.map(variant => (
-                <tr key={variant.id} className="border-t border-[#e5e5e5]">
-                  <td className="py-2 pr-3"><span className="font-medium text-black">{variant.sku}</span>{variant.name ? <span className="text-muted-foreground"> · {variant.name}</span> : null}</td>
-                  <td className="py-2 pr-3"><input type="checkbox" aria-label={`Pre-order ${variant.sku}`} className="h-4 w-4 accent-black" disabled={saving || variant.requestOnly} checked={variant.preorderEnabled} onChange={event => setVariants([variant.id], { preorderEnabled: event.target.checked })} /></td>
-                  <td className="py-2 pr-3">
-                    <input key={`${variant.id}:${variant.preorderLimit ?? ""}`} aria-label={`Pre-order limit ${variant.sku}`} inputMode="numeric" disabled={saving || !variant.preorderEnabled} placeholder="No limit" defaultValue={variant.preorderLimit ?? ""} className={`${input} w-24 tabular-nums`}
-                      onBlur={event => saveLimit(variant, event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); saveLimit(variant, event.currentTarget.value); } }} />
-                  </td>
-                  <td className="py-2 pr-3 tabular-nums">{variant.preorderOutstanding}{variant.preorderLimit !== null ? ` / ${variant.preorderLimit}` : ""}</td>
-                  <td className="py-2"><input type="checkbox" aria-label={`Request only ${variant.sku}`} className="h-4 w-4 accent-black" disabled={saving} checked={variant.requestOnly} onChange={event => setVariants([variant.id], { requestOnly: event.target.checked })} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {variants.length > 1 && (
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              <span className="self-center text-muted-foreground">All variants:</span>
-              <button type="button" disabled={saving} className="border border-garmin-control bg-white px-2 py-1 hover:border-black" onClick={() => setVariants(all, { preorderEnabled: true })}>Pre-order on</button>
-              <button type="button" disabled={saving} className="border border-garmin-control bg-white px-2 py-1 hover:border-black" onClick={() => setVariants(all, { preorderEnabled: false })}>Pre-order off</button>
-              <button type="button" disabled={saving} className="border border-garmin-control bg-white px-2 py-1 hover:border-black" onClick={() => setVariants(all, { requestOnly: true })}>Request only on</button>
-              <button type="button" disabled={saving} className="border border-garmin-control bg-white px-2 py-1 hover:border-black" onClick={() => setVariants(all, { requestOnly: false })}>Request only off</button>
-            </div>
-          )}
-          <p className="mt-2 text-xs text-muted-foreground">Request only shows a Request button and “Price on request” instead of a price. Pre-order shows when the variant has no free stock; incoming stock serves pre-orders first.</p>
+      {/* Owner 2026-12-06: pre-order (with ETA) and request-only moved into the Variants table rows. A product sold
+          as one item has no rows there, so its single variant keeps them here. */}
+      {simple ? (
+        <div className="border-t border-[#e5e5e5] pt-3">
+          <p className="mb-2 text-sm font-medium text-black">Pre-order and request only</p>
+          <VariantSellingCell name="this product" row={single} api={variantSelling} />
         </div>
+      ) : (
+        <p className="border-t border-[#e5e5e5] pt-3 text-xs text-muted-foreground">Pre-order (with ETA and limit) and request only are set per variant in the <strong className="font-medium text-black">Variants</strong> tab.</p>
       )}
+      <p className="text-xs text-muted-foreground">Request only shows a Request button and “Price on request” instead of a price. Pre-order shows when the variant has no free stock, with the weeks until its ETA; incoming stock serves pre-orders first.</p>
       {error && <span role="alert" className="text-xs text-garmin-error">{error}</span>}
     </div>
   );
