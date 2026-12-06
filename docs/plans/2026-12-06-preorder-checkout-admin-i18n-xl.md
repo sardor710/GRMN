@@ -7,7 +7,7 @@ Branch `preorder-checkout-admin-i18n` (worktree `/home/nick/worktrees/grmn-disco
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Draft – plan | – | 0/11 modules | 2026-12-06 | Await plan approval |
+| Executing | 1 | 0/11 modules | 2026-12-06 | Wave 1: M1 (lead) ‖ M2 (agent, worktree m2-admin-i18n) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -209,6 +209,7 @@ Same recipe for each section, only inside its write scope:
 
 ## Revisions
 - 2026-12-06: requirement approved by owner ("approved, go ahead with the plan").
+- 2026-12-06: plan approved by owner ("approved").
 
 ## Result
 Delivered: – · Checks run: – · Gaps: – · Follow-ups: –
