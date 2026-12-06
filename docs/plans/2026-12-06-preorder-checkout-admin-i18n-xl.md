@@ -216,8 +216,18 @@ Same recipe for each section, only inside its write scope:
   - The **new image grmn:verify-8797218**: `/api/cart` and `/api/cart?cart=preorder` 200, `/ru/preorder` 200 (lang ru), `/kz` 200, `/api/account/devices` 401 (needs a session), `/admin/login` 200 with `<html lang="kk">` under the GRMN_ADMIN_LOCALE=kk cookie.
   - The rehearsal rows were deleted and staging stopped. Staging stays at 43 migrations (additive).
   - The production Docker build (Turbopack, `--target runner`) passes at 8797218, before M9: images `grmn:verify-8797218` and `grmn-ops:verify-8797218`. It gets rebuilt at the final commit.
-- [ ] **T11.4** `code-reviewer` agent on the whole branch diff (`git diff f4df228...HEAD`); fix confirmed findings (one round); `superpowers:verification-before-completion`; fill Result + Handoff; update memory.
+- [~] **T11.4** `code-reviewer` agent on the whole branch diff (`git diff f4df228...HEAD`); fix confirmed findings (one round); `superpowers:verification-before-completion`; fill Result + Handoff; update memory.
 
+  The code-reviewer looked at f4df228..8797218 (everything before M9) and found no blockers. All 8 findings are fixed:
+  - (1) **Confirmed:** a refunded or partially refunded order kept an undelivered unit 'on the way' forever. Now a refunded or closed order leaves nothing pending (7e505d7, tests in order-board).
+  - (2) A guest pre-order looked empty after sign-in. /preorder now merges when pendingMerge is set.
+  - (3) The Add device date used the UTC day. It now uses the local day.
+  - (4) The pre-order page now shows a price-changed notice.
+  - (5) The stale flat specs overlay is dropped after adoption.
+  - (6) Moving a second pre-order line now asks before replacing the waiting one.
+  - (7) The regular checkout re-checks for pre-order lines, with a test.
+  - (8) The language button no longer sets aria-haspopup.
+  The reviewer confirmed these areas clean: migrations and rollback, the cart HTTP kinds, the guest digest checks, auth and validation of My devices, the prefetch-safe language cookie, admin i18n server/client boundaries, editor translation overlay preservation, and the analyzer. After the fixes: unit 946/947, cart-preorder/checkout/preorder/cart-wishlist 47/47, order-board 34/34. Still to do: a final pass after M9.
 ## 6. Verification
 - `npm run typecheck && npm run lint` after every task touching TS.
 - `npm run test:unit` (incl. admin key parity, localized-field).
