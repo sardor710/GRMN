@@ -78,15 +78,20 @@ async function load(){
   api=aftersales.createAfterSalesService({pool:database.pool,authorize,providers});
   account=(await import("../../src/server/account/service.ts")).createAccountService({database,authorize:h=>requirePrincipal(runtime,h),secret});
 }
+// 0039: a single pre-order line is bought from the pre-order cart (Pre-order button); everything else from the regular cart.
 async function quoted(headers,lines,extra={}){
-  let version=0;for(const [variantId,quantity] of lines)version=await addAny(carts,headers,variantId,quantity,version);
-  return carts.quote(headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ,...extra});
+  let version=0,kind="cart";
+  if(lines.length===1&&await carts.addLine(headers,{variantId:lines[0][0],quantity:lines[0][1],expectedCartVersion:0}).then(()=>false,error=>{if(error.code!=="PREORDER_USE_BUTTON")throw error;return true;})){
+    kind="preorder";version=(await carts.startPreorder(headers,{variantId:lines[0][0],quantity:lines[0][1]})).cart.version;
+  }else if(lines.length===1)version=1;
+  else for(const [variantId,quantity] of lines)version=(await carts.addLine(headers,{variantId,quantity,expectedCartVersion:version})).cart.version;
+  return{...(await carts.quote(headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ,...extra},kind)),kind};
 }
 /** A placed live order with a started session, not yet paid. */
 async function placedOrder(lines,{couponCode,delivery}={}){
   await load();
   const buyer=await owner(),quote=await quoted(buyer.headers,lines,{...(couponCode?{couponCode}:{}),...(delivery?{delivery}:{})});
-  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi",contactEmail:"buyer@example.test"},{payments:providers});
+  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi",contactEmail:"buyer@example.test"},{payments:providers,cartStatus:quote.kind==="preorder"?"preorder":"active"});
   const attemptId=(await q("SELECT id FROM payment_attempts WHERE order_id=$1",[result.orderId])).rows[0].id;
   await payments.startPaymentSession(database.pool,providers,attemptId);
   const items=(await q("SELECT id,variant_id FROM order_items WHERE order_id=$1",[result.orderId])).rows;
@@ -110,22 +115,6 @@ async function shipAndDispatch(order,variant,quantity){
   return fulfillment.updateShipment(fulfiller,{shipmentId:created.shipment.id,expectedVersion:created.shipment.version,idempotencyKey:key(),action:"dispatch"});
 }
 
-
-// 0039: the regular cart refuses pre-order products (they are bought from their own pre-order cart). These tests
-// exercise order placement for a cart that already held a pre-order line before 0039, so such a line is written
-// directly, as an older cart would hold it.
-async function addAny(api,headers,variantId,quantity,expectedCartVersion){
-  try{return(await api.addLine(headers,{variantId,quantity,expectedCartVersion})).cart.version;}
-  catch(error){
-    if(error.code!=="PREORDER_USE_BUTTON")throw error;
-    const cart=(await api.getCart(headers)).cart;
-    let id=cart.id;
-    if(!id){const user=(await requirePrincipal(runtime,headers)).userId;
-      id=(await q("INSERT INTO carts(id,user_id,market,expires_at) VALUES(gen_random_uuid(),$1,'default',clock_timestamp()+interval '1 day') RETURNING id",[user])).rows[0].id;}
-    await q("INSERT INTO cart_items(cart_id,variant_id,quantity) VALUES($1,$2,$3) ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=cart_items.quantity+EXCLUDED.quantity",[id,variantId,quantity]);
-    return(await q("UPDATE carts SET version=version+(CASE WHEN $2 THEN 0 ELSE 1 END) WHERE id=$1 RETURNING version",[id,!cart.id])).rows[0].version;
-  }
-}
 
 before(async()=>{
   temporary=await startTemporaryPostgres();

@@ -68,7 +68,8 @@ export function PreorderCheckout() {
   }
 
   const line = cart.lines[0];
-  const open = line.availability === "preorder";
+  // Stock may have arrived meanwhile: it is still bought here, on its own.
+  const open = line.availability === "preorder" || line.availability === "available";
   const weeks = line.preorderEta ? weeksUntil(line.preorderEta, almatyToday()) : null;
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-10">

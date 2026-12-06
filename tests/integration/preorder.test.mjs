@@ -37,11 +37,17 @@ async function cartService(){
   const {createCartService}=await import("../../src/server/cart/service.ts");
   return carts=createCartService({database,secret,identify:async h=>{try{return await requirePrincipal(runtime,h);}catch(error){if(error.status===401)return null;throw error;}}});
 }
+// 0039: a pre-order is bought on its own from the pre-order cart (Pre-order button); stock lines from the regular cart.
 async function buy(lines){
-  const buyer=await owner(),api=await cartService();let version=0;
-  for(const [variantId,quantity] of lines)version=await addAny(api,buyer.headers,variantId,quantity,version);
-  const quote=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
-  const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
+  const buyer=await owner(),api=await cartService();
+  const preorder=lines.length===1&&await api.addLine(buyer.headers,{variantId:lines[0][0],quantity:lines[0][1],expectedCartVersion:0}).then(()=>false,error=>{if(error.code!=="PREORDER_USE_BUTTON")throw error;return true;});
+  let version;
+  if(preorder)version=(await api.startPreorder(buyer.headers,{variantId:lines[0][0],quantity:lines[0][1]})).cart.version;
+  else if(lines.length===1)version=1;
+  else{version=0;for(const [variantId,quantity] of lines)version=(await api.addLine(buyer.headers,{variantId,quantity,expectedCartVersion:version})).cart.version;}
+  const kind=preorder?"preorder":"cart";
+  const quote=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ},kind);
+  const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},kind);
   return{buyer,quote,result};
 }
 async function availability(productKey){
@@ -51,22 +57,6 @@ async function availability(productKey){
 }
 const items=async orderId=>(await q("SELECT variant_id,quantity,supply FROM order_items WHERE order_id=$1 ORDER BY supply",[orderId])).rows;
 
-
-// 0039: the regular cart refuses pre-order products (they are bought from their own pre-order cart). These tests
-// exercise order placement for a cart that already held a pre-order line before 0039, so such a line is written
-// directly, as an older cart would hold it.
-async function addAny(api,headers,variantId,quantity,expectedCartVersion){
-  try{return(await api.addLine(headers,{variantId,quantity,expectedCartVersion})).cart.version;}
-  catch(error){
-    if(error.code!=="PREORDER_USE_BUTTON")throw error;
-    const cart=(await api.getCart(headers)).cart;
-    let id=cart.id;
-    if(!id){const user=(await requirePrincipal(runtime,headers)).userId;
-      id=(await q("INSERT INTO carts(id,user_id,market,expires_at) VALUES(gen_random_uuid(),$1,'default',clock_timestamp()+interval '1 day') RETURNING id",[user])).rows[0].id;}
-    await q("INSERT INTO cart_items(cart_id,variant_id,quantity) VALUES($1,$2,$3) ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=cart_items.quantity+EXCLUDED.quantity",[id,variantId,quantity]);
-    return(await q("UPDATE carts SET version=version+(CASE WHEN $2 THEN 0 ELSE 1 END) WHERE id=$1 RETURNING version",[id,!cart.id])).rows[0].version;
-  }
-}
 
 before(async()=>{
   temporary=await startTemporaryPostgres();
@@ -95,12 +85,14 @@ test("states: no pre-order at zero stock is out of stock; enabled is preorder; n
   await rejectsWith(api.startPreorder(buyer.headers,{variantId:pre.variant,quantity:3}),409,"PREORDER_LIMIT");
 });
 
-test("a pre-order is paid in full, holds no stock, counts against the limit, and a mixed cart consumes only stock lines",async()=>{
+test("a pre-order is paid in full, holds no stock, counts against the limit; a stock order consumes stock",async()=>{
   const pre=await product({preorder:true,limit:2,price:50000}),stocked=await product({stock:5,price:1000});
-  const {result,quote}=await buy([[pre.variant,1],[stocked.variant,2]]);
+  const {result,quote}=await buy([[pre.variant,1]]);
   assert.equal(result.status,"confirmed");
-  assert.equal(quote.subtotal.amountMinor,"52000");
-  assert.deepEqual((await items(result.orderId)).map(i=>[i.variant_id,i.supply]).sort(),[[pre.variant,"preorder"],[stocked.variant,"stock"]].sort());
+  assert.equal(quote.subtotal.amountMinor,"50000");
+  assert.deepEqual((await items(result.orderId)).map(i=>[i.variant_id,i.supply]),[[pre.variant,"preorder"]]);
+  const stockOrder=(await buy([[stocked.variant,2]])).result;
+  assert.deepEqual((await items(stockOrder.orderId)).map(i=>[i.variant_id,i.supply]),[[stocked.variant,"stock"]]);
   const order=(await q("SELECT order_status,payment_status FROM orders WHERE id=$1",[result.orderId])).rows[0];
   assert.deepEqual(order,{order_status:"confirmed",payment_status:"paid"});
   assert.deepEqual((await q("SELECT on_hand,reserved FROM inventory_balances WHERE variant_id=$1",[stocked.variant])).rows[0],{on_hand:3,reserved:0});
@@ -127,8 +119,8 @@ test("a pre-order line keeps the variant ETA; stock lines and variants without p
   const catalog=createCatalogService({pool:database.pool});
   assert.equal((await catalog.getProductByPublicKey(pre.key,"default","KZT")).variants[0].preorderEta,"2099-08-10");
   assert.equal((await catalog.getProductByPublicKey(stocked.key,"default","KZT")).variants[0].preorderEta,undefined,"no pre-order → no ETA on the page");
-  const {result}=await buy([[pre.variant,1],[stocked.variant,1]]);
-  const rows=(await q("SELECT variant_id,supply,to_char(preorder_eta,'YYYY-MM-DD') AS eta FROM order_items WHERE order_id=$1",[result.orderId])).rows;
+  const {result}=await buy([[pre.variant,1]]),stockOrder=(await buy([[stocked.variant,1]])).result;
+  const rows=(await q("SELECT variant_id,supply,to_char(preorder_eta,'YYYY-MM-DD') AS eta FROM order_items WHERE order_id=ANY($1::uuid[])",[[result.orderId,stockOrder.orderId]])).rows;
   assert.deepEqual(rows.find(r=>r.variant_id===pre.variant),{variant_id:pre.variant,supply:"preorder",eta:"2099-08-10"});
   assert.deepEqual(rows.find(r=>r.variant_id===stocked.variant),{variant_id:stocked.variant,supply:"stock",eta:null});
 });
@@ -166,9 +158,9 @@ test("allocation without enough stock is refused and changes nothing",async()=>{
 test("two checkouts for the last pre-order place: exactly one wins",async()=>{
   const pre=await product({preorder:true,limit:1});
   const api=await cartService(),a=await owner(),b=await owner();
-  const prepare=async who=>{const v=await addAny(api,who.headers,pre.variant,1,0);return api.quote(who.headers,{cartVersion:v,displayCurrency:"KZT",delivery:KZ});};
+  const prepare=async who=>{const v=(await api.startPreorder(who.headers,{variantId:pre.variant,quantity:1})).cart.version;return api.quote(who.headers,{cartVersion:v,displayCurrency:"KZT",delivery:KZ},"preorder");};
   const [qa,qb]=await Promise.all([prepare(a),prepare(b)]);
-  const results=await Promise.allSettled([api.checkout(a.headers,key(),{quoteId:qa.id,cartVersion:qa.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"}),api.checkout(b.headers,key(),{quoteId:qb.id,cartVersion:qb.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"})]);
+  const results=await Promise.allSettled([api.checkout(a.headers,key(),{quoteId:qa.id,cartVersion:qa.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},"preorder"),api.checkout(b.headers,key(),{quoteId:qb.id,cartVersion:qb.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"},"preorder")]);
   assert.equal(results.filter(r=>r.status==="fulfilled").length,1,JSON.stringify(results.map(r=>r.reason?.code)));
   assert.ok(["PREORDER_LIMIT","QUOTE_STALE","CART_NOT_QUOTABLE"].includes(results.find(r=>r.status==="rejected").reason.code));
 });

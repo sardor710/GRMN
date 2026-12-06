@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { createCartClient } from "@/lib/cart-client";
 import { productPath } from "@/lib/catalog/product-url";
 import { lineKeyOf, useCart } from "@/lib/cart";
 import { formatKzt } from "@/lib/account-client";
@@ -37,12 +38,15 @@ function emptyCart(t: Translate) {
 
 // Task 13A server cart: every amount is the server's KZT value; nothing is computed or trusted here.
 // Checkout is the server checkout panel (Task 14A); notices must be resolved first.
-function serverCart(t: Translate, kzt: (money: Parameters<typeof formatKzt>[0]) => string, cart: CartDTO, actions: { busy: boolean; error: string | null; setQty: (id: string, qty: number) => unknown; remove: (id: string) => unknown; clear: () => unknown; acknowledge: () => unknown; placeOrder: (order: PlacedOrder) => unknown; refresh: () => unknown }) {
-  const { busy, error, setQty, remove, clear, acknowledge, placeOrder, refresh } = actions;
+function serverCart(t: Translate, kzt: (money: Parameters<typeof formatKzt>[0]) => string, cart: CartDTO, actions: { busy: boolean; error: string | null; setQty: (id: string, qty: number) => unknown; remove: (id: string) => unknown; clear: () => unknown; acknowledge: () => unknown; placeOrder: (order: PlacedOrder) => unknown; refresh: () => unknown; preorderOnItsOwn: (variantId: string, quantity: number) => unknown }) {
+  const { busy, error, setQty, remove, clear, acknowledge, placeOrder, refresh, preorderOnItsOwn } = actions;
   if (cart.lines.length === 0) return emptyCart(t);
   const priceChanged = cart.notices.some(n => n.code === "price_changed");
   const adjusted = cart.notices.some(n => n.code === "quantity_adjusted");
   const unavailable = cart.lines.some(line => line.availability === "unavailable");
+  // 0039 (owner 2026-12-06): a pre-order is bought on its own. An older cart line, or one whose stock sold out, is moved
+  // to the pre-order checkout; until then this cart cannot check out (the server refuses it too).
+  const hasPreorder = cart.lines.some(line => line.availability === "preorder");
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-10">
       <h1 className="g-heading g-h1 m-0 text-black">{t("heading")}</h1>
@@ -55,6 +59,7 @@ function serverCart(t: Translate, kzt: (money: Parameters<typeof formatKzt>[0]) 
       )}
       {adjusted && <p role="status" className="mt-4 border border-garmin-control bg-muted p-3 text-[14px] leading-[21px] text-black">{t("quantitiesAdjusted")}</p>}
       {unavailable && <p role="status" className="mt-4 border border-garmin-control bg-muted p-3 text-[14px] leading-[21px] text-black">{t("unavailableNote")}</p>}
+      {hasPreorder && <p role="status" data-preorder-separate className="mt-4 border border-garmin-control bg-muted p-3 text-[14px] leading-[21px] text-black">{t("preorderSeparate")}</p>}
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_460px]">
         <div>
           <div className="hidden grid-cols-[1fr_120px_140px] border-b border-garmin-control pb-3 text-[14px] font-bold text-black sm:grid">
@@ -83,6 +88,7 @@ function serverCart(t: Translate, kzt: (money: Parameters<typeof formatKzt>[0]) 
                       {line.availability === "unavailable" && <p className="text-[14px] leading-[21px] text-garmin-error">{t("lineUnavailable")}</p>}
                       {line.availability === "out_of_stock" && <p className="text-[14px] leading-[21px] text-garmin-error">{t("outOfStock")}</p>}
                       {line.availability === "preorder" && <p data-preorder-line suppressHydrationWarning className="text-[14px] leading-[21px] text-black">{(() => { const weeks = line.preorderEta ? weeksUntil(line.preorderEta, almatyToday()) : null; return weeks ? t("preorderEta", weeks) : t("preorderLine"); })()}</p>}
+                      {line.availability === "preorder" && <button type="button" disabled={busy} onClick={() => preorderOnItsOwn(line.variantId, line.quantity)} className="mt-1 block text-[14px] font-bold text-garmin-blue underline hover:text-garmin-blue-hover disabled:opacity-50">{t("preorderMove")}</button>}
                       <button type="button" disabled={busy} onClick={() => remove(line.variantId)} className="mt-1 block text-[14px] text-garmin-blue underline hover:text-garmin-blue-hover disabled:opacity-50">{t("remove")}</button>
                     </div>
                   </div>
@@ -106,7 +112,7 @@ function serverCart(t: Translate, kzt: (money: Parameters<typeof formatKzt>[0]) 
             <button type="button" disabled={busy} onClick={() => clear()} className="text-[14px] text-black underline disabled:opacity-50">{t("clear")}</button>
           </div>
         </div>
-        <CheckoutPanel cart={cart} disabled={busy || unavailable || priceChanged} onPlaced={placeOrder} onCartStale={refresh} />
+        <CheckoutPanel cart={cart} disabled={busy || unavailable || priceChanged || hasPreorder} onPlaced={placeOrder} onCartStale={refresh} />
       </div>
     </div>
   );
@@ -122,6 +128,16 @@ export function CartView({ catalog = {} }: { catalog?: CartCatalog }) {
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
   const { mode, server, error, busy, items, subtotal, setQty, remove, clear, acknowledge, refresh } = useCart();
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
+  const router = useRouter();
+  const [moveError, setMoveError] = useState<string | null>(null);
+  // 0039: start a pre-order for this line, take it out of the cart, and open the pre-order checkout.
+  const preorderOnItsOwn = async (variantId: string, quantity: number) => {
+    setMoveError(null);
+    try { await createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" })).preorder.start(variantId, quantity); }
+    catch (failure) { setMoveError(failure instanceof Error ? failure.message : String(failure)); return; }
+    await remove(variantId);
+    router.push("/preorder");
+  };
   // A checkout whose response was lost (reload, network drop) is resent with its key on load (review I1).
   useEffect(() => {
     if (mode !== "server") return;
@@ -135,7 +151,7 @@ export function CartView({ catalog = {} }: { catalog?: CartCatalog }) {
   if (mode === "server" && !server && error) return <div className="mx-auto max-w-[640px] px-4 py-24 text-center"><p role="alert" className="border border-garmin-error p-3 text-[14px] leading-[21px] text-garmin-error">{t("loadFailed", { error })}</p></div>;
   // The server converted the cart when it placed the order; re-read it rather than clearing it here.
   const placeOrder = (order: PlacedOrder) => { setPlaced(order); void refresh(); };
-  if (mode === "server") return server ? serverCart(t, kzt, server, { busy, error, setQty, remove, clear, acknowledge, placeOrder, refresh }) : emptyCart(t);
+  if (mode === "server") return server ? serverCart(t, kzt, server, { busy, error: moveError ?? error, setQty, remove, clear, acknowledge, placeOrder, refresh, preorderOnItsOwn }) : emptyCart(t);
 
   if (items.length === 0) return emptyCart(t);
 

@@ -175,3 +175,33 @@ test("live bdb09fe lookup query never returns a preorder cart",async()=>{
   const byGuest=await q("SELECT id,version,expires_at FROM carts WHERE guest_token_hash=$1 AND user_id IS NULL AND status='active'",[createHmac("sha256",secret).update("grmn-cart-capability:v1:"+g.cookie.token).digest("hex")]);
   assert.equal(byUser.rowCount,0);assert.equal(byGuest.rowCount,0);
 });
+
+// Review 2026-12-06 (payments reviewer): a double click by a guest who already has a regular cart, and the three
+// ways a pre-order line could still reach the regular cart's checkout.
+test("a guest double click on Pre-order creates one pre-order cart, no error",async()=>{
+  const api=await cartService(),stocked=await product({stock:5}),pre=await product({preorder:true});
+  const first=await api.addLine(headers(),{variantId:stocked.variant,quantity:1,expectedCartVersion:0}),h=headers(guest(first.cookie.token));
+  const results=await Promise.allSettled([1,2,3].map(()=>api.startPreorder(h,{variantId:pre.variant,quantity:1})));
+  assert.deepEqual(results.map(r=>r.status),["fulfilled","fulfilled","fulfilled"],JSON.stringify(results.map(r=>r.reason?.message)));
+  assert.equal(new Set(results.map(r=>r.value.cart.id)).size,1);
+  assert.equal((await api.getCart(h)).cart.lines.length,1,"the regular cart is kept");
+});
+
+test("a regular-cart line that turned into a pre-order cannot be raised, is not merged, and blocks the regular checkout",async()=>{
+  const api=await cartService(),user=await owner(),h=headers(user.session),flip=await product({stock:1}),other=await product({stock:5});
+  let version=(await api.addLine(h,{variantId:flip.variant,quantity:1,expectedCartVersion:0})).cart.version;
+  version=(await api.addLine(h,{variantId:other.variant,quantity:1,expectedCartVersion:version})).cart.version;
+  // Its stock sells out elsewhere and staff open pre-orders.
+  await q("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference) VALUES($1,$2,$3,-1,0,'adjust',$4,'synthetic:sold')",[randomUUID(),flip.variant,mainId,"sold-"+randomUUID()]);
+  await q("UPDATE product_variants SET preorder_enabled=true WHERE id=$1",[flip.variant]);
+  await rejectsWith(api.setLine(h,flip.variant,{quantity:3,expectedCartVersion:version}),409,"PREORDER_USE_BUTTON");
+  await rejectsWith(api.quote(h,{cartVersion:version,displayCurrency:"KZT",delivery:KZ}),409,"PREORDER_USE_BUTTON");
+  // Removing it lets the rest check out.
+  version=(await api.setLine(h,flip.variant,{quantity:0,expectedCartVersion:version})).cart.version;
+  assert.ok((await api.quote(h,{cartVersion:version,displayCurrency:"KZT",delivery:KZ})).id);
+  // A guest cart holding a pre-order line (written directly, as an older cart would) does not pass it on at sign-in.
+  const pre=await product({preorder:true}),g=await api.addLine(headers(),{variantId:other.variant,quantity:1,expectedCartVersion:0});
+  await q("INSERT INTO cart_items(cart_id,variant_id,quantity) VALUES($1,$2,1)",[g.cart.id,pre.variant]);
+  const buyer=await owner(),merged=await api.merge(headers(buyer.session,guest(g.cookie.token)));
+  assert.deepEqual(merged.cart.lines.map(l=>l.variantId),[other.variant]);assert.ok(merged.cart.notices.some(n=>n.variantId===pre.variant));
+});

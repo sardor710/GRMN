@@ -194,8 +194,11 @@ export function createCartService({ database, secret, identify, market = "defaul
     if (who.token && sibling) {
       const hash = hashFor(who, kind) as string;
       await client.query("UPDATE carts SET guest_token_hash=$2 WHERE guest_token_hash=$1 AND user_id IS NULL AND status<>$3", [hash, randomBytes(32).toString("hex"), status]);
-      const cart = (await client.query<CartRow>(`INSERT INTO carts(id,guest_token_hash,market,status,expires_at) VALUES(gen_random_uuid(),$1,$2,$3,clock_timestamp()+interval '${GUEST_TTL}') RETURNING id,version,expires_at`, [hash, market, status])).rows[0];
-      return { cart, inserted: true };
+      // A concurrent request (double click) may have created it first: then that cart is locked and used.
+      const cart = (await client.query<CartRow>(`INSERT INTO carts(id,guest_token_hash,market,status,expires_at) VALUES(gen_random_uuid(),$1,$2,$3,clock_timestamp()+interval '${GUEST_TTL}') ON CONFLICT (guest_token_hash) DO NOTHING RETURNING id,version,expires_at`, [hash, market, status])).rows[0];
+      if (cart) return { cart, inserted: true };
+      const existing = await loadCart(client, who, true, kind);
+      return existing ? { cart: existing, inserted: false } : conflict();
     }
     const token = randomBytes(32).toString("base64url");
     const hash = kind === "cart" ? digest(token) : preorderDigest(token);
@@ -335,7 +338,8 @@ export function createCartService({ database, secret, identify, market = "defaul
         // 0037: a staff-offer line keeps the offered quantity (remove it, or ask for a new offer).
         if ((await client.query("SELECT 1 FROM cart_items WHERE cart_id=$1 AND variant_id=$2 AND offer_id IS NOT NULL", [cart.id, variantId])).rowCount) requestOnly();
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
-        if (kind === "cart" && existing === null && offer.availability === "preorder") useButton();
+        // 0039 review: a regular-cart line that turned into a pre-order (its stock sold out) cannot be raised either.
+        if (kind === "cart" && offer.availability === "preorder" && command.quantity > (existing ?? 0)) useButton();
         if (command.quantity > (existing ?? 0)) canHold(offer, command.quantity);
         if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
         await writeLine(client, cart.id, variantId, command.quantity, offer.amount);
@@ -430,6 +434,13 @@ export function createCartService({ database, secret, identify, market = "defaul
         const cart = await loadCart(client, who, true, kind);
         if ((cart?.version ?? 0) !== command.cartVersion) conflict();
         if (!cart) throw new AuthFailure("CART_EMPTY", 409, "Your cart is empty");
+        // 0039 review (owner rule): the regular cart never checks out a pre-order line — an older cart, or a line whose
+        // stock sold out after it was added. The cart page offers to buy it on its own (Pre-order this item).
+        if (kind === "cart") {
+          const lines = (await client.query<{ variant_id: string }>("SELECT variant_id FROM cart_items WHERE cart_id=$1 AND offer_id IS NULL", [cart.id])).rows;
+          const current = await offers(client, lines.map(line => line.variant_id));
+          if (lines.some(line => current.get(line.variant_id)?.availability === "preorder")) useButton();
+        }
         const quote = await createQuote(client, { cartId: cart.id, cartVersion: cart.version, userId: who.userId },
           { market, displayCurrency: command.displayCurrency, couponCode: command.couponCode ?? null, delivery }, quoteTtlSeconds);
         return { ...quote, paymentMethod: (await offeredMethods(client))[0] };
@@ -521,7 +532,8 @@ export function createCartService({ database, secret, identify, market = "defaul
             continue;
           }
           const offer = current.get(line.variant_id);
-          if (!offer || offer.amount === null) { notices.push({ code: "item_unavailable", variantId: line.variant_id }); continue; }
+          // 0039 review: a pre-order line never moves into the account's regular cart (pre-orders are bought on their own).
+          if (!offer || offer.amount === null || offer.availability === "preorder") { notices.push({ code: "item_unavailable", variantId: line.variant_id }); continue; }
           const existing = await lineQuantity(client, account.id, line.variant_id);
           if (existing === null && count >= MAX_CART_LINES) { notices.push({ code: "quantity_adjusted", variantId: line.variant_id }); continue; }
           if (existing === null) count++;

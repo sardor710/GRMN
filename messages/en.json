@@ -217,7 +217,9 @@
     "checkoutUnavailable": "Online checkout is not available yet. Your cart is saved in this browser.",
     "startShopping": "Start Shopping",
     "preorderEta": "Pre-order · delivery in {from}–{to} weeks",
-    "preorderLine": "Pre-order · we will call you with the delivery date"
+    "preorderLine": "Pre-order · we will call you with the delivery date",
+    "preorderSeparate": "Pre-order items are bought on their own. Use “Pre-order this item” to buy it separately; the rest of your cart stays here.",
+    "preorderMove": "Pre-order this item"
   },
   "CatalogueGrid": {
     "compare": "Compare",

@@ -61,8 +61,8 @@ await step("preorder", async () => {
   check("pre-order line shows the ETA weeks", /Pre-order · delivery in \d+–\d+ weeks/.test(lineText));
   await shot(page, "p01-preorder-checkout");
   // Quantity can change (pre-order has no limit in the QA seed).
-  await page.getByRole("button", { name: "Increase quantity" }).click();
-  await page.waitForTimeout(2500);
+  await Promise.all([page.waitForResponse(r => r.url().includes("/api/cart/lines/") && r.request().method() === "PUT", { timeout: 60000 }), page.getByRole("button", { name: "Increase quantity" }).click()]);
+  await page.waitForTimeout(500);
   const increased = await page.locator("[data-preorder-checkout-line]").innerText();
   check("quantity can be increased", /−\s*2\s*\+/.test(increased), increased.replace(/\s+/g, " "));
   const middle = await serverCart(page);
