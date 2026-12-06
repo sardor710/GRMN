@@ -105,7 +105,8 @@
       "needsRule": "An automatic group needs at least one rule: total spent, items bought or products bought.",
       "saveFailed": "The group could not be saved.",
       "archiveFailed": "The group could not be archived.",
-      "membersFailed": "Members could not be changed."
+      "membersFailed": "Members could not be changed.",
+      "conflict": "This record changed. Reload before saving."
     },
     "members": {
       "title": "Members",

@@ -63,7 +63,7 @@ export function GroupsPanel() {
     setLoading(true);
     try {
       const response = await fetch("/api/admin/customer-groups");
-      if (!response.ok) throw new Error(await responseError(response, t("errors.unavailable")));
+      if (!response.ok) throw new Error(await responseError(response, t("errors.unavailable"), t("errors.conflict")));
       setGroups(((await response.json()) as { groups?: Group[] }).groups ?? []);
       setError(null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : t("errors.unavailable")); }
@@ -74,7 +74,7 @@ export function GroupsPanel() {
   const loadMembers = useCallback(async (id: string) => {
     try {
       const response = await fetch(`/api/admin/customer-groups?id=${encodeURIComponent(id)}`);
-      if (!response.ok) throw new Error(await responseError(response, t("errors.membersUnavailable")));
+      if (!response.ok) throw new Error(await responseError(response, t("errors.membersUnavailable"), t("errors.conflict")));
       const data = (await response.json()) as { group: Group; members: Member[] };
       setSelected(data.group); setMembers(data.members); setMembersError(null);
     } catch (failure) { setMembersError(failure instanceof Error ? failure.message : t("errors.membersUnavailable")); }
@@ -107,7 +107,7 @@ export function GroupsPanel() {
     try {
       const body = { ...(selected ? { id: selected.id, version: selected.version } : {}), name: form.name.trim(), kind: form.kind, rules };
       const response = await fetch("/api/admin/customer-groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!response.ok) throw new Error(await responseError(response, t("errors.saveFailed")));
+      if (!response.ok) throw new Error(await responseError(response, t("errors.saveFailed"), t("errors.conflict")));
       const { group } = (await response.json()) as { group: Group };
       setSelected(group); setForm(formFor(group));
       await Promise.all([loadGroups(), loadMembers(group.id)]);
@@ -119,7 +119,7 @@ export function GroupsPanel() {
     if (!selected || !confirm(t("archiveConfirm", { name: selected.name }))) return;
     try {
       const response = await fetch(`/api/admin/customer-groups?id=${encodeURIComponent(selected.id)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await responseError(response, t("errors.archiveFailed")));
+      if (!response.ok) throw new Error(await responseError(response, t("errors.archiveFailed"), t("errors.conflict")));
       setSelected(null); setEditing(false); setMembers(null);
       await loadGroups();
     } catch (failure) { setFormError(failure instanceof Error ? failure.message : t("errors.archiveFailed")); }
@@ -129,7 +129,7 @@ export function GroupsPanel() {
     if (!selected) return;
     try {
       const response = await fetch(`/api/admin/customer-groups?id=${encodeURIComponent(selected.id)}&action=${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userIds: [userId] }) });
-      if (!response.ok) throw new Error(await responseError(response, t("errors.membersFailed")));
+      if (!response.ok) throw new Error(await responseError(response, t("errors.membersFailed"), t("errors.conflict")));
       const data = (await response.json()) as { members?: Member[] };
       if (data.members) setMembers(data.members);
       setMembersError(null);
