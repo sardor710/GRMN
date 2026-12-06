@@ -10,6 +10,7 @@ import type { TaxonomyNode } from "../../../contracts/admin-catalog.ts";
 import { normalizeCategories, type CategoryRef } from "../../../lib/admin/taxonomy-tree.ts";
 import { SEARCH_WORD_LOCALES, joinSearchWords, searchWordsFromStored, splitSearchWords, type SearchWordLocale, type SearchWords } from "../../../lib/catalog/search-words.ts";
 import { compatibilityCommand, compatibilityFromPayload, emptyCompatibility, type CompatibilityForm } from "./compatibility-state.ts";
+import { adoptLegacySpecOverlay, removeOverlayRow, savedTranslations, translationsFromPayload, type ProductTranslations } from "./localized-field.ts";
 
 export type RawPayload = Record<string, unknown>;
 export interface InTheBoxItem { label: string; image?: string }
@@ -56,6 +57,8 @@ export interface EditorForm {
   ogImage: string;
   /** Smart search M2: search words per language as typed (comma or new-line separated); cleaned into lists on save. */
   searchWords: Record<SearchWordLocale, string>;
+  /** M4: ru/kk overlays (PRODUCT_SPEC shape) edited through the EN | RU | KZ switch; sent back on save. */
+  translations: ProductTranslations;
 }
 
 const str = (value: unknown, fallback = ""): string => (typeof value === "string" ? value : fallback);
@@ -73,6 +76,7 @@ export function blankForm(): EditorForm {
     options: [], variants: [], overviewHtml: "", specGroups: [], inTheBox: [], categories: [], related: [], compatibility: emptyCompatibility(),
     productCode: "", seoTitle: "", seoDescription: "", focusKeywords: [], canonicalUrl: "", noIndex: false, ogImage: "",
     searchWords: { en: "", ru: "", kk: "" },
+    translations: {},
   };
 }
 
@@ -87,6 +91,14 @@ export function normalizeInTheBox(value: unknown): InTheBoxItem[] {
     }
     return [];
   });
+}
+
+/** Overlay rows of in-the-box items that normalizeInTheBox drops (blank labels) are dropped too, keeping RU/KZ aligned. */
+function alignInTheBoxOverlay(translations: ProductTranslations, raw: unknown): ProductTranslations {
+  const rows = arr<unknown>(raw);
+  let out = translations;
+  for (let index = rows.length - 1; index >= 0; index--) if (!normalizeInTheBox([rows[index]]).length) out = removeOverlayRow(out, ["inTheBox"], index);
+  return out;
 }
 
 /** Grouped specs; a legacy flat list becomes one "General" group so it is editable the same way. */
@@ -108,6 +120,7 @@ export function formFromPayload(payload: RawPayload, makeId: (prefix: string) =>
   if (!images.length && legacyImage) images = [{ id: makeId("img"), src: legacyImage, alt: str(payload.name), source: "url" }];
   const defaultImageId = images.some(image => image.id === payload.defaultImageId) ? str(payload.defaultImageId) : images[0]?.id ?? "";
   const relations = (payload.relations && typeof payload.relations === "object" ? payload.relations : {}) as { related?: unknown };
+  const specGroups = specGroupsFrom(payload);
   return {
     ...blank,
     name: str(payload.name),
@@ -131,7 +144,7 @@ export function formFromPayload(payload: RawPayload, makeId: (prefix: string) =>
     options: arr<ProductOption>(payload.options),
     variants: arr<ProductVariant>(payload.variants),
     overviewHtml: str(payload.overviewHtml),
-    specGroups: specGroupsFrom(payload),
+    specGroups,
     inTheBox: normalizeInTheBox(payload.inTheBox),
     categories: normalizeCategories(arr<CategoryRef>(payload.categories).filter(item => item && typeof item.key === "string")),
     related: arr<string>(relations.related).filter(item => typeof item === "string"),
@@ -144,6 +157,8 @@ export function formFromPayload(payload: RawPayload, makeId: (prefix: string) =>
     noIndex: payload.noIndex === true,
     ogImage: str(payload.ogImage),
     searchWords: searchWordsText(searchWordsFromStored(payload.searchWords ?? {})),
+    // A flat legacy `specs` overlay is laid out as the groups the editor shows, so a save keeps every row.
+    translations: alignInTheBoxOverlay(adoptLegacySpecOverlay(translationsFromPayload(payload.translations), specGroups), payload.inTheBox),
   };
 }
 
@@ -256,6 +271,9 @@ export function buildCommand(base: RawPayload, form: EditorForm, isNew: boolean)
     ogImage: form.ogImage,
     searchWords: searchWordsCommand(form.searchWords),
   });
+  // The form's overlays replace the copy GET returned (a sent locale replaces the stored one; `ru: {}` clears it).
+  if (Object.keys(form.translations).length || base.translations !== undefined) command.translations = savedTranslations(form);
+  else delete command.translations;
   if (form.productCode.trim()) command.productCode = form.productCode.trim(); else delete command.productCode;
   const compatibility = compatibilityCommand(base, form.compatibility);
   if (compatibility) command.compatibility = compatibility; else delete command.compatibility;
@@ -317,6 +335,8 @@ export function applyImportedDraft(form: EditorForm, draft: Partial<CMSProduct>,
     focusKeywords: draft.focusKeywords ?? [],
     canonicalUrl: draft.canonicalUrl ?? "",
     ogImage: draft.ogImage ?? "",
+    // Every text was replaced by the import: the old RU/KZ texts no longer match it (an emptied locale is cleared on save).
+    translations: Object.fromEntries(Object.keys(form.translations).map((locale) => [locale, {}])),
   };
 }
 

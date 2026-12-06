@@ -11,6 +11,7 @@ import {
   type ContentBlock,
 } from "@/lib/cms/variant-content-edit";
 import { InTheBoxEditor, OverviewHtmlEditor, SpecsBlockEditor } from "./ContentBlockEditors";
+import type { LocalizedValue, OverlayPath } from "./localized-field";
 
 // Task 2.3: per-variant Specs (incl. grouped specs), Overview and In the box (inherit with override,
 // Task 2.1). Each block is "Same as product" (no key in variant.content) or "Own" (key present, even
@@ -29,14 +30,93 @@ export function ownedBlockLabels(content: VariantContent | undefined): string[] 
   return BLOCKS.filter((b) => ownsBlock(content, b.id)).map((b) => b.label);
 }
 
+/** M4: RU/KZ mode. Paths are overlay paths (["variants", <id>, "content", …]); EN text is the placeholder. */
+export interface VariantContentTranslation {
+  locale: "ru" | "kk";
+  get: (path: OverlayPath) => LocalizedValue;
+  set: (path: OverlayPath, value: string) => void;
+}
+
 interface VariantContentEditorProps {
   variant: ProductVariant;
   product: ProductContentDTO;
   /** `content` is `undefined` when the variant inherits every block; `removed` lists keys switched back to Same as product. */
   onChange: (content: VariantContent | undefined, removed?: (keyof VariantContent)[]) => void;
+  /** When set, the variant's own blocks are shown for translation: texts only, no Own/Same switch, no rows added or removed. */
+  translation?: VariantContentTranslation;
 }
 
-export function VariantContentEditor({ variant, product, onChange }: VariantContentEditorProps) {
+const inputClass = "h-8 w-full min-w-0 border border-border bg-white px-2.5 text-xs text-black placeholder:text-neutral-400 focus:border-black focus:outline-none rounded-none";
+
+function LocalizedInput({ translation, path, label, className = "", multiline = false }: { translation: VariantContentTranslation; path: OverlayPath; label: string; className?: string; multiline?: boolean }) {
+  const field = translation.get(path);
+  const props = {
+    "aria-label": label,
+    lang: translation.locale,
+    value: field.value,
+    placeholder: field.fallback,
+    onChange: (event: { target: { value: string } }) => translation.set(path, event.target.value),
+  };
+  const tint = field.missing ? " bg-[#fffbea]" : "";
+  return multiline
+    ? <textarea {...props} rows={5} className={`${inputClass} h-auto py-2 font-mono${tint} ${className}`} />
+    : <input type="text" {...props} className={`${inputClass}${tint} ${className}`} />;
+}
+
+/** The variant's own blocks in RU/KZ: the same rows as English, texts only. */
+function VariantContentTranslationView({ variant, translation }: { variant: ProductVariant; translation: VariantContentTranslation }) {
+  const content = variant.content ?? {};
+  const prefix = ["variants", variant.id, "content"];
+  return (
+    <div className="space-y-3" data-variant-content={variant.id} data-variant-locale={translation.locale}>
+      {BLOCKS.map((block) => {
+        const own = ownsBlock(content, block.id);
+        return (
+          <section key={block.id} data-block={block.id} className="border border-border bg-white p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h5 className="font-sans text-xs font-semibold text-black">{block.label}</h5>
+              <span className="text-xs text-muted-foreground">{own ? "Own" : "Same as product"}</span>
+            </div>
+            {!own && <p className="text-xs text-muted-foreground">Uses the product&apos;s {block.label.toLowerCase()} and its translation (product tab of the same name).</p>}
+            {own && block.id === "specs" && (content.specGroups?.length ? (
+              content.specGroups.map((group, g) => (
+                <div key={g} className="space-y-1.5 border border-border p-2">
+                  <LocalizedInput translation={translation} path={[...prefix, "specGroups", g, "title"]} label={`Group ${g + 1} title`} className="font-semibold" />
+                  {group.items.map((_, i) => (
+                    <div key={i} className="flex gap-2">
+                      <LocalizedInput translation={translation} path={[...prefix, "specGroups", g, "items", i, "label"]} label={`Group ${g + 1} spec label ${i + 1}`} className="w-1/3 font-medium" />
+                      <LocalizedInput translation={translation} path={[...prefix, "specGroups", g, "items", i, "value"]} label={`Group ${g + 1} spec value ${i + 1}`} className="flex-1" />
+                    </div>
+                  ))}
+                </div>
+              ))
+            ) : (content.specs ?? []).length ? (
+              (content.specs ?? []).map((_, i) => (
+                <div key={i} className="flex gap-2">
+                  <LocalizedInput translation={translation} path={[...prefix, "specs", i, "label"]} label={`Spec label ${i + 1}`} className="w-1/3 font-medium" />
+                  <LocalizedInput translation={translation} path={[...prefix, "specs", i, "value"]} label={`Spec value ${i + 1}`} className="flex-1" />
+                </div>
+              ))
+            ) : <p className="text-xs text-muted-foreground">No rows in English.</p>)}
+            {own && block.id === "overview" && (
+              <LocalizedInput translation={translation} path={[...prefix, "overviewHtml"]} label={`Overview (HTML) for ${variant.title}`} multiline />
+            )}
+            {own && block.id === "box" && ((content.inTheBox ?? []).length ? (content.inTheBox ?? []).map((_, i) => (
+              <LocalizedInput key={i} translation={translation} path={[...prefix, "inTheBox", i]} label={`In the box item ${i + 1}`} />
+            )) : <p className="text-xs text-muted-foreground">No items in English.</p>)}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+export function VariantContentEditor({ variant, product, onChange, translation }: VariantContentEditorProps) {
+  if (translation) return <VariantContentTranslationView variant={variant} translation={translation} />;
+  return <VariantContentEnglish variant={variant} product={product} onChange={onChange} />;
+}
+
+function VariantContentEnglish({ variant, product, onChange }: VariantContentEditorProps) {
   const content = variant.content ?? {};
   const emit = (next: VariantContent, removed?: (keyof VariantContent)[]) =>
     onChange(Object.keys(next).length ? next : undefined, removed);

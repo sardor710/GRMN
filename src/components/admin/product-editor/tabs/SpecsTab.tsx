@@ -9,6 +9,9 @@ import { Section } from "../Field";
 import { SpecPasteDialog } from "../SpecPasteDialog";
 import { inputClass, smallInputClass } from "../shared";
 import type { ProductEditorState } from "../useProductEditorState";
+import type { EditorForm } from "../editor-state";
+import { clearOverlayList, moveOverlayRow, removeOverlayRow, type ProductTranslations } from "../localized-field";
+import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
 const move = <T,>(list: T[], from: number, to: number): T[] => {
   if (to < 0 || to >= list.length) return list;
@@ -18,27 +21,43 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
   return next;
 };
 
+/** Whether `next` keeps every current group and row in place (an append), so existing translations still match. */
+const keepsRows = (current: SpecGroup[], next: SpecGroup[]) =>
+  current.every((group, g) => next[g] && next[g].title === group.title && group.items.every((item, i) => next[g].items[i]?.label === item.label && next[g].items[i]?.value === item.value));
+
 // Spec groups (plan M3.5): group title + label/value rows, all editable and reorderable. New products start
-// empty; "Paste specs" fills them from Excel, a website table or text.
-export function SpecsTab({ editor }: { editor: ProductEditorState }) {
+// empty; "Paste specs" fills them from Excel, a website table or text. M4: the EN | RU | KZ switch shows the same
+// rows in each language; RU/KZ edit only the texts, and deleting or moving an English row does the same to RU/KZ.
+export function SpecsTab({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
   const { form, update } = editor;
+  const { get, set } = useLocalizedFields(editor, locale);
   const [pasteOpen, setPasteOpen] = useState(false);
   const groups = form.specGroups;
-  const setGroups = (next: SpecGroup[]) => update({ specGroups: next });
-  const patchGroup = (index: number, patch: Partial<SpecGroup>) => setGroups(groups.map((group, i) => (i === index ? { ...group, ...patch } : group)));
+  const english = locale === "en";
+  const structure = english ? undefined : "Structure is edited in English";
+  const change = (next: (previous: EditorForm) => { specGroups: SpecGroup[]; translations: ProductTranslations }) =>
+    update((previous) => ({ ...previous, ...next(previous) }));
+  const patchGroups = (fn: (groups: SpecGroup[]) => SpecGroup[], translations?: (t: ProductTranslations) => ProductTranslations) =>
+    change((previous) => ({ specGroups: fn(previous.specGroups), translations: translations ? translations(previous.translations) : previous.translations }));
+  const patchItems = (groupIndex: number, fn: (items: SpecGroup["items"]) => SpecGroup["items"], translations?: (t: ProductTranslations) => ProductTranslations) =>
+    patchGroups((list) => list.map((group, i) => (i === groupIndex ? { ...group, items: fn(group.items) } : group)), translations);
   const rows = groups.reduce((total, group) => total + group.items.length, 0);
+  const applyPaste = (next: SpecGroup[]) =>
+    change((previous) => ({ specGroups: next, translations: keepsRows(previous.specGroups, next) ? previous.translations : clearOverlayList(previous.translations, ["specGroups", "specs"]) }));
 
   return (
+    <div>
+    <TranslationBar editor={editor} window="specs" locale={locale} onLocale={onLocale} />
     <Section
       id="specs"
       title="Specifications"
       description={rows ? `${groups.length} ${groups.length === 1 ? "group" : "groups"}, ${rows} rows. Rows without a label and value are dropped on save.` : "No specs yet. Paste a table or add a group by hand."}
       actions={
         <>
-          <Button size="sm" variant="secondary" onClick={() => setPasteOpen(true)}>
+          <Button size="sm" variant="secondary" onClick={() => setPasteOpen(true)} disabled={!english} title={structure}>
             <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" /> Paste specs
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setGroups([...groups, { title: "", items: [{ label: "", value: "" }] }])}>
+          <Button size="sm" variant="outline" onClick={() => patchGroups((list) => [...list, { title: "", items: [{ label: "", value: "" }] }])} disabled={!english} title={structure}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add group
           </Button>
         </>
@@ -46,74 +65,91 @@ export function SpecsTab({ editor }: { editor: ProductEditorState }) {
     >
       {groups.length === 0 ? (
         <div className="grid place-items-center border border-dashed border-[#bfbfbf] bg-white px-6 py-12 text-center">
-          <p className="max-w-md text-[14px] text-[#333]">Copy the spec table from a spreadsheet or garmin.com and paste it; groups and rows are detected for you.</p>
-          <Button className="mt-4" variant="primary" onClick={() => setPasteOpen(true)}>
-            <ClipboardPaste className="h-4 w-4" aria-hidden="true" /> Paste specs
-          </Button>
+          <p className="max-w-md text-[14px] text-[#333]">{english ? "Copy the spec table from a spreadsheet or garmin.com and paste it; groups and rows are detected for you." : "There are no English specs to translate yet. Switch to EN to add them."}</p>
+          {english && (
+            <Button className="mt-4" variant="primary" onClick={() => setPasteOpen(true)}>
+              <ClipboardPaste className="h-4 w-4" aria-hidden="true" /> Paste specs
+            </Button>
+          )}
         </div>
       ) : (
         <ol className="space-y-4">
-          {groups.map((group, groupIndex) => (
+          {groups.map((group, groupIndex) => {
+            const title = get(["specGroups", groupIndex, "title"]);
+            return (
             <li key={groupIndex} className="border border-[#d9d9d9] bg-white">
               <div className="flex flex-wrap items-center gap-2 border-b border-[#e5e5e5] bg-[#f7f7f7] px-3 py-2">
                 <label className="sr-only" htmlFor={`spec-group-${groupIndex}`}>Group title</label>
                 <input
                   id={`spec-group-${groupIndex}`}
-                  value={group.title}
-                  onChange={(event) => patchGroup(groupIndex, { title: event.target.value })}
-                  placeholder="Group title, e.g. General"
-                  className={cn(inputClass, "h-9 min-w-0 flex-1 basis-56 font-bold")}
+                  lang={locale}
+                  value={title.value}
+                  onChange={(event) => set(["specGroups", groupIndex, "title"], event.target.value)}
+                  placeholder={english ? "Group title, e.g. General" : title.fallback}
+                  className={cn(inputClass, "h-9 min-w-0 flex-1 basis-56 font-bold", missingClass(title))}
                 />
                 <span className="text-[12px] text-[#666]">{group.items.length} rows</span>
                 <div className="ml-auto flex items-center">
-                  <Button size="icon-sm" variant="ghost" aria-label="Move group up" disabled={groupIndex === 0} onClick={() => setGroups(move(groups, groupIndex, groupIndex - 1))}><ArrowUp className="h-4 w-4" /></Button>
-                  <Button size="icon-sm" variant="ghost" aria-label="Move group down" disabled={groupIndex === groups.length - 1} onClick={() => setGroups(move(groups, groupIndex, groupIndex + 1))}><ArrowDown className="h-4 w-4" /></Button>
+                  <Button size="icon-sm" variant="ghost" aria-label="Move group up" title={structure} disabled={!english || groupIndex === 0} onClick={() => patchGroups((list) => move(list, groupIndex, groupIndex - 1), (t) => moveOverlayRow(t, ["specGroups"], groupIndex, groupIndex - 1))}><ArrowUp className="h-4 w-4" /></Button>
+                  <Button size="icon-sm" variant="ghost" aria-label="Move group down" title={structure} disabled={!english || groupIndex === groups.length - 1} onClick={() => patchGroups((list) => move(list, groupIndex, groupIndex + 1), (t) => moveOverlayRow(t, ["specGroups"], groupIndex, groupIndex + 1))}><ArrowDown className="h-4 w-4" /></Button>
                   <Button
                     size="icon-sm"
                     variant="ghost"
                     aria-label={`Delete group ${group.title || groupIndex + 1}`}
+                    title={structure}
+                    disabled={!english}
                     className="text-[#c20f2f]"
-                    onClick={() => { if (!group.items.some((item) => item.label || item.value) || window.confirm(`Delete the group “${group.title || "untitled"}” and its ${group.items.length} rows?`)) setGroups(groups.filter((_, i) => i !== groupIndex)); }}
+                    onClick={() => { if (!group.items.some((item) => item.label || item.value) || window.confirm(`Delete the group “${group.title || "untitled"}” and its ${group.items.length} rows?`)) patchGroups((list) => list.filter((_, i) => i !== groupIndex), (t) => removeOverlayRow(t, ["specGroups"], groupIndex)); }}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
               <ul className="divide-y divide-[#f0f0f0]">
-                {group.items.map((item, rowIndex) => (
+                {group.items.map((item, rowIndex) => {
+                  const label = get(["specGroups", groupIndex, "items", rowIndex, "label"]);
+                  const value = get(["specGroups", groupIndex, "items", rowIndex, "value"]);
+                  return (
                   <li key={rowIndex} className="grid grid-cols-[1fr_auto] gap-2 px-3 py-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:items-center">
                     <input
                       aria-label={`Label, row ${rowIndex + 1}`}
-                      value={item.label}
-                      onChange={(event) => patchGroup(groupIndex, { items: group.items.map((row, i) => (i === rowIndex ? { ...row, label: event.target.value } : row)) })}
-                      placeholder="Label"
-                      className={cn(smallInputClass, "font-medium")}
+                      lang={locale}
+                      value={label.value}
+                      onChange={(event) => set(["specGroups", groupIndex, "items", rowIndex, "label"], event.target.value)}
+                      placeholder={english ? "Label" : label.fallback}
+                      className={cn(smallInputClass, "font-medium", missingClass(label))}
                     />
                     <input
                       aria-label={`Value, row ${rowIndex + 1}`}
-                      value={item.value}
-                      onChange={(event) => patchGroup(groupIndex, { items: group.items.map((row, i) => (i === rowIndex ? { ...row, value: event.target.value } : row)) })}
-                      placeholder="Value"
-                      className={cn(smallInputClass, "col-start-1 sm:col-start-auto")}
+                      lang={locale}
+                      value={value.value}
+                      onChange={(event) => set(["specGroups", groupIndex, "items", rowIndex, "value"], event.target.value)}
+                      placeholder={english ? "Value" : value.fallback}
+                      className={cn(smallInputClass, "col-start-1 sm:col-start-auto", missingClass(value))}
                     />
                     <div className="col-start-2 row-span-2 row-start-1 flex sm:col-start-auto items-center self-start sm:row-span-1 sm:row-start-auto sm:self-auto">
-                      <Button size="icon-sm" variant="ghost" aria-label="Move row up" disabled={rowIndex === 0} onClick={() => patchGroup(groupIndex, { items: move(group.items, rowIndex, rowIndex - 1) })}><ArrowUp className="h-3.5 w-3.5" /></Button>
-                      <Button size="icon-sm" variant="ghost" aria-label="Move row down" disabled={rowIndex === group.items.length - 1} onClick={() => patchGroup(groupIndex, { items: move(group.items, rowIndex, rowIndex + 1) })}><ArrowDown className="h-3.5 w-3.5" /></Button>
-                      <Button size="icon-sm" variant="ghost" aria-label="Delete row" className="text-[#c20f2f]" onClick={() => patchGroup(groupIndex, { items: group.items.filter((_, i) => i !== rowIndex) })}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button size="icon-sm" variant="ghost" aria-label="Move row up" title={structure} disabled={!english || rowIndex === 0} onClick={() => patchItems(groupIndex, (items) => move(items, rowIndex, rowIndex - 1), (t) => moveOverlayRow(t, ["specGroups", groupIndex, "items"], rowIndex, rowIndex - 1))}><ArrowUp className="h-3.5 w-3.5" /></Button>
+                      <Button size="icon-sm" variant="ghost" aria-label="Move row down" title={structure} disabled={!english || rowIndex === group.items.length - 1} onClick={() => patchItems(groupIndex, (items) => move(items, rowIndex, rowIndex + 1), (t) => moveOverlayRow(t, ["specGroups", groupIndex, "items"], rowIndex, rowIndex + 1))}><ArrowDown className="h-3.5 w-3.5" /></Button>
+                      <Button size="icon-sm" variant="ghost" aria-label="Delete row" title={structure} disabled={!english} className="text-[#c20f2f]" onClick={() => patchItems(groupIndex, (items) => items.filter((_, i) => i !== rowIndex), (t) => removeOverlayRow(t, ["specGroups", groupIndex, "items"], rowIndex))}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
-              <div className="px-3 py-2">
-                <Button size="sm" variant="link" onClick={() => patchGroup(groupIndex, { items: [...group.items, { label: "", value: "" }] })}>
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add row
-                </Button>
-              </div>
+              {english && (
+                <div className="px-3 py-2">
+                  <Button size="sm" variant="link" onClick={() => patchItems(groupIndex, (items) => [...items, { label: "", value: "" }])}>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add row
+                  </Button>
+                </div>
+              )}
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
-      <SpecPasteDialog open={pasteOpen} onClose={() => setPasteOpen(false)} existing={groups} onApply={setGroups} />
+      <SpecPasteDialog open={pasteOpen} onClose={() => setPasteOpen(false)} existing={groups} onApply={applyPaste} />
     </Section>
+    </div>
   );
 }

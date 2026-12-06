@@ -16,10 +16,11 @@ const SITE_HOST = (process.env.NEXT_PUBLIC_SITE_URL || "https://garmin.tigr.uz")
 const textareaClass = inputClass.replace("h-10", "min-h-[64px] py-2");
 
 export function VariantSeoPanel({ editor }: { editor: ProductEditorState }) {
-  const { form, update, base } = editor;
+  const { form, update } = editor;
   const [locale, setLocale] = useState<ContentLocale>("ru");
   const [overwrite, setOverwrite] = useState(false);
-  const translations = base.translations;
+  // M4: the form's overlays (they change with the RU/KZ windows and Auto-translate), not the copy GET returned.
+  const translations = form.translations;
   const variants = form.variants.filter((variant) => variant.status !== "archived");
   // Generated text depends on the product's name, description, options and variants — not on the override fields being
   // typed — so the preview is recomputed only when those change (review fix: it reran on every keystroke).

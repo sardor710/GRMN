@@ -238,15 +238,17 @@ export async function listProducts(client: Query, raw: unknown, input: { withTot
 
 
 const skuSelect = `SELECT v.id,v.sku,v.name,v.status,v.is_default,p.public_key,p.name AS product_name,p.status AS product_status,p.version AS product_version,
-    to_char(p.updated_at AT TIME ZONE 'UTC',${iso}) AS updated,pr.amount_minor::text AS amount,pr.compare_at_minor::text AS compare,b.on_hand,b.reserved,
+    to_char(p.updated_at AT TIME ZONE 'UTC',${iso}) AS updated,cat.key AS category_key,cat.name AS category_name,pr.amount_minor::text AS amount,pr.compare_at_minor::text AS compare,b.on_hand,b.reserved,
     (SELECT json_agg(json_build_object('option',o.name,'value',ov.label) ORDER BY o.position,o.id) FROM variant_option_values s JOIN product_options o ON o.id=s.option_id JOIN option_values ov ON ov.id=s.option_value_id WHERE s.variant_id=v.id) AS options,
     COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id AND m.status='ready' WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL) ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id LIMIT 1),p.thumbnail_source) AS thumbnail
   FROM product_variants v JOIN products p ON p.id=v.product_id
   LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market='default'
+  LEFT JOIN LATERAL (SELECT c.key,c.name FROM product_categories x JOIN categories c ON c.id=x.category_id WHERE x.product_id=p.id AND x.is_primary LIMIT 1) cat ON true
   LEFT JOIN LATERAL (SELECT sum(ib.on_hand)::int AS on_hand,sum(ib.reserved)::int AS reserved FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) b ON true`;
-type SkuDbRow = { id: string; sku: string; name: string | null; status: string; is_default: boolean; public_key: string; product_name: string; product_status: string; product_version: number; updated: string; amount: string | null; compare: string | null; on_hand: number | null; reserved: number | null; options: { option: string; value: string }[] | null; thumbnail: string | null; product_id?: string };
+type SkuDbRow = { id: string; sku: string; name: string | null; status: string; is_default: boolean; public_key: string; product_name: string; product_status: string; product_version: number; updated: string; category_key: string | null; category_name: string | null; amount: string | null; compare: string | null; on_hand: number | null; reserved: number | null; options: { option: string; value: string }[] | null; thumbnail: string | null; product_id?: string };
 const skuRow = (row: SkuDbRow): SkuRow => ({
   variantId: row.id, sku: row.sku, title: row.name, options: row.options ?? [], productId: row.public_key, productName: row.product_name, productStatus: row.product_status, productVersion: row.product_version,
+  primaryCategory: row.category_key ? { key: row.category_key, name: row.category_name ?? row.category_key } : null,
   price: kzt(row.amount) ?? null, compareAt: kzt(row.compare) ?? null,
   stock: { onHand: row.on_hand ?? 0, reserved: row.reserved ?? 0, available: (row.on_hand ?? 0) - (row.reserved ?? 0), tracked: row.on_hand !== null },
   status: row.status, isDefault: row.is_default, thumbnail: row.thumbnail, updatedAt: row.updated,

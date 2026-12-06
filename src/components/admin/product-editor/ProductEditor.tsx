@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Eye, X } from "lucide-react";
 import type { CMSProduct } from "@/lib/cms/types";
 import { Button, StatusBadge } from "@/components/admin/ui";
+import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
 import { loadTaxonomy } from "@/components/admin/catalog/useTaxonomy";
 import { cn } from "@/lib/utils";
 import { defaultImageSrc, validateForm } from "./editor-state";
@@ -21,6 +22,7 @@ import { SearchWordsPanel } from "./SearchWordsPanel";
 import { splitSearchWords } from "@/lib/catalog/search-words";
 import { SpecsTab } from "./tabs/SpecsTab";
 import { VariantsTab } from "./tabs/VariantsTab";
+import { toTranslatableRecord, translationErrorTarget, translationsFromPayload, windowMissing, type ContentLocale, type TranslationWindow } from "./localized-field";
 
 export interface ProductEditorProps {
   /** Public key of the product to edit; null creates a new product. */
@@ -40,8 +42,10 @@ export interface ProductEditorProps {
 // indicator, Preview, Import) and a sticky save bar. Tabs are separate files under ./tabs.
 export function ProductEditor({ productKey, initialTab = "general", focusSku = null, onClose, onSaved, onOpenProduct }: ProductEditorProps) {
   const editor = useProductEditorState(productKey);
-  const { form, load, dirty, saving, saveError } = editor;
+  const { form, load, dirty, saving, saveError, update } = editor;
   const [tab, setTab] = useState<EditorTab>(initialTab);
+  // M4: the language of the text windows (General, Overview, Specs, In the box, Variants, SEO), shared between them.
+  const [contentLocale, setContentLocale] = useState<ContentLocale>("en");
   const [importOpen, setImportOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
@@ -83,6 +87,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
     const invalid = validateForm(form);
     if (invalid) {
       setNotice({ tone: "error", text: invalid.message });
+      setContentLocale("en");
       setTab(invalid.tab);
       return;
     }
@@ -93,9 +98,18 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   // After a SKU conflict, jump to where the clashing SKU is edited.
   useEffect(() => {
     if (!skuConflicts.length) return;
+    setContentLocale("en");
     setTab(form.variants.some((variant) => skuConflicts.includes(variant.sku.trim().toUpperCase())) ? "variants" : "general");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new conflict arrives
   }, [skuConflicts]);
+
+  // A translations save error ("translations.kk.name is longer than …") opens that language in the tab that holds it.
+  useEffect(() => {
+    const target = saveError ? translationErrorTarget(saveError.message) : null;
+    if (!target) return;
+    setContentLocale(target.locale);
+    setTab(target.tab);
+  }, [saveError]);
 
   const applyImport = async (draft: Partial<CMSProduct>) => {
     const taxonomy = await loadTaxonomy().catch(() => null);
@@ -105,7 +119,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   };
 
   const rows = form.specGroups.reduce((total, group) => total + group.items.length, 0);
-  const tabs: { id: EditorTab; label: string; count?: number }[] = [
+  const tabs: { id: EditorTab; label: string; count?: number; gap?: boolean }[] = [
     { id: "general", label: "General" },
     { id: "media", label: "Photos", count: form.images.length },
     { id: "variants", label: "Variants", count: form.variants.length },
@@ -116,6 +130,11 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
     { id: "seo", label: "SEO" },
     { id: "search", label: "Search words", count: splitSearchWords(form.searchWords.en).length + splitSearchWords(form.searchWords.ru).length + splitSearchWords(form.searchWords.kk).length },
   ];
+
+  // While RU/KZ is shown, a dot marks the text windows that still miss that language.
+  const TEXT_WINDOWS: Partial<Record<EditorTab, TranslationWindow>> = { general: "general", overview: "overview", specs: "specs", box: "box", variants: "variants", seo: "seo" };
+  if (contentLocale !== "en" && load.status === "ready") for (const item of tabs) { const window = TEXT_WINDOWS[item.id]; if (window) item.gap = windowMissing(form, contentLocale, window); }
+  const localeProps = { locale: contentLocale, onLocale: setContentLocale };
 
   const title = form.name.trim() || (editor.isNew ? "New product" : "Untitled product");
   const message = notice ?? (saveError ? { tone: "error" as const, text: saveError.message } : null);
@@ -140,6 +159,12 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {/* M4: RU + KZ for the whole product (incl. variants) into the form; staff review in the RU/KZ windows, then save. */}
+          {load.status === "ready" && (
+            <div className="hidden max-w-[360px] sm:block" data-auto-translate>
+              <AutoTranslateButton kind="product" record={() => toTranslatableRecord(form)} onTranslated={(translations) => update((previous) => ({ ...previous, translations: translationsFromPayload(translations) }))} />
+            </div>
+          )}
           <Button size="sm" variant="outline" onClick={() => setImportOpen(true)} disabled={load.status !== "ready"} aria-label="Import from garmin.com">
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">Import from garmin.com</span>
@@ -170,7 +195,10 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
                       active ? "border-black bg-[#f7f7f7] text-black" : "border-transparent text-[#666] hover:text-black",
                     )}
                   >
-                    {item.label}
+                    <span className="inline-flex items-center gap-1.5">
+                      {item.label}
+                      {item.gap && <><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#d97a00]" /><span className="sr-only">(not fully translated)</span></>}
+                    </span>
                     {item.count ? <span className="text-[12px] font-normal tabular-nums text-[#8c8c8c]">{item.count}</span> : null}
                   </button>
                 </li>
@@ -197,12 +225,12 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
               </div>
             ) : (
               <>
-                {tab === "general" && <GeneralTab editor={editor} skuConflicts={skuConflicts} onOpenTab={setTab} />}
+                {tab === "general" && <GeneralTab editor={editor} skuConflicts={skuConflicts} onOpenTab={setTab} {...localeProps} />}
                 {tab === "media" && <MediaTab editor={editor} />}
-                {tab === "variants" && <VariantsTab editor={editor} skuConflicts={skuConflicts} focusSku={focusSku} />}
-                {tab === "specs" && <SpecsTab editor={editor} />}
-                {tab === "overview" && <OverviewTab editor={editor} onPreview={() => setPreviewOpen(true)} />}
-                {tab === "box" && <InTheBoxTab editor={editor} />}
+                {tab === "variants" && <VariantsTab editor={editor} skuConflicts={skuConflicts} focusSku={focusSku} {...localeProps} />}
+                {tab === "specs" && <SpecsTab editor={editor} {...localeProps} />}
+                {tab === "overview" && <OverviewTab editor={editor} onPreview={() => setPreviewOpen(true)} {...localeProps} />}
+                {tab === "box" && <InTheBoxTab editor={editor} {...localeProps} />}
                 {tab === "accessories" && (
                   <CompatibilityTab
                     editor={editor}
@@ -212,7 +240,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
                     } : undefined}
                   />
                 )}
-                {tab === "seo" && <SeoTab editor={editor} />}
+                {tab === "seo" && <SeoTab editor={editor} {...localeProps} />}
                 {tab === "search" && <SearchWordsPanel editor={editor} />}
               </>
             )}
