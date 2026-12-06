@@ -225,3 +225,15 @@ test("deleting a row of a variant's own content in EN deletes it from that varia
   assert.deepEqual(rows.ru.variants["v-1"].content.specGroups[0].items, [{ label: "Стекло" }]);
   assert.deepEqual(alignVariantContentOverlay(translations, "v-1", { inTheBox: ["a"] }, { inTheBox: ["b"] }), translations, "an edit is not a deletion");
 });
+
+test("savedTranslations rebuilds the flat RU specs from the groups, row for row with the English flat list", async () => {
+  const { savedTranslations } = await import("../../src/components/admin/product-editor/localized-field.ts");
+  const state = form({
+    specGroups: [{ title: "General", items: [{ label: "Weight", value: "160 g" }, { label: "", value: "" }, { label: "Screen", value: "3.5 in" }] }, { title: "Battery", items: [{ label: "Life", value: "16 days" }] }],
+    translations: { ru: { specGroups: [{ title: "Общие", items: [{ label: "Вес", value: "160 г" }, {}, { label: "Экран" }] }, { title: "Батарея", items: [{ value: "16 дней" }] }], specs: [{ label: "stale" }] } },
+  });
+  const saved = savedTranslations(state);
+  // English saves specs = [Weight, Screen, Life] (blank row dropped); RU flat follows it exactly.
+  assert.deepEqual(saved.ru.specs, [{ label: "Вес", value: "160 г" }, { label: "Экран" }, { value: "16 дней" }]);
+  assert.equal(saved.ru.specGroups[0].items.length, 2, "the blank row is dropped from the groups too");
+});

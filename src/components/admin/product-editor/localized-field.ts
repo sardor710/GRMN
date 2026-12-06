@@ -231,6 +231,32 @@ export function savedTranslations(state: LocalizedState): ProductTranslations {
   });
   for (let g = state.specGroups.length - 1; g >= 0; g--) if (!keptGroups.includes(g)) out = removeOverlayRow(out, ["specGroups"], g);
   for (let i = state.inTheBox.length - 1; i >= 0; i--) if (blank(state.inTheBox[i].label)) out = removeOverlayRow(out, ["inTheBox"], i);
+  return withFlatSpecs(out, state.specGroups);
+}
+
+/**
+ * Review 2026-12-06 (advisor round-trip on production data): the storefront still reads the flat localized `specs`
+ * (SEO text, variant selection, the specs table of products without groups), and the save rebuilds English `specs`
+ * as the groups' rows in order. So every RU/KK overlay gets its flat `specs` rebuilt from its `specGroups`, row for
+ * row with the English flat list (blank English rows dropped, as the save drops them).
+ */
+function withFlatSpecs(translations: ProductTranslations, specGroups: readonly SpecGroup[]): ProductTranslations {
+  const kept = specGroups.map((group) => group.items.map((item, i) => (blank(item.label) && blank(item.value) ? -1 : i)).filter((i) => i >= 0)).filter((rows) => rows.length);
+  let out = translations;
+  for (const locale of OVERLAY_LOCALES) {
+    const overlay = out[locale];
+    if (!overlay) continue;
+    const groups = Array.isArray(overlay.specGroups) ? (overlay.specGroups as unknown[]) : null;
+    const flat: Record<string, string>[] = [];
+    if (groups) kept.forEach((rows, g) => rows.forEach((_, position) => {
+      const item = isObject(groups[g]) && Array.isArray((groups[g] as Record<string, unknown>).items) ? ((groups[g] as Record<string, unknown>).items as unknown[])[position] : undefined;
+      const row: Record<string, string> = {};
+      for (const field of ["label", "value"]) if (isObject(item) && typeof item[field] === "string" && !blank(item[field] as string)) row[field] = item[field] as string;
+      flat.push(row);
+    }));
+    const { specs: _old, ...rest } = overlay; void _old;
+    out = { ...out, [locale]: flat.some((row) => Object.keys(row).length) ? { ...rest, specs: flat } : rest };
+  }
   return out;
 }
 
