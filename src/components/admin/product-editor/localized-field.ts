@@ -114,7 +114,10 @@ export function adoptLegacySpecOverlay(translations: ProductTranslations, specGr
   let out = translations;
   for (const locale of OVERLAY_LOCALES) {
     const overlay = translations[locale];
-    if (!overlay || Array.isArray(overlay.specGroups) || !Array.isArray(overlay.specs) || !overlay.specs.length || !specGroups.length) continue;
+    if (!overlay || !Array.isArray(overlay.specs) || !specGroups.length) continue;
+    // Review 2026-12-06: the editor saves grouped specs only, so the old flat list is dropped once it has been laid
+    // out as groups (otherwise it would drift out of line with the English rows after a delete or move).
+    if (Array.isArray(overlay.specGroups) || !overlay.specs.length) { const { specs: _stale, ...rest } = overlay; void _stale; out = { ...out, [locale]: rest }; continue; }
     const flat = overlay.specs as unknown[];
     const groups = specGroups.map((group, g) => ({
       items: group.items.map((_, i) => {
@@ -124,7 +127,8 @@ export function adoptLegacySpecOverlay(translations: ProductTranslations, specGr
         return item;
       }),
     }));
-    out = { ...out, [locale]: { ...overlay, specGroups: groups } };
+    const { specs: _flat, ...rest } = overlay; void _flat;
+    out = { ...out, [locale]: { ...rest, specGroups: groups } };
   }
   return out;
 }

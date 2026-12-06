@@ -454,6 +454,16 @@ export function createCartService({ database, secret, identify, market = "defaul
     // would also complete it). A demo order is captured inside placeOrder (Task 3.2).
     async checkout(headers: Headers, idempotencyKey: string, input: unknown, kind: CartKind = "cart"): Promise<CheckoutResultDTO> {
       const who = await actor(headers);
+      // Review 2026-12-06: a regular-cart line that turned into a pre-order after the quote (sold out meanwhile) is not
+      // bought here either (the same rule as quote()).
+      if (kind === "cart") {
+        const cart = await loadCart(database.pool, who, false);
+        if (cart) {
+          const lines = (await database.pool.query<{ variant_id: string }>("SELECT variant_id FROM cart_items WHERE cart_id=$1 AND offer_id IS NULL", [cart.id])).rows;
+          const current = await offers(database.pool, lines.map(line => line.variant_id));
+          if (lines.some(line => current.get(line.variant_id)?.availability === "preorder")) useButton();
+        }
+      }
       const placed = await placeOrder(database.pool, secret, { userId: who.userId, guestTokenHash: who.userId ? null : hashFor(who, kind), staff: who.staff }, idempotencyKey, input,
         { clientAddress: clientAddress?.(headers) ?? null, cartStatus: STATUS[kind], ...(payments ? { payments } : {}) });
       if (placed.paymentMode !== "sandbox" || !payments) return placed;

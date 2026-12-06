@@ -205,3 +205,12 @@ test("a regular-cart line that turned into a pre-order cannot be raised, is not 
   const buyer=await owner(),merged=await api.merge(headers(buyer.session,guest(g.cookie.token)));
   assert.deepEqual(merged.cart.lines.map(l=>l.variantId),[other.variant]);assert.ok(merged.cart.notices.some(n=>n.variantId===pre.variant));
 });
+
+test("a line that turns into a pre-order between quote and checkout is not bought by the regular checkout",async()=>{
+  const api=await cartService(),user=await owner(),h=headers(user.session),flip=await product({stock:1});
+  const version=(await api.addLine(h,{variantId:flip.variant,quantity:1,expectedCartVersion:0})).cart.version;
+  const quote=await api.quote(h,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
+  await q("INSERT INTO stock_movements(id,variant_id,location_id,delta_on_hand,delta_reserved,reason,dedupe_key,source_reference) VALUES($1,$2,$3,-1,0,'adjust',$4,'synthetic:sold')",[randomUUID(),flip.variant,mainId,"sold-"+randomUUID()]);
+  await q("UPDATE product_variants SET preorder_enabled=true WHERE id=$1",[flip.variant]);
+  await rejectsWith(api.checkout(h,key(),body(quote)),409,"PREORDER_USE_BUTTON");
+});

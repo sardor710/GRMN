@@ -45,7 +45,6 @@ function LanguageDropdown({ search }: { search: string }) {
         ref={button}
         type="button"
         className={styles.trigger}
-        aria-haspopup="true"
         aria-expanded={open}
         aria-controls={id}
         aria-label={`${t("language")}: ${LOCALE_LABEL[current]}`}

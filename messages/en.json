@@ -219,7 +219,8 @@
     "preorderEta": "Pre-order · delivery in {from}–{to} weeks",
     "preorderLine": "Pre-order · we will call you with the delivery date",
     "preorderSeparate": "Pre-order items are bought on their own. Use “Pre-order this item” to buy it separately; the rest of your cart stays here.",
-    "preorderMove": "Pre-order this item"
+    "preorderMove": "Pre-order this item",
+    "preorderReplaceConfirm": "Your pre-order of {name} has not been placed yet and will be replaced. Continue?"
   },
   "CatalogueGrid": {
     "compare": "Compare",

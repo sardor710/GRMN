@@ -133,7 +133,12 @@ export function CartView({ catalog = {} }: { catalog?: CartCatalog }) {
   // 0039: start a pre-order for this line, take it out of the cart, and open the pre-order checkout.
   const preorderOnItsOwn = async (variantId: string, quantity: number) => {
     setMoveError(null);
-    try { await createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" })).preorder.start(variantId, quantity); }
+    const client = createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" }));
+    // Review 2026-12-06: a pre-order already waiting is replaced, so ask first (it is not in this cart any more).
+    const waiting = await client.preorder.get().catch(() => null);
+    const other = waiting?.lines.find(line => line.variantId !== variantId);
+    if (other && !window.confirm(t("preorderReplaceConfirm", { name: [other.name, other.variantName].filter(Boolean).join(" ") }))) return;
+    try { await client.preorder.start(variantId, quantity); }
     catch (failure) { setMoveError(failure instanceof Error ? failure.message : String(failure)); return; }
     await remove(variantId);
     router.push("/preorder");

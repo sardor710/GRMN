@@ -127,7 +127,8 @@ test("legacy flat specs overlay is read as group 0", () => {
   assert.equal(getLocalizedField(written, "kk", ["specGroups", 0, "items", 0, "label"]).value, "Салмағы");
   assert.equal(getLocalizedField(written, "kk", ["specGroups", 1, "items", 0, "value"]).value, "16 күнге дейін");
   assert.equal(getLocalizedField(written, "kk", ["specGroups", 0, "items", 1, "label"]).value, "Әйнек");
-  assert.deepEqual(adoptLegacySpecOverlay({ ru: { specGroups: [{ title: "Общие" }], specs: [{ label: "x" }] } }, raw.specGroups), { ru: { specGroups: [{ title: "Общие" }], specs: [{ label: "x" }] } }, "an existing grouped overlay wins");
+  assert.deepEqual(adoptLegacySpecOverlay({ ru: { specGroups: [{ title: "Общие" }], specs: [{ label: "x" }] } }, raw.specGroups), { ru: { specGroups: [{ title: "Общие" }] } }, "an existing grouped overlay wins and the stale flat list is dropped (review 2026-12-06)");
+  assert.equal("specs" in (legacy.translations.ru ?? {}), false, "after adoption the flat list is gone, so it cannot drift");
 });
 
 test("removeOverlayRow keeps ru aligned after deleting an English spec row", () => {
