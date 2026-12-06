@@ -153,6 +153,62 @@
       "title_brand": "Brand Presence",
       "title_length": "Meta Title Length",
       "title_missing": "Meta Title"
+    },
+    "product": {
+      "check": {
+        "title_missing_fail": "Product is missing a meta title.",
+        "title_length_warning": "Title is only {n} characters (ideal: 45–65). Too brief for search intent.",
+        "title_length_warning2": "Title is {n} characters. It may get truncated in Google search results.",
+        "title_length_pass": "Optimal length ({n} characters). Renders cleanly in search snippets.",
+        "title_brand_warning": "Title does not include \"Garmin\" brand keyword.",
+        "title_brand_pass": "Includes official Garmin brand anchor.",
+        "desc_missing_fail": "No meta description found. Search engines will generate an arbitrary snippet.",
+        "desc_length_warning": "Description is {n} characters (ideal: 120–160). Too short for rich previews.",
+        "desc_length_warning2": "Description is {n} characters and will truncate on mobile search results.",
+        "desc_length_pass": "Optimal length ({n} characters). Fits full snippet length.",
+        "keywords_missing_warning": "No target focus keywords assigned to this product.",
+        "keywords_match_warning": "None of the target focus keywords appear in the title or description.",
+        "keywords_match_pass": "{matched}/{total} target keywords aligned across meta headers.",
+        "schema_readiness_pass": "Product has complete price, specs, and image for Google Product JSON-LD.",
+        "schema_readiness_warning": "Missing complete specifications or pricing for maximal Google rich result badges.",
+        "og_image_pass": "High-resolution product image available for Facebook/Twitter share cards.",
+        "og_image_fail": "No featured preview image. Social shares will display blank placeholders."
+      },
+      "suggestion": {
+        "s1": "Add a descriptive SEO title containing the product model and brand name.",
+        "s2": "Expand title with key features or family name (e.g. \"fēnix 8 AMOLED | Multisport GPS Smartwatch\").",
+        "s3": "Shorten title to under 65 characters to prevent snippet ellipsis.",
+        "s4": "Append \"| Garmin\" or \"Garmin\" to capture high-authority branded searches.",
+        "s5": "Write an engaging meta description highlighting top specs and key buying benefits.",
+        "s6": "Include more battery life or GPS display details to reach ~140 characters.",
+        "s7": "Trim description to under 160 characters.",
+        "s8": "Add 3-5 focus keywords (e.g. \"multisport GPS watch\", \"Garmin fenix 8 review\").",
+        "s9": "Naturally insert primary focus keywords into the meta title or first sentence.",
+        "allGood": "Product SEO is fully optimized for top Google search visibility!"
+      }
+    },
+    "blog": {
+      "check": {
+        "blog_title_missing_fail": "Article is missing an SEO title.",
+        "blog_title_length_warning": "Title is {n} characters (ideal: 45–65). Too short for article search queries.",
+        "blog_title_length_warning2": "Title is {n} characters. Will truncate on Google search snippets.",
+        "blog_title_length_pass": "Ideal title length ({n} characters).",
+        "blog_desc_missing_fail": "No meta description or article excerpt defined.",
+        "blog_desc_length_warning": "Description is {n} chars (ideal: 120–160).",
+        "blog_desc_length_pass": "Optimal article summary ({n} characters).",
+        "blog_word_count_warning": "Thin content detected ({n} words). High-ranking articles typically exceed 400+ words.",
+        "blog_word_count_pass": "Substantial content depth ({n} words).",
+        "blog_keywords_missing_warning": "No focus search keywords assigned to this article.",
+        "blog_keywords_match_pass": "{total} target search keywords configured for article indexing.",
+        "blog_author_pass": "Attributed to author \"{author}\".",
+        "blog_author_warning": "Missing named author for Google editorial trust score.",
+        "blog_image_pass": "Cover image ready for OpenGraph and Article rich snippets.",
+        "blog_image_fail": "No cover image assigned to blog post."
+      },
+      "suggestion": {
+        "s1": "Add in-depth training tips, device walkthroughs, or athlete insights.",
+        "allGood": "Blog article SEO is in excellent standing."
+      }
     }
   }
 }

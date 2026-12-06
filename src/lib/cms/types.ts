@@ -295,6 +295,9 @@ export interface SEOCheckItem {
   label: string;
   status: 'pass' | 'warning' | 'fail';
   message: string;
+  /** Plan 2026-12-06 M8: the admin shows `seo.analyzer.<messageKey>` (with `params`) in its language; `message` stays English. */
+  messageKey?: string;
+  params?: Record<string, string | number>;
   impact: 'high' | 'medium' | 'low';
 }
 
@@ -304,6 +307,8 @@ export interface SEOScoreReport {
   status: 'excellent' | 'good' | 'needs_work' | 'critical';
   checks: SEOCheckItem[];
   suggestions: string[];
+  /** Plan 2026-12-06 M8: message keys of `suggestions`, same order (`seo.analyzer.<key>`). */
+  suggestionKeys?: string[];
 }
 
 export interface PageSEOAudit {

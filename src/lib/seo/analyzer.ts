@@ -31,6 +31,7 @@ function calculateGrade(score: number): {
 export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport {
   const checks: SEOCheckItem[] = [];
   const suggestions: string[] = [];
+  const suggestionKeys: string[] = [];
   let score = 100;
 
   const title = (product.seoTitle || product.name || '').trim();
@@ -46,9 +47,10 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Meta Title',
       status: 'fail',
       message: 'Product is missing a meta title.',
+      messageKey: 'product.check.title_missing_fail',
       impact: 'high',
     });
-    suggestions.push('Add a descriptive SEO title containing the product model and brand name.');
+    suggestions.push('Add a descriptive SEO title containing the product model and brand name.'); suggestionKeys.push('product.suggestion.s1');
     score -= 25;
   } else if (title.length < 35) {
     checks.push({
@@ -56,9 +58,11 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Meta Title Length',
       status: 'warning',
       message: `Title is only ${title.length} characters (ideal: 45–65). Too brief for search intent.`,
+      messageKey: 'product.check.title_length_warning',
+      params: { n: title.length },
       impact: 'medium',
     });
-    suggestions.push('Expand title with key features or family name (e.g. "fēnix 8 AMOLED | Multisport GPS Smartwatch").');
+    suggestions.push('Expand title with key features or family name (e.g. "fēnix 8 AMOLED | Multisport GPS Smartwatch").'); suggestionKeys.push('product.suggestion.s2');
     score -= 10;
   } else if (title.length > 70) {
     checks.push({
@@ -66,9 +70,11 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Meta Title Length',
       status: 'warning',
       message: `Title is ${title.length} characters. It may get truncated in Google search results.`,
+      messageKey: 'product.check.title_length_warning2',
+      params: { n: title.length },
       impact: 'low',
     });
-    suggestions.push('Shorten title to under 65 characters to prevent snippet ellipsis.');
+    suggestions.push('Shorten title to under 65 characters to prevent snippet ellipsis.'); suggestionKeys.push('product.suggestion.s3');
     score -= 5;
   } else {
     checks.push({
@@ -76,6 +82,8 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Meta Title Length',
       status: 'pass',
       message: `Optimal length (${title.length} characters). Renders cleanly in search snippets.`,
+      messageKey: 'product.check.title_length_pass',
+      params: { n: title.length },
       impact: 'low',
     });
   }
@@ -87,9 +95,10 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Brand Presence',
       status: 'warning',
       message: 'Title does not include "Garmin" brand keyword.',
+      messageKey: 'product.check.title_brand_warning',
       impact: 'medium',
     });
-    suggestions.push('Append "| Garmin" or "Garmin" to capture high-authority branded searches.');
+    suggestions.push('Append "| Garmin" or "Garmin" to capture high-authority branded searches.'); suggestionKeys.push('product.suggestion.s4');
     score -= 8;
   } else if (title) {
     checks.push({
@@ -97,6 +106,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Brand Presence',
       status: 'pass',
       message: 'Includes official Garmin brand anchor.',
+      messageKey: 'product.check.title_brand_pass',
       impact: 'low',
     });
   }
@@ -108,9 +118,10 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Meta Description',
       status: 'fail',
       message: 'No meta description found. Search engines will generate an arbitrary snippet.',
+      messageKey: 'product.check.desc_missing_fail',
       impact: 'high',
     });
-    suggestions.push('Write an engaging meta description highlighting top specs and key buying benefits.');
+    suggestions.push('Write an engaging meta description highlighting top specs and key buying benefits.'); suggestionKeys.push('product.suggestion.s5');
     score -= 25;
   } else if (description.length < 80) {
     checks.push({
@@ -118,9 +129,11 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Description Length',
       status: 'warning',
       message: `Description is ${description.length} characters (ideal: 120–160). Too short for rich previews.`,
+      messageKey: 'product.check.desc_length_warning',
+      params: { n: description.length },
       impact: 'medium',
     });
-    suggestions.push('Include more battery life or GPS display details to reach ~140 characters.');
+    suggestions.push('Include more battery life or GPS display details to reach ~140 characters.'); suggestionKeys.push('product.suggestion.s6');
     score -= 10;
   } else if (description.length > 175) {
     checks.push({
@@ -128,9 +141,11 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Description Length',
       status: 'warning',
       message: `Description is ${description.length} characters and will truncate on mobile search results.`,
+      messageKey: 'product.check.desc_length_warning2',
+      params: { n: description.length },
       impact: 'low',
     });
-    suggestions.push('Trim description to under 160 characters.');
+    suggestions.push('Trim description to under 160 characters.'); suggestionKeys.push('product.suggestion.s7');
     score -= 5;
   } else {
     checks.push({
@@ -138,6 +153,8 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Description Length',
       status: 'pass',
       message: `Optimal length (${description.length} characters). Fits full snippet length.`,
+      messageKey: 'product.check.desc_length_pass',
+      params: { n: description.length },
       impact: 'low',
     });
   }
@@ -149,9 +166,10 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Focus Keywords',
       status: 'warning',
       message: 'No target focus keywords assigned to this product.',
+      messageKey: 'product.check.keywords_missing_warning',
       impact: 'medium',
     });
-    suggestions.push('Add 3-5 focus keywords (e.g. "multisport GPS watch", "Garmin fenix 8 review").');
+    suggestions.push('Add 3-5 focus keywords (e.g. "multisport GPS watch", "Garmin fenix 8 review").'); suggestionKeys.push('product.suggestion.s8');
     score -= 15;
   } else {
     let matched = 0;
@@ -166,9 +184,10 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
         label: 'Keyword Optimization',
         status: 'warning',
         message: 'None of the target focus keywords appear in the title or description.',
+      messageKey: 'product.check.keywords_match_warning',
         impact: 'medium',
       });
-      suggestions.push('Naturally insert primary focus keywords into the meta title or first sentence.');
+      suggestions.push('Naturally insert primary focus keywords into the meta title or first sentence.'); suggestionKeys.push('product.suggestion.s9');
       score -= 10;
     } else {
       checks.push({
@@ -176,6 +195,8 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
         label: 'Keyword Optimization',
         status: 'pass',
         message: `${matched}/${keywords.length} target keywords aligned across meta headers.`,
+      messageKey: 'product.check.keywords_match_pass',
+      params: { matched: matched, total: keywords.length },
         impact: 'low',
       });
     }
@@ -188,6 +209,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Google Rich Snippet Schema',
       status: 'pass',
       message: 'Product has complete price, specs, and image for Google Product JSON-LD.',
+      messageKey: 'product.check.schema_readiness_pass',
       impact: 'low',
     });
   } else {
@@ -196,6 +218,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Google Rich Snippet Schema',
       status: 'warning',
       message: 'Missing complete specifications or pricing for maximal Google rich result badges.',
+      messageKey: 'product.check.schema_readiness_warning',
       impact: 'medium',
     });
     score -= 10;
@@ -208,6 +231,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Social Share & OpenGraph Media',
       status: 'pass',
       message: 'High-resolution product image available for Facebook/Twitter share cards.',
+      messageKey: 'product.check.og_image_pass',
       impact: 'low',
     });
   } else {
@@ -216,6 +240,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
       label: 'Social Share & OpenGraph Media',
       status: 'fail',
       message: 'No featured preview image. Social shares will display blank placeholders.',
+      messageKey: 'product.check.og_image_fail',
       impact: 'high',
     });
     score -= 15;
@@ -231,6 +256,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
     status,
     checks,
     suggestions: suggestions.length > 0 ? suggestions : ['Product SEO is fully optimized for top Google search visibility!'],
+    suggestionKeys: suggestionKeys.length > 0 ? suggestionKeys : ['product.suggestion.allGood'],
   };
 }
 
@@ -241,6 +267,7 @@ export function analyzeProductSEO(product: Partial<CMSProduct>): SEOScoreReport 
 export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
   const checks: SEOCheckItem[] = [];
   const suggestions: string[] = [];
+  const suggestionKeys: string[] = [];
   let score = 100;
 
   const title = (blog.seoTitle || blog.title || '').trim();
@@ -257,6 +284,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Meta Title',
       status: 'fail',
       message: 'Article is missing an SEO title.',
+      messageKey: 'blog.check.blog_title_missing_fail',
       impact: 'high',
     });
     score -= 25;
@@ -266,6 +294,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Meta Title Length',
       status: 'warning',
       message: `Title is ${title.length} characters (ideal: 45–65). Too short for article search queries.`,
+      messageKey: 'blog.check.blog_title_length_warning',
+      params: { n: title.length },
       impact: 'medium',
     });
     score -= 10;
@@ -275,6 +305,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Meta Title Length',
       status: 'warning',
       message: `Title is ${title.length} characters. Will truncate on Google search snippets.`,
+      messageKey: 'blog.check.blog_title_length_warning2',
+      params: { n: title.length },
       impact: 'low',
     });
     score -= 5;
@@ -284,6 +316,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Meta Title Length',
       status: 'pass',
       message: `Ideal title length (${title.length} characters).`,
+      messageKey: 'blog.check.blog_title_length_pass',
+      params: { n: title.length },
       impact: 'low',
     });
   }
@@ -295,6 +329,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Meta Description',
       status: 'fail',
       message: 'No meta description or article excerpt defined.',
+      messageKey: 'blog.check.blog_desc_missing_fail',
       impact: 'high',
     });
     score -= 25;
@@ -304,6 +339,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Description Length',
       status: 'warning',
       message: `Description is ${description.length} chars (ideal: 120–160).`,
+      messageKey: 'blog.check.blog_desc_length_warning',
+      params: { n: description.length },
       impact: 'medium',
     });
     score -= 10;
@@ -313,6 +350,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Description Length',
       status: 'pass',
       message: `Optimal article summary (${description.length} characters).`,
+      messageKey: 'blog.check.blog_desc_length_pass',
+      params: { n: description.length },
       impact: 'low',
     });
   }
@@ -324,9 +363,11 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Content Depth',
       status: 'warning',
       message: `Thin content detected (${wordCount} words). High-ranking articles typically exceed 400+ words.`,
+      messageKey: 'blog.check.blog_word_count_warning',
+      params: { n: wordCount },
       impact: 'high',
     });
-    suggestions.push('Add in-depth training tips, device walkthroughs, or athlete insights.');
+    suggestions.push('Add in-depth training tips, device walkthroughs, or athlete insights.'); suggestionKeys.push('blog.suggestion.s1');
     score -= 15;
   } else {
     checks.push({
@@ -334,6 +375,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Content Depth',
       status: 'pass',
       message: `Substantial content depth (${wordCount} words).`,
+      messageKey: 'blog.check.blog_word_count_pass',
+      params: { n: wordCount },
       impact: 'low',
     });
   }
@@ -345,6 +388,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Focus Keywords',
       status: 'warning',
       message: 'No focus search keywords assigned to this article.',
+      messageKey: 'blog.check.blog_keywords_missing_warning',
       impact: 'medium',
     });
     score -= 10;
@@ -354,6 +398,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Focus Keywords',
       status: 'pass',
       message: `${keywords.length} target search keywords configured for article indexing.`,
+      messageKey: 'blog.check.blog_keywords_match_pass',
+      params: { total: keywords.length },
       impact: 'low',
     });
   }
@@ -365,6 +411,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'E-E-A-T Author Signal',
       status: 'pass',
       message: `Attributed to author "${blog.author}".`,
+      messageKey: 'blog.check.blog_author_pass',
+      params: { author: blog.author },
       impact: 'low',
     });
   } else {
@@ -373,6 +421,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'E-E-A-T Author Signal',
       status: 'warning',
       message: 'Missing named author for Google editorial trust score.',
+      messageKey: 'blog.check.blog_author_warning',
       impact: 'low',
     });
     score -= 8;
@@ -385,6 +434,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Cover & Social Media Media',
       status: 'pass',
       message: 'Cover image ready for OpenGraph and Article rich snippets.',
+      messageKey: 'blog.check.blog_image_pass',
       impact: 'low',
     });
   } else {
@@ -393,6 +443,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
       label: 'Cover & Social Media Media',
       status: 'fail',
       message: 'No cover image assigned to blog post.',
+      messageKey: 'blog.check.blog_image_fail',
       impact: 'high',
     });
     score -= 15;
@@ -407,6 +458,7 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
     status,
     checks,
     suggestions: suggestions.length > 0 ? suggestions : ['Blog article SEO is in excellent standing.'],
+    suggestionKeys: suggestionKeys.length > 0 ? suggestionKeys : ['blog.suggestion.allGood'],
   };
 }
 

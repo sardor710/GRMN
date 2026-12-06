@@ -560,7 +560,7 @@ export function SEOEditor({
                         {tAnalyzer(`checkStatus.${check.status}`)}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{check.message}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{check.messageKey ? tAnalyzer(check.messageKey, check.params) : check.message}</p>
                   </div>
                 </div>
               ))}
@@ -574,7 +574,7 @@ export function SEOEditor({
                 </span>
                 <ul className="mt-1.5 space-y-1 text-xs text-neutral-600 list-disc list-inside">
                   {report.suggestions.map((s, idx) => (
-                    <li key={idx} className="leading-snug">{s}</li>
+                    <li key={idx} className="leading-snug">{report.suggestionKeys?.[idx] ? tAnalyzer(report.suggestionKeys[idx]) : s}</li>
                   ))}
                 </ul>
               </div>
