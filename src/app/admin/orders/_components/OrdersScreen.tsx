@@ -1,7 +1,7 @@
 "use client";
 
-import { formatCount, formatRecordAmount } from "@/lib/money";
 import { useState, useEffect, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import {
   Search,
@@ -20,7 +20,6 @@ import type { Order, FulfillmentStatus } from "@/lib/cms/types";
 import { AdminModal } from "@/components/admin/AdminModal";
 import {
   generateOrderMilestones,
-  formatOrderDate,
   calculateOrderRouteProgress,
 } from "@/lib/cms/order-lifecycle";
 import {
@@ -29,14 +28,22 @@ import {
   filterOrdersByStatuses,
   filterOrdersByDateRange,
 } from "@/lib/cms/order-filters";
-import { Button, StatusSelect } from "@/components/admin/ui";
+import { Button, StatusSelect, useStatusLabel } from "@/components/admin/ui";
+import { useAdminFormat } from "@/lib/admin/format";
 
 const FULFILLMENT_STATUSES: FulfillmentStatus[] = ["new", "processing", "shipped", "delivered", "canceled", "returned"];
 
 type DateRangePreset = "all" | "week" | "month" | "ytd" | "custom";
 type ViewMode = "board" | "list";
+const DATE_PRESETS: readonly DateRangePreset[] = ["all", "week", "month", "ytd", "custom"];
 
+// Legacy (JSON store) orders screen. Plan 2026-12-06 M7: texts from orders.legacy.*, statuses by code (common.status.*),
+// milestones by stage (orders.legacy.milestone.*), amounts and dates through useAdminFormat().
 export default function AdminOrdersPage() {
+  const t = useTranslations("orders.legacy");
+  const tc = useTranslations("common");
+  const statusLabel = useStatusLabel();
+  const fmt = useAdminFormat();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -114,11 +121,11 @@ export default function AdminOrdersPage() {
       });
 
       if (res.ok) {
-        showToast(`Order ${order.orderNumber} status updated to ${newStatus.toUpperCase()}`);
+        showToast(t("statusUpdated", { number: order.orderNumber, status: statusLabel(newStatus) }));
       } else {
         // Rollback on failure
         fetchOrders();
-        showToast("Failed to persist order status to server.");
+        showToast(t("statusFailed"));
       }
     } catch (err) {
       console.error("Failed to update status:", err);
@@ -257,10 +264,10 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="g-heading g-h2 text-black">Orders</h1>
+            <h1 className="g-heading g-h2 text-black">{t("title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1 font-sans">
-            Drag a card to another column to change its fulfillment stage.
+            {t("intro")}
           </p>
         </div>
 
@@ -276,10 +283,10 @@ export default function AdminOrdersPage() {
                   ? "bg-black text-white"
                   : "text-neutral-600 hover:text-black hover:bg-neutral-100"
               }`}
-              title="Switch to Kanban Board View"
+              title={t("boardViewTitle")}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Board View</span>
+              <span>{t("boardView")}</span>
             </button>
             <button
               type="button"
@@ -289,14 +296,14 @@ export default function AdminOrdersPage() {
                   ? "bg-black text-white"
                   : "text-neutral-600 hover:text-black hover:bg-neutral-100"
               }`}
-              title="Switch to Table List View"
+              title={t("listViewTitle")}
             >
               <List className="h-3.5 w-3.5" />
-              <span>List View</span>
+              <span>{t("listView")}</span>
             </button>
           </div>
 
-          <p className="max-w-xs text-xs text-muted-foreground">Exports are unavailable.</p>
+          <p className="max-w-xs text-xs text-muted-foreground">{t("exportsUnavailable")}</p>
         </div>
       </div>
 
@@ -305,10 +312,10 @@ export default function AdminOrdersPage() {
         <div className="bg-white border border-border p-5 rounded-none flex items-center justify-between">
           <div>
             <span className="text-xs text-muted-foreground font-semibold">
-              Revenue (filtered)
+              {t("revenue")}
             </span>
             <p className="mt-1 text-2xl font-bold leading-[30px] tabular-nums text-black">
-              {formatRecordAmount(totalRevenue, filteredOrders.length > 0 && filteredOrders.every(o => o.currency === "KZT") ? "KZT" : undefined)}
+              {fmt.amount(totalRevenue, filteredOrders.length > 0 && filteredOrders.every(o => o.currency === "KZT") ? "KZT" : undefined)}
             </p>
           </div>
         </div>
@@ -316,10 +323,10 @@ export default function AdminOrdersPage() {
         <div className="bg-white border border-border p-5 rounded-none flex items-center justify-between">
           <div>
             <span className="text-xs text-muted-foreground font-semibold">
-              Processing
+              {statusLabel("processing")}
             </span>
             <p className="mt-1 text-2xl font-bold leading-[30px] tabular-nums text-black">
-              {formatCount(processingCount)}
+              {fmt.number(processingCount)}
             </p>
           </div>
         </div>
@@ -327,10 +334,10 @@ export default function AdminOrdersPage() {
         <div className="bg-white border border-border p-5 rounded-none flex items-center justify-between">
           <div>
             <span className="text-xs text-muted-foreground font-semibold">
-              Delivered
+              {statusLabel("delivered")}
             </span>
             <p className="mt-1 text-2xl font-bold leading-[30px] tabular-nums text-black">
-              {formatCount(completedCount)}
+              {fmt.number(completedCount)}
             </p>
           </div>
         </div>
@@ -347,7 +354,7 @@ export default function AdminOrdersPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by order #, client, email, address, or tracking..."
+              placeholder={t("searchPlaceholder")}
               className="h-10 w-full border border-border bg-white pl-9 pr-3 text-xs text-black placeholder-neutral-400 focus:border-black focus:outline-none rounded-none"
             />
           </div>
@@ -355,26 +362,20 @@ export default function AdminOrdersPage() {
           {/* Time Filter Presets */}
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-xs font-semibold text-muted-foreground mr-1 flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-muted-foreground" /> Time:
+              <Calendar className="h-3.5 w-3.5 text-muted-foreground" /> {t("time")}
             </span>
-            {[
-              { id: "all", label: "All Time" },
-              { id: "week", label: "This Week" },
-              { id: "month", label: "This Month" },
-              { id: "ytd", label: "Year to Date" },
-              { id: "custom", label: "Custom Range" },
-            ].map((preset) => (
+            {DATE_PRESETS.map((preset) => (
               <button
-                key={preset.id}
+                key={preset}
                 type="button"
-                onClick={() => setDateRange(preset.id as DateRangePreset)}
+                onClick={() => setDateRange(preset)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-none transition-colors ${
-                  dateRange === preset.id
+                  dateRange === preset
                     ? "bg-black text-white"
                     : "bg-white border border-border text-neutral-600 hover:text-black hover:border-neutral-300"
                 }`}
               >
-                {preset.label}
+                {t(`preset.${preset}`)}
               </button>
             ))}
           </div>
@@ -383,9 +384,9 @@ export default function AdminOrdersPage() {
         {/* Custom Date Range Picker (shown when 'custom' is selected) */}
         {dateRange === "custom" && (
           <div className="flex items-center gap-3 pt-2 border-t border-neutral-100 flex-wrap text-xs">
-            <span className="text-muted-foreground font-semibold">Date Window:</span>
+            <span className="text-muted-foreground font-semibold">{t("dateWindow")}</span>
             <div className="flex items-center gap-1.5">
-              <span className="text-muted-foreground font-medium">From</span>
+              <span className="text-muted-foreground font-medium">{t("from")}</span>
               <input
                 type="date"
                 value={customStart}
@@ -394,7 +395,7 @@ export default function AdminOrdersPage() {
               />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-muted-foreground font-medium">To</span>
+              <span className="text-muted-foreground font-medium">{t("to")}</span>
               <input
                 type="date"
                 value={customEnd}
@@ -411,7 +412,7 @@ export default function AdminOrdersPage() {
                 }}
                 className="text-xs text-muted-foreground hover:text-black underline ml-2"
               >
-                Reset Dates
+                {t("resetDates")}
               </button>
             )}
           </div>
@@ -421,7 +422,7 @@ export default function AdminOrdersPage() {
         <div className="pt-2 border-t border-neutral-100">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-Status
+              {t("status")}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -429,15 +430,15 @@ Status
                 onClick={selectAllStatuses}
                 className="text-xs font-semibold uppercase text-garmin-blue hover:underline"
               >
-                Select All
+                {t("selectAll")}
               </button>
-              <span className="text-neutral-300">вЂў</span>
+              <span className="text-neutral-300">•</span>
               <button
                 type="button"
                 onClick={clearAllStatuses}
                 className="text-xs font-semibold uppercase text-muted-foreground hover:text-black"
               >
-                Clear All
+                {t("clearAll")}
               </button>
             </div>
           </div>
@@ -456,7 +457,7 @@ Status
                       ? "bg-black text-white border-black ring-1 ring-black"
                       : "bg-neutral-50 text-muted-foreground border-border hover:border-neutral-300 hover:text-black"
                   }`}
-                  title={`Toggle ${col.label} status filter`}
+                  title={t("toggleStatus", { status: statusLabel(col.id) })}
                 >
                   <span className="flex items-center gap-1.5 truncate">
                     <span
@@ -465,7 +466,7 @@ Status
                         isOn ? "bg-black" : "bg-neutral-300"
                       }`}
                     />
-                    <span className="text-xs">{col.label}</span>
+                    <span className="text-xs">{statusLabel(col.id)}</span>
                   </span>
                   <span
                     className={`text-xs tabular-nums px-1.5 py-0.5 rounded-none ${
@@ -484,16 +485,16 @@ Status
       {/* Active Filter Count Status Bar */}
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <span>
-          Showing <strong className="text-black">{filteredOrders.length}</strong> of {orders.length} orders
+          {t("showing", { shown: filteredOrders.length, total: orders.length })}
           {selectedStatuses.length < 6 && (
             <span className="ml-1 text-muted-foreground">
-              ({selectedStatuses.length} of 6 statuses active)
+              {t("statusesActive", { active: selectedStatuses.length, total: 6 })}
             </span>
           )}
         </span>
         {viewMode === "board" && (
           <span className="text-xs text-muted-foreground italic">
-            Tip: Drag and drop any card into another column to update order status instantly.
+            {t("dragTip")}
           </span>
         )}
       </div>
@@ -527,7 +528,7 @@ Status
                 <div className="p-3 border-b border-border bg-neutral-50/80 flex items-center justify-between">
                   <div className="flex items-center gap-2 truncate">
                     <span className="font-sans text-xs font-bold text-black truncate">
-                      {col.label}
+                      {statusLabel(col.id)}
                     </span>
                   </div>
                   <span className="text-xs tabular-nums font-bold bg-white border border-border px-2 py-0.5 text-black rounded-none shadow-2xs">
@@ -538,7 +539,7 @@ Status
                 {/* Drop Zone / Orders Card Stack */}
                 <div className="p-2 space-y-2.5 flex-1 overflow-y-auto max-h-[750px]">
                   {loading ? (
-                    <div className="p-6 text-center text-xs text-muted-foreground">Loading...</div>
+                    <div className="p-6 text-center text-xs text-muted-foreground">{t("loading")}</div>
                   ) : colOrders.length === 0 ? (
                     <div
                       className={`p-6 text-center text-xs border border-dashed rounded-none transition-colors ${
@@ -547,7 +548,7 @@ Status
                           : "border-border text-muted-foreground"
                       }`}
                     >
-                      {isDragTarget ? "Drop order here" : "No orders"}
+                      {isDragTarget ? t("dropHere") : t("noOrders")}
                     </div>
                   ) : (
                     colOrders.map((ord) => {
@@ -571,7 +572,7 @@ Status
                               {ord.orderNumber}
                             </span>
                             <span className="whitespace-nowrap text-sm font-bold tabular-nums text-black">
-                              {formatRecordAmount(ord.total, ord.currency)}
+                              {fmt.amount(ord.total, ord.currency)}
                             </span>
                           </div>
 
@@ -586,7 +587,7 @@ Status
                           {/* Items Summary Preview */}
                           <div className="border-t border-neutral-100 pt-2 space-y-1">
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
-                              <span>{ord.itemsCount || ord.items?.length || 1} item(s)</span>
+                              <span>{t("itemCount", { count: ord.itemsCount || ord.items?.length || 1 })}</span>
                               <span
                                 className={`text-xs font-semibold px-1.5 py-0.2 rounded-none border ${
                                   ord.paymentStatus === "paid"
@@ -594,7 +595,7 @@ Status
                                     : "bg-garmin-badge-gold/20 text-black border-garmin-badge-gold"
                                 }`}
                               >
-                                {ord.paymentStatus}
+                                {statusLabel(ord.paymentStatus)}
                               </span>
                             </div>
 
@@ -609,13 +610,10 @@ Status
                           {/* Footer: Date & Destination preview */}
                           <div className="mt-2.5 pt-2 border-t border-neutral-100 flex items-center justify-between text-xs text-muted-foreground tabular-nums">
                             <span>
-                              {new Date(ord.createdAt).toLocaleDateString([], {
-                                month: "short",
-                                day: "numeric",
-                              })}
+                              {fmt.date(ord.createdAt)}
                             </span>
                             <span className="flex items-center gap-0.5 text-muted-foreground hover:text-black">
-                              <Eye className="h-3 w-3" /> Details
+                              <Eye className="h-3 w-3" /> {t("details")}
                             </span>
                           </div>
                         </div>
@@ -638,27 +636,27 @@ Status
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted text-black text-xs uppercase tracking-[-0.2px]">
-                  <th className="py-3 px-4 font-semibold">Order</th>
-                  <th className="py-3 px-4 font-semibold">Customer</th>
-                  <th className="py-3 px-4 text-right font-semibold">Total</th>
-                  <th className="py-3 px-4 font-semibold">Payment</th>
-                  <th className="py-3 px-4 font-semibold">Fulfillment</th>
-                  <th className="py-3 px-4 font-semibold">Delivery</th>
-                  <th className="py-3 px-4 font-semibold">Placed</th>
-                  <th className="py-3 px-4 font-semibold text-right">Details</th>
+                  <th className="py-3 px-4 font-semibold">{t("columns.order")}</th>
+                  <th className="py-3 px-4 font-semibold">{t("columns.customer")}</th>
+                  <th className="py-3 px-4 text-right font-semibold">{t("columns.total")}</th>
+                  <th className="py-3 px-4 font-semibold">{t("columns.payment")}</th>
+                  <th className="py-3 px-4 font-semibold">{t("columns.fulfillment")}</th>
+                  <th className="py-3 px-4 font-semibold">{t("columns.delivery")}</th>
+                  <th className="py-3 px-4 font-semibold">{t("columns.placed")}</th>
+                  <th className="py-3 px-4 font-semibold text-right">{t("details")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100 text-black">
                 {loading ? (
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-muted-foreground">
-                      Loading customer orders...
+                      {t("loadingList")}
                     </td>
                   </tr>
                 ) : filteredOrders.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-muted-foreground">
-                      No orders matched the selected filter criteria.
+                      {t("noMatch")}
                     </td>
                   </tr>
                 ) : (
@@ -685,7 +683,7 @@ Status
                             {ord.orderNumber}
                             {completed && (
                               <span className="text-xs tabular-nums bg-neutral-200 text-neutral-600 px-1 py-0.2 rounded-none font-normal">
-                                closed
+                                {t("closed")}
                               </span>
                             )}
                           </span>
@@ -699,7 +697,7 @@ Status
 
                         {/* Total Amount */}
                         <td className="whitespace-nowrap py-3.5 px-4 text-right text-sm font-bold tabular-nums text-black">
-                          {formatRecordAmount(ord.total, ord.currency)}
+                          {fmt.amount(ord.total, ord.currency)}
                         </td>
 
                         {/* Payment Status */}
@@ -713,7 +711,7 @@ Status
                                 : "bg-garmin-badge-gold/20 text-black border-garmin-badge-gold"
                             }`}
                           >
-                            {ord.paymentStatus}
+                            {statusLabel(ord.paymentStatus)}
                           </span>
                         </td>
 
@@ -722,7 +720,7 @@ Status
                           <StatusSelect
                             size="sm"
                             wrapperClassName="inline-block min-w-[140px]"
-                            aria-label={`Fulfillment status of ${ord.orderNumber}`}
+                            aria-label={t("fulfillmentOf", { number: ord.orderNumber })}
                             value={ord.fulfillmentStatus}
                             options={FULFILLMENT_STATUSES}
                             onChange={(value) => handleUpdateStatus(ord.id, value as FulfillmentStatus)}
@@ -736,11 +734,7 @@ Status
 
                         {/* Date Placed */}
                         <td className="py-3.5 px-4 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
-                          {new Date(ord.createdAt).toLocaleDateString([], {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
+                          {fmt.date(ord.createdAt)}
                         </td>
 
                         {/* Actions */}
@@ -749,7 +743,7 @@ Status
                             type="button"
                             onClick={() => setSelectedOrder(ord)}
                             className="p-1.5 text-muted-foreground hover:text-black hover:bg-neutral-100 rounded-none transition-colors"
-                            title="Inspect Order Details"
+                            title={t("inspect")}
                           >
                             <Eye className="h-4 w-4" />
                           </button>
@@ -772,11 +766,8 @@ Status
           isOpen={!!selectedOrder}
           onClose={() => setSelectedOrder(null)}
           maxWidth="4xl"
-          title={`Order ${selectedOrder.orderNumber}`}
-          subtitle={`Placed on ${new Date(selectedOrder.createdAt).toLocaleString([], {
-            dateStyle: "full",
-            timeStyle: "short",
-          })}`}
+          title={t("modalTitle", { number: selectedOrder.orderNumber })}
+          subtitle={t("placedOn", { date: fmt.dateTime(selectedOrder.createdAt) })}
         >
           <div className="space-y-6 font-sans">
             {/* Top Status Summary Bar inside Modal */}
@@ -784,7 +775,7 @@ Status
               <div className="flex items-center gap-3 flex-wrap">
                 <div>
                   <span className="text-xs text-muted-foreground block font-semibold">
-                    Payment Status
+                    {t("paymentStatus")}
                   </span>
                   <span
                     className={`capitalize text-xs font-bold px-2 py-0.5 rounded-none border ${
@@ -795,7 +786,7 @@ Status
                         : "bg-garmin-badge-gold/20 text-black border-garmin-badge-gold"
                     }`}
                   >
-                    {selectedOrder.paymentStatus}
+                    {statusLabel(selectedOrder.paymentStatus)}
                   </span>
                 </div>
 
@@ -803,12 +794,12 @@ Status
 
                 <div>
                   <span className="text-xs text-muted-foreground block font-semibold">
-                    Current Fulfillment
+                    {t("currentFulfillment")}
                   </span>
                   <StatusSelect
                     size="sm"
                     wrapperClassName="mt-0.5 min-w-[160px]"
-                    aria-label="Current fulfillment status"
+                    aria-label={t("currentFulfillmentLabel")}
                     value={selectedOrder.fulfillmentStatus}
                     options={FULFILLMENT_STATUSES}
                     onChange={(value) => handleUpdateStatus(selectedOrder.id, value as FulfillmentStatus)}
@@ -819,10 +810,10 @@ Status
               {/* Order Grand Total */}
               <div className="sm:text-right">
                 <span className="text-xs text-muted-foreground block font-semibold">
-                  Order Total
+                  {t("orderTotal")}
                 </span>
                 <span className="text-xl font-bold tabular-nums text-black">
-                  {formatRecordAmount(selectedOrder.total, selectedOrder.currency)}
+                  {fmt.amount(selectedOrder.total, selectedOrder.currency)}
                 </span>
               </div>
             </div>
@@ -842,10 +833,10 @@ Status
                 <div className="border border-border bg-neutral-50/80 p-4 rounded-none">
                   <div className="flex items-center justify-between border-b border-border pb-2 mb-4">
                     <span className="text-xs font-semibold text-black flex items-center gap-1.5">
-Fulfillment
+                      {t("columns.fulfillment")}
                     </span>
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      Carrier: <strong className="text-black">{selectedOrder.carrier || "Garmin Express Priority"}</strong>
+                      {t("carrier")} <strong className="text-black">{selectedOrder.carrier || "Garmin Express Priority" /* i18n-ignore: legacy carrier name (data) */}</strong>
                       {selectedOrder.trackingNumber && ` · ${selectedOrder.trackingNumber}`}
                     </span>
                   </div>
@@ -877,17 +868,17 @@ Fulfillment
                                 m.completed || m.current ? "text-black" : "text-neutral-400"
                               }`}
                             >
-                              {m.label}
+                              {t.has(`milestone.${m.stage}`) ? t(`milestone.${m.stage}`) : m.label}
                             </span>
                             <span className="text-xs text-muted-foreground tabular-nums mt-0.5">
-                              {formatOrderDate(m.date)}
+                              {fmt.date(m.date)}
                             </span>
                           </div>
                         ))}
                       </div>
                     </div>
                   ) : (
-                    <p className="text-xs text-garmin-error font-semibold italic">Order was canceled.</p>
+                    <p className="text-xs text-garmin-error font-semibold italic">{t("canceled")}</p>
                   )}
                 </div>
               );
@@ -898,7 +889,7 @@ Fulfillment
               {/* Customer Contact Box */}
               <div className="border border-border bg-white p-4 rounded-none space-y-2.5">
                 <h4 className="font-sans text-xs font-semibold text-black border-b border-neutral-100 pb-2 flex items-center gap-1.5">
-Customer
+                  {t("columns.customer")}
                 </h4>
                 <div className="space-y-1.5 text-xs">
                   <p className="text-black font-semibold text-sm">{selectedOrder.clientName}</p>
@@ -920,7 +911,7 @@ Customer
               {/* Shipping Logistics Box */}
               <div className="border border-border bg-white p-4 rounded-none space-y-2.5">
                 <h4 className="font-sans text-xs font-semibold text-black border-b border-neutral-100 pb-2 flex items-center gap-1.5">
-Shipping address
+                  {t("shippingAddress")}
                 </h4>
                 <div className="space-y-1.5 text-xs">
                   <p className="text-black flex items-start gap-1.5">
@@ -929,11 +920,11 @@ Shipping address
                   </p>
                   {selectedOrder.trackingNumber ? (
                     <p className="text-neutral-600 flex items-center gap-1.5 tabular-nums">
-                      <span className="text-muted-foreground font-sans text-xs">Tracking:</span>
+                      <span className="text-muted-foreground font-sans text-xs">{t("tracking")}</span>
                       <span className="font-semibold text-black">{selectedOrder.trackingNumber}</span>
                     </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground italic">No tracking number assigned yet.</p>
+                    <p className="text-xs text-muted-foreground italic">{t("noTracking")}</p>
                   )}
                 </div>
               </div>
@@ -945,17 +936,17 @@ Shipping address
                 {selectedOrder.comments && (
                   <div className="border border-border bg-neutral-50/60 p-3.5 rounded-none">
                     <h5 className="font-sans text-xs font-semibold text-neutral-700 mb-1 flex items-center gap-1.5">
-Customer note
+                      {t("customerNote")}
                     </h5>
                     <p className="text-xs text-neutral-700 leading-relaxed italic">
-                      &ldquo;{selectedOrder.comments}&rdquo;
+                      “{selectedOrder.comments}”
                     </p>
                   </div>
                 )}
                 {selectedOrder.notes && (
                   <div className="border border-border bg-neutral-50/60 p-3.5 rounded-none">
                     <h5 className="font-sans text-xs font-semibold text-neutral-700 mb-1 flex items-center gap-1.5">
-                      <Tag className="h-3.5 w-3.5 text-muted-foreground" /> Internal Staff Notes
+                      <Tag className="h-3.5 w-3.5 text-muted-foreground" /> {t("staffNotes")}
                     </h5>
                     <p className="text-xs text-neutral-700 leading-relaxed">
                       {selectedOrder.notes}
@@ -969,7 +960,7 @@ Customer note
             <div className="border border-border bg-white rounded-none overflow-hidden">
               <div className="p-3 bg-neutral-50 border-b border-border flex items-center justify-between">
                 <span className="text-xs font-semibold text-black flex items-center gap-1.5">
-Map
+                  {t("map")}
                 </span>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedOrder.shippingAddress)}`}
@@ -977,7 +968,7 @@ Map
                   rel="noreferrer"
                   className="text-xs text-garmin-blue hover:underline flex items-center gap-1 font-semibold uppercase"
                 >
-                  <span>Open in Google Maps</span>
+                  <span>{t("openMaps")}</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
@@ -985,7 +976,7 @@ Map
               {/* Map Iframe Embed */}
               <div className="relative h-64 w-full bg-neutral-100">
                 <iframe
-                  title={`Map showing delivery address: ${selectedOrder.shippingAddress}`}
+                  title={t("mapTitle", { address: selectedOrder.shippingAddress })}
                   width="100%"
                   height="100%"
                   frameBorder="0"
@@ -1005,7 +996,7 @@ Map
                 <span className="truncate">{selectedOrder.shippingAddress}</span>
                 {selectedOrder.coordinates && (
                   <span className="shrink-0 text-muted-foreground">
-                    GPS: {selectedOrder.coordinates.lat.toFixed(4)}, {selectedOrder.coordinates.lng.toFixed(4)}
+                    {t("gps")} {selectedOrder.coordinates.lat.toFixed(4)}, {selectedOrder.coordinates.lng.toFixed(4)}
                   </span>
                 )}
               </div>
@@ -1014,7 +1005,7 @@ Map
             {/* Purchased Product Line Items */}
             <div>
               <p className="text-xs font-semibold text-neutral-700 mb-2">
-                Purchased Line Items ({selectedOrder.items?.length || 0})
+                {t("lineItems", { count: selectedOrder.items?.length || 0 })}
               </p>
               <div className="space-y-2 max-h-60 overflow-y-auto border border-border bg-neutral-50/50 p-2 rounded-none">
                 {selectedOrder.items && selectedOrder.items.length > 0 ? (
@@ -1036,20 +1027,20 @@ Map
                         <div>
                           <p className="font-semibold text-black text-xs">{item.name}</p>
                           <p className="text-xs text-muted-foreground tabular-nums">
-                            SKU ID: {item.productId}
+                            {t("skuId", { id: item.productId })}
                           </p>
                           <p className="text-xs text-neutral-600 mt-0.5">
-                            {formatRecordAmount(item.price, selectedOrder.currency)} × {item.quantity}
+                            {fmt.amount(item.price, selectedOrder.currency)} × {item.quantity}
                           </p>
                         </div>
                       </div>
                       <span className="whitespace-nowrap text-base font-bold tabular-nums text-black">
-                        {formatRecordAmount(item.price * item.quantity, selectedOrder.currency)}
+                        {fmt.amount(item.price * item.quantity, selectedOrder.currency)}
                       </span>
                     </div>
                   ))
                 ) : (
-                  <p className="p-4 text-center text-xs text-muted-foreground">No line items recorded.</p>
+                  <p className="p-4 text-center text-xs text-muted-foreground">{t("noLineItems")}</p>
                 )}
               </div>
             </div>
@@ -1057,7 +1048,7 @@ Map
             {/* Modal Bottom Actions */}
             <div className="flex items-center justify-between pt-4 border-t border-border">
               <div className="text-xs text-muted-foreground">
-                <span>Order Reference: </span>
+                <span>{t("reference")} </span>
                 <span className="tabular-nums font-bold text-black">{selectedOrder.id}</span>
               </div>
 
@@ -1066,7 +1057,7 @@ Map
                   type="button"
                   onClick={() => setSelectedOrder(null)}
                 >
-                  Close Window
+                  {tc("actions.close")}
                 </Button>
               </div>
             </div>

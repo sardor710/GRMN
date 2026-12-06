@@ -1,1 +1,5 @@
-{}
+{
+  "title": "Staff",
+  "unavailable": "Staff creation, role changes, password reset, recovery and revocation controls are unavailable until their controlled lifecycle workflow is activated.",
+  "legacy": "Existing legacy CMS records cannot be used to sign in. Use the configured operator access process."
+}

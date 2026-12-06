@@ -1,7 +1,7 @@
 "use client";
 
-import { formatRecordAmount } from "@/lib/money";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   Search,
   Mail,
@@ -16,11 +16,18 @@ import { useAdminCollection } from "@/hooks/useAdminCollection";
 import { AdminPageControls } from "@/components/admin/AdminPageControls";
 import { writeAdminRecord, archiveAdminRecord } from "@/lib/admin-collection";
 import { AdminModal } from "@/components/admin/AdminModal";
-import { Button, Select } from "@/components/admin/ui";
+import { Button, Select, useStatusLabel } from "@/components/admin/ui";
+import { useAdminFormat } from "@/lib/admin/format";
 import { GroupsPanel } from "./GroupsPanel";
 import { ClientDetailPanel } from "./ClientDetailPanel";
 
+const STATUS_FILTERS = ["all", "vip", "active", "pending", "suspended"] as const;
+
 export default function AdminClientsPage() {
+  const t = useTranslations("clients");
+  const tc = useTranslations("common");
+  const statusLabel = useStatusLabel();
+  const fmt = useAdminFormat();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const collection = useAdminCollection<Client>("clients", {search, status:statusFilter});
@@ -71,12 +78,12 @@ export default function AdminClientsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if(!confirm("Suspend this customer profile?")) return;
+    if(!confirm(t("list.suspendConfirm"))) return;
     try {
       const item=clients.find(item=>item.id===id); if(!item) return;
       await archiveAdminRecord(fetch,"clients",item);
       fetchClients();
-    } catch(error) { collection.setError(error instanceof Error ? error.message : "Change failed"); }
+    } catch(error) { collection.setError(error instanceof Error ? error.message : t("list.changeFailed")); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -91,7 +98,7 @@ export default function AdminClientsPage() {
       setIsModalOpen(false);
       fetchClients();
     } catch (err) {
-      collection.setError(err instanceof Error ? err.message : "Change failed");
+      collection.setError(err instanceof Error ? err.message : t("list.changeFailed"));
     }
   };
 
@@ -100,15 +107,15 @@ export default function AdminClientsPage() {
   return (
     <div className="space-y-6">
       {tab === "clients" && <AdminPageControls page={collection} />}
-      <p role="status" className="border border-border bg-white p-4 text-sm text-neutral-700">{collection.backend==="postgres"?"Profile contact details are unverified. Account contacts and consent use their own workflows.":"Customer changes are unavailable. This directory is read-only."}</p>
+      <p role="status" className="border border-border bg-white p-4 text-sm text-neutral-700">{collection.backend==="postgres"?t("list.noticePostgres"):t("list.noticeLegacy")}</p>
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="g-heading g-h2 text-black">Clients</h1>
+            <h1 className="g-heading g-h2 text-black">{t("list.title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Customer accounts, their status and order totals.
+            {t("list.intro")}
           </p>
         </div>
 
@@ -118,14 +125,14 @@ export default function AdminClientsPage() {
             type="button"
             disabled={collection.backend!=="postgres"} onClick={handleOpenAdd}
           >
-            <span>Add New Client</span>
+            <span>{t("list.add")}</span>
           </Button>
         </div>
         )}
       </div>
 
-      <div role="tablist" aria-label="Client sections" className="flex flex-wrap border-b border-[#d9d9d9]">
-        {([["clients", "Clients"], ["groups", "Groups"]] as const).map(([id, label]) => (
+      <div role="tablist" aria-label={t("list.sections")} className="flex flex-wrap border-b border-[#d9d9d9]">
+        {(["clients", "groups"] as const).map(id => (
           <button
             key={id}
             type="button"
@@ -136,14 +143,14 @@ export default function AdminClientsPage() {
             onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black ${tab === id ? "border-black text-black" : "border-transparent text-neutral-600 hover:text-black"}`}
           >
-            {label}
+            {t(`list.tabs.${id}`)}
           </button>
         ))}
       </div>
 
       {tab === "groups" && (
         <div role="tabpanel" id="clients-panel-groups" aria-labelledby="clients-tab-groups">
-          {collection.backend === "postgres" ? <GroupsPanel /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">Customer groups need the PostgreSQL store.</p>}
+          {collection.backend === "postgres" ? <GroupsPanel /> : <p className="border border-border bg-white p-4 text-sm text-neutral-700">{t("groups.needsPostgres")}</p>}
         </div>
       )}
 
@@ -158,14 +165,14 @@ export default function AdminClientsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={collection.backend === "postgres" ? "Name, email, phone or serial number" : "Search name, email, country..."}
+            placeholder={collection.backend === "postgres" ? t("list.searchPlaceholder") : t("list.searchPlaceholderLegacy")}
             className="h-10 w-full border border-border bg-white pl-9 pr-3 text-sm text-black placeholder-neutral-400 focus:border-black focus:outline-none rounded-none"
           />
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs font-semibold text-muted-foreground mr-1">Filter:</span>
-          {["all", "vip", "active", "pending", "suspended"].map((st) => (
+          <span className="text-xs font-semibold text-muted-foreground mr-1">{t("list.filter")}</span>
+          {STATUS_FILTERS.map((st) => (
             <button
               key={st}
               type="button"
@@ -176,7 +183,7 @@ export default function AdminClientsPage() {
                   : "bg-white border border-border text-neutral-600 hover:text-black hover:border-neutral-400"
               }`}
             >
-              {st}
+              {st === "all" ? t("list.all") : statusLabel(st)}
             </button>
           ))}
         </div>
@@ -188,26 +195,26 @@ export default function AdminClientsPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-muted text-black text-xs font-bold uppercase tracking-[-0.2px]">
-                <th className="py-3.5 px-4">Client Profile</th>
-                <th className="py-3.5 px-4">Contact Info</th>
-                <th className="py-3.5 px-4">Country</th>
-                <th className="py-3.5 px-4">Total Spent</th>
-                <th className="py-3.5 px-4">Orders</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                <th className="py-3.5 px-4">{t("list.columns.profile")}</th>
+                <th className="py-3.5 px-4">{t("list.columns.contact")}</th>
+                <th className="py-3.5 px-4">{t("list.columns.country")}</th>
+                <th className="py-3.5 px-4">{t("list.columns.spent")}</th>
+                <th className="py-3.5 px-4">{t("list.columns.orders")}</th>
+                <th className="py-3.5 px-4">{t("list.columns.status")}</th>
+                <th className="py-3.5 px-4 text-right">{t("list.columns.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-black">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                    Loading clients...
+                    {t("list.loading")}
                   </td>
                 </tr>
               ) : filteredClients.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                    No clients found matching your search.
+                    {t("list.empty")}
                   </td>
                 </tr>
               ) : (
@@ -225,7 +232,7 @@ export default function AdminClientsPage() {
                               <Star className="h-3.5 w-3.5 text-black fill-garmin-badge-gold" />
                             )}
                           </p>
-                          <p className="text-xs tabular-nums text-muted-foreground">ID: {client.id}</p>
+                          <p className="text-xs tabular-nums text-muted-foreground">{t("list.id", { id: client.id })}</p>
                         </div>
                       </div>
                     </td>
@@ -245,11 +252,11 @@ export default function AdminClientsPage() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap py-3.5 px-4 text-sm font-bold tabular-nums text-black">
-                      {formatRecordAmount(client.totalSpent, collection.backend === "postgres" ? "KZT" : client.currency)}
+                      {fmt.amount(client.totalSpent, collection.backend === "postgres" ? "KZT" : client.currency)}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="font-semibold text-xs bg-neutral-100 border border-border px-2 py-0.5 text-neutral-700 rounded-none">
-                        {client.ordersCount ?? "—"} ORDERS
+                        {client.ordersCount === undefined || client.ordersCount === null ? "—" : t("list.orderCount", { count: client.ordersCount })}
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
@@ -264,21 +271,21 @@ export default function AdminClientsPage() {
                             : "bg-white text-garmin-error border border-garmin-error"
                         }`}
                       >
-                        {client.status}
+                        {statusLabel(client.status)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         {collection.backend === "postgres" && (
-                          <button type="button" onClick={() => setViewing(client.id)} className="px-2 py-1 text-xs font-semibold text-black border border-border hover:border-black rounded-none" title="Orders and purchased models">
-                            View history
+                          <button type="button" onClick={() => setViewing(client.id)} className="px-2 py-1 text-xs font-semibold text-black border border-border hover:border-black rounded-none" title={t("list.historyTitle")}>
+                            {t("list.viewHistory")}
                           </button>
                         )}
                         <button
                           type="button"
                           disabled={collection.backend!=="postgres"} onClick={() => handleOpenEdit(client)}
                           className="p-2 text-muted-foreground hover:text-black hover:bg-neutral-100 transition-colors rounded-none"
-                          title="Edit Client"
+                          title={t("list.edit")} aria-label={t("list.edit")}
                         >
                           <Edit className="h-4 w-4" />
                         </button>
@@ -286,7 +293,7 @@ export default function AdminClientsPage() {
                           type="button"
                           disabled={collection.backend!=="postgres"} onClick={() => handleDelete(client.id)}
                           className="p-2 text-muted-foreground hover:text-garmin-error hover:bg-white transition-colors rounded-none"
-                          title="Delete Client"
+                          title={t("list.delete")} aria-label={t("list.delete")}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -308,20 +315,20 @@ export default function AdminClientsPage() {
       <AdminModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingClient ? "Edit Client Profile" : "Create Customer Profile"}
+        title={editingClient ? t("form.editTitle") : t("form.createTitle")}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {collection.error&&<div role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{collection.error}<button type="button" className="ml-3 underline" onClick={()=>{setIsModalOpen(false);collection.reload();}}>Reload records</button></div>}
+          {collection.error&&<div role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{collection.error}<button type="button" className="ml-3 underline" onClick={()=>{setIsModalOpen(false);collection.reload();}}>{t("form.reload")}</button></div>}
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Full Name *
+              {t("form.name")}
             </label>
             <input
               type="text"
               required
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. Alexander Hayes"
+              placeholder={t("form.namePlaceholder")}
               className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
@@ -329,27 +336,27 @@ export default function AdminClientsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Email Address {collection.backend==="postgres"?"(optional)":"*"}
+                {collection.backend==="postgres"?t("form.emailOptional"):t("form.emailRequired")}
               </label>
               <input
                 type="email"
                 required={collection.backend!=="postgres"}
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="client@example.com"
+                placeholder="client@example.com" /* i18n-ignore: example address */
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Phone Number {collection.backend==="postgres"?"*":""}
+                {collection.backend==="postgres"?t("form.phoneRequired"):t("form.phone")}
               </label>
               <input
                 type="tel"
                 required={collection.backend==="postgres"}
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="Phone number"
+                placeholder={t("form.phone")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
@@ -358,41 +365,41 @@ export default function AdminClientsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Country {collection.backend==="postgres"?"code (KZ, UZ, …)":""}
+                {collection.backend==="postgres"?t("form.countryCode"):t("form.country")}
               </label>
               <input
                 type="text"
                 value={formData.country}
                 onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                placeholder={collection.backend==="postgres"?"KZ":"Singapore"}
+                placeholder={collection.backend==="postgres"?"KZ":t("form.countryPlaceholder")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Status Tier
+                {t("form.status")}
               </label>
               <Select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as ClientStatus })}
               >
-                <option value="active">Active</option>
-                <option value="vip">VIP Tier</option>
-                <option value="pending">Pending</option>
-                <option value="suspended">Suspended</option>
+                <option value="active">{statusLabel("active")}</option>
+                <option value="vip">{t("form.vip")}</option>
+                <option value="pending">{statusLabel("pending")}</option>
+                <option value="suspended">{statusLabel("suspended")}</option>
               </Select>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Watch Preferences & Client Notes
+              {t("form.notes")}
             </label>
             <textarea
               rows={3}
               value={formData.notes}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              placeholder="e.g. MARQ Captain Gen 2 owner, prefers express shipping."
+              placeholder={t("form.notesPlaceholder")}
               className="w-full border border-border bg-white p-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
@@ -402,12 +409,12 @@ export default function AdminClientsPage() {
               type="button"
               onClick={() => setIsModalOpen(false)}
             >
-              Cancel
+              {tc("actions.cancel")}
             </Button>
             <Button variant="primary" size="md"
               type="submit"
             >
-              {editingClient ? "Save Changes" : "Create Profile"}
+              {editingClient ? t("form.save") : t("form.create")}
             </Button>
           </div>
         </form>
