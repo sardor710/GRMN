@@ -25,10 +25,12 @@ export const carts = pgTable("carts", {
   expiresAt: time("expires_at").notNull(), createdAt: createdAt(), updatedAt: updatedAt(),
 }, t => [
   uniqueIndex("carts_active_user_unique").on(t.userId, t.market, t.currency).where(sql`${t.status}='active' AND ${t.userId} IS NOT NULL`),
+  // 0039: one pre-order cart per account.
+  uniqueIndex("carts_preorder_user_unique").on(t.userId, t.market, t.currency).where(sql`${t.status}='preorder' AND ${t.userId} IS NOT NULL`),
   index("carts_expiry_idx").on(t.expiresAt, t.id).where(sql`${t.status}='active'`),
   check("carts_actor_valid", sql`(${t.userId} IS NOT NULL AND ${t.guestTokenHash} IS NULL) OR (${t.userId} IS NULL AND ${t.guestTokenHash} ~ '^[0-9a-f]{64}$')`),
   check("carts_actor_present", sql`${t.userId} IS NOT NULL OR ${t.guestTokenHash} IS NOT NULL`),
-  check("carts_fields_valid", sql`${t.currency}='KZT' AND length(btrim(${t.market}))>0 AND ${t.version}>0 AND ${t.lineEpoch}>=0 AND ${t.expiresAt}>${t.createdAt} AND ${t.status} IN ('active','converted','merged','expired')`),
+  check("carts_fields_valid", sql`${t.currency}='KZT' AND length(btrim(${t.market}))>0 AND ${t.version}>0 AND ${t.lineEpoch}>=0 AND ${t.expiresAt}>${t.createdAt} AND ${t.status} IN ('active','converted','merged','expired','preorder')`),
   check("carts_merge_valid", sql`(${t.status}='merged' AND ${t.mergedIntoCartId} IS NOT NULL AND ${t.mergedIntoCartId}<>${t.id}) OR (${t.status}<>'merged' AND ${t.mergedIntoCartId} IS NULL)`),
 ]);
 

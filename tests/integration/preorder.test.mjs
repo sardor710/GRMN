@@ -39,7 +39,7 @@ async function cartService(){
 }
 async function buy(lines){
   const buyer=await owner(),api=await cartService();let version=0;
-  for(const [variantId,quantity] of lines)version=(await api.addLine(buyer.headers,{variantId,quantity,expectedCartVersion:version})).cart.version;
+  for(const [variantId,quantity] of lines)version=await addAny(api,buyer.headers,variantId,quantity,version);
   const quote=await api.quote(buyer.headers,{cartVersion:version,displayCurrency:"KZT",delivery:KZ});
   const result=await api.checkout(buyer.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
   return{buyer,quote,result};
@@ -50,6 +50,23 @@ async function availability(productKey){
   return detail.variants[0].availability;
 }
 const items=async orderId=>(await q("SELECT variant_id,quantity,supply FROM order_items WHERE order_id=$1 ORDER BY supply",[orderId])).rows;
+
+
+// 0039: the regular cart refuses pre-order products (they are bought from their own pre-order cart). These tests
+// exercise order placement for a cart that already held a pre-order line before 0039, so such a line is written
+// directly, as an older cart would hold it.
+async function addAny(api,headers,variantId,quantity,expectedCartVersion){
+  try{return(await api.addLine(headers,{variantId,quantity,expectedCartVersion})).cart.version;}
+  catch(error){
+    if(error.code!=="PREORDER_USE_BUTTON")throw error;
+    const cart=(await api.getCart(headers)).cart;
+    let id=cart.id;
+    if(!id){const user=(await requirePrincipal(runtime,headers)).userId;
+      id=(await q("INSERT INTO carts(id,user_id,market,expires_at) VALUES(gen_random_uuid(),$1,'default',clock_timestamp()+interval '1 day') RETURNING id",[user])).rows[0].id;}
+    await q("INSERT INTO cart_items(cart_id,variant_id,quantity) VALUES($1,$2,$3) ON CONFLICT (cart_id,variant_id) DO UPDATE SET quantity=cart_items.quantity+EXCLUDED.quantity",[id,variantId,quantity]);
+    return(await q("UPDATE carts SET version=version+(CASE WHEN $2 THEN 0 ELSE 1 END) WHERE id=$1 RETURNING version",[id,!cart.id])).rows[0].version;
+  }
+}
 
 before(async()=>{
   temporary=await startTemporaryPostgres();
@@ -74,7 +91,8 @@ test("states: no pre-order at zero stock is out of stock; enabled is preorder; n
   assert.equal(await availability(fresh.key),"preorder");
   const api=await cartService(),buyer=await owner();
   await rejectsWith(api.addLine(buyer.headers,{variantId:plain.variant,quantity:1,expectedCartVersion:0}),409,"OUT_OF_STOCK");
-  await rejectsWith(api.addLine(buyer.headers,{variantId:pre.variant,quantity:3,expectedCartVersion:0}),409,"PREORDER_LIMIT");
+  await rejectsWith(api.addLine(buyer.headers,{variantId:pre.variant,quantity:1,expectedCartVersion:0}),409,"PREORDER_USE_BUTTON");
+  await rejectsWith(api.startPreorder(buyer.headers,{variantId:pre.variant,quantity:3}),409,"PREORDER_LIMIT");
 });
 
 test("a pre-order is paid in full, holds no stock, counts against the limit, and a mixed cart consumes only stock lines",async()=>{
@@ -89,7 +107,7 @@ test("a pre-order is paid in full, holds no stock, counts against the limit, and
   assert.equal((await q("SELECT count(*)::int AS n FROM reservation_lines WHERE variant_id=$1",[pre.variant])).rows[0].n,0);
   // One place left: 2 more is refused at the cart.
   const api=await cartService(),other=await owner();
-  await rejectsWith(api.addLine(other.headers,{variantId:pre.variant,quantity:2,expectedCartVersion:0}),409,"PREORDER_LIMIT");
+  await rejectsWith(api.startPreorder(other.headers,{variantId:pre.variant,quantity:2}),409,"PREORDER_LIMIT");
   await buy([[pre.variant,1]]);
   assert.equal(await availability(pre.key),"preorder_full");
 });
@@ -148,7 +166,7 @@ test("allocation without enough stock is refused and changes nothing",async()=>{
 test("two checkouts for the last pre-order place: exactly one wins",async()=>{
   const pre=await product({preorder:true,limit:1});
   const api=await cartService(),a=await owner(),b=await owner();
-  const prepare=async who=>{const v=(await api.addLine(who.headers,{variantId:pre.variant,quantity:1,expectedCartVersion:0})).cart.version;return api.quote(who.headers,{cartVersion:v,displayCurrency:"KZT",delivery:KZ});};
+  const prepare=async who=>{const v=await addAny(api,who.headers,pre.variant,1,0);return api.quote(who.headers,{cartVersion:v,displayCurrency:"KZT",delivery:KZ});};
   const [qa,qb]=await Promise.all([prepare(a),prepare(b)]);
   const results=await Promise.allSettled([api.checkout(a.headers,key(),{quoteId:qa.id,cartVersion:qa.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"}),api.checkout(b.headers,key(),{quoteId:qb.id,cartVersion:qb.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"})]);
   assert.equal(results.filter(r=>r.status==="fulfilled").length,1,JSON.stringify(results.map(r=>r.reason?.code)));

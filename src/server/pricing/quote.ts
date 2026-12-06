@@ -315,7 +315,8 @@ export async function revalidateQuote(client: Queryable, input: { quoteId: strin
   if (!row) return stale();
   if (row.expired) fail("QUOTE_EXPIRED", 409, "This quote has expired; request a new quote");
   const cart = (await client.query<{ version: number; user_id: string | null; status: string }>("SELECT version,user_id,status FROM carts WHERE id=$1", [input.cartId])).rows[0];
-  if (!cart || cart.status !== "active" || cart.version !== input.cartVersion) stale();
+  // 0039: a pre-order cart (status 'preorder') is bought the same way; ownership was checked by the caller.
+  if (!cart || (cart.status !== "active" && cart.status !== "preorder") || cart.version !== input.cartVersion) stale();
   const request = row.policy_versions.request;
   // A 409 from pricing (out of stock, coupon used up, policy withdrawn) keeps its own code.
   const p = await priceCart(client, { cartId: input.cartId, cartVersion: input.cartVersion, userId: cart.user_id, checkoutAttemptId: input.checkoutAttemptId }, { ...request, displayCurrency: "KZT", delivery: row.delivery_snapshot });

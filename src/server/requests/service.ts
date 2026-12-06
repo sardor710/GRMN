@@ -185,7 +185,7 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
             offer_expires_at=$6::timestamptz+make_interval(hours=>${OFFER_HOURS}),offer_created_by=$7,order_id=NULL,version=version+1,updated_at=now() WHERE id=$1`,
           [command.requestId, command.unitPriceMinor, command.quantity, command.deliveryText?.trim() || null, offerTokenHash(token), now().toISOString(), principal.userId]);
         // A cart still holding the old offer loses it (its price may differ).
-        await client.query("DELETE FROM cart_items WHERE offer_id=$1 AND cart_id IN (SELECT id FROM carts WHERE status='active')", [command.requestId]);
+        await client.query("DELETE FROM cart_items WHERE offer_id=$1 AND cart_id IN (SELECT id FROM carts WHERE status IN ('active','preorder'))", [command.requestId]);
         await audit(client, principal.userId, "request.offer", command.requestId, { unitPriceMinor: command.unitPriceMinor, quantity: command.quantity });
       });
       return { request: await readRequest(pool, command.requestId), links: links(token) };
@@ -197,7 +197,7 @@ export function createRequestsService({ pool, authorize, baseURL, now = () => ne
         const row = await locked(client, command.requestId, command.expectedVersion);
         if (row.status === "paid") fail("REQUEST_STATE", 409, "A paid request cannot be declined; cancel its order instead");
         await client.query("UPDATE purchase_requests SET status='declined',offer_token_hash=NULL,order_id=NULL,version=version+1,updated_at=now() WHERE id=$1", [command.requestId]);
-        await client.query("DELETE FROM cart_items WHERE offer_id=$1 AND cart_id IN (SELECT id FROM carts WHERE status='active')", [command.requestId]);
+        await client.query("DELETE FROM cart_items WHERE offer_id=$1 AND cart_id IN (SELECT id FROM carts WHERE status IN ('active','preorder'))", [command.requestId]);
         await audit(client, principal.userId, "request.declined", command.requestId, {});
       });
       return readRequest(pool, command.requestId);

@@ -209,7 +209,7 @@ async function enforceDemoCap(client: PoolClient, userId: string | null, scope: 
  * adapter is registered; it places a sandbox order that the caller captures after commit
  * (payments captureSandboxOrder). kaspi/secondary need a registered real provider (Task 14B; none yet, D03).
  */
-export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActor, idempotencyKey: string, input: unknown, options: { payments?: PaymentProviders; clientAddress?: string | null } = {}): Promise<CheckoutResultDTO> {
+export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActor, idempotencyKey: string, input: unknown, options: { payments?: PaymentProviders; clientAddress?: string | null; /** 0039: which cart kind is being bought ('active' regular cart by default, or 'preorder'). */ cartStatus?: "active" | "preorder" } = {}): Promise<CheckoutResultDTO> {
   if (typeof idempotencyKey !== "string" || !IDEMPOTENCY_KEY.test(idempotencyKey)) invalid();
   const command = parse(checkoutInput, input);
   const provider: PaymentProvider | null = command.paymentMethod === "demo" ? null
@@ -264,7 +264,7 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
 
     // 2. Lock the cart revision; it must still be the active, unchanged cart that was quoted.
     const cart = (await client.query<{ status: string; version: number }>("SELECT status,version FROM carts WHERE id=$1 FOR UPDATE", [owned.cart_id])).rows[0];
-    if (!cart || cart.status !== "active" || cart.version !== command.cartVersion) stale();
+    if (!cart || cart.status !== (options.cartStatus ?? "active") || cart.version !== command.cartVersion) stale();
     if (command.paymentMethod === "manual") await enforceUnpaidLimit(client, actor.userId, addressHash);
     // Both demo kinds share the daily demo-order cap (staff exempt): the Task 3.2 demo capture and the D03a sandbox purchase.
     else if (command.paymentMethod === "demo" || sandbox) await enforceDemoCap(client, actor.userId, scope, addressHash);

@@ -47,6 +47,14 @@ function canHold(offer: { availability: Availability; free: number; preorderRema
   outOfStock();
 }
 const conflict = (): never => { throw new AuthFailure("VERSION_CONFLICT", 409, "Your cart changed; reload and try again"); };
+// 0039 (owner 2026-12-06): a pre-order is bought on its own, from a separate one-product pre-order cart.
+const useButton = (): never => { throw new AuthFailure("PREORDER_USE_BUTTON", 409, "Pre-order items are bought on their own: use the Pre-order button"); };
+const notPreorder = (): never => { throw new AuthFailure("NOT_PREORDER", 409, "This product is not open for pre-order"); };
+const singleProduct = (): never => { throw new AuthFailure("PREORDER_SINGLE_PRODUCT", 409, "A pre-order holds one product only"); };
+
+/** "cart" = the regular cart (carts.status 'active'); "preorder" = the one-product pre-order cart (status 'preorder'). */
+export type CartKind = "cart" | "preorder";
+const STATUS: Record<CartKind, "active" | "preorder"> = { cart: "active", preorder: "preorder" };
 
 const version = z.number().int().min(0).max(2147483647);
 const quantity = z.number().int().min(1).max(MAX_LINE_QUANTITY);
@@ -54,6 +62,7 @@ const addInput = z.strictObject({ variantId: z.string().regex(UUID).optional(), 
   .refine(value => (value.variantId === undefined) !== (value.productKey === undefined));
 const setInput = z.strictObject({ quantity: z.number().int().min(0).max(MAX_LINE_QUANTITY), expectedCartVersion: version });
 const versionInput = z.strictObject({ expectedCartVersion: version });
+const startInput = z.strictObject({ variantId: z.string().regex(UUID), quantity });
 const importInput = z.strictObject({ items: z.array(z.strictObject({ id: z.string().min(1).max(200), quantity })).max(MAX_CART_LINES) });
 const line = (max: number) => z.string().trim().min(1).max(max);
 const inlineAddress = z.strictObject({
@@ -126,6 +135,9 @@ export function createCartService({ database, secret, identify, market = "defaul
   const offeredMethods = (db: Parameters<typeof availablePaymentMethods>[0]) => availablePaymentMethods(db, process.env, sandboxEnabled);
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw new Error("Cart services require the validated auth secret");
   const digest = (token: string) => createHmac("sha256", secret).update("grmn-cart-capability:v1:" + token).digest("hex");
+  // The guest pre-order cart is opened by the same capability cookie, under its own digest.
+  const preorderDigest = (token: string) => createHmac("sha256", secret).update("grmn-cart-capability:v1:preorder:" + token).digest("hex");
+  const hashFor = (who: Actor, kind: CartKind): string | null => kind === "cart" ? who.tokenHash : who.token ? preorderDigest(who.token) : null;
 
   function readToken(headers: Headers): string | null {
     for (const part of (headers.get("cookie") ?? "").split(";")) {
@@ -156,26 +168,38 @@ export function createCartService({ database, secret, identify, market = "defaul
   }
 
   // The active, unexpired cart for the actor. With `lock`, the row is locked and a lapsed cart is retired.
-  async function loadCart(db: Queryable, who: Actor, lock: boolean): Promise<CartRow | null> {
-    if (!who.userId && !who.tokenHash) return null;
+  async function loadCart(db: Queryable, who: Actor, lock: boolean, kind: CartKind = "cart"): Promise<CartRow | null> {
+    const hash = hashFor(who, kind), status = STATUS[kind];
+    if (!who.userId && !hash) return null;
     const row = (who.userId
-      ? await db.query<CartRow>(`SELECT id,version,expires_at FROM carts WHERE user_id=$1 AND market=$2 AND currency='KZT' AND status='active'${lock ? " FOR UPDATE" : ""}`, [who.userId, market])
-      : await db.query<CartRow>(`SELECT id,version,expires_at FROM carts WHERE guest_token_hash=$1 AND user_id IS NULL AND status='active'${lock ? " FOR UPDATE" : ""}`, [who.tokenHash])).rows[0];
+      ? await db.query<CartRow>(`SELECT id,version,expires_at FROM carts WHERE user_id=$1 AND market=$2 AND currency='KZT' AND status=$3${lock ? " FOR UPDATE" : ""}`, [who.userId, market, status])
+      : await db.query<CartRow>(`SELECT id,version,expires_at FROM carts WHERE guest_token_hash=$1 AND user_id IS NULL AND status=$2${lock ? " FOR UPDATE" : ""}`, [hash, status])).rows[0];
     if (!row) return null;
     if (row.expires_at.getTime() > Date.now()) return row;
     if (lock) await db.query("UPDATE carts SET status='expired' WHERE id=$1", [row.id]);
     return null;
   }
   // `inserted` is false when a concurrent request created the account cart first; that cart is then locked.
-  async function createCart(client: PoolClient, who: Actor): Promise<{ cart: CartRow; token?: string; inserted: boolean }> {
+  async function createCart(client: PoolClient, who: Actor, kind: CartKind = "cart"): Promise<{ cart: CartRow; token?: string; inserted: boolean }> {
+    const status = STATUS[kind];
     if (who.userId) {
-      const inserted = (await client.query<CartRow>(`INSERT INTO carts(id,user_id,market,expires_at) VALUES(gen_random_uuid(),$1,$2,clock_timestamp()+interval '${ACCOUNT_TTL}') ON CONFLICT DO NOTHING RETURNING id,version,expires_at`, [who.userId, market])).rows[0];
+      const inserted = (await client.query<CartRow>(`INSERT INTO carts(id,user_id,market,status,expires_at) VALUES(gen_random_uuid(),$1,$2,$3,clock_timestamp()+interval '${ACCOUNT_TTL}') ON CONFLICT DO NOTHING RETURNING id,version,expires_at`, [who.userId, market, status])).rows[0];
       if (inserted) return { cart: inserted, inserted: true };
-      const cart = await loadCart(client, who, true);
+      const cart = await loadCart(client, who, true, kind);
       return cart ? { cart, inserted: false } : conflict();
     }
+    // 0039: a guest who already holds the other cart keeps its capability, so neither cart is orphaned. An older
+    // finished cart under the same digest (converted, merged or expired) is retired to a random digest first.
+    const sibling = who.token ? await loadCart(client, who, false, kind === "cart" ? "preorder" : "cart") : null;
+    if (who.token && sibling) {
+      const hash = hashFor(who, kind) as string;
+      await client.query("UPDATE carts SET guest_token_hash=$2 WHERE guest_token_hash=$1 AND user_id IS NULL AND status<>$3", [hash, randomBytes(32).toString("hex"), status]);
+      const cart = (await client.query<CartRow>(`INSERT INTO carts(id,guest_token_hash,market,status,expires_at) VALUES(gen_random_uuid(),$1,$2,$3,clock_timestamp()+interval '${GUEST_TTL}') RETURNING id,version,expires_at`, [hash, market, status])).rows[0];
+      return { cart, inserted: true };
+    }
     const token = randomBytes(32).toString("base64url");
-    const cart = (await client.query<CartRow>(`INSERT INTO carts(id,guest_token_hash,market,expires_at) VALUES(gen_random_uuid(),$1,$2,clock_timestamp()+interval '${GUEST_TTL}') RETURNING id,version,expires_at`, [digest(token), market])).rows[0];
+    const hash = kind === "cart" ? digest(token) : preorderDigest(token);
+    const cart = (await client.query<CartRow>(`INSERT INTO carts(id,guest_token_hash,market,status,expires_at) VALUES(gen_random_uuid(),$1,$2,$3,clock_timestamp()+interval '${GUEST_TTL}') RETURNING id,version,expires_at`, [hash, market, status])).rows[0];
     return { cart, token, inserted: true };
   }
 
@@ -236,15 +260,15 @@ export function createCartService({ database, secret, identify, market = "defaul
 
   // Runs one cart mutation under the cart row lock with an optimistic version check. A cart is only
   // created when `create` is true; creation counts as the first version.
-  async function mutate(headers: Headers, expected: number | null, create: boolean, work: (client: PoolClient, cart: CartRow) => Promise<Notice[] | void>): Promise<CartResult> {
+  async function mutate(headers: Headers, expected: number | null, create: boolean, work: (client: PoolClient, cart: CartRow) => Promise<Notice[] | void>, kind: CartKind = "cart"): Promise<CartResult> {
     const who = await actor(headers);
     return transaction(async client => {
-      let cart = await loadCart(client, who, true), cookie: CartCookie | undefined;
+      let cart = await loadCart(client, who, true, kind), cookie: CartCookie | undefined;
       if (expected !== null && (cart?.version ?? 0) !== expected) conflict();
       let fresh = false;
       if (!cart) {
         if (!create) return { cart: await view(client, who, null) };
-        const created = await createCart(client, who);
+        const created = await createCart(client, who, kind);
         if (!created.inserted && expected !== null) conflict();
         cart = created.cart; fresh = created.inserted;
         if (created.token) cookie = { token: created.token };
@@ -267,16 +291,19 @@ export function createCartService({ database, secret, identify, market = "defaul
   }
   const cartFull = (): never => { throw new AuthFailure("CART_LIMIT", 409, `A cart holds at most ${MAX_CART_LINES} products`); };
 
-  async function getCart(headers: Headers): Promise<CartResult> {
+  async function getCart(headers: Headers, kind: CartKind = "cart"): Promise<CartResult> {
     const who = await actor(headers), pool = database.pool;
-    const cart = await loadCart(pool, who, false);
+    const cart = await loadCart(pool, who, false, kind);
     let pendingMerge = false, cookie: CartCookie | undefined;
-    if (who.tokenHash) {
-      const guest = who.userId ? await loadCart(pool, { userId: null, token: who.token, tokenHash: who.tokenHash }, false) : cart;
+    if (who.tokenHash && who.token) {
+      // 0039: the capability opens both guest carts (regular and pre-order); either keeps it alive and either triggers the merge.
+      const guestActor: Actor = { userId: null, token: who.token, tokenHash: who.tokenHash };
+      const guests = await Promise.all((["cart", "preorder"] as const).map(other => !who.userId && other === kind ? cart : loadCart(pool, guestActor, false, other)));
+      const guest = guests.some(Boolean);
       if (guest && who.userId) pendingMerge = true;
       // A guest cart converted by checkout keeps its capability for a day: a checkout whose response
       // was lost is retried with the same key and must still identify the same guest (14A review I1).
-      if (!guest && !(await pool.query("SELECT 1 FROM carts WHERE guest_token_hash=$1 AND status='converted' AND updated_at>clock_timestamp()-interval '1 day'", [who.tokenHash])).rowCount) cookie = { clear: true };
+      if (!guest && !(await pool.query("SELECT 1 FROM carts WHERE guest_token_hash = ANY($1::text[]) AND status='converted' AND updated_at>clock_timestamp()-interval '1 day'", [[who.tokenHash, preorderDigest(who.token)]])).rowCount) cookie = { clear: true };
     }
     return { cart: await view(pool, who, cart, [], pendingMerge), ...(cookie ? { cookie } : {}) };
   }
@@ -289,6 +316,7 @@ export function createCartService({ database, secret, identify, market = "defaul
       return mutate(headers, command.expectedCartVersion, true, async (client, cart) => {
         const variantId = command.variantId ?? await variantForKey(client, command.productKey as string);
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
+        if (offer.availability === "preorder") useButton();
         const next = (existing ?? 0) + command.quantity;
         if (next > MAX_LINE_QUANTITY) invalid(`At most ${MAX_LINE_QUANTITY} of one product per cart`);
         canHold(offer, next);
@@ -297,18 +325,34 @@ export function createCartService({ database, secret, identify, market = "defaul
       });
     },
 
-    async setLine(headers: Headers, variantId: string, input: unknown): Promise<CartResult> {
+    async setLine(headers: Headers, variantId: string, input: unknown, kind: CartKind = "cart"): Promise<CartResult> {
       if (!UUID.test(variantId)) invalid();
       const command = parse(setInput, input);
-      return mutate(headers, command.expectedCartVersion, command.quantity > 0, async (client, cart) => {
+      return mutate(headers, command.expectedCartVersion, kind === "cart" && command.quantity > 0, async (client, cart) => {
         if (command.quantity === 0) { await client.query("DELETE FROM cart_items WHERE cart_id=$1 AND variant_id=$2", [cart.id, variantId]); return; }
+        // 0039: the pre-order cart only changes the quantity of its one product (Pre-order starts it).
+        if (kind === "preorder" && await lineQuantity(client, cart.id, variantId) === null) singleProduct();
         // 0037: a staff-offer line keeps the offered quantity (remove it, or ask for a new offer).
         if ((await client.query("SELECT 1 FROM cart_items WHERE cart_id=$1 AND variant_id=$2 AND offer_id IS NOT NULL", [cart.id, variantId])).rowCount) requestOnly();
         const offer = await offerFor(client, variantId), existing = await lineQuantity(client, cart.id, variantId);
+        if (kind === "cart" && existing === null && offer.availability === "preorder") useButton();
         if (command.quantity > (existing ?? 0)) canHold(offer, command.quantity);
         if (existing === null && await lineCount(client, cart.id) >= MAX_CART_LINES) cartFull();
         await writeLine(client, cart.id, variantId, command.quantity, offer.amount);
-      });
+      }, kind);
+    },
+
+    /** 0039 (owner 2026-12-06): the Pre-order button. The shopper's pre-order cart now holds exactly this product
+     *  (anything there before is replaced); the regular cart is not touched. */
+    async startPreorder(headers: Headers, input: unknown): Promise<CartResult> {
+      const command = parse(startInput, input);
+      return mutate(headers, null, true, async (client, cart) => {
+        const offer = await offerFor(client, command.variantId);
+        if (offer.availability !== "preorder" && offer.availability !== "preorder_full") notPreorder();
+        canHold(offer, command.quantity);
+        await client.query("DELETE FROM cart_items WHERE cart_id=$1", [cart.id]);
+        await writeLine(client, cart.id, command.variantId, command.quantity, offer.amount);
+      }, "preorder");
     },
 
     /** 0037: a customer asks for a request-only model (the Request button). */
@@ -353,7 +397,7 @@ export function createCartService({ database, secret, identify, market = "defaul
     // Task 13B: an immutable server quote for the shopper's current cart revision. Only the cart
     // version, delivery address, display currency and an optional coupon code are accepted; every
     // amount is computed on the server and the payable currency is always KZT.
-    async quote(headers: Headers, input: unknown): Promise<CheckoutQuoteDTO> {
+    async quote(headers: Headers, input: unknown, kind: CartKind = "cart"): Promise<CheckoutQuoteDTO> {
       const payment = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>).paymentCurrency : undefined;
       if (payment !== undefined && payment !== "KZT") throw new AuthFailure("UNSUPPORTED_CURRENCY", 400, "Payment is accepted in KZT only");
       // M8.5: delivery is Kazakhstan only. A typed address gets the clear country/region reason
@@ -383,7 +427,7 @@ export function createCartService({ database, secret, identify, market = "defaul
           ...(saved.line2 ? { line2: saved.line2 } : {}), ...(region ? { region } : {}), ...(saved.postal_code ? { postalCode: saved.postal_code } : {}) };
       }
       return transaction(async client => {
-        const cart = await loadCart(client, who, true);
+        const cart = await loadCart(client, who, true, kind);
         if ((cart?.version ?? 0) !== command.cartVersion) conflict();
         if (!cart) throw new AuthFailure("CART_EMPTY", 409, "Your cart is empty");
         const quote = await createQuote(client, { cartId: cart.id, cartVersion: cart.version, userId: who.userId },
@@ -397,10 +441,10 @@ export function createCartService({ database, secret, identify, market = "defaul
     // A sandbox order (D03a demo purchase) is captured right after it committed; if that step fails, the
     // error is returned and a retry with the same key captures the same order once (worker reconciliation
     // would also complete it). A demo order is captured inside placeOrder (Task 3.2).
-    async checkout(headers: Headers, idempotencyKey: string, input: unknown): Promise<CheckoutResultDTO> {
+    async checkout(headers: Headers, idempotencyKey: string, input: unknown, kind: CartKind = "cart"): Promise<CheckoutResultDTO> {
       const who = await actor(headers);
-      const placed = await placeOrder(database.pool, secret, { userId: who.userId, guestTokenHash: who.userId ? null : who.tokenHash, staff: who.staff }, idempotencyKey, input,
-        { clientAddress: clientAddress?.(headers) ?? null, ...(payments ? { payments } : {}) });
+      const placed = await placeOrder(database.pool, secret, { userId: who.userId, guestTokenHash: who.userId ? null : hashFor(who, kind), staff: who.staff }, idempotencyKey, input,
+        { clientAddress: clientAddress?.(headers) ?? null, cartStatus: STATUS[kind], ...(payments ? { payments } : {}) });
       if (placed.paymentMode !== "sandbox" || !payments) return placed;
       await captureSandboxOrder(database.pool, payments, placed.orderId);
       const now = (await database.pool.query<{ order_status: CheckoutResultDTO["status"]; payment_status: string }>("SELECT order_status,payment_status FROM orders WHERE id=$1", [placed.orderId])).rows[0];
@@ -422,7 +466,8 @@ export function createCartService({ database, secret, identify, market = "defaul
         let variantId: string | null = null;
         try { variantId = UUID.test(item.id) ? item.id : PRODUCT_KEY.test(item.id) ? await variantForKey(pool, item.id) : null; } catch { variantId = null; }
         const offer = variantId ? (await offers(pool, [variantId])).get(variantId) : undefined;
-        if (!variantId || !offer || offer.amount === null) { notices.push({ code: "item_unavailable", variantId: item.id }); continue; }
+        // 0039: pre-order products are bought on their own, never imported into the regular cart.
+        if (!variantId || !offer || offer.amount === null || offer.availability === "preorder") { notices.push({ code: "item_unavailable", variantId: item.id }); continue; }
         wanted.set(variantId, Math.max(wanted.get(variantId) ?? 0, item.quantity));
       }
       if (!wanted.size) { const result = await getCart(headers); return { ...result, cart: { ...result.cart, notices: [...result.cart.notices, ...notices] } }; }
@@ -431,7 +476,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         let count = await lineCount(client, cart.id);
         for (const [variantId, imported] of wanted) {
           const offer = current.get(variantId);
-          if (!offer || offer.amount === null) { notices.push({ code: "item_unavailable", variantId }); continue; }
+          if (!offer || offer.amount === null || offer.availability === "preorder") { notices.push({ code: "item_unavailable", variantId }); continue; }
           const existing = await lineQuantity(client, cart.id, variantId);
           if (existing === null && count >= MAX_CART_LINES) { notices.push({ code: "quantity_adjusted", variantId }); continue; }
           if (existing === null) count++;
@@ -449,6 +494,16 @@ export function createCartService({ database, secret, identify, market = "defaul
       if (!who.userId) throw new AuthFailure("UNAUTHENTICATED", 401, "Sign in is required");
       if (!who.tokenHash) return { cart: await view(database.pool, who, await loadCart(database.pool, who, false)) };
       return transaction(async client => {
+        // 0039: a guest pre-order cart becomes the account's pre-order cart (its one product replaces the account's).
+        const guestPre = await loadCart(client, { userId: null, token: who.token, tokenHash: who.tokenHash }, true, "preorder");
+        if (guestPre) {
+          let accountPre = await loadCart(client, who, true, "preorder"), createdPre = false;
+          if (!accountPre) { const made = await createCart(client, who, "preorder"); accountPre = made.cart; createdPre = made.inserted; }
+          await client.query("DELETE FROM cart_items WHERE cart_id=$1", [accountPre.id]);
+          await client.query("INSERT INTO cart_items(cart_id,variant_id,quantity,seen_unit_price_minor) SELECT $2,variant_id,quantity,seen_unit_price_minor FROM cart_items WHERE cart_id=$1 AND offer_id IS NULL", [guestPre.id, accountPre.id]);
+          await client.query("UPDATE carts SET status='merged',merged_into_cart_id=$2,updated_at=clock_timestamp() WHERE id=$1", [guestPre.id, accountPre.id]);
+          if (!createdPre) await client.query(`UPDATE carts SET version=version+1,expires_at=clock_timestamp()+interval '${ACCOUNT_TTL}',updated_at=clock_timestamp() WHERE id=$1`, [accountPre.id]);
+        }
         const guest = await loadCart(client, { userId: null, token: who.token, tokenHash: who.tokenHash }, true);
         if (!guest) return { cart: await view(client, who, await loadCart(client, who, false)), cookie: { clear: true } };
         let account = await loadCart(client, who, true), created = false;
