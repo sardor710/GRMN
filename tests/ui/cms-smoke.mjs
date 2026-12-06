@@ -1261,8 +1261,9 @@ async function ordersBoardScenario({database,runtime,secret,origin,send,evaluate
       assert.ok((await evaluate("location.search")).includes(both.id),"the order has its own address");
       await shoot(`orders-account-detail-${locale}.png`);
     }
-    // Refresh keeps the order open; the pickup order shows the store and three steps.
-    await navigate(`/account?order=${pickupOrder.id}`);
+    // Refresh keeps the order open; the pickup order shows the store and three steps. Plan 2026-12-06 M5: the site now
+    // remembers the last language viewed (the loop above ended on /kz), so the English page is opened explicitly.
+    await navigate(`/en/account?order=${pickupOrder.id}`);
     await until(()=>evaluate(`!!document.querySelector('[data-order-detail]')&&document.querySelectorAll('[data-order-detail] li[data-step]').length===3&&document.querySelector('[data-order-detail]').innerText.includes('Panfilov')`),"The pickup order page did not open from its address").catch(dump("orders-account-pickup.txt"));
     await shoot("orders-account-pickup-detail.png");
     // My devices: the delivered watch and the picked-up watch, never the band.
@@ -1775,7 +1776,7 @@ try{
   const navigate=async route=>{await send("Page.navigate",{url:origin+route},120000);await until(()=>evaluate("document.readyState==='complete'"),"Navigation timed out");};
   const text=()=>evaluate("document.body.innerText");
   // 0033: order rows are links now; a button with the label wins, else a link with it.
-  const click=label=>evaluate(`(()=>{const find=selector=>[...document.querySelectorAll(selector)].find(b=>b.textContent.trim().includes(${JSON.stringify(label)}));const button=find('button')??find('main a');if(!button||button.disabled)throw Error('Missing button');button.click();return true;})()`);
+  const click=label=>evaluate(`(()=>{const find=selector=>[...document.querySelectorAll(selector)].find(b=>b.textContent.trim().includes(${JSON.stringify(label)}));const byLabel=selector=>[...document.querySelectorAll(selector)].find(b=>(b.getAttribute('aria-label')??'').startsWith(${JSON.stringify(label)}));const button=find('button')??find('main a')??byLabel('button');if(!button||button.disabled)throw Error('Missing button');button.click();return true;})()`);
   const fill=(label,value)=>evaluate(`(()=>{const label=[...document.querySelectorAll('form label')].find(l=>l.textContent.includes(${JSON.stringify(label)}));const input=label?.parentElement.querySelector('input,textarea');if(!input)throw Error('Missing input');Object.getOwnPropertyDescriptor(input.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
   await send("Network.enable");await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
   // The original browser smoke (Tasks 08-3.3) as one block, so CMS_SMOKE_ONLY=variant-content can skip it.
@@ -1966,7 +1967,8 @@ try{
     await evaluate(`(()=>{const button=[...document.querySelectorAll('section[aria-label="Order board"] li.group button')].find(b=>b.textContent.toUpperCase().includes(${JSON.stringify(placedOrders[0].order_number.toUpperCase())}));button.click();return true;})()`);
     await until(async()=>/not paid yet: the order can be packed once the payment arrives/i.test(await text()),"The unpaid order did not show as not packable");
     assert.ok(await evaluate(`[...document.querySelectorAll('section[aria-label="Order board"] li.group')].some(li=>li.innerText.toUpperCase().includes(${JSON.stringify(placedOrders[0].order_number.toUpperCase())})&&!!li.querySelector('[data-payment-pill="awaiting"]'))`),"the unpaid card shows Awaiting payment");
-    assert.ok(/order\.placed/i.test(await text()),"the timeline shows the recorded order.placed event");
+    // Plan 2026-12-06 M7: event codes are shown by their translated label ("order.placed" → "Order placed").
+    assert.ok(/Order placed/.test(await text()),"the timeline shows the recorded order.placed event");
     assert.equal(await evaluate("!!document.querySelector('section[aria-label=\"Pack order\"]')"),false,"an unpaid order offers no pack panel");
     console.log("PASS Task16A fulfillment: PostgreSQL admin orders queue, real timeline, unpaid order refused for shipping");
 
