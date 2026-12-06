@@ -100,7 +100,7 @@ function quoted(variantId, client) {
 /** The payment method a cart payload offers (Task 3.1: exactly one of demo or manual). */
 function offered(cart) { return cart && Array.isArray(cart.paymentMethods) && cart.paymentMethods[0] ? cart.paymentMethods[0] : "manual"; }
 function placeOrder(ready, client, key, allow) {
-  const res = post("/api/cart/checkout", "checkout", { quoteId: ready.quoteId, cartVersion: ready.cartVersion, paymentMethod: ready.paymentMethod }, { client, allow, headers: { "idempotency-key": key } });
+  const res = post("/api/cart/checkout", "checkout", { quoteId: ready.quoteId, cartVersion: ready.cartVersion, paymentMethod: ready.paymentMethod, contactEmail: "load@example.test" }, { client, allow, headers: { "idempotency-key": key } });
   checkoutDb.add(res.timings.duration);
   return res;
 }
@@ -137,7 +137,7 @@ export function duplicateKey(data) {
   const paymentMethod = shared.paymentMethod || offered(json(get("/api/cart", "cart_get", { client: shared.client, headers: { cookie: shared.cookie } })));
   const wait = data.at - Date.now();
   if (wait > 0) sleep(wait / 1000);
-  const res = post("/api/cart/checkout", "checkout", { quoteId: shared.quoteId, cartVersion: shared.cartVersion, paymentMethod },
+  const res = post("/api/cart/checkout", "checkout", { quoteId: shared.quoteId, cartVersion: shared.cartVersion, paymentMethod, contactEmail: "load@example.test" },
     { client: shared.client, allow: [409], headers: { "idempotency-key": shared.key, cookie: shared.cookie } });
   const body = json(res);
   outcome(res.status === 200 ? "order:" + body.orderId + (body.replayed ? ":replayed" : ":first") : body && body.error ? body.error.code : "status_" + res.status);

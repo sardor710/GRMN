@@ -86,7 +86,7 @@ async function quoted(headers,lines,extra={}){
 async function placedOrder(lines,{couponCode,delivery}={}){
   await load();
   const buyer=await owner(),quote=await quoted(buyer.headers,lines,{...(couponCode?{couponCode}:{}),...(delivery?{delivery}:{})});
-  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi"},{payments:providers});
+  const result=await checkout.placeOrder(database.pool,secret,{userId:buyer.id,guestTokenHash:null},key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"kaspi",contactEmail:"buyer@example.test"},{payments:providers});
   const attemptId=(await q("SELECT id FROM payment_attempts WHERE order_id=$1",[result.orderId])).rows[0].id;
   await payments.startPaymentSession(database.pool,providers,attemptId);
   const items=(await q("SELECT id,variant_id FROM order_items WHERE order_id=$1",[result.orderId])).rows;

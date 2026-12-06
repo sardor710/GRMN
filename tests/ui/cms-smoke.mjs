@@ -1146,7 +1146,7 @@ async function ordersBoardScenario({database,runtime,secret,origin,send,evaluate
     let version=0;
     for(const [variantId,quantity] of lines)version=(await carts.addLine(customerHeaders,{variantId,quantity,expectedCartVersion:version})).cart.version;
     const quote=await carts.quote(customerHeaders,{cartVersion:version,displayCurrency:"KZT",delivery:{kind:"inline",address:{recipientName:"Aigerim Board",phone:"+77000000077",countryCode:"KZ",city:"Almaty",line1:"Abay 10"}}});
-    const result=await checkout.placeOrder(pool,secret,{userId:customerId,guestTokenHash:null},"ui-board-"+randomUUID(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+    const result=await checkout.placeOrder(pool,secret,{userId:customerId,guestTokenHash:null},"ui-board-"+randomUUID(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
     return(await pool.query("SELECT id,order_number FROM orders WHERE id=$1",[result.orderId])).rows[0];
   };
   const both=await place([[watch,1],[band,1]]),bandOnly=await place([[band,2]]),watchOnly=await place([[watch,1]]);
