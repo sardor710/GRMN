@@ -6,18 +6,20 @@ export type BoardStage = AdminOrderSummaryDTO["stage"];
 export type NextAction = "pack" | "ship" | "deliver" | "pick_up";
 export type BoardPeriod = "all" | "today" | "week" | "7d" | "30d" | "month" | "custom";
 
+// English labels stay for callers outside the admin provider and the unit tests; the screens translate by code
+// (orders.stage.<stageKey>, orders.stageHint.<stage>, orders.action.<actionKey>, orders.period.<value>).
 export const BOARD_COLUMNS: readonly { stage: BoardStage; label: string; hint: string }[] = [
-  { stage: "preorder", label: "Pre-orders", hint: "Pre-orders and requests: paid, waiting for stock (Allocate stock)" },
-  { stage: "new", label: "New", hint: "Placed, waiting to be packed" },
-  { stage: "packed", label: "Packed", hint: "Serials recorded, ready to ship" },
-  { stage: "shipped", label: "Shipped", hint: "On the way to the customer" },
-  { stage: "delivered", label: "Delivered", hint: "Moves to the archive tomorrow" },
+  { stage: "preorder", label: "Pre-orders", hint: "Pre-orders and requests: paid, waiting for stock (Allocate stock)" }, // i18n-ignore
+  { stage: "new", label: "New", hint: "Placed, waiting to be packed" }, // i18n-ignore
+  { stage: "packed", label: "Packed", hint: "Serials recorded, ready to ship" }, // i18n-ignore
+  { stage: "shipped", label: "Shipped", hint: "On the way to the customer" }, // i18n-ignore
+  { stage: "delivered", label: "Delivered", hint: "Moves to the archive tomorrow" }, // i18n-ignore
 ];
 
 export const PERIOD_OPTIONS: readonly { value: BoardPeriod; label: string }[] = [
-  { value: "all", label: "All time" }, { value: "today", label: "Today" }, { value: "week", label: "This week" },
-  { value: "7d", label: "Last 7 days" }, { value: "30d", label: "Last 30 days" }, { value: "month", label: "This month" },
-  { value: "custom", label: "Custom range" },
+  { value: "all", label: "All time" }, { value: "today", label: "Today" }, { value: "week", label: "This week" }, // i18n-ignore
+  { value: "7d", label: "Last 7 days" }, { value: "30d", label: "Last 30 days" }, { value: "month", label: "This month" }, // i18n-ignore
+  { value: "custom", label: "Custom range" }, // i18n-ignore
 ];
 
 const ACTION_BY_STAGE: Partial<Record<BoardStage, NextAction>> = { new: "pack", packed: "ship", shipped: "deliver" };
@@ -29,6 +31,18 @@ export const ACTION_LABEL: Record<NextAction, string> = { pack: "Pack", ship: "S
 
 type CardOrder = Pick<AdminOrderSummaryDTO, "stage" | "paymentPill" | "archived" | "legacy" | "status" | "fulfillmentStatus"> & Partial<Pick<AdminOrderSummaryDTO, "fulfillmentMethod">>;
 const isPickup = (order: CardOrder) => order.fulfillmentMethod === "pickup";
+
+export type StageKey = BoardStage | "readyForPickup" | "pickedUp";
+export type ActionKey = NextAction | "readyForPickup";
+/** Message key of a card's step button (pickup orders say "Ready for pickup" instead of "Pack"). */
+export function actionKey(order: CardOrder, step: NextAction): ActionKey {
+  return isPickup(order) && step === "pack" ? "readyForPickup" : step;
+}
+/** Message key of a card's stage: pickup orders use pickup words. */
+export function stageKey(order: CardOrder): StageKey {
+  if (isPickup(order)) return order.stage === "packed" ? "readyForPickup" : order.stage === "delivered" ? "pickedUp" : "new";
+  return order.stage;
+}
 
 /** The button text for a card's step (pickup orders say "Ready for pickup" instead of "Pack"). */
 export function actionLabel(order: CardOrder, step: NextAction): string {
