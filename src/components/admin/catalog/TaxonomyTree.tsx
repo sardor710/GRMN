@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronRight, Star } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { TaxonomyNode } from "@/contracts/admin-catalog";
 import { cn } from "@/lib/utils";
 import { filterTaxonomyTree, type TaxonomyTreeNode } from "@/lib/admin/taxonomy-tree";
@@ -35,6 +36,7 @@ function countSelected(tree: TaxonomyTreeNode, selected: ReadonlyMap<string, boo
 
 export function TaxonomyTree(props: TaxonomyTreeProps) {
   const { roots, query, initiallyExpanded } = props;
+  const t = useTranslations("products.catalog.taxonomy");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(initiallyExpanded ?? []));
   const filtered = useMemo(() => filterTaxonomyTree(roots, query), [roots, query]);
   const searching = query.trim().length > 0;
@@ -46,7 +48,7 @@ export function TaxonomyTree(props: TaxonomyTreeProps) {
       return next;
     });
 
-  if (!filtered.roots.length) return <p className="px-3 py-3 text-[13px] text-[#666]">{searching ? "No category matches." : "No categories."}</p>;
+  if (!filtered.roots.length) return <p className="px-3 py-3 text-[13px] text-[#666]">{searching ? t("noMatch") : t("none")}</p>;
 
   const renderNode = (tree: TaxonomyTreeNode) => {
     const { node } = tree;
@@ -68,7 +70,7 @@ export function TaxonomyTree(props: TaxonomyTreeProps) {
             className="h-4 w-4 shrink-0 cursor-pointer rounded-none border-2 border-[#737373] accent-black"
           />
           <span className={cn("truncate text-[13px]", checked ? "font-medium text-black" : "text-[#333]")}>{node.name}</span>
-          {inside > 0 && <span className="shrink-0 text-[11px] text-[#666]">{inside} selected inside</span>}
+          {inside > 0 && <span className="shrink-0 text-[11px] text-[#666]">{t("selectedInside", { count: inside })}</span>}
         </label>
       );
       if (checked) {
@@ -77,15 +79,15 @@ export function TaxonomyTree(props: TaxonomyTreeProps) {
             type="button"
             onClick={() => props.onPrimary(node.key)}
             aria-pressed={primary}
-            aria-label={primary ? `${node.name} is the primary category` : `Make ${node.name} the primary category`}
-            title={primary ? "Primary category (breadcrumbs follow it)" : "Make primary"}
+            aria-label={primary ? t("isPrimary", { name: node.name }) : t("makePrimaryFor", { name: node.name })}
+            title={primary ? t("primaryTitle") : t("makePrimary")}
             className={cn(
               "mr-1 inline-flex h-7 shrink-0 items-center gap-1 px-1.5 text-[11px] uppercase tracking-[0.04em] focus-visible:outline-2 focus-visible:outline-black",
               primary ? "text-black" : "text-[#999] hover:text-black",
             )}
           >
             <Star className={cn("h-3.5 w-3.5", primary && "fill-[#f0b800] text-[#b38900]")} aria-hidden="true" />
-            {primary && <span>Primary</span>}
+            {primary && <span>{t("primary")}</span>}
           </button>
         );
       }
@@ -109,7 +111,7 @@ export function TaxonomyTree(props: TaxonomyTreeProps) {
             <button
               type="button"
               onClick={() => toggleOpen(node.key)}
-              aria-label={`${open ? "Collapse" : "Expand"} ${node.name}`}
+              aria-label={open ? t("collapse", { name: node.name }) : t("expand", { name: node.name })}
               className="grid h-6 w-6 shrink-0 place-items-center text-[#666] hover:text-black focus-visible:outline-2 focus-visible:outline-black"
             >
               <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-90")} aria-hidden="true" />
