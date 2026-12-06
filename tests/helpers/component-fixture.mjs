@@ -46,6 +46,8 @@ const i18nModules = {
   // Task 5.2: the real analytics helpers; without a window (these fixtures) track() is a no-op.
   "@/lib/analytics/config": analyticsConfig,
   "@/lib/analytics/events": analyticsEvents,
+  // 0039: the product page's Pre-order button navigates with the locale-aware router (no Link stub: tests pass their own).
+  "@/i18n/navigation": { useRouter: () => ({ push() {}, replace() {}, refresh() {} }) },
 };
 
 // Task 5a.2: shared primitives (Price, Badge) are real, and render inline so fixtures read their text.

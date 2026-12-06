@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import {minorToMajor,catalogPriceLabel} from "@/lib/public-catalog";
 import { INTL_LOCALE } from "@/i18n/config";
 import type { ProductDetail } from "@/types";
@@ -91,6 +91,8 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
   const [colorIdx, setColorIdx] = useState(0);
   const [added, setAdded] = useState(false);
   const { add, mode } = useCart();
+  const router = useRouter();
+  const [starting, setStarting] = useState(false);
   const { items: compareItems, update: updateCompare } = useCompareSelection();
   // The live status speaks only after the shopper used the control, not when the stored selection loads.
   const [compareActed, setCompareActed] = useState(false);
@@ -220,8 +222,21 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
   const deliveryLine = !delivery || requestOnly ? null
     : delivery.mode === "fixed" && delivery.feeMinor ? t("deliveryFixed", { amount: formatKzt({ minor: delivery.feeMinor }, locale) })
     : delivery.mode === "free" && delivery.freeFromMinor && delivery.freeFromMinor !== "0" ? t("deliveryFreeFrom", { amount: formatKzt({ minor: delivery.freeFromMinor }, locale) }) : null;
+  // 0039 (owner 2026-12-06): Pre-order skips the cart — the pre-order cart now holds just this product and checkout opens.
+  const handlePreorder = async () => {
+    if (!variant || starting) return;
+    setNotice(null); setStarting(true);
+    try { await createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" })).preorder.start(variant.id, 1); }
+    catch (error) { setStarting(false); setNotice(error instanceof CartRequestError || error instanceof Error ? error.message : t("addFailed")); return; }
+    if (gaProductCode) {
+      const item = gaVariantItem(gaProductCode, gaName, variant, gaCategory, 1);
+      track("add_to_cart", { currency: "KZT", value: item.price * item.quantity, items: [item] });
+    }
+    router.push("/preorder");
+  };
   const handleAdd = async () => {
     if(!sellable||(!serverCart&&typeof price!=="number"))return;
+    if (preorder) { await handlePreorder(); return; }
     setNotice(null);
     try {
       await add({
@@ -424,7 +439,7 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
           <div className="mt-4 mb-2 flex max-w-[570px] flex-wrap items-center gap-2">
             {requestOnly && variant ? <RequestButton key={variant.id} variantId={variant.id} label={t("request")} /> : (
               <button
-                disabled={!sellable} onClick={handleAdd}
+                disabled={!sellable || starting} onClick={handleAdd} aria-busy={starting || undefined}
                 className="g-btn g-btn--lg g-btn--primary w-full md:w-auto"
               >
                 {addLabel}

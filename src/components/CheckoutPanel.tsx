@@ -9,9 +9,9 @@ import type { CartDTO, CartLineDTO, CheckoutQuoteDTO, CheckoutStatusDTO, Deliver
 import { gaPriceFromMinor, toGaItem, track, trackPurchaseOnce, type GaItem } from "@/lib/analytics/events";
 import { countryName, createAccountClient, formatKzt } from "@/lib/account-client";
 import {
-  beginCheckout, checkoutRecovery, createCheckoutClient, createCheckoutStorage, forgetCheckoutKey, pollOrderStatus, rememberOrder, resumePendingCheckout,
+  beginCheckout, checkoutRecovery, createCheckoutClient, createCheckoutStorage, forgetCheckoutKey, kindStorage, pollOrderStatus, rememberOrder, resumePendingCheckout,
   retryOrderPayment, settleCheckoutKey, couponErrorKey, pickBetterQuote, quoteSavingsMinor,
-  type PlacedOrder,
+  type CheckoutKind, type PlacedOrder,
 } from "@/lib/checkout-client";
 import { CartRequestError } from "@/lib/cart-client";
 import {
@@ -42,13 +42,14 @@ const gaLineItem = (line: CartLineDTO, unitMinor: string, quantity: number): GaI
 // {kind:"saved"}, its recipient and phone come with it) or a new one typed in the map-assisted
 // AddressForm (sent as {kind:"inline"}), optionally saved to the address book first. Guests type one.
 
-const session = createCheckoutStorage(() => sessionStorage);
+const sessionStore = createCheckoutStorage(() => sessionStorage);
 const sameOrigin = (url: string, init?: RequestInit) => fetch(url, { ...init, credentials: "same-origin" });
-const browserClient = () => createCheckoutClient(sameOrigin);
-const useClient = () => useMemo(() => browserClient(), []);
+// 0039: the pre-order page checks out the pre-order cart, with its own pending checkout key.
+const browserClient = (kind: CheckoutKind = "cart") => createCheckoutClient(sameOrigin, kind);
+const useClient = (kind: CheckoutKind = "cart") => useMemo(() => browserClient(kind), [kind]);
 
 /** On page load: resends a checkout whose response was lost (same key), returning its order if one exists (review I1). */
-export function resumeCheckout(): Promise<PlacedOrder | null> { return resumePendingCheckout(browserClient(), session); }
+export function resumeCheckout(kind: CheckoutKind = "cart"): Promise<PlacedOrder | null> { return resumePendingCheckout(browserClient(kind), kindStorage(sessionStore, kind)); }
 const message = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
 // Forms.spec.md inputs (Task 5a.2 .g-input): 1px #D9D9D9, black border on focus.
 const input = "g-input mb-0";
@@ -63,7 +64,8 @@ function savedAddressLines(address: SavedAddressDTO): string[] {
   return [[address.line1, address.line2].filter(Boolean).join(", "), place, isDeliverable(address) ? "" : countryName(address.countryCode), `${address.recipientName} · ${address.phone}`].filter(Boolean);
 }
 
-export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart: CartDTO; disabled: boolean; onPlaced: (order: PlacedOrder) => unknown; onCartStale?: () => unknown }) {
+export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale, kind = "cart" }: { cart: CartDTO; disabled: boolean; onPlaced: (order: PlacedOrder) => unknown; onCartStale?: () => unknown; kind?: CheckoutKind }) {
+  const session = useMemo(() => kindStorage(sessionStore, kind), [kind]);
   const t = useTranslations("Checkout");
   const locale = useAppLocale();
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
@@ -72,7 +74,7 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
     current: kzt({ amountMinor: failure.details?.currentDiscountMinor ?? "0", currency: "KZT" }),
     offered: kzt({ amountMinor: failure.details?.codeDiscountMinor ?? "0", currency: "KZT" }),
   });
-  const client = useClient();
+  const client = useClient(kind);
   const account = useMemo(() => createAccountClient(sameOrigin), []);
   // Hook order matters to the component tests: contact form, quote, busy, error, retry, then the delivery step.
   const [form, setForm] = useState<Record<Field, string>>({ name: "", phone: "", email: "", coupon: "" });
@@ -368,11 +370,12 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale }: { cart:
 const STATUS_KEYS = new Set(["pending_payment", "confirmed", "cancel_requested", "cancelled", "closed"]);
 
 /** The receipt after checkout. It polls the server status; the browser never decides an order is paid. */
-export function OrderReceived({ order }: { order: PlacedOrder }) {
+export function OrderReceived({ order, kind = "cart" }: { order: PlacedOrder; kind?: CheckoutKind }) {
+  const session = useMemo(() => kindStorage(sessionStore, kind), [kind]);
   const t = useTranslations("Checkout");
   const locale = useAppLocale();
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
-  const client = useClient();
+  const client = useClient(kind);
   const [status, setStatus] = useState<CheckoutStatusDTO | null>(null);
   const [reads, setReads] = useState(0);
   const [retrying, setRetrying] = useState(false);

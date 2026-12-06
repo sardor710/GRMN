@@ -5,7 +5,10 @@
 import type { CheckoutCommand, CheckoutQuoteDTO, CheckoutResultDTO, CheckoutStatusDTO, QuoteCommand } from "../contracts/commerce.ts";
 import { CartRequestError, type CartFetcher } from "./cart-client.ts";
 
-export function createCheckoutClient(fetcher: CartFetcher) {
+/** 0039: "preorder" quotes and places the shopper's one-product pre-order cart (?cart=preorder). */
+export type CheckoutKind = "cart" | "preorder";
+export function createCheckoutClient(fetcher: CartFetcher, kind: CheckoutKind = "cart") {
+  const query = kind === "preorder" ? "?cart=preorder" : "";
   async function post<T>(url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
     const response = await fetcher(url, { method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
     const data = await response.json().catch(() => null) as { error?: { code?: string; message?: string; details?: Record<string, string> } } | null;
@@ -13,8 +16,8 @@ export function createCheckoutClient(fetcher: CartFetcher) {
     return data as T;
   }
   return {
-    quote: (command: QuoteCommand) => post<CheckoutQuoteDTO>("/api/cart/quote", command),
-    placeOrder: (command: CheckoutCommand, idempotencyKey: string) => post<CheckoutResultDTO>("/api/cart/checkout", command, { "idempotency-key": idempotencyKey }),
+    quote: (command: QuoteCommand) => post<CheckoutQuoteDTO>("/api/cart/quote" + query, command),
+    placeOrder: (command: CheckoutCommand, idempotencyKey: string) => post<CheckoutResultDTO>("/api/cart/checkout" + query, command, { "idempotency-key": idempotencyKey }),
     status: (input: { orderId: string; statusToken: string | null }) =>
       post<CheckoutStatusDTO>("/api/cart/checkout/status", input.statusToken ? { orderId: input.orderId, statusToken: input.statusToken } : { orderId: input.orderId }),
   };
@@ -69,6 +72,13 @@ export function createCheckoutStorage(getStorage: () => Pick<Storage, "getItem" 
     set: (key, value) => { memory.set(key, value); attempt(storage => storage.setItem(key, value)); },
     remove: key => { memory.delete(key); attempt(storage => storage.removeItem(key)); },
   };
+}
+
+/** 0039: the pre-order checkout keeps its pending key apart, so /cart and /preorder each resume only their own checkout. */
+export function kindStorage(storage: CheckoutStorage, kind: CheckoutKind): CheckoutStorage {
+  if (kind === "cart") return storage;
+  const name = (key: string) => "preorder:" + key;
+  return { get: key => storage.get(name(key)), set: (key, value) => storage.set(name(key), value), remove: key => storage.remove(name(key)) };
 }
 
 /**

@@ -38,7 +38,7 @@ function load(name, seed = {}, { placeOrder } = {}) {
   let index = 0;
   const hooks = { useState(initial) { const key = index++; if (!(key in state)) state[key] = key in seed ? seed[key] : typeof initial === "function" ? initial() : initial; return [state[key], value => { state[key] = typeof value === "function" ? value(state[key]) : value; }]; }, useEffect() {}, useMemo: fn => fn(), useRef: value => ({ current: value }) };
   const checkoutClient = {
-    createCheckoutStorage: () => ({ get: () => null, set() {}, remove() {} }),
+    createCheckoutStorage: () => ({ get: () => null, set() {}, remove() {} }), kindStorage: storage => storage,
     createCheckoutClient: () => ({ placeOrder: placeOrder ?? (async (command, key) => { calls.push({ command, key }); return { orderId: "o1", orderNumber: "GRM-1", statusToken: "t".repeat(43) }; }) }),
     beginCheckout: () => "checkout-key-0000001", checkoutRecovery: () => "fail", forgetCheckoutKey() {}, settleCheckoutKey() {}, retryOrderPayment: async () => null, pollOrderStatus: async () => null, rememberOrder() {}, resumePendingCheckout: async () => null,
   };

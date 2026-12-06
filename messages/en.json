@@ -20,7 +20,8 @@
     "catalogueTitle": "{title} | Garmin",
     "garminPayTitle": "Garmin Pay™ | A Contactless Payment Solution",
     "garminPayDescription": "No wallet? No phone? No problem. Make contactless payments on the go with your compatible Garmin smartwatch or bike computer.",
-    "signUpTitle": "Create account | Garmin"
+    "signUpTitle": "Create account | Garmin",
+    "preorderTitle": "Pre-order checkout | Garmin"
   },
   "Account": {
     "tabs": {
@@ -1289,5 +1290,25 @@
     "expired": "This payment link has expired (links are valid for 72 hours). Contact us and we will send you a new one.",
     "paid": "This offer has already been paid. Thank you!",
     "unavailable": "This payment link is not valid. Please check the link or contact us."
+  },
+  "Preorder": {
+    "title": "Pre-order checkout | Garmin",
+    "heading": "Pre-order",
+    "intro": "A pre-order is bought on its own. Items in your cart stay there for later.",
+    "loading": "Loading your pre-order…",
+    "loadFailed": "Your pre-order could not be loaded: {error}",
+    "emptyHeading": "No pre-order in progress",
+    "emptyBody": "Choose a product that is open for pre-order and press Pre-order.",
+    "startShopping": "Start shopping",
+    "viewCart": "Go to cart",
+    "item": "Item",
+    "quantity": "Quantity",
+    "price": "Price",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "eta": "Pre-order · delivery in {from}–{to} weeks",
+    "etaUnknown": "Pre-order · we will call you with the delivery date",
+    "unavailable": "This product can no longer be pre-ordered.",
+    "full": "Pre-order places for this product have run out."
   }
 }

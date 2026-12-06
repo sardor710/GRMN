@@ -10,6 +10,7 @@ export type RouteKey =
   | "blogPost"
   | "compare"
   | "cart"
+  | "preorder"
   | "account"
   | "newsletter"
   | "garminPay"

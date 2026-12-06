@@ -20,6 +20,7 @@ export const ROUTE_LOCALES = Object.freeze({
   blogPost: ALL,
   compare: ALL,
   cart: NONE,
+  preorder: NONE,
   account: NONE,
   newsletter: ALL,
   garminPay: EN_ONLY,

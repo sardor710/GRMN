@@ -13,8 +13,10 @@ export default function robots(): MetadataRoute.Robots {
           "/api/admin/",
           "/api/admin",
           "/cart",
+          "/preorder",
           "/account",
           "/*/cart",
+          "/*/preorder",
           "/*/account",
           // Plan 2026-12-01: the comparison PDF download (seconds of CPU per hit, no search value).
           "/*/compare/pdf",

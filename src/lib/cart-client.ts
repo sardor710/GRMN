@@ -75,6 +75,12 @@ export function createCartClient(fetcher: CartFetcher) {
     acknowledge: (expectedCartVersion: number) => call<CartDTO>("/api/cart/acknowledge", "POST", { expectedCartVersion }),
     merge: () => call<CartDTO>("/api/cart/merge", "POST", {}),
     importLegacy: (items: { id: string; quantity: number }[]) => call<CartDTO>("/api/cart/import", "POST", { items }),
+    // 0039 (owner 2026-12-06): the one-product pre-order cart, bought on its own (the regular cart is not touched).
+    preorder: {
+      start: (variantId: string, quantity: number) => call<CartDTO>("/api/cart/preorder", "POST", { variantId, quantity }),
+      get: () => call<CartDTO>("/api/cart?cart=preorder"),
+      setQuantity: (variantId: string, quantity: number, expectedCartVersion: number) => call<CartDTO>(line(variantId) + "?cart=preorder", "PUT", { quantity, expectedCartVersion }),
+    },
     wishlist: () => call<{ items: WishlistItemDTO[] }>("/api/account/wishlist"),
     saveToWishlist: (productKey: string) => call<{ items: WishlistItemDTO[] }>("/api/account/wishlist", "POST", { productKey }),
     removeFromWishlist: (productKey: string) => call<{ items: WishlistItemDTO[] }>(`/api/account/wishlist/${encodeURIComponent(productKey)}`, "DELETE", {}),
