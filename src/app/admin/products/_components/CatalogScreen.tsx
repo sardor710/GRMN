@@ -351,15 +351,18 @@ function IconAction({ label, onClick, icon: Icon, className }: { label: string; 
   );
 }
 function BinButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return <IconAction label={label} onClick={onClick} icon={Trash2} className="text-[#666] hover:text-[#a30d28]" />;
+  return IconAction({ label, onClick, icon: Trash2, className: "text-[#666] hover:text-[#a30d28]" });
 }
 
 const optionText = (row: SkuRow) => row.options.map((option) => option.value).join(" · ");
 
-/** The nine cells of one SKU, identical in All SKUs and in a grouped product's expanded rows. */
-function SkuRowView({ row, nested = false, onSku, onDeleteSku }: { row: SkuRow; nested?: boolean; onSku: (row: SkuRow) => void; onDeleteSku: (row: SkuRow) => void }) {
+/**
+ * The nine cells of one SKU, identical in All SKUs and in a grouped product's expanded rows. A plain render function
+ * (not a component), so the rows sit directly in the table's tree.
+ */
+function skuRow({ row, nested = false, onSku, onDeleteSku }: { row: SkuRow; nested?: boolean; onSku: (row: SkuRow) => void; onDeleteSku: (row: SkuRow) => void }) {
   return (
-    <tr className={cn("cursor-pointer border-t border-[#f0f0f0] hover:bg-[#f5f5f5]", nested && "bg-[#fafafa]")} onClick={() => onSku(row)} data-sku-row={nested ? "nested" : "flat"}>
+    <tr key={row.variantId} className={cn("cursor-pointer border-t border-[#f0f0f0] hover:bg-[#f5f5f5]", nested && "bg-[#fafafa]")} onClick={() => onSku(row)} data-sku-row={nested ? "nested" : "flat"}>
       <td className={cellClass("expand")} />
       <td className={cellClass("product")}>
         <button type="button" onClick={(event) => { event.stopPropagation(); onSku(row); }} className={cn("group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black", nested && "pl-6")} aria-label={`Quick edit ${row.sku}`}>
@@ -443,7 +446,7 @@ function GroupedTable({ rows, loading, expanded, onToggle, onEdit, onArchive, on
             {entry && (entry.status === "loading" ? note("Loading variants…")
               : entry.status === "error" ? note(entry.message, true)
               : entry.rows.length === 0 ? note("No active variants.")
-              : entry.rows.map((sku) => <SkuRowView key={sku.variantId} row={sku} nested onSku={onSku} onDeleteSku={onDeleteSku} />))}
+              : entry.rows.map((sku) => skuRow({ row: sku, nested: true, onSku, onDeleteSku })))}
           </Fragment>
         );
       })}
@@ -454,7 +457,7 @@ function GroupedTable({ rows, loading, expanded, onToggle, onEdit, onArchive, on
 function SkuTable({ rows, loading, onSku, onDeleteSku }: { rows: SkuRow[]; loading: boolean; onSku: (row: SkuRow) => void; onDeleteSku: (row: SkuRow) => void }) {
   return (
     <CatalogTable>
-      {loading ? <SkeletonRows /> : rows.map((row) => <SkuRowView key={row.variantId} row={row} onSku={onSku} onDeleteSku={onDeleteSku} />)}
+      {loading ? <SkeletonRows /> : rows.map((row) => skuRow({ row, onSku, onDeleteSku }))}
     </CatalogTable>
   );
 }
