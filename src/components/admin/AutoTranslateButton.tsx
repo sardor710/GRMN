@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 type Kind = "product" | "blog" | "banner" | "homepage";
 
@@ -13,6 +14,7 @@ export function AutoTranslateButton({ kind, record, onTranslated }: {
   record: () => Record<string, unknown>;
   onTranslated: (translations: Record<string, unknown>) => void;
 }) {
+  const t = useTranslations("common.autoTranslate");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const run = async () => {
@@ -26,26 +28,26 @@ export function AutoTranslateButton({ kind, record, onTranslated }: {
         const data = (await res.json().catch(() => null)) as { translations?: Record<string, unknown>; filled?: number; remaining?: number; error?: { message?: string } } | null;
         // The free model sometimes stalls on one round: retry a few times before giving up
         // (everything finished so far is already in the form).
-        if ((res.status === 503 || res.status === 504 || res.status === 502) && ++failures <= 3) { setMessage(`Translation service is slow — retrying (${failures}/3)… ${total} fields done.`); await new Promise(r => setTimeout(r, 3000)); continue; }
-        if (!res.ok || !data?.translations) throw new Error(data?.error?.message || "Automatic translation is unavailable right now.");
+        if ((res.status === 503 || res.status === 504 || res.status === 502) && ++failures <= 3) { setMessage(t("retrying", { attempt: failures, done: total })); await new Promise(r => setTimeout(r, 3000)); continue; }
+        if (!res.ok || !data?.translations) throw new Error(data?.error?.message || t("unavailable"));
         failures = 0;
         onTranslated(data.translations);
         current = { ...current, translations: data.translations };
         total += data.filled ?? 0;
         if (!data.remaining) break;
-        setMessage(`Translated ${total} fields so far, ${data.remaining} to go…`);
-        if (!data.filled) throw new Error("The translation service is not answering right now; the fields done so far are kept.");
+        setMessage(t("progress", { done: total, remaining: data.remaining }));
+        if (!data.filled) throw new Error(t("stalled"));
       }
-      setMessage(total ? `Filled ${total} empty RU/KZ fields — review the RU and KZ tabs (machine translation), then save.` : "Nothing to translate: every RU/KZ field is already filled.");
+      setMessage(total ? t("done", { count: total }) : t("nothing"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Automatic translation failed.");
+      setMessage(error instanceof Error ? error.message : t("failed"));
     } finally { setBusy(false); }
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" onClick={run} disabled={busy}
         className="g-btn g-btn--secondary g-btn--sm gap-1.5 disabled:opacity-50">
-        {busy ? "Translating…" : "Auto-translate RU & KZ"}
+        {busy ? t("busy") : t("button")}
       </button>
       {message && <span role="status" className="text-xs text-neutral-600">{message}</span>}
     </div>

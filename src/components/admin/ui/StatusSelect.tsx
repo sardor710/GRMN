@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { cn } from "@/lib/utils";
 import { Select, type SelectSize } from "./Select";
-import { statusLabel, toneDot, toneForStatus } from "./StatusBadge";
+import { toneDot, toneForStatus, useStatusLabel } from "./StatusBadge";
 
 // A status dropdown: the Garmin select (shape from ./shape) with the status colour shown as a dot,
 // so the current state reads at a glance and changing it is still a plain native <select>.
@@ -21,6 +21,7 @@ export interface StatusSelectProps {
 }
 
 export function StatusSelect({ value, options, onChange, size = "md", labels, wrapperClassName, ref, ...rest }: StatusSelectProps) {
+  const label = useStatusLabel();
   const list = options.includes(value) || !value ? options : [value, ...options];
   return (
     <div className={cn("relative", wrapperClassName)}>
@@ -32,7 +33,7 @@ export function StatusSelect({ value, options, onChange, size = "md", labels, wr
       <Select ref={ref} size={size} value={value} onChange={(event) => onChange(event.target.value)} className={size === "sm" ? "pl-6" : "pl-7"} {...rest}>
         {list.map((option) => (
           <option key={option} value={option}>
-            {labels?.[option] ?? statusLabel(option)}
+            {labels?.[option] ?? label(option)}
           </option>
         ))}
       </Select>

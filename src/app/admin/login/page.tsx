@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { GarminLogo } from "@/components/icons";
 import { restartStaffAuthentication } from "@/lib/staff-auth-recovery";
+import { AdminLanguageSwitch } from "@/components/admin/AdminLanguageSwitch";
 
 type Step = "password"|"enroll"|"verify"|"restart";
 interface AuthResult {
@@ -22,7 +24,14 @@ async function authPost(operation: string, body: Record<string,unknown>) {
   const data: AuthResult = await response.json();
   return { response, data };
 }
+// Plan 2026-12-06 M2: the generic error codes /api/auth answers with (src/server/auth/http.ts) are shown in the admin
+// language; any other server message is shown as sent.
+const KNOWN_ERRORS: Record<string, "authFailed" | "rateLimited" | "invalidInput" | "unavailable"> = { UNAUTHENTICATED: "authFailed", RATE_LIMITED: "rateLimited", INVALID_INPUT: "invalidInput", DEPENDENCY_UNAVAILABLE: "unavailable" };
+type RecoverReason = "verifyUnconfirmed" | "proofConsumed" | "enrollUnconfirmed" | null;
+
 export default function AdminLoginPage() {
+  const t = useTranslations("common.login");
+  const tActions = useTranslations("common.actions");
   const router = useRouter();
   const [step,setStep] = useState<Step>("password");
   const [email,setEmail] = useState("");
@@ -51,15 +60,21 @@ export default function AdminLoginPage() {
   const clearSensitive = () => {
     setPassword(""); setCode(""); setTotpURI(""); setBackupCodes([]); setSavedCodes(false); setBackup(false);
   };
-  const recover = async (reason: string) => {
+  const serverError = (error: AuthResult["error"], fallback: string) => {
+    const known = error?.code ? KNOWN_ERRORS[error.code] : undefined;
+    return known ? t(`errors.${known}`) : error?.message || fallback;
+  };
+  const recover = async (reason: RecoverReason) => {
     const result = await restartStaffAuthentication({clearSensitive,setStep,signOut:()=>authPost("sign-out",{})});
-    setError(reason+" "+result.message);
+    // The recovery helper's own text is English; the outcome (signed out or not) picks a translated sentence.
+    const outcome = t(result.signedOut ? "recover.signedOut" : "recover.notSignedOut");
+    setError(reason ? `${t(`recover.${reason}`)} ${outcome}` : outcome);
     if (result.signedOut) router.refresh();
     return result;
   };
   const restart = async () => {
     setLoading(true);
-    try { await recover(""); }
+    try { await recover(null); }
     finally { setLoading(false); }
   };
   const submit = async (event: React.FormEvent) => {
@@ -68,65 +83,66 @@ export default function AdminLoginPage() {
       if (step==="password") {
         const credential=password; setPassword("");
         const {response,data} = await authPost("sign-in/email", {email,password:credential});
-        if (!response.ok) throw new Error(data.error?.message || "Sign-in could not be completed");
+        if (!response.ok) throw new Error(serverError(data.error, t("errors.signIn")));
         setPassword("");
         if (data.mfaRequired) { setStep("verify"); return; }
         const sessionResponse = await fetch("/api/auth/get-session", {cache:"no-store"});
         const session: AuthResult = await sessionResponse.json();
-        if (!sessionResponse.ok || !session.staff) throw new Error("Staff sign-in is required");
+        if (!sessionResponse.ok || !session.staff) throw new Error(t("errors.staffRequired"));
         if (session.mfaRequired===false && !session.mfaRestartRequired) { router.replace("/admin"); router.refresh(); return; }
         setStep(session.mfaEnrolled ? "verify" : "enroll");
       } else if (step==="enroll" && !totpURI) {
         const credential=password; setPassword("");
         const {response,data} = await authPost("two-factor/enable", {password:credential});
-        if (!response.ok || !data.totpURI || !data.backupCodes) throw new Error(data.error?.message || "MFA enrollment is unavailable");
+        if (!response.ok || !data.totpURI || !data.backupCodes) throw new Error(serverError(data.error, t("errors.enrollUnavailable")));
         setPassword(""); setTotpURI(data.totpURI); setBackupCodes(data.backupCodes);
       } else {
         let proof: Awaited<ReturnType<typeof authPost>>;
         try { proof=await authPost(backup ? "two-factor/verify-backup-code" : "two-factor/verify-totp", {code}); }
-        catch { await recover("Verification could not be confirmed."); return; }
+        catch { await recover("verifyUnconfirmed"); return; }
         const {response,data}=proof;
         if (!response.ok) {
           if (data.error?.code==="MFA_STEP_UP_RETRY") {
-            clearSensitive(); setStep("verify"); setError(data.error.message || "Fresh proof was not refreshed; previous admission remains unchanged."); return;
+            clearSensitive(); setStep("verify"); setError(data.error.message || t("errors.stepUpRetry")); return;
           }
           if (data.error?.code==="MFA_ADMISSION_RETRY" || data.error?.code==="MFA_RESTART_REQUIRED" || response.status>=500) {
-            await recover("Your proof may have been consumed; this sign-in cannot continue."); return;
+            await recover("proofConsumed"); return;
           }
-          setCode(""); throw new Error(data.error?.message || "MFA verification could not be completed");
+          setCode(""); throw new Error(serverError(data.error, t("errors.verifyFailed")));
         }
         clearSensitive();
         router.replace("/admin"); router.refresh();
       }
     } catch (failure) {
-      if (step==="enroll") await recover("Enrollment could not be confirmed.");
-      else setError(failure instanceof Error ? failure.message : "Authentication is unavailable");
+      if (step==="enroll") await recover("enrollUnconfirmed");
+      else setError(failure instanceof Error ? failure.message : t("errors.unavailable"));
     }
     finally { setLoading(false); }
   };
   const enrollmentProof = step==="enroll" && !!totpURI;
   return <div className="fixed inset-0 z-50 flex min-h-screen items-center justify-center overflow-y-auto bg-neutral-100 p-4 text-black">
-    <div className="my-auto w-full max-w-lg border border-border bg-white p-8 shadow-garmin-raised">
+    <div className="relative my-auto w-full max-w-lg border border-border bg-white p-8 shadow-garmin-raised">
+      <AdminLanguageSwitch className="absolute right-4 top-3" />
       <GarminLogo className="mx-auto h-6 w-auto text-black" />
-      <h1 className="mt-6 text-center text-2xl">{step==="restart" ? "Restart staff sign-in" : step==="password" ? "Administrator sign in" : step==="enroll" ? "Set up staff MFA" : "Verify staff MFA"}</h1>
-      <p className="mt-3 text-sm text-neutral-600">Use your configured staff account. Access requires a password and an authenticator or backup code.</p>
+      <h1 className="mt-6 text-center text-2xl">{t(`title.${step}`)}</h1>
+      <p className="mt-3 text-sm text-neutral-600">{t("intro")}</p>
       {error && <p role="alert" className="mt-4 border border-garmin-error bg-white p-3 text-sm text-garmin-error">{error}</p>}
       {step!=="restart" && <form onSubmit={submit} className="mt-6 space-y-4">
-        {step==="password" && <label className="block text-sm">Email address<input type="email" autoComplete="username" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 block w-full border border-neutral-400 p-2" /></label>}
-        {(step==="password" || (step==="enroll" && !totpURI)) && <label className="block text-sm">{step==="enroll" ? "Confirm your staff password" : "Password"}<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 block w-full border border-neutral-400 p-2" /></label>}
+        {step==="password" && <label className="block text-sm">{t("email")}<input type="email" autoComplete="username" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 block w-full border border-neutral-400 p-2" /></label>}
+        {(step==="password" || (step==="enroll" && !totpURI)) && <label className="block text-sm">{step==="enroll" ? t("confirmPassword") : t("password")}<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 block w-full border border-neutral-400 p-2" /></label>}
         {enrollmentProof && <div className="space-y-3 text-sm">
-          <p>Add this setup URI to your authenticator on a private device. Keep the recovery codes somewhere safe; they are shown only during enrollment.</p>
-          <label className="block">Authenticator setup URI<textarea readOnly value={totpURI} className="mt-1 block h-20 w-full break-all border border-neutral-400 p-2 font-mono text-xs" /></label>
+          <p>{t("enrollHelp")}</p>
+          <label className="block">{t("setupUri")}<textarea readOnly value={totpURI} className="mt-1 block h-20 w-full break-all border border-neutral-400 p-2 font-mono text-xs" /></label>
           <p className="whitespace-pre-wrap break-all border border-border bg-neutral-50 p-3 font-mono text-xs">{backupCodes.join("\n")}</p>
-          <label className="flex gap-2"><input type="checkbox" checked={savedCodes} onChange={e=>setSavedCodes(e.target.checked)} required />I saved my recovery codes privately.</label>
+          <label className="flex gap-2"><input type="checkbox" checked={savedCodes} onChange={e=>setSavedCodes(e.target.checked)} required />{t("savedCodes")}</label>
         </div>}
         {(step==="verify" || enrollmentProof) && <>
-          <label className="block text-sm">{backup ? "Unused backup code" : "Authenticator code"}<input autoComplete="one-time-code" inputMode={backup ? "text" : "numeric"} required minLength={6} maxLength={backup ? 64 : 6} pattern={backup ? undefined : "[0-9]{6}"} value={code} onChange={e=>setCode(e.target.value)} className="mt-1 block w-full border border-neutral-400 p-2 tabular-nums" /></label>
-          {step==="verify" && <button type="button" onClick={()=>{setBackup(!backup);setCode("");}} className="text-sm underline">{backup ? "Use authenticator" : "Use an unused backup code"}</button>}
+          <label className="block text-sm">{backup ? t("backupCode") : t("authenticatorCode")}<input autoComplete="one-time-code" inputMode={backup ? "text" : "numeric"} required minLength={6} maxLength={backup ? 64 : 6} pattern={backup ? undefined : "[0-9]{6}"} value={code} onChange={e=>setCode(e.target.value)} className="mt-1 block w-full border border-neutral-400 p-2 tabular-nums" /></label>
+          {step==="verify" && <button type="button" onClick={()=>{setBackup(!backup);setCode("");}} className="text-sm underline">{backup ? t("useAuthenticator") : t("useBackupCode")}</button>}
         </>}
-        <button type="submit" disabled={loading || (enrollmentProof && !savedCodes)} className="w-full bg-black p-3 text-sm uppercase text-white disabled:opacity-50">{loading ? "Please wait…" : step==="password" ? "Continue" : step==="enroll" && !totpURI ? "Create authenticator setup" : "Verify and continue"}</button>
+        <button type="submit" disabled={loading || (enrollmentProof && !savedCodes)} className="w-full bg-black p-3 text-sm uppercase text-white disabled:opacity-50">{loading ? tActions("pleaseWait") : step==="password" ? t("submit.continue") : step==="enroll" && !totpURI ? t("submit.createSetup") : t("submit.verify")}</button>
       </form>}
-      {step!=="password" && <button type="button" onClick={restart} disabled={loading} className="mt-4 text-sm underline">Sign out and restart</button>}
+      {step!=="password" && <button type="button" onClick={restart} disabled={loading} className="mt-4 text-sm underline">{t("restart")}</button>}
     </div>
   </div>;
 }

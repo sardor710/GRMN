@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export function AdminModal({
   children,
   maxWidth = "lg",
 }: AdminModalProps) {
+  const t = useTranslations("common.actions");
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -67,7 +69,7 @@ export function AdminModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("close")}
             className="p-1.5 text-black transition-colors hover:bg-muted"
           >
             <X aria-hidden="true" className="h-5 w-5" />

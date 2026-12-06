@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { fieldLimit } from "@/lib/cms/translation-input";
 
 interface TranslationFieldProps {
@@ -30,6 +31,7 @@ export function TranslationField({
   mono,
   compact,
 }: TranslationFieldProps) {
+  const t = useTranslations("common.translationField");
   const english = source ?? "";
   const common = {
     value,
@@ -55,7 +57,7 @@ export function TranslationField({
       )}
       {!compact && english && (
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-          <span className="font-semibold">EN:</span> {english}
+          <span className="font-semibold">{t("source")}</span> {english}
         </p>
       )}
     </div>
