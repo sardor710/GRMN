@@ -1,7 +1,8 @@
 "use client";
 
 import { productPath } from "@/lib/catalog/product-url";
-import { formatCount, formatRecordAmount } from "@/lib/money";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
@@ -55,7 +56,6 @@ import {
   ProductTranslationPanel,
   SpecsBlockEditor,
   LegacyVariantsTable,
-  formatKzt,
   newId,
   type ProductDraft,
   type ProductTranslations,
@@ -131,14 +131,15 @@ const ALL_ACTIVITIES = [
   "Wellness",
 ];
 
+// Prefilled EN base content staff overwrite, not interface text (i18n-ignore on each line).
 const DEFAULT_SPECS_TEMPLATE: ProductSpecItem[] = [
-  { label: "Lens Material", value: "Domed Sapphire Crystal" },
-  { label: "Bezel Material", value: "Grade-5 Titanium with Ceramic Inlay" },
-  { label: "Display Size", value: '1.4" AMOLED Display (454 x 454 pixels)' },
-  { label: "Battery Life", value: "Smartwatch: Up to 16 days (7 days always-on)" },
-  { label: "Water Rating", value: "10 ATM (100 meters / 40m dive)" },
-  { label: "Memory / History", value: "32 GB onboard memory" },
-  { label: "Connectivity", value: "Bluetooth®, ANT+®, Wi-Fi®, Garmin Pay™" },
+  { label: "Lens Material", value: "Domed Sapphire Crystal" }, // i18n-ignore
+  { label: "Bezel Material", value: "Grade-5 Titanium with Ceramic Inlay" }, // i18n-ignore
+  { label: "Display Size", value: '1.4" AMOLED Display (454 x 454 pixels)' }, // i18n-ignore
+  { label: "Battery Life", value: "Smartwatch: Up to 16 days (7 days always-on)" }, // i18n-ignore
+  { label: "Water Rating", value: "10 ATM (100 meters / 40m dive)" }, // i18n-ignore
+  { label: "Memory / History", value: "32 GB onboard memory" }, // i18n-ignore
+  { label: "Connectivity", value: "Bluetooth®, ANT+®, Wi-Fi®, Garmin Pay™" }, // i18n-ignore
 ];
 
 type CaseSize = CMSProduct["caseSize"];
@@ -212,6 +213,9 @@ const BULK_LIMIT = 100;
  * Selection, the bulk bar and the inline status menu need PostgreSQL and are hidden in legacy JSON mode.
  */
 export default function AdminProductsPage() {
+  const t = useTranslations("products");
+  const tc = useTranslations("common");
+  const format = useAdminFormat();
   const [search, setSearch] = useState("");
   const [familyFilter, setFamilyFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -248,7 +252,7 @@ export default function AdminProductsPage() {
   const requestCloseEditor = () => {
     if (
       JSON.stringify(formData) !== openedSnapshot.current &&
-      !window.confirm("Discard your unsaved changes to this product?")
+      !window.confirm(t("legacy.confirmDiscard"))
     ) {
       return;
     }
@@ -394,13 +398,13 @@ export default function AdminProductsPage() {
 
   // Legacy JSON store: no bulk endpoint, so the open editor offers a permanent delete instead.
   const handleLegacyDelete = async (product: CMSProduct) => {
-    if (!confirm("Permanently delete this product from the catalog? This cannot be undone.")) return;
+    if (!confirm(t("legacy.confirmDelete"))) return;
     try {
       await archiveAdminRecord(fetch, "products", product);
       setIsModalOpen(false);
       fetchProducts();
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Delete failed");
+      setSaveError(error instanceof Error ? error.message : t("legacy.errors.deleteFailed"));
     }
   };
 
@@ -455,13 +459,13 @@ export default function AdminProductsPage() {
         });
         const data = (await res.json().catch(() => null)) as { results?: BulkResult[]; error?: { message?: string } } | null;
         if (!res.ok || !Array.isArray(data?.results)) {
-          throw new Error(data?.error?.message || `The bulk action failed (HTTP ${res.status}).`);
+          throw new Error(data?.error?.message || t("legacy.errors.bulkHttp", { status: res.status }));
         }
         results.push(...data.results);
       }
     } catch (error) {
       requestError =
-        error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Network error. Reload to see which products changed.";
+        error instanceof Error && error.message !== "Failed to fetch" ? error.message : t("legacy.errors.bulkNetwork");
     } finally {
       setBulkBusy(false);
     }
@@ -559,13 +563,13 @@ export default function AdminProductsPage() {
       return;
     }
     if (formData.images.length === 0 && !formData.image) {
-      setSaveError("Add at least one product photo.");
+      setSaveError(t("legacy.errors.needPhoto"));
       setContentLocale("en");
       setActiveTab("media");
       return;
     }
     if (formData.variants.some((v) => !v.sku.trim())) {
-      setSaveError("Every variant needs a SKU.");
+      setSaveError(t("legacy.errors.needSku"));
       setContentLocale("en");
       setActiveTab("variants");
       return;
@@ -612,10 +616,10 @@ export default function AdminProductsPage() {
       // e.g. "translations.kk.name is longer than 300 characters" → open that language tab
       const badLocale = /^translations\.(ru|kk)\b/.exec(message || "")?.[1] as "ru" | "kk" | undefined;
       if (badLocale) setContentLocale(badLocale);
-      setSaveError(message || `Save failed (HTTP ${res.status}).`);
+      setSaveError(message || t("legacy.errors.saveHttp", { status: res.status }));
     } catch (err) {
       console.error("Failed to save product:", err);
-      setSaveError("Network error — the product was not saved.");
+      setSaveError(t("legacy.errors.saveNetwork"));
     } finally {
       setSaving(false);
     }
@@ -640,8 +644,8 @@ export default function AdminProductsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
-          <h1 className="g-heading g-h2 text-black">Product content and translations</h1>
-          <p className="mt-1 text-sm text-muted-foreground">RU/KZ translations, auto-translate and per-variant Specs, Overview and In the box. Categories, compatibility, swatches and quick stock edits are on the <Link href="/admin/products" className="underline">Products</Link> page.</p>
+          <h1 className="g-heading g-h2 text-black">{t("legacy.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.rich("legacy.intro", { link: (chunks) => <Link href="/admin/products" className="underline">{chunks}</Link> })}</p>
         </div>
 
         <button
@@ -649,7 +653,7 @@ export default function AdminProductsPage() {
           onClick={handleOpenAdd}
           className="g-btn g-btn--black gap-1.5"
         >
-          <span>Add New Product</span>
+          <span>{t("legacy.add")}</span>
         </button>
       </div>
 
@@ -664,7 +668,7 @@ export default function AdminProductsPage() {
               setSearch(e.target.value);
               clearSelection();
             }}
-            placeholder="Search by model, SKU, or family"
+            placeholder={t("legacy.searchPlaceholder")}
             className="h-9 w-full border border-border bg-neutral-50 pl-9 pr-3 text-[13px] text-black placeholder-neutral-400 focus:border-black focus:bg-white focus:outline-none rounded-none"
           />
         </div>
@@ -678,10 +682,10 @@ export default function AdminProductsPage() {
             }}
             className="h-9 border border-border bg-white px-3 text-[13px] font-medium text-black focus:border-black focus:outline-none rounded-none"
           >
-            <option value="all">All families</option>
+            <option value="all">{t("legacy.allFamilies")}</option>
             {WATCH_FAMILIES.map((f) => (
               <option key={f} value={f}>
-                {f} Series
+                {t("legacy.familySeries", { family: f })}
               </option>
             ))}
           </select>
@@ -694,10 +698,10 @@ export default function AdminProductsPage() {
             }}
             className="h-9 border border-border bg-white px-3 text-[13px] font-medium text-black focus:border-black focus:outline-none rounded-none"
           >
-            <option value="all">All statuses</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
+            <option value="all">{t("legacy.allStatuses")}</option>
+            <option value="published">{tc("status.published")}</option>
+            <option value="draft">{tc("status.draft")}</option>
+            <option value="archived">{tc("status.archived")}</option>
           </select>
         </div>
       </div>
@@ -716,7 +720,7 @@ export default function AdminProductsPage() {
                 {postgresStore && (
                   <th className="w-10 py-3 pl-4 pr-0 font-semibold">
                     <Checkbox
-                      aria-label="Select all products on this page"
+                      aria-label={t("legacy.selectAllOnPage")}
                       checked={allOnPageSelected}
                       indeterminate={someOnPageSelected && !allOnPageSelected}
                       disabled={loading || pageRows.length === 0}
@@ -725,26 +729,26 @@ export default function AdminProductsPage() {
                     />
                   </th>
                 )}
-                <th className="py-3 px-4 font-semibold">Product &amp; SKU</th>
-                <th className="py-3 px-4 font-semibold">Hierarchy</th>
-                <th className="py-3 px-4 font-semibold">Price</th>
-                <th className="py-3 px-4 font-semibold">Badge</th>
-                <th className="py-3 px-4 font-semibold">Stock</th>
-                <th className="py-3 px-4 font-semibold">Cross-Sell</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
+                <th className="py-3 px-4 font-semibold">{t("legacy.columns.product")}</th>
+                <th className="py-3 px-4 font-semibold">{t("legacy.columns.hierarchy")}</th>
+                <th className="py-3 px-4 font-semibold">{t("legacy.columns.price")}</th>
+                <th className="py-3 px-4 font-semibold">{t("legacy.columns.badge")}</th>
+                <th className="py-3 px-4 font-semibold">{t("fields.stock")}</th>
+                <th className="py-3 px-4 font-semibold">{t("legacy.columns.crossSell")}</th>
+                <th className="py-3 px-4 font-semibold">{t("fields.status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 text-black">
               {loading ? (
                 <tr>
                   <td colSpan={columnCount} className="py-8 text-center text-muted-foreground">
-                    Loading products...
+                    {t("legacy.loading")}
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
                   <td colSpan={columnCount} className="py-8 text-center text-muted-foreground">
-                    No products matched your criteria.
+                    {t("legacy.empty")}
                   </td>
                 </tr>
               ) : (
@@ -757,7 +761,7 @@ export default function AdminProductsPage() {
                     {postgresStore && (
                       <td className="w-10 py-3.5 pl-4 pr-0">
                         <Checkbox
-                          aria-label={`Select ${p.name}`}
+                          aria-label={t("legacy.selectRow", { name: p.name })}
                           checked={selected.has(p.id)}
                           onCheckedChange={(checked) => toggleRow(p, checked)}
                           className="relative z-10 border-2 border-garmin-checkbox data-checked:border-black data-checked:bg-black"
@@ -769,7 +773,7 @@ export default function AdminProductsPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(p)}
-                        aria-label={`Edit ${p.name}`}
+                        aria-label={t("legacy.editRow", { name: p.name })}
                         className="absolute inset-0 z-[1] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black"
                       />
                       <div className="flex items-center gap-3">
@@ -789,12 +793,12 @@ export default function AdminProductsPage() {
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <p className="font-medium text-black text-[13px]">{p.category || "Smartwatches"}</p>
-                      <p className="text-xs text-muted-foreground">{p.subCategory || "General"}</p>
+                      <p className="font-medium text-black text-[13px]">{p.category || t("legacy.fallbackCategory")}</p>
+                      <p className="text-xs text-muted-foreground">{p.subCategory || t("fields.general")}</p>
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="whitespace-nowrap text-sm font-bold tabular-nums text-black">
-                        {formatRecordAmount(p.price, postgresStore ? "KZT" : p.currency)}
+                        {format.amount(p.price, postgresStore ? "KZT" : p.currency)}
                       </span>
                       {p.priceSuffix && (
                         <span className="text-xs text-muted-foreground ml-1">
@@ -802,7 +806,7 @@ export default function AdminProductsPage() {
                         </span>
                       )}
                       {p.variants && p.variants.length > 0 && (
-                        <p className="text-xs text-muted-foreground">{p.variants.length} variants</p>
+                        <p className="text-xs text-muted-foreground">{t("legacy.variantCount", { count: p.variants.length, formatted: format.number(p.variants.length) })}</p>
                       )}
                     </td>
                     <td className="py-3.5 px-4">
@@ -814,12 +818,12 @@ export default function AdminProductsPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-xs font-bold tabular-nums ${p.stock <= 5 ? "text-garmin-error" : "text-black"}`}>{formatCount(p.stock)} units</span>
+                        <span className={`text-xs font-bold tabular-nums ${p.stock <= 5 ? "text-garmin-error" : "text-black"}`}>{t("legacy.units", { count: p.stock, formatted: format.number(p.stock) })}</span>
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="tabular-nums text-xs bg-neutral-100 px-2 py-0.5 text-neutral-700 border border-border rounded-none">
-                        {p.compatibleAccessories?.length || 0} linked
+                        {t("legacy.linked", { count: p.compatibleAccessories?.length || 0 })}
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
@@ -836,7 +840,7 @@ export default function AdminProductsPage() {
                         </div>
                       ) : (
                         <span data-status-badge className={`inline-flex items-center gap-1 rounded-none border px-3 py-1 text-sm leading-[21px] capitalize ${statusPillClass(p.status)}`}>
-                          {p.status}
+                          {tc.has(`status.${p.status}`) ? tc(`status.${p.status}`) : p.status}
                         </span>
                       )}
                     </td>
@@ -853,21 +857,19 @@ export default function AdminProductsPage() {
         isOpen={isModalOpen}
         onClose={requestCloseEditor}
         maxWidth="4xl"
-        title={editingProduct ? `Edit ${editingProduct.name}` : "New product"}
+        title={editingProduct ? t("legacy.editTitle", { name: editingProduct.name }) : t("legacy.newTitle")}
       >
         <form onSubmit={handleSubmit} className="space-y-5 font-sans">
           {/* Editor toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
               {formData.source ? (
-                <>
-                  Imported from{" "}
-                  <a href={formData.source.url} target="_blank" rel="noreferrer" className="text-garmin-blue underline">
-                    garmin.com ({formData.source.partNumber})
-                  </a>
-                </>
+                t.rich("legacy.importedFrom", {
+                  partNumber: formData.source.partNumber,
+                  link: (chunks) => <a href={formData.source?.url} target="_blank" rel="noreferrer" className="text-garmin-blue underline">{chunks}</a>,
+                })
               ) : (
-                "Fill the form by hand or import a product from garmin.com."
+                t("legacy.fillHint")
               )}
             </p>
             <div className="flex items-center gap-2">
@@ -876,14 +878,14 @@ export default function AdminProductsPage() {
                 onClick={() => setIsImportOpen(true)}
                 className="g-btn g-btn--secondary g-btn--sm gap-1.5"
               >
-                Import from garmin.com
+                {t("legacy.import")}
               </button>
               <button
                 type="button"
                 onClick={() => setIsPreviewOpen(true)}
                 className="g-btn g-btn--secondary g-btn--sm gap-1.5"
               >
-                Preview
+                {t("legacy.preview")}
               </button>
             </div>
           </div>
@@ -911,17 +913,17 @@ export default function AdminProductsPage() {
           {/* Navigation Tabs */}
           <div className="flex items-center gap-1 overflow-x-auto border-b border-border pb-2">
             {[
-              { id: "general" as const, label: "1. Hierarchy & Pricing", icon: Tag },
-              { id: "media" as const, label: "2. Photos & Description", icon: FileText },
+              { id: "general" as const, label: t("legacy.tabs.general"), icon: Tag },
+              { id: "media" as const, label: t("legacy.tabs.media"), icon: FileText },
               {
                 id: "variants" as const,
-                label: `3. Options & Variants${hasVariants ? ` (${formData.variants.length})` : ""}`,
+                label: hasVariants ? t("legacy.tabs.variantsCount", { count: formData.variants.length }) : t("legacy.tabs.variants"),
                 icon: Layers,
               },
-              { id: "specs" as const, label: "4. Tech Specs", icon: Sliders },
-              { id: "box" as const, label: "5. In The Box", icon: Box },
-              { id: "crossSell" as const, label: "6. Cross-Selling", icon: Share2 },
-              { id: "seo" as const, label: "7. Search & Social SEO", icon: Globe },
+              { id: "specs" as const, label: t("legacy.tabs.specs"), icon: Sliders },
+              { id: "box" as const, label: t("legacy.tabs.box"), icon: Box },
+              { id: "crossSell" as const, label: t("legacy.tabs.crossSell"), icon: Share2 },
+              { id: "seo" as const, label: t("legacy.tabs.seo"), icon: Globe },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -949,34 +951,34 @@ export default function AdminProductsPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    Product Title *
+                    {t("legacy.form.title")}
                   </label>
                   <input
                     type="text"
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. MARQ® Captain (Gen 2)"
+                    placeholder={t("legacy.form.titlePlaceholder")}
                     className="mt-1 h-9 w-full border border-border bg-white px-3 text-[13px] text-black focus:border-black focus:outline-none rounded-none"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    SKU / Part Number *
+                    {t("legacy.form.sku")}
                   </label>
                   <input
                     type="text"
                     required
                     value={formData.sku}
                     onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                    placeholder="e.g. 010-02648-11"
+                    placeholder={t("legacy.form.skuPlaceholder")}
                     aria-invalid={productSkuConflict}
                     className={`mt-1 h-9 w-full border bg-white px-3 text-[13px] tabular-nums font-medium text-black focus:border-black focus:outline-none rounded-none ${
                       productSkuConflict ? "border-garmin-error bg-white" : "border-neutral-300"
                     }`}
                   />
                   {productSkuConflict && (
-                    <p className="mt-1 text-xs text-garmin-error">This SKU is already used by another product.</p>
+                    <p className="mt-1 text-xs text-garmin-error">{t("legacy.form.skuTaken")}</p>
                   )}
                 </div>
               </div>
@@ -985,7 +987,7 @@ export default function AdminProductsPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    Product Category *
+                    {t("legacy.form.category")}
                   </label>
                   <select
                     value={formData.category}
@@ -1002,7 +1004,7 @@ export default function AdminProductsPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    Sub-Category *
+                    {t("legacy.form.subCategory")}
                   </label>
                   <select
                     value={formData.subCategory}
@@ -1019,7 +1021,7 @@ export default function AdminProductsPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    Watch Family / Series *
+                    {t("legacy.form.family")}
                   </label>
                   <select
                     value={formData.family}
@@ -1028,7 +1030,7 @@ export default function AdminProductsPage() {
                   >
                     {withCurrent(WATCH_FAMILIES, formData.family).map((f) => (
                       <option key={f} value={f}>
-                        {f} Series
+                        {t("legacy.familySeries", { family: f })}
                       </option>
                     ))}
                   </select>
@@ -1040,10 +1042,10 @@ export default function AdminProductsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="font-sans text-sm font-bold text-black flex items-center gap-2">
-                      <span>Product Ribbon Badge &amp; Marketing Tag</span>
+                      <span>{t("legacy.form.badgeTitle")}</span>
                     </h4>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Select official Garmin flag ribbon badge displayed on catalog cards and product detail header
+                      {t("legacy.form.badgeHint")}
                     </p>
                   </div>
                   {formData.badge && formData.badge !== "NONE" && (
@@ -1052,7 +1054,7 @@ export default function AdminProductsPage() {
                       onClick={() => setFormData({ ...formData, badge: "NONE" })}
                       className="text-xs font-medium text-garmin-error hover:underline"
                     >
-                      Clear Badge
+                      {t("legacy.form.clearBadge")}
                     </button>
                   )}
                 </div>
@@ -1073,14 +1075,14 @@ export default function AdminProductsPage() {
                         }`}
                       >
                         {badgeOption === "NONE" ? (
-                          <span className="text-xs text-muted-foreground italic font-medium">No Badge</span>
+                          <span className="text-xs text-muted-foreground italic font-medium">{t("legacy.form.noBadge")}</span>
                         ) : (
                           <div className="flex flex-col items-center gap-1.5 w-full">
                             <GarminBadge badge={badgeOption} variant="pill" className="text-xs py-0.5 px-2 text-center" />
                           </div>
                         )}
                         <span className="text-xs tabular-nums text-muted-foreground mt-1">
-                          {isSelected ? "● ACTIVE" : badgeOption === "NONE" ? "Standard" : "Ribbon"}
+                          {isSelected ? t("legacy.form.badgeActive") : badgeOption === "NONE" ? t("legacy.form.badgeStandard") : t("legacy.form.badgeRibbon")}
                         </span>
                       </button>
                     );
@@ -1091,12 +1093,12 @@ export default function AdminProductsPage() {
               {/* Price Options */}
               {hasVariants && (
                 <p className="border border-garmin-control bg-muted px-3 py-2 text-xs text-black">
-                  This product has {formData.variants.length} variants. Price, compare-at price and stock come from the
-                  default variant ({defaultVariant?.title || "—"}: {formatKzt(defaultVariant?.price)}) — edit them in{" "}
-                  <button type="button" onClick={() => setActiveTab("variants")} className="font-semibold underline">
-                    Options &amp; Variants
-                  </button>
-                  .
+                  {t.rich("legacy.form.variantPricing", {
+                    count: formData.variants.length,
+                    variant: defaultVariant?.title || "—",
+                    price: format.kzt(defaultVariant?.price),
+                    link: (chunks) => <button type="button" onClick={() => setActiveTab("variants")} className="font-semibold underline">{chunks}</button>,
+                  })}
                 </p>
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -1105,7 +1107,7 @@ export default function AdminProductsPage() {
                     htmlFor="product-price"
                     className="block text-xs font-semibold text-neutral-600"
                   >
-                    Price (₸ KZT) *
+                    {t("legacy.form.price")}
                   </label>
                   <input
                     id="product-price"
@@ -1122,7 +1124,7 @@ export default function AdminProductsPage() {
                   />
                   {priceError && (
                     <p id="product-price-error" role="alert" className="mt-1 text-xs text-garmin-error">
-                      Set a price above 0 before publishing.
+                      {t("legacy.form.priceRequired")}
                     </p>
                   )}
                 </div>
@@ -1132,7 +1134,7 @@ export default function AdminProductsPage() {
                     htmlFor="product-compare-at"
                     className="block text-xs font-semibold text-neutral-600"
                   >
-                    Compare-at / Original Price (₸)
+                    {t("legacy.form.compareAt")}
                   </label>
                   <input
                     id="product-compare-at"
@@ -1153,13 +1155,13 @@ export default function AdminProductsPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    Price Suffix
+                    {t("legacy.form.priceSuffix")}
                   </label>
                   <input
                     type="text"
                     value={formData.priceSuffix}
                     onChange={(e) => setFormData({ ...formData, priceSuffix: e.target.value })}
-                    placeholder='e.g. "and up"'
+                    placeholder={t("legacy.form.priceSuffixPlaceholder")}
                     className="mt-1 h-9 w-full border border-border bg-white px-3 text-[13px] text-black focus:border-black focus:outline-none rounded-none"
                   />
                 </div>
@@ -1172,7 +1174,7 @@ export default function AdminProductsPage() {
                     htmlFor="product-stock"
                     className="block text-xs font-semibold text-neutral-600"
                   >
-                    Stock Inventory *
+                    {t("legacy.form.stock")}
                   </label>
                   <input
                     id="product-stock"
@@ -1180,7 +1182,7 @@ export default function AdminProductsPage() {
                     min={0}
                     required={!hasVariants && collection.backend !== "postgres"}
                     disabled={hasVariants || collection.backend === "postgres"}
-                    title={collection.backend === "postgres" ? "Stock is received and adjusted on the Inventory screen" : undefined}
+                    title={collection.backend === "postgres" ? t("legacy.form.stockHint") : undefined}
                     value={hasVariants ? (defaultVariant?.stock ?? 0) : formData.stock}
                     onChange={(e) => setFormData({ ...formData, stock: Number(e.target.value) })}
                     className="mt-1 h-9 w-full border border-border bg-white px-3 text-[13px] text-black focus:border-black focus:outline-none font-semibold rounded-none disabled:bg-neutral-100 disabled:text-neutral-500"
@@ -1192,7 +1194,7 @@ export default function AdminProductsPage() {
                     htmlFor="product-size-bucket"
                     className="block text-xs font-semibold text-neutral-600"
                   >
-                    Size bucket (catalog filter)
+                    {t("legacy.form.sizeBucket")}
                   </label>
                   <select
                     id="product-size-bucket"
@@ -1200,45 +1202,45 @@ export default function AdminProductsPage() {
                     onChange={(e) => setFormData({ ...formData, caseSize: e.target.value as CaseSize })}
                     className="mt-1 h-9 w-full border border-border bg-white px-3 text-[13px] text-black focus:border-black focus:outline-none rounded-none"
                   >
-                    <option value="Small">Small</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Large">Large</option>
+                    <option value="Small">{t("legacy.form.sizeSmall")}</option>
+                    <option value="Medium">{t("legacy.form.sizeMedium")}</option>
+                    <option value="Large">{t("legacy.form.sizeLarge")}</option>
                   </select>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {hasVariants && formData.options.some((o) => /size/i.test(o.name) || /size/i.test(o.key))
-                      ? "Set automatically from the default variant’s mm size on save."
-                      : "≤42 mm Small · 43–46 mm Medium · ≥47 mm Large"}
+                      ? t("legacy.form.sizeAuto")
+                      : t("legacy.form.sizeRule")}
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    User Level
+                    {t("legacy.form.level")}
                   </label>
                   <select
                     value={formData.level}
                     onChange={(e) => setFormData({ ...formData, level: e.target.value as "Entry" | "Advanced" | "Premium" | "Youth" })}
                     className="mt-1 h-9 w-full border border-border bg-white px-3 text-[13px] text-black focus:border-black focus:outline-none rounded-none"
                   >
-                    <option value="Entry">Entry Level</option>
-                    <option value="Advanced">Advanced Performance</option>
-                    <option value="Premium">Luxury / Premium</option>
-                    <option value="Youth">Youth</option>
+                    <option value="Entry">{t("legacy.form.levelEntry")}</option>
+                    <option value="Advanced">{t("legacy.form.levelAdvanced")}</option>
+                    <option value="Premium">{t("legacy.form.levelPremium")}</option>
+                    <option value="Youth">{t("legacy.form.levelYouth")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600">
-                    Status
+                    {t("fields.status")}
                   </label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as ProductStatus })}
                     className="mt-1 h-9 w-full border border-border bg-white px-3 text-[13px] font-medium text-black focus:border-black focus:outline-none rounded-none"
                   >
-                    <option value="published">Published</option>
-                    <option value="draft">Draft</option>
-                    <option value="archived">Archived</option>
+                    <option value="published">{tc("status.published")}</option>
+                    <option value="draft">{tc("status.draft")}</option>
+                    <option value="archived">{tc("status.archived")}</option>
                   </select>
                 </div>
               </div>
@@ -1257,16 +1259,16 @@ export default function AdminProductsPage() {
               {/* Quick Image Presets */}
               <div className="border border-border bg-neutral-50 p-3 rounded-none">
                 <p className="text-xs font-semibold text-muted-foreground mb-2">
-                  Add a preset watch image:
+                  {t("legacy.form.presetImage")}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { label: "MARQ Captain", src: "/marq/images/marq-spec-captain.png" },
-                    { label: "MARQ Damascus", src: "/marq/images/marq-spec-damascus.png" },
-                    { label: "MARQ Golfer", src: "/marq/images/marq-spec-carbon-golfer.png" },
-                    { label: "MARQ Athlete", src: "/marq/images/marq-spec-carbon-athlete.png" },
-                    { label: "fēnix 8 AMOLED", src: "/images/products/1228429.jpg" },
-                    { label: "Forerunner 970", src: "/images/products/1462801.jpg" },
+                    { label: "MARQ Captain", src: "/marq/images/marq-spec-captain.png" }, // i18n-ignore: product name
+                    { label: "MARQ Damascus", src: "/marq/images/marq-spec-damascus.png" }, // i18n-ignore: product name
+                    { label: "MARQ Golfer", src: "/marq/images/marq-spec-carbon-golfer.png" }, // i18n-ignore: product name
+                    { label: "MARQ Athlete", src: "/marq/images/marq-spec-carbon-athlete.png" }, // i18n-ignore: product name
+                    { label: "fēnix 8 AMOLED", src: "/images/products/1228429.jpg" }, // i18n-ignore: product name
+                    { label: "Forerunner 970", src: "/images/products/1462801.jpg" }, // i18n-ignore: product name
                   ].map((preset) => (
                     <button
                       key={preset.src}
@@ -1286,21 +1288,21 @@ export default function AdminProductsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-600">
-                  Product Description *
+                  {t("legacy.form.description")}
                 </label>
                 <textarea
                   rows={4}
                   required
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="One plain sentence starting with the product type, e.g. GPS running smartwatch with an AMOLED display."
+                  placeholder={t("legacy.form.descriptionPlaceholder")}
                   className="mt-1 w-full border border-border bg-white p-3 text-[13px] text-black focus:border-black focus:outline-none rounded-none"
                 />
               </div>
 
               <OverviewHtmlEditor
                 id="product-overview-html"
-                label="Overview tab (HTML, optional)"
+                label={t("legacy.form.overviewHtml")}
                 value={formData.overviewHtml}
                 onChange={(overviewHtml) => setFormData((prev) => ({ ...prev, overviewHtml }))}
               />
@@ -1308,7 +1310,7 @@ export default function AdminProductsPage() {
               {/* Activities Multi-Select */}
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-2">
-                  Target Activities &amp; Sports
+                  {t("legacy.form.activities")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {ALL_ACTIVITIES.map((act) => {
@@ -1339,11 +1341,10 @@ export default function AdminProductsPage() {
               <section aria-labelledby="options-heading" className="space-y-2">
                 <div>
                   <h4 id="options-heading" className="font-sans text-sm font-bold text-black">
-                    Options
+                    {t("legacy.options.title")}
                   </h4>
                   <p className="text-xs text-muted-foreground">
-                    Any option names and values — e.g. Size: 42 / Biggest, Groupset: Shimano / SLR. Then click “Generate
-                    variants”; existing variants keep their SKU, price, stock and photos.
+                    {t("legacy.options.hint")}
                   </p>
                 </div>
                 <OptionsEditor
@@ -1352,7 +1353,7 @@ export default function AdminProductsPage() {
                   onChange={(options) => setFormData((prev) => ({ ...prev, options }))}
                 />
               </section>
-              <section aria-label="Variants" className="border-t border-border pt-4">
+              <section aria-label={t("fields.variants")} className="border-t border-border pt-4">
                 <LegacyVariantsTable
                   options={formData.options}
                   variants={formData.variants}
@@ -1386,7 +1387,7 @@ export default function AdminProductsPage() {
                 specs={formData.specs}
                 specGroups={formData.specGroups}
                 onChange={(next) => setFormData((prev) => ({ ...prev, ...next }))}
-                hint="Define technical attributes (lens, bezel, battery, water rating, sensors)."
+                hint={t("legacy.specsHint")}
               />
             </div>
           )}
@@ -1404,17 +1405,17 @@ export default function AdminProductsPage() {
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <div>
                   <p className="text-[13px] text-black font-semibold">
-                    Select Compatible Cross-Selling Accessories
+                    {t("legacy.crossSell.title")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Selected: <span className="text-black font-bold">{formData.compatibleAccessories.length} items linked</span>
+                    {t.rich("legacy.crossSell.selected", { count: formData.compatibleAccessories.length, b: (chunks) => <span className="text-black font-bold">{chunks}</span> })}
                   </p>
                 </div>
                 <input
                   type="text"
                   value={accessorySearch}
                   onChange={(e) => setAccessorySearch(e.target.value)}
-                  placeholder="Filter catalog to link..."
+                  placeholder={t("legacy.crossSell.filterPlaceholder")}
                   className="h-8 w-52 border border-border bg-white px-2.5 text-xs text-black focus:border-black focus:outline-none rounded-none"
                 />
               </div>
@@ -1453,7 +1454,7 @@ export default function AdminProductsPage() {
                         </div>
                       </div>
                       <span className="text-black text-[13px]">
-                        {formatRecordAmount(prod.price, postgresStore ? "KZT" : prod.currency)}
+                        {format.amount(prod.price, postgresStore ? "KZT" : prod.currency)}
                       </span>
                     </label>
                   );
@@ -1504,17 +1505,17 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => void handleLegacyDelete(editingProduct)}
-                  title="Delete Product"
+                  title={t("legacy.deleteTitle")}
                   className="px-1 py-2 text-xs uppercase font-semibold text-garmin-error hover:underline underline-offset-2 rounded-none"
                 >
-                  Delete product…
+                  {t("legacy.delete")}
                 </button>
               )}
               <span className="text-xs text-muted-foreground">
-                Active:{" "}
-                <span className="font-bold text-black">
-                  {contentLocale === "en" ? activeTab : `${contentLocale} translation`}
-                </span>
+                {t.rich("legacy.activeTab", {
+                  tab: contentLocale === "en" ? t(`legacy.tabNames.${activeTab}`) : t("legacy.activeTranslation", { locale: contentLocale }),
+                  b: (chunks) => <span className="font-bold text-black">{chunks}</span>,
+                })}
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -1523,21 +1524,21 @@ export default function AdminProductsPage() {
                 onClick={requestCloseEditor}
                 className="px-4 py-2 text-xs uppercase font-semibold text-neutral-600 hover:text-black rounded-none"
               >
-                Cancel
+                {tc("actions.cancel")}
               </button>
               <button
                 type="button"
                 onClick={() => setIsPreviewOpen(true)}
                 className="g-btn g-btn--secondary gap-1.5"
               >
-                Preview
+                {t("legacy.preview")}
               </button>
               <button
                 type="submit"
                 disabled={saving}
                 className="g-btn g-btn--black disabled:opacity-50"
               >
-                {saving ? "Saving…" : editingProduct ? "Save Changes" : "Publish to Catalog"}
+                {saving ? tc("actions.saving") : editingProduct ? t("legacy.saveChanges") : t("legacy.publish")}
               </button>
             </div>
           </div>
