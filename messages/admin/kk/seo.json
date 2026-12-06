@@ -1,1 +1,158 @@
-{}
+{
+  "accessDenied": "Ағымдағы рұқсатыңыз SEO деректерін қарауға мүмкіндік бермейді.",
+  "intro": "Тауарлар мен мақалалардың іздеу жүйелеріне арналған тақырыптары мен сипаттамалары.",
+  "pagesNote": "Тексеру мен жаппай өзгерістер төменде көрсетілген екі нәтиже бетіне ғана қатысты.",
+  "pages": {
+    "products": "Тауарлар",
+    "articles": "Мақалалар"
+  },
+  "optimize": "Осы нәтижелерді оңтайландыру",
+  "searchPlaceholder": "Бет атауы немесе URL жолы бойынша іздеу…",
+  "loading": "SEO тексеру деректері жүктелуде…",
+  "empty": "Сәйкес беттер табылмады.",
+  "toast": {
+    "batchSaved": "SEO деректері сақталды: тауарлар — {products}, мақалалар — {blogs}.",
+    "saved": "SEO деректері сақталды."
+  },
+  "errors": {
+    "batchPartial": "Сақталмаған жазбалар: {failed}; рұқсат болмағандықтан өткізілгені: {skipped}.",
+    "batchFailed": "SEO жаппай жаңартуын орындау мүмкін болмады.",
+    "forbidden": "Ағымдағы рұқсаттарыңыз бұл метадеректерді өзгертуге мүмкіндік бермейді.",
+    "saveFailed": "SEO деректерін сақтау мүмкін болмады."
+  },
+  "metrics": {
+    "grade": "Баға {grade}",
+    "score": "Ағымдағы беттің SEO бағасы",
+    "scoreHigh": "Баға 80 не одан жоғары",
+    "scoreLow": "80-нен төмен: төмендегі тізімді қараңыз",
+    "pages": "Нәтижелердегі беттер",
+    "activeUrls": "{count, plural, one {белсенді URL} other {белсенді URL}}",
+    "optimized": "Толық оңтайландырылған",
+    "scoreAtLeast": "Баға ≥ {score}",
+    "attention": "Назар аударуды қажет етеді",
+    "pagesUnit": "{count, plural, one {бет} other {бет}}",
+    "missingKeywords": "Кілтсөзсіз",
+    "unassigned": "берілмеген"
+  },
+  "tabs": {
+    "audit": "Беттер мен каталогты тексеру",
+    "sitemap": "XML сайт картасы (/sitemap.xml)",
+    "robots": "robots.txt ережелері",
+    "schema": "Google кеңейтілген нәтижелері (JSON-LD)"
+  },
+  "filter": {
+    "all": "Барлығы ({count})",
+    "products": "Тауарлар ({count})",
+    "blogs": "Мақалалар ({count})",
+    "needsWork": "Пысықтауды қажет етеді ({count})"
+  },
+  "table": {
+    "page": "Бет / тақырып",
+    "type": "Түрі",
+    "url": "URL",
+    "health": "SEO бағасы",
+    "snippet": "Google-дағы сниппет",
+    "actions": "Әрекеттер"
+  },
+  "type": {
+    "product": "Тауар",
+    "blog": "Мақала"
+  },
+  "row": {
+    "noTitle": "Жеке тақырып берілмеген",
+    "tips": "{count, plural, one {# кеңес} other {# кеңес}}",
+    "noDescription": "Сипаттама жоқ",
+    "edit": "SEO өзгерту"
+  },
+  "sitemap": {
+    "title": "XML сайт картасы",
+    "intro": "Next.js оны <code>/sitemap.xml</code> мекенжайында динамикалық басымдықтар мен жаңарту жиілігімен автоматты түрде жасайды.",
+    "viewXml": "XML ашу",
+    "merchantFeed": "Merchant фиді {language}",
+    "sampleComment": "Іздеу роботтарына арналған құрылым үлгісі"
+  },
+  "robots": {
+    "title": "robots.txt",
+    "intro": "<code>/robots.txt</code> ішіндегі қолданыстағы ережелер әкімшілік бөлімді және сатып алушылардың жеке деректерін индекстеуден жабады.",
+    "view": "/robots.txt ашу"
+  },
+  "schema": {
+    "title": "Құрылымдалған деректер",
+    "intro": "JSON-LD белгілеуі әр тауар мен блог мақаласының бетіне автоматты түрде қосылады — Google нәтижелеріндегі рейтинг, баға және қолда бар-жоғы үшін.",
+    "product": "schema.org/Product (тауар беті)",
+    "article": "schema.org/Article (блог мақалалары)"
+  },
+  "modal": {
+    "title": "SEO өзгерту: {name}",
+    "seoTitle": "SEO тақырыбы",
+    "seoDescription": "SEO сипаттамасы",
+    "sharedNote": "Кілтсөздер, канондық URL, роботтарға арналған ережелер және әлеуметтік желілерге арналған сурет барлық тілге ортақ — оларды EN қойындысында өзгертіңіз.",
+    "save": "SEO деректерін сақтау"
+  },
+  "editor": {
+    "noDescription": "Сипаттама әлі жоқ.",
+    "grade": "Баға {grade}",
+    "title": "SEO тексеру",
+    "intro": "Осы беттің тақырыбы мен сипаттамасының ұзындығын, кілтсөздерін және бөлісуге арналған суретін тексереді.",
+    "autoGenerate": "SEO деректерін жасау",
+    "metaTitle": "SEO тақырыбы (meta title)",
+    "charCount": "{count} / {max} таңба{state, select, over { · шектен асты} short { · тым қысқа} other {}}",
+    "titlePlaceholder": "{name} | Official Garmin GPS & Multisport",
+    "titleHelp": "Тиімді ұзындығы: 45–65 таңба. Тақырыпта тауар атауы мен Garmin брендін қалдырыңыз.",
+    "metaDescription": "SEO сипаттамасы (meta description)",
+    "descriptionPlaceholder": "Бұл бет туралы бір-екі сөйлем, 120–160 таңба.",
+    "descriptionHelp": "Іздеу нәтижелерінде тақырыптың астында көрсетіледі. 120–160 таңба.",
+    "keywords": "Іздеуге арналған кілтсөздер",
+    "keywordsPlaceholder": "мысалы, Garmin fenix 8, мультиспорт сағаты, жүгіруге арналған сағат",
+    "addKeyword": "Қосу",
+    "noKeywords": "Кілтсөздер әлі жоқ. «Жасау» түймесін басыңыз немесе жоғарыда енгізіңіз.",
+    "removeKeyword": "{keyword} кілтсөзін жою",
+    "crawling": "Индекстеудің техникалық ережелері",
+    "noIndex": "noindex (Google-дан жасыру)",
+    "noIndexWarning": "Бет <code>'<'meta name=\"robots\" content=\"noindex, nofollow\" /></code> шығарады және Google нәтижелерінен алынып тасталады.",
+    "canonical": "Жеке канондық URL (міндетті емес)",
+    "tabs": {
+      "google": "Google нәтижелері",
+      "facebook": "Facebook / OG",
+      "twitter": "𝕏 / Twitter"
+    },
+    "desktopPreview": "Компьютерде көрінісі",
+    "mobilePreview": "Телефонда көрінісі",
+    "checklist": "Оңтайландыру тізімі",
+    "passed": "Өтті: {passed} / {total}",
+    "recommendations": "Негізгі ұсыныстар"
+  },
+  "analyzer": {
+    "status": {
+      "excellent": "өте жақсы",
+      "good": "жақсы",
+      "needs_work": "пысықтау керек",
+      "critical": "сын"
+    },
+    "checkStatus": {
+      "pass": "сәйкес",
+      "warning": "назар аударыңыз",
+      "fail": "қате"
+    },
+    "label": {
+      "blog_author": "Автор (E-E-A-T белгісі)",
+      "blog_desc_length": "Сипаттама ұзындығы",
+      "blog_desc_missing": "Meta description",
+      "blog_image": "Мұқаба және әлеуметтік желі суреті",
+      "blog_keywords_match": "Кілтсөздер",
+      "blog_keywords_missing": "Кілтсөздер",
+      "blog_title_length": "Тақырып ұзындығы",
+      "blog_title_missing": "Meta title",
+      "blog_word_count": "Мәтін көлемі",
+      "desc_length": "Сипаттама ұзындығы",
+      "desc_missing": "Meta description",
+      "keywords_match": "Кілтсөздерді пайдалану",
+      "keywords_missing": "Кілтсөздер",
+      "og_image": "Әлеуметтік желі суреті (OpenGraph)",
+      "schema_readiness": "Google кеңейтілген нәтижелеріне арналған белгілеу",
+      "title_brand": "Брендтің аталуы",
+      "title_length": "Тақырып ұзындығы",
+      "title_missing": "Meta title"
+    }
+  }
+}

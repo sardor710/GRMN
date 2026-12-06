@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import {
   Search,
   Share2,
@@ -24,6 +25,8 @@ import type { ProductSpecItem } from "@/lib/cms/types";
 /** The storefront origin for previews (NEXT_PUBLIC_SITE_URL is inlined at build time). */
 const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || "https://garmin.tigr.uz").replace(/\/+$/, "");
 import { Button } from "@/components/admin/ui";
+/** Example canonical URL (a technical value, the same in every admin language). */
+const CANONICAL_EXAMPLE = `${SITE_ORIGIN}/p/...`;
 
 interface SEOEditorProps {
   type: "product" | "blog";
@@ -66,6 +69,8 @@ export function SEOEditor({
   ogImage,
   onChange,
 }: SEOEditorProps) {
+  const t = useTranslations("seo.editor");
+  const tAnalyzer = useTranslations("seo.analyzer");
   const [socialPlatform, setSocialPlatform] = useState<"google" | "facebook" | "twitter">("google");
   const [devicePreview, setDevicePreview] = useState<"desktop" | "mobile">("desktop");
   const [keywordInput, setKeywordInput] = useState("");
@@ -100,7 +105,7 @@ export function SEOEditor({
 
   // Derived Preview Fallbacks
   const displayTitle = (seoTitle || `${nameOrTitle} | Official Garmin Store`).trim();
-  const displayDesc = (seoDescription || defaultDescription || "No description yet.").trim();
+  const displayDesc = (seoDescription || defaultDescription || t("noDescription")).trim();
   const displayImage = ogImage || image || "/images/hero-bg.jpg";
   const displayUrl = `${SITE_ORIGIN}${urlPath.startsWith("/") ? "" : "/"}${urlPath}`;
 
@@ -183,17 +188,17 @@ export function SEOEditor({
         <div className="flex items-center gap-4">
           <div className={`flex flex-col items-center justify-center h-16 w-16 rounded-none border ${scoreColor}`}>
             <span className="text-2xl font-bold leading-none tabular-nums">{report.score}</span>
-            <span className="text-xs font-semibold opacity-80">Grade {report.grade}</span>
+            <span className="text-xs font-semibold opacity-80">{t("grade", { grade: report.grade })}</span>
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="g-heading g-h4 text-black">SEO check</h3>
+              <h3 className="g-heading g-h4 text-black">{t("title")}</h3>
               <span className={`px-2 py-0.5 text-xs font-bold capitalize rounded-none border ${scoreColor}`}>
-                {report.status.replace("_", " ")}
+                {tAnalyzer(`status.${report.status}`)}
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1 max-w-xl">
-              Checks the title and description length, keywords and share image for this page.
+              {t("intro")}
             </p>
           </div>
         </div>
@@ -202,7 +207,7 @@ export function SEOEditor({
           type="button"
           onClick={handleAutoGenerate}
         >
-          <span>Auto-Generate SEO Meta</span>
+          <span>{t("autoGenerate")}</span>
         </Button>
       </div>
 
@@ -214,10 +219,10 @@ export function SEOEditor({
           <div className="space-y-1.5 p-5 rounded-none border border-border bg-white">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-neutral-700">
-                SEO Meta Title
+                {t("metaTitle")}
               </label>
               <span className={`text-xs tabular-nums ${displayTitle.length >= 45 && displayTitle.length <= 65 ? "text-black" : "text-garmin-error"}`}>
-                {displayTitle.length} / 65 chars{displayTitle.length > 65 ? " · over limit" : displayTitle.length < 45 ? " · too short" : ""}
+                {t("charCount", { count: displayTitle.length, max: 65, state: displayTitle.length > 65 ? "over" : displayTitle.length < 45 ? "short" : "ok" })}
               </span>
             </div>
             <input
@@ -233,11 +238,11 @@ export function SEOEditor({
                   ogImage,
                 })
               }
-              placeholder={`${nameOrTitle} | Official Garmin GPS & Multisport`}
+              placeholder={t("titlePlaceholder", { name: nameOrTitle })}
               className="w-full bg-white border border-border focus:border-black rounded-none px-3 py-2 text-sm text-black focus:outline-none transition-colors"
             />
             <p className="text-xs text-muted-foreground">
-              Ideal length: 45–65 characters. Keep your primary product name and the Garmin brand in the title.
+              {t("titleHelp")}
             </p>
           </div>
 
@@ -245,10 +250,10 @@ export function SEOEditor({
           <div className="space-y-1.5 p-5 rounded-none border border-border bg-white">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-neutral-700">
-                SEO Meta Description
+                {t("metaDescription")}
               </label>
               <span className={`text-xs tabular-nums ${displayDesc.length >= 120 && displayDesc.length <= 160 ? "text-black" : "text-garmin-error"}`}>
-                {displayDesc.length} / 160 chars{displayDesc.length > 160 ? " · over limit" : displayDesc.length < 120 ? " · too short" : ""}
+                {t("charCount", { count: displayDesc.length, max: 160, state: displayDesc.length > 160 ? "over" : displayDesc.length < 120 ? "short" : "ok" })}
               </span>
             </div>
             <textarea
@@ -264,18 +269,18 @@ export function SEOEditor({
                   ogImage,
                 })
               }
-              placeholder={defaultDescription || "One or two sentences about this page, 120–160 characters."}
+              placeholder={defaultDescription || t("descriptionPlaceholder")}
               className="w-full bg-white border border-border focus:border-black rounded-none px-3 py-2 text-sm text-black focus:outline-none transition-colors"
             />
             <p className="text-xs text-muted-foreground">
-              Shown under the title in search results. 120–160 characters.
+              {t("descriptionHelp")}
             </p>
           </div>
 
           {/* Focus Keywords Manager */}
           <div className="space-y-2.5 p-5 rounded-none border border-border bg-white">
             <label className="text-xs font-semibold text-neutral-700 block">
-              Focus Search Keywords
+              {t("keywords")}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -288,21 +293,21 @@ export function SEOEditor({
                     handleAddKeyword();
                   }
                 }}
-                placeholder="e.g. Garmin fenix 8, multisport GPS, running watch"
+                placeholder={t("keywordsPlaceholder")} aria-label={t("keywords")}
                 className="flex-1 bg-white border border-border focus:border-black rounded-none px-3 py-2 text-xs text-black focus:outline-none"
               />
               <Button variant="primary" size="md"
                 type="button"
                 onClick={handleAddKeyword}
               >
-                <Plus className="h-3.5 w-3.5" /> Add
+                <Plus className="h-3.5 w-3.5" /> {t("addKeyword")}
               </Button>
             </div>
 
             {/* Keyword Chips */}
             <div className="flex flex-wrap gap-1.5 pt-2">
               {focusKeywords.length === 0 ? (
-                <span className="text-xs text-muted-foreground italic">No keywords added yet. Click &quot;Auto-Generate&quot; or type above.</span>
+                <span className="text-xs text-muted-foreground italic">{t("noKeywords")}</span>
               ) : (
                 focusKeywords.map((kw) => (
                   <span
@@ -314,6 +319,8 @@ export function SEOEditor({
                       type="button"
                       onClick={() => handleRemoveKeyword(kw)}
                       className="text-muted-foreground hover:text-garmin-error"
+                      aria-label={t("removeKeyword", { keyword: kw })}
+                      title={t("removeKeyword", { keyword: kw })}
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -327,7 +334,7 @@ export function SEOEditor({
           <div className="p-5 rounded-none border border-border bg-white space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-neutral-700">Technical Crawling Directives</span>
+                <span className="text-xs font-semibold text-neutral-700">{t("crawling")}</span>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -345,20 +352,20 @@ export function SEOEditor({
                   }
                   className="rounded-none border-border text-black focus:ring-0"
                 />
-                <span className="text-xs text-neutral-700 font-medium">noindex (Hide from Google)</span>
+                <span className="text-xs text-neutral-700 font-medium">{t("noIndex")}</span>
               </label>
             </div>
 
             {noIndex && (
               <div className="p-2.5 rounded-none bg-white border border-garmin-error text-xs text-garmin-error flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-garmin-error" />
-                <span>Page will output <code>&lt;meta name=&quot;robots&quot; content=&quot;noindex, nofollow&quot; /&gt;</code> and be excluded from Google rankings.</span>
+                <span>{t.rich("noIndexWarning", { code: (chunks) => <code>{chunks}</code> })}</span>
               </div>
             )}
 
             <div>
               <label className="text-xs text-muted-foreground block mb-1">
-                Custom Canonical URL (Optional)
+                {t("canonical")}
               </label>
               <input
                 type="text"
@@ -373,7 +380,7 @@ export function SEOEditor({
                     ogImage,
                   })
                 }
-                placeholder={`${SITE_ORIGIN}/p/...`}
+                placeholder={CANONICAL_EXAMPLE}
                 className="w-full bg-white border border-border focus:border-black rounded-none px-3 py-1.5 text-xs text-black focus:outline-none"
               />
             </div>
@@ -394,7 +401,7 @@ export function SEOEditor({
                     : "bg-neutral-100 text-neutral-600 hover:text-black"
                 }`}
               >
-                <Search className="h-3.5 w-3.5" /> Google SERP
+                <Search className="h-3.5 w-3.5" /> {t("tabs.google")}
               </button>
               <button
                 type="button"
@@ -405,7 +412,7 @@ export function SEOEditor({
                     : "bg-neutral-100 text-neutral-600 hover:text-black"
                 }`}
               >
-                <Share2 className="h-3.5 w-3.5" /> Facebook / OG
+                <Share2 className="h-3.5 w-3.5" /> {t("tabs.facebook")}
               </button>
               <button
                 type="button"
@@ -416,7 +423,7 @@ export function SEOEditor({
                     : "bg-neutral-100 text-neutral-600 hover:text-black"
                 }`}
               >
-                <span>𝕏 / Twitter</span>
+                <span>{t("tabs.twitter")}</span>
               </button>
             </div>
 
@@ -426,7 +433,7 @@ export function SEOEditor({
                   type="button"
                   onClick={() => setDevicePreview("desktop")}
                   className={`p-1 rounded-none ${devicePreview === "desktop" ? "bg-white text-black" : "text-neutral-500"}`}
-                  title="Desktop Preview"
+                  title={t("desktopPreview")} aria-label={t("desktopPreview")}
                 >
                   <Monitor className="h-3.5 w-3.5" />
                 </button>
@@ -434,7 +441,7 @@ export function SEOEditor({
                   type="button"
                   onClick={() => setDevicePreview("mobile")}
                   className={`p-1 rounded-none ${devicePreview === "mobile" ? "bg-white text-black" : "text-neutral-500"}`}
-                  title="Mobile Preview"
+                  title={t("mobilePreview")} aria-label={t("mobilePreview")}
                 >
                   <Smartphone className="h-3.5 w-3.5" />
                 </button>
@@ -481,9 +488,8 @@ export function SEOEditor({
                 />
               </div>
               <div className="p-3.5 bg-neutral-50 border-t border-border">
-                <span className="text-xs text-muted-foreground font-semibold block">
-                  GARMIN.COM
-                </span>
+                {/* i18n-ignore: mock of the domain line in a Facebook link card */}
+                <span className="text-xs text-muted-foreground font-semibold block">GARMIN.COM</span>
                 <h4 className="text-[15px] font-bold leading-snug mt-0.5 text-black line-clamp-2">
                   {displayTitle}
                 </h4>
@@ -520,9 +526,9 @@ export function SEOEditor({
           {/* Real-Time SEO Checklist */}
           <div className="p-5 rounded-none border border-border bg-white space-y-2.5">
             <h4 className="font-sans text-sm font-bold text-black flex items-center justify-between">
-              <span>Optimization Checklist</span>
+              <span>{t("checklist")}</span>
               <span className="text-xs tabular-nums text-muted-foreground">
-                {report.checks.filter((c) => c.status === "pass").length} / {report.checks.length} Passed
+                {t("passed", { passed: report.checks.filter((c) => c.status === "pass").length, total: report.checks.length })}
               </span>
             </h4>
 
@@ -541,7 +547,7 @@ export function SEOEditor({
                   )}
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-black">{check.label}</span>
+                      <span className="font-semibold text-black">{tAnalyzer.has(`label.${check.id}`) ? tAnalyzer(`label.${check.id}`) : check.label}</span>
                       <span
                         className={`text-xs capitalize font-bold px-1.5 py-0.5 rounded-none border ${
                           check.status === "pass"
@@ -551,7 +557,7 @@ export function SEOEditor({
                             : "text-garmin-error bg-white border-garmin-error"
                         }`}
                       >
-                        {check.status}
+                        {tAnalyzer(`checkStatus.${check.status}`)}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">{check.message}</p>
@@ -564,7 +570,7 @@ export function SEOEditor({
             {report.suggestions.length > 0 && (
               <div className="mt-3 pt-3 border-t border-border">
                 <span className="text-xs font-bold text-garmin-blue flex items-center gap-1">
-                  <Zap className="h-3 w-3" /> Key Action Recommendations
+                  <Zap className="h-3 w-3" /> {t("recommendations")}
                 </span>
                 <ul className="mt-1.5 space-y-1 text-xs text-neutral-600 list-disc list-inside">
                   {report.suggestions.map((s, idx) => (

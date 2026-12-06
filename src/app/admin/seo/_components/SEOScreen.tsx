@@ -3,6 +3,8 @@
 import { canEditSeo, runSeoBatch, saveSeoMetadata } from "@/lib/admin-seo-actions";
 import type { SeoTask } from "@/lib/admin-seo-actions";
 import { useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import {
   Search,
   Sparkles,
@@ -34,7 +36,67 @@ import { getOverlayString, setOverlayValue } from "@/lib/cms/translation-edit";
 const SEO_FIELDS = ["seoTitle", "seoDescription"] as const;
 import { Button } from "@/components/admin/ui";
 
+/** Code samples on the sitemap / robots / structured-data tabs: technical text, shown as is in every admin language. */
+const SITEMAP_SAMPLE = `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.garmin.com/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.garmin.com/p/1228429</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+</urlset>`;
+const ROBOTS_SAMPLE = `User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /admin
+Disallow: /api/admin/
+Disallow: /api/admin
+Disallow: /cart
+Disallow: /account
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /api/admin/
+
+Sitemap: https://www.garmin.com/sitemap.xml`;
+const PRODUCT_SCHEMA_SAMPLE = `{
+  "@context": "https://schema.org/",
+  "@type": "Product",
+  "name": "fēnix® 8",
+  "image": ["https://www.garmin.com/..."],
+  "sku": "GRM-1228429",
+  "brand": { "@type": "Brand", "name": "Garmin" },
+  "offers": {
+    "@type": "Offer",
+    "priceCurrency": "USD",
+    "price": 799.99,
+    "availability": "https://schema.org/InStock"
+  },
+  "aggregateRating": {
+    "@type": "AggregateRating",
+    "ratingValue": "4.9",
+    "reviewCount": "128"
+  }
+}`;
+const ARTICLE_SCHEMA_SAMPLE = `{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How to Train for a Triathlon",
+  "author": { "@type": "Person", "name": "Garmin Editorial" },
+  "publisher": { "@type": "Organization", "name": "Garmin" },
+  "datePublished": "2026-08-14T00:00:00.000Z"
+}`;
+const blogPath = (slug: string) => `/blog/${slug}`;
+
 export default function AdminSEOPage({permissions}: {permissions: readonly string[]}) {
+  const t = useTranslations("seo");
+  const tc = useTranslations("common");
+  const format = useAdminFormat();
   const productPage=useAdminCollection<CMSProduct>("products");
   const blogPage=useAdminCollection<CMSBlog>("blogs");
   const products=productPage.items, blogs=blogPage.items, loading=productPage.loading||blogPage.loading;
@@ -99,9 +161,9 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
       }
       const result=await runSeoBatch(tasks,permissions,task=>saveSeoMetadata(fetch,task.type,task.id,task.updates,task.version));
       await fetchData();
-      setSuccessToast("Saved "+result.products+" product and "+result.blogs+" blog SEO records.");
-      if(result.failed||result.skipped)setActionError(result.failed+" records failed; "+result.skipped+" records skipped due to permissions.");
-    } catch {setActionError("The SEO batch could not be completed.");}
+      setSuccessToast(t("toast.batchSaved", { products: result.products, blogs: result.blogs }));
+      if(result.failed||result.skipped)setActionError(t("errors.batchPartial", { failed: result.failed, skipped: result.skipped }));
+    } catch {setActionError(t("errors.batchFailed"));}
     finally {setBulkOptimizing(false);}
   };
   const handleSaveEditedSEO = async (updates: {
@@ -109,15 +171,15 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
   }) => {
     if(!editingItem)return;
     setActionError("");setSuccessToast("");setSeoSaveError("");
-    if(!canEditSeo(editingItem.type,permissions)){setActionError("Your current permissions do not allow this metadata change.");return;}
+    if(!canEditSeo(editingItem.type,permissions)){setActionError(t("errors.forbidden"));return;}
     try {
       // editingItem.data carries `translations` (RU/KK SEO edits); the legacy API merges them per locale.
       const translations = translatable && editingItem.data.translations ? { translations: editingItem.data.translations } : {};
       await saveSeoMetadata(fetch,editingItem.type,editingItem.data.id,{...updates,...translations},editingItem.data.version);
       setEditingItem(null);
       await fetchData();
-      setSuccessToast("SEO metadata saved.");
-    }catch(failure){setSeoSaveError(failure instanceof Error?failure.message:"SEO metadata could not be saved.");}
+      setSuccessToast(t("toast.saved"));
+    }catch(failure){setSeoSaveError(failure instanceof Error?failure.message:t("errors.saveFailed"));}
   };
 
   const scoreBadgeColor =
@@ -129,9 +191,9 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
 
   return (
     <div className="space-y-6">
-      <p className="text-sm">Audit and bulk changes cover the two result pages shown below.</p>
-      <p className="text-sm font-semibold">Products</p><AdminPageControls page={productPage} />
-      <p className="text-sm font-semibold">Articles</p><AdminPageControls page={blogPage} />
+      <p className="text-sm">{t("pagesNote")}</p>
+      <p className="text-sm font-semibold">{t("pages.products")}</p><AdminPageControls page={productPage} />
+      <p className="text-sm font-semibold">{t("pages.articles")}</p><AdminPageControls page={blogPage} />
       {actionError && <p role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{actionError}</p>}
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
@@ -140,7 +202,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
             <h1 className="g-heading g-h2 text-black">SEO</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Search titles and descriptions for products and articles.
+            {t("intro")}
           </p>
         </div>
 
@@ -154,7 +216,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
           ) : (
             <Sparkles className="h-4 w-4" />
           )}
-          <span>Optimize These Results</span>
+          <span>{t("optimize")}</span>
         </Button>
       </div>
 
@@ -172,14 +234,14 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
         <div className="p-4 border border-border bg-white rounded-none flex items-center gap-4">
           <div className={`flex flex-col items-center justify-center h-14 w-14 border rounded-none ${scoreBadgeColor}`}>
             <span className="text-xl font-bold leading-none tabular-nums">{auditReport.overallScore}</span>
-            <span className="text-xs font-semibold opacity-80">Grade {auditReport.grade}</span>
+            <span className="text-xs font-semibold opacity-80">{t("metrics.grade", { grade: auditReport.grade })}</span>
           </div>
           <div>
             <span className="text-xs text-muted-foreground font-semibold block">
-              Current-page SEO score
+              {t("metrics.score")}
             </span>
             <span className="text-xs font-semibold text-black mt-0.5 block">
-              {auditReport.overallScore >= 80 ? "Score 80 or higher" : "Below 80: see the list below"}
+              {auditReport.overallScore >= 80 ? t("metrics.scoreHigh") : t("metrics.scoreLow")}
             </span>
           </div>
         </div>
@@ -187,50 +249,50 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
         {/* Total Indexed Pages */}
         <div className="p-4 border border-border bg-white rounded-none">
           <span className="text-xs text-muted-foreground font-semibold block">
-            Pages in these results
+            {t("metrics.pages")}
           </span>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold leading-[30px] tabular-nums text-black">{auditReport.stats.totalPages}</span>
-            <span className="text-xs text-muted-foreground">active URLs</span>
+            <span className="text-2xl font-bold leading-[30px] tabular-nums text-black">{format.number(auditReport.stats.totalPages)}</span>
+            <span className="text-xs text-muted-foreground">{t("metrics.activeUrls", { count: auditReport.stats.totalPages })}</span>
           </div>
         </div>
 
         {/* Fully Optimized Pages */}
         <div className="p-4 border border-border bg-white rounded-none">
           <span className="text-xs text-muted-foreground font-semibold block">
-            Fully Optimized
+            {t("metrics.optimized")}
           </span>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="mt-1 text-2xl font-bold leading-[30px] tabular-nums text-black">
               {auditReport.stats.excellent + auditReport.stats.good}
             </span>
-            <span className="text-xs text-muted-foreground">Score &ge; 70</span>
+            <span className="text-xs text-muted-foreground">{t("metrics.scoreAtLeast", { score: 70 })}</span>
           </div>
         </div>
 
         {/* Pages Needing Work */}
         <div className="p-4 border border-border bg-white rounded-none">
           <span className="text-xs text-muted-foreground font-semibold block">
-            Needs Attention
+            {t("metrics.attention")}
           </span>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="mt-1 text-2xl font-bold leading-[30px] tabular-nums text-black">
               {auditReport.stats.needsWork + auditReport.stats.critical}
             </span>
-            <span className="text-xs text-muted-foreground">pages</span>
+            <span className="text-xs text-muted-foreground">{t("metrics.pagesUnit", { count: auditReport.stats.needsWork + auditReport.stats.critical })}</span>
           </div>
         </div>
 
         {/* Missing Descriptions */}
         <div className="p-4 border border-border bg-white rounded-none">
           <span className="text-xs text-muted-foreground font-semibold block">
-            Missing Keywords
+            {t("metrics.missingKeywords")}
           </span>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="text-2xl font-bold leading-[30px] tabular-nums text-black">
               {auditReport.stats.missingKeywords}
             </span>
-            <span className="text-xs text-muted-foreground">unassigned</span>
+            <span className="text-xs text-muted-foreground">{t("metrics.unassigned")}</span>
           </div>
         </div>
       </div>
@@ -246,7 +308,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
               : "bg-white text-neutral-600 hover:text-black border border-border"
           }`}
         >
-          <Layers className="h-3.5 w-3.5" /> Pages &amp; Catalog Audit
+          <Layers className="h-3.5 w-3.5" /> {t("tabs.audit")}
         </button>
 
         <button
@@ -258,7 +320,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
               : "bg-white text-neutral-600 hover:text-black border border-border"
           }`}
         >
-          <FileCode className="h-3.5 w-3.5" /> XML Sitemap (`/sitemap.xml`)
+          <FileCode className="h-3.5 w-3.5" /> {t("tabs.sitemap")}
         </button>
 
         <button
@@ -270,7 +332,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
               : "bg-white text-neutral-600 hover:text-black border border-border"
           }`}
         >
-          <Shield className="h-3.5 w-3.5" /> Robots.txt Directives
+          <Shield className="h-3.5 w-3.5" /> {t("tabs.robots")}
         </button>
 
         <button
@@ -282,7 +344,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
               : "bg-white text-neutral-600 hover:text-black border border-border"
           }`}
         >
-          <Globe className="h-3.5 w-3.5" /> Google Rich Results (JSON-LD)
+          <Globe className="h-3.5 w-3.5" /> {t("tabs.schema")}
         </button>
       </div>
 
@@ -298,7 +360,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search page title or URL path..."
+                placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")}
                 className="w-full bg-white border border-border focus:border-black rounded-none pl-9 pr-3 py-2 text-sm text-black focus:outline-none placeholder-neutral-400"
               />
             </div>
@@ -314,7 +376,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                     : "bg-white border border-border text-neutral-600 hover:text-black"
                 }`}
               >
-                All ({auditReport.pages.length})
+                {t("filter.all", { count: format.number(auditReport.pages.length) })}
               </button>
               <button
                 type="button"
@@ -325,7 +387,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                     : "bg-white border border-border text-neutral-600 hover:text-black"
                 }`}
               >
-                Products ({products.length})
+                {t("filter.products", { count: format.number(products.length) })}
               </button>
               <button
                 type="button"
@@ -336,7 +398,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                     : "bg-white border border-border text-neutral-600 hover:text-black"
                 }`}
               >
-                Blogs ({blogs.length})
+                {t("filter.blogs", { count: format.number(blogs.length) })}
               </button>
               <button
                 type="button"
@@ -347,7 +409,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                     : "bg-white border border-border text-black hover:border-black"
                 }`}
               >
-                Needs Work ({auditReport.stats.needsWork + auditReport.stats.critical})
+                {t("filter.needsWork", { count: format.number(auditReport.stats.needsWork + auditReport.stats.critical) })}
               </button>
             </div>
           </div>
@@ -357,12 +419,12 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-muted text-black uppercase tracking-[-0.2px] font-bold text-xs">
                 <tr>
-                  <th className="py-3.5 px-4 font-semibold">Page / Title</th>
-                  <th className="py-3.5 px-4 font-semibold">Type</th>
-                  <th className="py-3.5 px-4 font-semibold">URL Slug</th>
-                  <th className="py-3.5 px-4 font-semibold">SEO Health</th>
-                  <th className="py-3.5 px-4 font-semibold">Google Preview Snippet</th>
-                  <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                  <th className="py-3.5 px-4 font-semibold">{t("table.page")}</th>
+                  <th className="py-3.5 px-4 font-semibold">{t("table.type")}</th>
+                  <th className="py-3.5 px-4 font-semibold">{t("table.url")}</th>
+                  <th className="py-3.5 px-4 font-semibold">{t("table.health")}</th>
+                  <th className="py-3.5 px-4 font-semibold">{t("table.snippet")}</th>
+                  <th className="py-3.5 px-4 font-semibold text-right">{t("table.actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-black">
@@ -370,13 +432,13 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-muted-foreground">
                       <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-garmin-blue" />
-                      Loading SEO audit data...
+                      {t("loading")}
                     </td>
                   </tr>
                 ) : filteredPages.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                      No matching pages found.
+                      {t("empty")}
                     </td>
                   </tr>
                 ) : (
@@ -398,14 +460,14 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                             {page.title}
                           </span>
                           <span className="text-xs text-muted-foreground truncate block max-w-[240px]">
-                            {page.seoTitle || "No custom title"}
+                            {page.seoTitle || t("row.noTitle")}
                           </span>
                         </td>
 
                         {/* Type */}
                         <td className="py-3.5 px-4">
                           <span className="px-2 py-0.5 rounded-none text-xs font-semibold capitalize bg-neutral-100 border border-border text-neutral-700">
-                            {page.type}
+                            {t(`type.${page.type}`)}
                           </span>
                         </td>
 
@@ -430,7 +492,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                             </span>
                             {page.issuesCount > 0 && (
                               <span className="text-xs text-black">
-                                {page.issuesCount} tips
+                                {t("row.tips", { count: page.issuesCount })}
                               </span>
                             )}
                           </div>
@@ -440,7 +502,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                         <td className="py-3.5 px-4 max-w-[260px]">
                           <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
                             {page.seoDescription || (
-                              <span className="text-black italic">Missing description</span>
+                              <span className="text-black italic">{t("row.noDescription")}</span>
                             )}
                           </p>
                         </td>
@@ -461,7 +523,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
                               }
                             }}
                           >
-                            <span>Edit SEO</span>
+                            <span>{t("row.edit")}</span>
                           </Button>
                         </td>
                       </tr>
@@ -479,44 +541,26 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
         <div className="space-y-4 p-6 border border-border bg-white rounded-none">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="g-heading g-h4 text-black">XML sitemap</h3>
+              <h3 className="g-heading g-h4 text-black">{t("sitemap.title")}</h3>
               <p className="text-sm text-muted-foreground mt-1">
-                Automatically generated by Next.js at <code className="bg-neutral-100 px-1 py-0.5 text-xs text-black">/sitemap.xml</code> with dynamic priority weighting and change frequencies.
+                {t.rich("sitemap.intro", { code: (chunks) => <code className="bg-neutral-100 px-1 py-0.5 text-xs text-black">{chunks}</code> })}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="g-btn g-btn--secondary">
-                <span>View Raw XML</span>
+                <span>{t("sitemap.viewXml")}</span>
               </a>
               {/* Owner 2026-11-23: Google Merchant Center product feeds, one item per variant (add the URL in Merchant Center ▸ Feeds). */}
               {(["en", "ru", "kz"] as const).map((file) => (
                 <a key={file} href={`/feeds/google/${file}.xml`} target="_blank" rel="noreferrer" className="g-btn g-btn--secondary">
-                  <span>Merchant feed {file.toUpperCase()}</span>
+                  <span>{t("sitemap.merchantFeed", { language: file.toUpperCase() })}</span>
                 </a>
               ))}
             </div>
           </div>
 
           <div className="p-4 rounded-none bg-neutral-50 border border-border tabular-nums text-xs text-black space-y-2 overflow-x-auto">
-            <div className="text-neutral-400">&lt;!-- Sample output structure for search engine crawlers --&gt;</div>
-            <div className="text-garmin-blue">&lt;urlset xmlns=&quot;http://www.sitemaps.org/schemas/sitemap/0.9&quot;&gt;</div>
-            <div className="pl-4 space-y-2">
-              <div>
-                <span className="text-black">&lt;url&gt;</span><br />
-                &nbsp;&nbsp;&lt;loc&gt;https://www.garmin.com/&lt;/loc&gt;<br />
-                &nbsp;&nbsp;&lt;changefreq&gt;daily&lt;/changefreq&gt;<br />
-                &nbsp;&nbsp;&lt;priority&gt;1.0&lt;/priority&gt;<br />
-                <span className="text-black">&lt;/url&gt;</span>
-              </div>
-              <div>
-                <span className="text-black">&lt;url&gt;</span><br />
-                &nbsp;&nbsp;&lt;loc&gt;https://www.garmin.com/p/1228429&lt;/loc&gt;<br />
-                &nbsp;&nbsp;&lt;changefreq&gt;daily&lt;/changefreq&gt;<br />
-                &nbsp;&nbsp;&lt;priority&gt;0.95&lt;/priority&gt;<br />
-                <span className="text-black">&lt;/url&gt;</span>
-              </div>
-            </div>
-            <div className="text-garmin-blue">&lt;/urlset&gt;</div>
+            <pre className="leading-relaxed">{`<!-- ${t("sitemap.sampleComment")} -->\n${SITEMAP_SAMPLE}`}</pre>
           </div>
         </div>
       )}
@@ -526,9 +570,9 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
         <div className="space-y-4 p-6 border border-border bg-white rounded-none">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="g-heading g-h4 text-black">robots.txt</h3>
+              <h3 className="g-heading g-h4 text-black">{t("robots.title")}</h3>
               <p className="text-sm text-muted-foreground mt-1">
-                Active directives at <code className="bg-neutral-100 px-1 py-0.5 text-xs text-black">/robots.txt</code> safeguarding admin routes and private customer data.
+                {t.rich("robots.intro", { code: (chunks) => <code className="bg-neutral-100 px-1 py-0.5 text-xs text-black">{chunks}</code> })}
               </p>
             </div>
             <a
@@ -537,26 +581,12 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
               rel="noreferrer"
               className="g-btn g-btn--secondary"
             >
-              <span>View Live /robots.txt</span>
+              <span>{t("robots.view")}</span>
             </a>
           </div>
 
           <pre className="p-4 rounded-none bg-neutral-50 border border-border tabular-nums text-xs text-black leading-relaxed overflow-x-auto">
-{`User-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /admin
-Disallow: /api/admin/
-Disallow: /api/admin
-Disallow: /cart
-Disallow: /account
-
-User-agent: Googlebot
-Allow: /
-Disallow: /admin/
-Disallow: /api/admin/
-
-Sitemap: https://www.garmin.com/sitemap.xml`}
+{ROBOTS_SAMPLE}
           </pre>
         </div>
       )}
@@ -565,53 +595,28 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
       {activeTab === "schema" && (
         <div className="space-y-4 p-6 border border-border bg-white rounded-none">
           <div>
-            <h3 className="g-heading g-h4 text-black">Structured data</h3>
+            <h3 className="g-heading g-h4 text-black">{t("schema.title")}</h3>
             <p className="text-sm text-muted-foreground mt-1">
-              Live JSON-LD schema objects automatically embedded in every product and blog article page for Google star ratings, pricing, and stock status.
+              {t("schema.intro")}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             <div className="p-4 rounded-none bg-neutral-50 border border-border">
               <span className="font-semibold text-xs text-garmin-blue block mb-2">
-                schema.org/Product (Storefront Detail)
+                {t("schema.product")}
               </span>
               <pre className="tabular-nums text-xs text-black overflow-x-auto leading-relaxed">
-{`{
-  "@context": "https://schema.org/",
-  "@type": "Product",
-  "name": "fēnix® 8",
-  "image": ["https://www.garmin.com/..."],
-  "sku": "GRM-1228429",
-  "brand": { "@type": "Brand", "name": "Garmin" },
-  "offers": {
-    "@type": "Offer",
-    "priceCurrency": "USD",
-    "price": 799.99,
-    "availability": "https://schema.org/InStock"
-  },
-  "aggregateRating": {
-    "@type": "AggregateRating",
-    "ratingValue": "4.9",
-    "reviewCount": "128"
-  }
-}`}
+{PRODUCT_SCHEMA_SAMPLE}
               </pre>
             </div>
 
             <div className="p-4 rounded-none bg-neutral-50 border border-border">
               <span className="font-semibold text-xs text-garmin-blue block mb-2">
-                schema.org/Article (Blog Posts)
+                {t("schema.article")}
               </span>
               <pre className="tabular-nums text-xs text-black overflow-x-auto leading-relaxed">
-{`{
-  "@context": "https://schema.org",
-  "@type": "Article",
-  "headline": "How to Train for a Triathlon",
-  "author": { "@type": "Person", "name": "Garmin Editorial" },
-  "publisher": { "@type": "Organization", "name": "Garmin" },
-  "datePublished": "2026-08-14T00:00:00.000Z"
-}`}
+{ARTICLE_SCHEMA_SAMPLE}
               </pre>
             </div>
           </div>
@@ -623,7 +628,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
         <AdminModal
           isOpen={true}
           onClose={() => setEditingItem(null)}
-          title={`Edit SEO: ${editingItem.type === "product" ? (editingItem.data as CMSProduct).name : (editingItem.data as CMSBlog).title}`}
+          title={t("modal.title", { name: editingItem.type === "product" ? (editingItem.data as CMSProduct).name : (editingItem.data as CMSBlog).title })}
           maxWidth="4xl"
         >
           <div className="space-y-6">
@@ -638,7 +643,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
             {seoLocale !== "en" ? (
               <div className="space-y-4">
                 <TranslationField
-                  label="SEO title"
+                  label={t("modal.seoTitle")}
                   field="seoTitle"
                   value={getOverlayString(editingItem.data.translations, seoLocale, ["seoTitle"])}
                   source={editingItem.data.seoTitle}
@@ -653,7 +658,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
                   }
                 />
                 <TranslationField
-                  label="SEO description"
+                  label={t("modal.seoDescription")}
                   field="seoDescription"
                   multiline
                   rows={3}
@@ -670,7 +675,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
                   }
                 />
                 <p className="text-xs text-muted-foreground">
-                  Focus keywords, canonical URL, robots and social image are shared across languages — edit them in the EN tab.
+                  {t("modal.sharedNote")}
                 </p>
               </div>
             ) : (
@@ -689,7 +694,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
               urlPath={
                 editingItem.type === "product"
                   ? productPath((editingItem.data as CMSProduct).productCode ?? editingItem.data.id)
-                  : `/blog/${(editingItem.data as CMSBlog).slug}`
+                  : blogPath((editingItem.data as CMSBlog).slug)
               }
               image={
                 editingItem.type === "product"
@@ -731,7 +736,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
                 type="button"
                 onClick={() => setEditingItem(null)}
               >
-                Cancel
+                {tc("actions.cancel")}
               </Button>
               <Button variant="primary" size="md"
                 type="button"
@@ -746,7 +751,7 @@ Sitemap: https://www.garmin.com/sitemap.xml`}
                   })
                 }
               >
-                Save SEO Metadata
+                {t("modal.save")}
               </Button>
             </div>
           </div>
