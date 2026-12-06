@@ -259,7 +259,7 @@ export default function FulfillmentScreen() {
             value={searchText} onChange={event => { setSearchText(event.target.value); if (!event.target.value) setSearch(""); }}
             onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); setSearch(searchText.trim()); } }} />
         </div>
-        <select aria-label={t("fulfillment.period")} className="g-select m-0 h-10 w-44 py-0 text-sm" value={period} onChange={event => setPeriod(event.target.value as BoardPeriod)}>
+        <select aria-label={t("fulfillment.period")} className="g-select m-0 h-10 w-auto min-w-44 py-0 text-sm" value={period} onChange={event => setPeriod(event.target.value as BoardPeriod)}>
           {PERIOD_OPTIONS.map(option => <option key={option.value} value={option.value}>{t(`period.${option.value}`)}</option>)}
         </select>
         {period === "custom" && (
@@ -269,7 +269,7 @@ export default function FulfillmentScreen() {
             <input type="date" aria-label={t("fulfillment.to")} className={controlField} value={range.to} min={range.from || undefined} onChange={event => setRange(current => ({ ...current, to: event.target.value }))} />
           </span>
         )}
-        <select aria-label={t("fulfillment.modeFilter")} className="g-select m-0 h-10 w-40 py-0 text-sm" value={mode} onChange={event => setMode(event.target.value)}>
+        <select aria-label={t("fulfillment.modeFilter")} className="g-select m-0 h-10 w-auto min-w-40 py-0 text-sm" value={mode} onChange={event => setMode(event.target.value)}>
           {MODES.map(([value, key]) => <option key={value} value={value}>{t(`modes.${key}`)}</option>)}
         </select>
       </div>
