@@ -1,1 +1,186 @@
-{}
+{
+  "list": {
+    "title": "Clients",
+    "intro": "Customer accounts, their status and order totals.",
+    "noticePostgres": "Profile contact details are unverified. Account contacts and consent use their own workflows.",
+    "noticeLegacy": "Customer changes are unavailable. This directory is read-only.",
+    "add": "Add New Client",
+    "sections": "Client sections",
+    "tabs": {
+      "clients": "Clients",
+      "groups": "Groups"
+    },
+    "searchPlaceholder": "Name, email, phone or serial number",
+    "searchPlaceholderLegacy": "Search name, email, country...",
+    "filter": "Filter:",
+    "all": "All",
+    "columns": {
+      "profile": "Client Profile",
+      "contact": "Contact Info",
+      "country": "Country",
+      "spent": "Total Spent",
+      "orders": "Orders",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "loading": "Loading clients...",
+    "empty": "No clients found matching your search.",
+    "id": "ID: {id}",
+    "orderCount": "{count, plural, one {# order} other {# orders}}",
+    "viewHistory": "View history",
+    "historyTitle": "Orders and purchased models",
+    "edit": "Edit Client",
+    "delete": "Delete Client",
+    "suspendConfirm": "Suspend this customer profile?",
+    "changeFailed": "Change failed"
+  },
+  "form": {
+    "editTitle": "Edit Client Profile",
+    "createTitle": "Create Customer Profile",
+    "reload": "Reload records",
+    "name": "Full Name *",
+    "namePlaceholder": "e.g. Alexander Hayes",
+    "emailOptional": "Email Address (optional)",
+    "emailRequired": "Email Address *",
+    "phone": "Phone Number",
+    "phoneRequired": "Phone Number *",
+    "country": "Country",
+    "countryCode": "Country code (KZ, UZ, …)",
+    "countryPlaceholder": "Singapore",
+    "status": "Status Tier",
+    "vip": "VIP Tier",
+    "notes": "Watch Preferences & Client Notes",
+    "notesPlaceholder": "e.g. MARQ Captain Gen 2 owner, prefers express shipping.",
+    "save": "Save Changes",
+    "create": "Create Profile"
+  },
+  "groups": {
+    "label": "Customer groups",
+    "title": "Groups",
+    "new": "New group",
+    "reload": "Reload",
+    "needsPostgres": "Customer groups need the PostgreSQL store.",
+    "columns": {
+      "name": "Name",
+      "type": "Type",
+      "members": "Members"
+    },
+    "loading": "Loading groups…",
+    "empty": "No groups yet.",
+    "kind": {
+      "auto": "Automatic",
+      "manual": "Manual"
+    },
+    "summary": {
+      "manual": "Customers added by hand",
+      "spent": "spent ≥ {amount}",
+      "items": "{count}+ items",
+      "bought": "bought one of {count} chosen",
+      "period": "last {count} days",
+      "none": "No rules"
+    },
+    "groupLabel": "Group {name}",
+    "editTitle": "Edit {name}",
+    "form": {
+      "name": "Name *",
+      "namePlaceholder": "e.g. VIP",
+      "kindManual": "Manual (customers added by hand)",
+      "kindAuto": "Automatic (by purchases)",
+      "rulesNote": "Every rule you fill in must be met. Counts paid orders with real payments; demo orders don't count.",
+      "minSpent": "Total spent at least (₸)",
+      "minSpentPlaceholder": "e.g. 500000",
+      "minItems": "Items bought at least",
+      "period": "Only orders from the last N days",
+      "periodPlaceholder": "Empty = all time",
+      "products": "Bought any of these products (optional)"
+    },
+    "archive": "Archive group",
+    "archiveConfirm": "Archive the group {name}? Promo codes can no longer use it.",
+    "save": "Save group",
+    "choose": "Choose a group to see its members, or make a new one. Groups can be chosen in a promo code under “Only for chosen customers”.",
+    "errors": {
+      "unavailable": "Customer groups are unavailable.",
+      "membersUnavailable": "Members are unavailable.",
+      "minSpent": "Total spent must be an amount in tenge, e.g. 500000.",
+      "needsRule": "An automatic group needs at least one rule: total spent, items bought or products bought.",
+      "saveFailed": "The group could not be saved.",
+      "archiveFailed": "The group could not be archived.",
+      "membersFailed": "Members could not be changed."
+    },
+    "members": {
+      "title": "Members",
+      "titleCount": "Members ({count})",
+      "searchLabel": "Search customers to add",
+      "searchPlaceholder": "Add a customer: name or phone",
+      "typeMore": "Type at least 2 letters or 3 digits.",
+      "searching": "Searching…",
+      "noResults": "No customers found.",
+      "found": "Customers found",
+      "noName": "No name",
+      "customer": "customer",
+      "alreadyAdded": "Already added",
+      "add": "Add {name} to the group",
+      "addButton": "Add",
+      "loading": "Loading members…",
+      "empty": "No members yet.",
+      "rule": "Rule",
+      "manual": "Added by hand",
+      "remove": "Remove {name} from the group",
+      "removeTitle": "Remove from the group",
+      "note": "Customers added by hand stay until removed. Rule members join and leave on their own as their orders change."
+    }
+  },
+  "history": {
+    "client": "Client",
+    "subtitle": "Details, orders and purchased models",
+    "loading": "Loading…",
+    "loadFailed": "This client's history could not be loaded.",
+    "phone": "Phone",
+    "email": "Email",
+    "birthday": "Birthday",
+    "gender": "Gender",
+    "genders": {
+      "male": "Male",
+      "female": "Female",
+      "unspecified": "Not specified"
+    },
+    "since": "Client since",
+    "orders": "Orders",
+    "units": "{count, plural, one {# unit} other {# units}}",
+    "tabsLabel": "Client history",
+    "tabs": {
+      "orders": "Orders ({count})",
+      "models": "Purchased models ({count})"
+    },
+    "noOrders": "No orders yet.",
+    "noModels": "No purchased models yet.",
+    "columns": {
+      "order": "Order",
+      "date": "Date",
+      "status": "Status",
+      "payment": "Payment",
+      "items": "Items",
+      "total": "Total",
+      "model": "Model",
+      "serials": "Serial numbers",
+      "qty": "Qty"
+    },
+    "status": {
+      "pending_payment": "Awaiting payment",
+      "confirmed": "Confirmed",
+      "cancel_requested": "Cancellation requested",
+      "unpaid": "Unpaid",
+      "authorized": "Authorized",
+      "partially_refunded": "Partially refunded"
+    },
+    "preorder": "Pre-order",
+    "notPacked": "Not packed yet",
+    "manual": {
+      "title": "Added by the client ({count})",
+      "device": "Device",
+      "serial": "Serial number",
+      "bought": "Bought",
+      "added": "Added"
+    }
+  }
+}

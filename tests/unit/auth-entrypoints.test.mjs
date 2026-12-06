@@ -79,7 +79,8 @@ test("unavailable export and customer mutation controls cannot present a success
   assert.ok(orders.includes('t("exportsUnavailable")'));
   assert.equal(JSON.parse(read("messages/admin/en/orders.json")).legacy.exportsUnavailable,"Exports are unavailable.");
   const clients=read("src/app/admin/clients/_components/ClientsScreen.tsx");
-  assert.ok(clients.includes("Customer changes are unavailable"));
+  assert.ok(clients.includes('t("list.noticeLegacy")'));
+  assert.match(JSON.parse(read("messages/admin/en/clients.json")).list.noticeLegacy,/^Customer changes are unavailable/);
 });
 
 test("browser product imports never reach private CMS source or the server product repository",async()=>{
