@@ -28,6 +28,16 @@ export interface AdminFormat {
   amount(value: number | string | null | undefined, currency: string | null | undefined): string;
 }
 
+// Abbreviated Kazakh months (CLDR). Browsers without Kazakh date data print "2026 M12 5" for kk-KZ while the server
+// (full ICU) prints "5 жел. 2026 ж.", which also breaks hydration; so Kazakh dates are built from parts here.
+const KK_MONTHS = ["қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел."];
+function kazakhFormatters(): { date(date: Date): string; dateTime(date: Date): string } {
+  const parts = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ADMIN_TIME_ZONE });
+  const pick = (date: Date) => Object.fromEntries(parts.formatToParts(date).map(part => [part.type, part.value]));
+  const day = (v: Record<string, string>) => `${Number(v.day)} ${KK_MONTHS[Number(v.month) - 1]} ${v.year} ж.`;
+  return { date: date => day(pick(date)), dateTime: date => { const v = pick(date); return `${day(v)}, ${v.hour === "24" ? "00" : v.hour}:${v.minute}`; } };
+}
+
 function toDate(value: string | number | Date | null | undefined): Date | null {
   if (value === null || value === undefined || value === "") return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -44,8 +54,9 @@ export function adminFormatters(locale: AdminLocale): AdminFormat {
   const intl = INTL_LOCALE[locale];
   // Browsers without Kazakh number data fall back to English digits; ru-KZ has the same symbols (see money.ts).
   const numberLocale = locale === "kk" ? "ru-KZ" : intl;
-  const dateFormat = new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeZone: ADMIN_TIME_ZONE });
-  const dateTimeFormat = new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short", timeZone: ADMIN_TIME_ZONE });
+  const kazakh = locale === "kk" ? kazakhFormatters() : null;
+  const dateFormat = kazakh ? { format: kazakh.date } : new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeZone: ADMIN_TIME_ZONE });
+  const dateTimeFormat = kazakh ? { format: kazakh.dateTime } : new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short", timeZone: ADMIN_TIME_ZONE });
   const clean = (text: string) => text.replace(SPACE_LIKE, NBSP);
   // Lead decision 2026-12-06: the same format as the rest of the admin and the storefront (formatKzt).
   const kzt = (value: number | string | null | undefined) => value === null || value === undefined || value === "" ? "—" : formatKzt({ major: value } as KztAmount, locale);
