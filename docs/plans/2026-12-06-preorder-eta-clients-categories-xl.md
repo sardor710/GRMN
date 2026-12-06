@@ -7,7 +7,7 @@ Branch `preorder-eta-clients-categories` (worktree /home/nick/worktrees/grmn-dis
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 3 | 3/7 modules | 2026-12-06 | Wave 1: M1 (lead) ‖ M6 (agent) |
+| Executing | 3 | 4/7 modules | 2026-12-06 | Wave 1: M1 (lead) ‖ M6 (agent) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -147,9 +147,9 @@ Waves (≤2 parallel, disjoint scopes):
 ### M3 — Variant selling in the Variants table (wave 3)
 **Files:** create `src/components/admin/product-editor/useVariantSelling.ts` (load/save logic moved from `SellingPanel.tsx`: GET, queued `save`, error); modify `VariantsTable.tsx` (new "Selling" cell per row, bulk bar actions: "Pre-order on…" opens a small prompt for one shared ETA, "Pre-order off", "Request only on/off"), `VariantsStep.tsx` + caller (pass `productKey`), `SellingPanel.tsx` (keep delivery only, remove variant table + bulk buttons; note "Pre-order and request-only are set per variant in the Variants tab").
 **Interfaces:** `useVariantSelling(productKey?: string): { bySku: Map<string, VariantSellingDTO>; saving: boolean; error: string | null; setVariants(ids: string[], change: { preorderEnabled?: boolean; preorderLimit?: number | null; preorderEta?: string | null; requestOnly?: boolean }): Promise<void> }`.
-- [ ] Row "Selling" cell: `[ ] Pre-order` tick; when ticked or ETA set: `ETA [10.08.27]` (text, `parseEtaInput` on blur, inline error) and `Limit [No limit]`, plus "Pre-ordered 3 / 10"; `[ ] Request only`. Ticking Pre-order with empty ETA focuses the ETA field and saves only after a valid ETA is typed. Join editor rows to selling rows by **SKU, case-insensitive** (editor `ProductVariant.id` is not guaranteed to be the DB id; the product save itself matches variants by SKU in `src/server/cms/catalog-write.ts:249-253`), so `useVariantSelling` exposes `bySku: Map<string, VariantSellingDTO>` (lower-cased key) instead of `byId`. Rows with no SKU match (unsaved) → controls disabled, text "Save the product first". Missing ETA on an enabled row → red "ETA missing".
-- [ ] Grid: add one column to `ROW_GRID` (min 190px); below 1024px the cell spans the card width.
-- [ ] Verify: `npm run typecheck`; `npm run test:cms-ui` variant blocks (`CMS_SMOKE_ONLY=variant-content|variant-sw…`) pass; manual dev screenshot. Commit.
+- [x] Row "Selling" cell: `[ ] Pre-order` tick; when ticked or ETA set: `ETA [10.08.27]` (text, `parseEtaInput` on blur, inline error) and `Limit [No limit]`, plus "Pre-ordered 3 / 10"; `[ ] Request only`. Ticking Pre-order with empty ETA focuses the ETA field and saves only after a valid ETA is typed. Join editor rows to selling rows by **SKU, case-insensitive** (editor `ProductVariant.id` is not guaranteed to be the DB id; the product save itself matches variants by SKU in `src/server/cms/catalog-write.ts:249-253`), so `useVariantSelling` exposes `bySku: Map<string, VariantSellingDTO>` (lower-cased key) instead of `byId`. Rows with no SKU match (unsaved) → controls disabled, text "Save the product first". Missing ETA on an enabled row → red "ETA missing".
+- [x] Grid: (done as a full-width "Selling" line inside each row, under Variant…Status, instead of a 9th narrow column — fits at 1024 px) add one column to `ROW_GRID` (min 190px); below 1024px the cell spans the card width.
+- [~] Verify: `npm run typecheck`; `npm run test:cms-ui` variant blocks (`CMS_SMOKE_ONLY=variant-content|variant-sw…`) pass; manual dev screenshot. Commit. — evidence so far: tsc/eslint clean, test:unit pass, browser QA `scripts/qa/preorder-eta-clients-2026-12-06.mjs` variants step 8/8 on local QA server (temp DB); screenshot 05-variants-preorder-on. cms-ui smoke runs in M7.
 
 ### M4 — Sidebar collapse + Series field (wave 3)
 **Files:** `AdminLayoutShell.tsx`, `AdminSidebar.tsx`; create `src/lib/series-match.ts`, `src/components/admin/product-editor/SeriesCombobox.tsx`, `tests/unit/series-match.test.mjs`; modify `tabs/GeneralTab.tsx:28-55`.
