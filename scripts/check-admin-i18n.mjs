@@ -8,6 +8,8 @@
 //     `cond ? "A" : "B"` and the operands of `&&` / `||` / `??`;
 //   - string literals in label= / title= / placeholder= / aria-label= / alt= attributes (same expression rules);
 //   - string literals passed to confirm() / alert() (dialog text staff read);
+//   - string values of label: / title: / placeholder: / heading: / description: / "aria-label": properties in object
+//     literals (menu definitions, table columns, tabs), same expression rules;
 //   - toLocaleString / toLocaleDateString / toLocaleTimeString with "en-US" (use useAdminFormat()).
 // Not flagged: brand and technical words (ALLOWED), text inside backticks in JSX (`code`), lines carrying
 // `i18n-ignore` (same line or the line above, e.g. `{/* i18n-ignore */}`). Strings kept in variables or thrown as
@@ -49,6 +51,7 @@ const ALLOWED = ["Garmin", "SKU", "SKUs", "SEO", "KZT", "URL", "URLs", "ID", "ID
 const ALLOWED_RE = new RegExp(`(?<![A-Za-z0-9])(?:${ALLOWED.join("|")})(?![A-Za-z0-9])`, "g");
 const ATTRIBUTES = new Set(["label", "title", "placeholder", "aria-label", "alt"]);
 const DIALOGS = new Set(["confirm", "alert"]);
+const PROPERTIES = new Set(["label", "title", "placeholder", "heading", "description", "aria-label", "ariaLabel"]);
 const EN_US = /\.toLocale(?:Date|Time)?String\(\s*(["'`])en-US\1/;
 
 /** True when the text still has Latin letters after removing allowed words and `code` spans. */
@@ -109,6 +112,9 @@ export function checkSource(file, source) {
       const init = node.initializer;
       const literals = ts.isStringLiteral(init) ? [init] : ts.isJsxExpression(init) ? renderedStrings(init.expression) : [];
       for (const literal of literals) if (hasEnglish(literalText(literal))) report(literal, `attr:${node.name.getText(sf)}`, literalText(literal));
+    } else if (ts.isPropertyAssignment(node) && ts.isObjectLiteralExpression(node.parent)) {
+      const name = ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : null;
+      if (name && PROPERTIES.has(name)) for (const literal of renderedStrings(node.initializer)) if (hasEnglish(literalText(literal))) report(literal, `prop:${name}`, literalText(literal));
     } else if (ts.isCallExpression(node)) {
       const callee = node.expression;
       const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) && /^(window|globalThis)$/.test(callee.expression.getText(sf)) ? callee.name.text : null;

@@ -110,9 +110,9 @@
       "verifyFailed": "MFA verification could not be completed",
       "stepUpRetry": "Fresh proof was not refreshed; previous admission remains unchanged.",
       "unavailable": "Authentication is unavailable",
-      "authFailed": "Authentication could not be completed. Check your details and try again.",
-      "rateLimited": "Too many sign-in attempts. Wait a minute and try again.",
-      "invalidInput": "Check the entered details and try again."
+      "authFailed": "Authentication could not be completed",
+      "rateLimited": "Too many authentication requests",
+      "invalidInput": "Invalid authentication input"
     },
     "recover": {
       "signedOut": "The browser session and pending sign-in have been cancelled. Sign in again using your authenticator or a different backup code.",
@@ -145,7 +145,7 @@
     "shipped": "Shipped",
     "delivered": "Delivered",
     "exception": "Exception",
-    "canceled": "Cancelled",
+    "canceled": "Canceled",
     "cancelled": "Cancelled",
     "returned": "Returned",
     "refunded": "Refunded",

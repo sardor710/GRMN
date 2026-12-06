@@ -110,6 +110,7 @@ test("check-admin-i18n flags hard-coded English and keeps the common scope at ze
   const source = [
     'export function X({ busy }) {',
     '  confirm("Delete this product?");',
+    '  const nav = [{ label: "Orders", href: "/admin/orders" }, { label: "SEO" }];',
     '  const n = (5).toLocaleString("en-US");',
     '  return <div title="Edit item" aria-label={t("ok")}>',
     '    Hello there',
@@ -122,7 +123,7 @@ test("check-admin-i18n flags hard-coded English and keeps the common scope at ze
     '}',
   ].join("\n");
   const kinds = checkSource("x.tsx", source).map(f => `${f.line}:${f.kind}`);
-  assert.deepEqual(kinds, ["2:confirm", "3:en-US", "4:attr:title", "5:jsx-text", "6:jsx-string"]);
+  assert.deepEqual(kinds, ["2:confirm", "3:prop:label", "4:en-US", "5:attr:title", "6:jsx-text", "7:jsx-string"]);
   assert.equal(hasEnglish("SKU / URL / ID"), false);
   assert.equal(hasEnglish("Тауар `sku-code`"), false);
   assert.equal(scopeOf("src/components/admin/ui/Button.tsx"), "common");

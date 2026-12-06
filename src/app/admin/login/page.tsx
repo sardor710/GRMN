@@ -24,9 +24,15 @@ async function authPost(operation: string, body: Record<string,unknown>) {
   const data: AuthResult = await response.json();
   return { response, data };
 }
-// Plan 2026-12-06 M2: the generic error codes /api/auth answers with (src/server/auth/http.ts) are shown in the admin
-// language; any other server message is shown as sent.
-const KNOWN_ERRORS: Record<string, "authFailed" | "rateLimited" | "invalidInput" | "unavailable"> = { UNAUTHENTICATED: "authFailed", RATE_LIMITED: "rateLimited", INVALID_INPUT: "invalidInput", DEPENDENCY_UNAVAILABLE: "unavailable" };
+// Plan 2026-12-06 M2: the generic sentences /api/auth answers with (src/server/auth/http.ts) are shown in the admin
+// language. Matched on code AND exact text, because the same codes also carry specific messages, which stay as sent.
+const KNOWN_ERRORS: Record<string, { message: string; key: "authFailed" | "rateLimited" | "invalidInput" | "unavailable" }> = {
+  UNAUTHENTICATED: { message: "Authentication could not be completed", key: "authFailed" }, // i18n-ignore
+  FORBIDDEN: { message: "Authentication could not be completed", key: "authFailed" }, // i18n-ignore
+  RATE_LIMITED: { message: "Too many authentication requests", key: "rateLimited" }, // i18n-ignore
+  INVALID_INPUT: { message: "Invalid authentication input", key: "invalidInput" }, // i18n-ignore
+  DEPENDENCY_UNAVAILABLE: { message: "Authentication is unavailable", key: "unavailable" }, // i18n-ignore
+};
 type RecoverReason = "verifyUnconfirmed" | "proofConsumed" | "enrollUnconfirmed" | null;
 
 export default function AdminLoginPage() {
@@ -62,7 +68,7 @@ export default function AdminLoginPage() {
   };
   const serverError = (error: AuthResult["error"], fallback: string) => {
     const known = error?.code ? KNOWN_ERRORS[error.code] : undefined;
-    return known ? t(`errors.${known}`) : error?.message || fallback;
+    return known && known.message === error?.message ? t(`errors.${known.key}`) : error?.message || fallback;
   };
   const recover = async (reason: RecoverReason) => {
     const result = await restartStaffAuthentication({clearSensitive,setStep,signOut:()=>authPost("sign-out",{})});
