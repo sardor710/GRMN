@@ -1,1 +1,175 @@
-{}
+{
+  "title": "Traffic",
+  "loading": "Loading…",
+  "requestFailed": "Request failed ({status})",
+  "postgresOnly": "Traffic needs the PostgreSQL backend (CMS_BACKEND=postgres).",
+  "campaignLinks": "Campaign links",
+  "intro": "Times in {zone}. Staff browsing is not counted.",
+  "totals": "Totals",
+  "noVisits": "No visits in this range.",
+  "nothingYet": "No visits in this range yet. Counting started the day tracking went live; try a longer range.",
+  "percent": "{value}%",
+  "range": {
+    "label": "Date range",
+    "today": "Today",
+    "last": "Last {days} days",
+    "short": "{days} days",
+    "from": "From",
+    "to": "To",
+    "fromDate": "From date",
+    "toDate": "To date"
+  },
+  "columns": {
+    "clicks": "Clicks",
+    "visitors": "Visitors"
+  },
+  "tiles": {
+    "clicks": "Clicks",
+    "clicksFoot": "Arrivals on the store",
+    "visitors": "Visitors",
+    "visitorsFoot": "Different browsers",
+    "pageViews": "Page views",
+    "pageViewsFoot": "Every page opened",
+    "perVisitor": "Pages / visitor",
+    "perVisitorFoot": "Average per visitor"
+  },
+  "groups": {
+    "where": "Where visitors come from",
+    "when": "When they visit",
+    "what": "What they look at"
+  },
+  "platforms": {
+    "direct": "Direct",
+    "otherReferral": "Other referral"
+  },
+  "mediums": {
+    "ad": "Ads",
+    "organic": "Search",
+    "referral": "Untagged link",
+    "link": "Tagged link",
+    "story": "Story",
+    "post": "Post",
+    "reels": "Reels",
+    "bio": "Bio",
+    "message": "Message",
+    "other": "Other"
+  },
+  "sources": {
+    "title": "Sources",
+    "hint": "Open a source for its formats and campaigns. Tag links in <link>Campaign links</link>.",
+    "source": "Source",
+    "shareBar": "Share bar",
+    "share": "Share",
+    "total": "Total",
+    "noCampaign": "No campaign",
+    "platformBar": "{platform}: {share} of clicks",
+    "mediumBar": "{medium}: {share} of {platform}",
+    "ofPlatform": "of {platform}",
+    "campaignBar": "{campaign}: {count, plural, one {# click} other {# clicks}}"
+  },
+  "devices": {
+    "title": "Devices",
+    "hint": "Share of clicks by device and system",
+    "device": "Device",
+    "system": "System",
+    "types": {
+      "mobile": "Phone",
+      "tablet": "Tablet",
+      "desktop": "Computer"
+    }
+  },
+  "byDay": {
+    "title": "Traffic by day",
+    "hint": "Clicks (arrivals) or page views per day"
+  },
+  "busiest": {
+    "title": "Busiest hours",
+    "label": "Busiest hours and weekdays",
+    "hint": "Page views by weekday and hour; darker is busier"
+  },
+  "products": {
+    "title": "Top {count} products",
+    "hint": "Most viewed product pages",
+    "empty": "No product pages viewed in this range.",
+    "rank": "Rank",
+    "product": "Product",
+    "viewsBar": "Views bar",
+    "views": "Views",
+    "deleted": "Deleted product",
+    "bar": "{name}: {count, plural, one {# view} other {# views}}"
+  },
+  "chart": {
+    "series": "Chart series",
+    "clicks": "Clicks",
+    "pageViews": "Page views",
+    "table": "Table",
+    "day": "Day",
+    "readoutClicks": "<b>{count, number}</b> {count, plural, one {click} other {clicks}} · {date}",
+    "readoutViews": "<b>{count, number}</b> {count, plural, one {page view} other {page views}} · {date}",
+    "total": "Total <b>{total}</b> · {days, plural, one {# day} other {# days}}",
+    "aria": "{series} per day. Total {total}.",
+    "barClicks": "{date}: {count, plural, one {# click} other {# clicks}}",
+    "barViews": "{date}: {count, plural, one {# page view} other {# page views}}",
+    "axis": {
+      "thousand": "{value}K",
+      "million": "{value}M",
+      "billion": "{value}B"
+    }
+  },
+  "heatmap": {
+    "day": "Day",
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "cell": "{day} {hour}: {count, plural, one {# page view} other {# page views}}",
+    "readout": "<b>{count, number}</b> {count, plural, one {page view} other {page views}} · {day} {from}–{to}",
+    "busiest": "Busiest: <b>{when}</b> ({count, plural, one {# page view} other {# page views}})",
+    "fewer": "Fewer",
+    "more": "More"
+  },
+  "links": {
+    "title": "Campaign links",
+    "postgresOnly": "Campaign links need the PostgreSQL backend (CMS_BACKEND=postgres).",
+    "intro": "Make a link for each post, story or ad. Clicks on it are counted under its platform, format and campaign.",
+    "newLink": "New link",
+    "platform": "Platform",
+    "otherPlatform": "Other…",
+    "platformName": "Platform name",
+    "platformPlaceholder": "e.g. Newsletter",
+    "format": "Format",
+    "formats": {
+      "story": "Story",
+      "post": "Post",
+      "reels": "Reels",
+      "bio": "Bio link",
+      "ad": "Ad (paid)",
+      "message": "Message",
+      "other": "Other"
+    },
+    "campaignName": "Campaign name",
+    "campaignPlaceholder": "e.g. fenix9-december",
+    "storePage": "Store page",
+    "storePagePlaceholder": "/p/… or paste a store address",
+    "creating": "Creating…",
+    "create": "Create link",
+    "checkFields": "Check the fields: the page must be a store address (like /p/… or /c/…), and the campaign needs letters or numbers.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "metaTitle": "For Meta ads (Instagram and Facebook)",
+    "metaHelp": "In Ads Manager, open the ad, find <b>URL parameters</b> and paste one of these. Every ad then shows up as its own campaign under Ads.",
+    "saved": "Saved links",
+    "empty": "No links yet. Create one above.",
+    "clicksInRange": "Clicks in this range:",
+    "campaign": "Campaign",
+    "page": "Page",
+    "actions": "Actions",
+    "remove": "Remove link {campaign}",
+    "confirmRemove": "Remove the link for \"{campaign}\"? Its clicks stay in Traffic."
+  }
+}
