@@ -102,3 +102,31 @@ test("messages are valid ICU, keep their placeholders and use the plural forms o
     }
   }
 });
+
+// T2.5: the checker sees English in JSX text, rendered literals (both ternary branches), label-like attributes,
+// confirm/alert and en-US formatting; brand/technical words, `code` and i18n-ignore lines pass. M2's files stay clean.
+test("check-admin-i18n flags hard-coded English and keeps the common scope at zero", async () => {
+  const { checkSource, hasEnglish, scopeOf } = await import("../../scripts/check-admin-i18n.mjs");
+  const source = [
+    'export function X({ busy }) {',
+    '  confirm("Delete this product?");',
+    '  const n = (5).toLocaleString("en-US");',
+    '  return <div title="Edit item" aria-label={t("ok")}>',
+    '    Hello there',
+    '    {busy ? "Saving…" : t("save")}',
+    '    <span>SKU · KZT · ₸ · GA4</span>',
+    '    <span>{t("x")} — {"EN"}</span>',
+    '    {/* i18n-ignore */}',
+    '    <b>Ignored</b>',
+    '  </div>;',
+    '}',
+  ].join("\n");
+  const kinds = checkSource("x.tsx", source).map(f => `${f.line}:${f.kind}`);
+  assert.deepEqual(kinds, ["2:confirm", "3:en-US", "4:attr:title", "5:jsx-text", "6:jsx-string"]);
+  assert.equal(hasEnglish("SKU / URL / ID"), false);
+  assert.equal(hasEnglish("Тауар `sku-code`"), false);
+  assert.equal(scopeOf("src/components/admin/ui/Button.tsx"), "common");
+  assert.equal(scopeOf("src/app/admin/products/page.tsx"), "products");
+  const files = ["src/app/admin/layout.tsx", "src/app/admin/login/page.tsx", "src/components/admin/AdminSidebar.tsx", "src/components/admin/AdminHeader.tsx", "src/components/admin/AdminLanguageSwitch.tsx", "src/components/admin/LocaleTabs.tsx", "src/components/admin/AutoTranslateButton.tsx", "src/components/admin/ui/StatusBadge.tsx"];
+  for (const file of files) assert.deepEqual(checkSource(file, fs.readFileSync(file, "utf8")), [], file);
+});
