@@ -208,7 +208,14 @@ Same recipe for each section, only inside its write scope:
 ### M11 — QA, review, delivery (wave 6, owner: lead + agents)
 - [ ] **T11.1** QA browser script `scripts/qa/preorder-i18n-devices-2026-12-06.mjs` (temp DB via `qa-server-2026-12-06.mjs`): AC1 (cart has 2 items → Pre-order → `/ru/preorder` shows one line → place demo order → `/ru/cart` still 2 items), AC3, AC6, AC10–AC12, admin RU/KK walkthrough screenshots of every sidebar section + login. — verify: script exits 0; screenshots saved.
 - [ ] **T11.2** Full checks: `npm run check`, `npm test`, `npm run test:cms-ui` with `CMS_TEST_BUNDLER=webpack CMS_TEST_CHROME=… CMS_TEST_CHROME_NO_SANDBOX=1` (rerun failing blocks alone with `CMS_SMOKE_ONLY`). Existing cms-ui selectors that match English text are updated to keep English default (cookie absent → en, so they should pass unchanged).
-- [ ] **T11.3** Migration rehearsal on the staging prod copy: migrate 41 → 43, run the new image, then switch back to bdb09fe image and confirm cart/checkout works (rollback safety, AC1c live).
+- [x] **T11.3** Migration rehearsal on the staging prod copy: migrate 41 → 43, run the new image, then switch back to bdb09fe image and confirm cart/checkout works (rollback safety, AC1c live).
+  ✅ Rehearsal on grmn-staging, a production copy from 2026-11-26, started and then stopped again; the env file was not changed and images were overridden from the shell. Compose was run from /home/nick/GRMN.
+  - Staging was at 39 migrations. `grmn-ops:bdb09fe` migrated it to 41 (the live level), then `grmn-ops:verify-8797218` migrated it to 43: 0039 and 0040 applied cleanly on real data.
+  - A pre-order cart and a manual device were seeded.
+  - The **live image grmn:bdb09fe** on the migrated DB, through the staging nginx: `/api/cart` 200 (guest), `/api/search?q=hrm` 200, `/ru` and `/ru/cart` 200. So rollback works.
+  - The **new image grmn:verify-8797218**: `/api/cart` and `/api/cart?cart=preorder` 200, `/ru/preorder` 200 (lang ru), `/kz` 200, `/api/account/devices` 401 (needs a session), `/admin/login` 200 with `<html lang="kk">` under the GRMN_ADMIN_LOCALE=kk cookie.
+  - The rehearsal rows were deleted and staging stopped. Staging stays at 43 migrations (additive).
+  - The production Docker build (Turbopack, `--target runner`) passes at 8797218, before M9: images `grmn:verify-8797218` and `grmn-ops:verify-8797218`. It gets rebuilt at the final commit.
 - [ ] **T11.4** `code-reviewer` agent on the whole branch diff (`git diff f4df228...HEAD`); fix confirmed findings (one round); `superpowers:verification-before-completion`; fill Result + Handoff; update memory.
 
 ## 6. Verification
