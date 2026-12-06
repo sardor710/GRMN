@@ -240,6 +240,37 @@ await step("products-admin", async () => {
   await shot(page, "pa04-editor-specs-ru", { fullPage: true });
 });
 
+await step("admin-i18n", async () => {
+  // Every sidebar section and the login page in RU and KK: no page error, <html lang> right, sidebar translated, and the
+  // visible text has no leftover English interface words (brand/tech words and seeded data excepted).
+  const SECTIONS = ["/admin", "/admin/traffic", "/admin/traffic/links", "/admin/orders", "/admin/orders/requests", "/admin/products", "/admin/categories", "/admin/discounts", "/admin/homepage", "/admin/banners", "/admin/blogs", "/admin/seo", "/admin/clients", "/admin/admins", "/admin/settings"];
+  const ENGLISH = /\b(Save|Cancel|Delete|Archive|Search|Loading|Orders|Products|Settings|Status|Price|Stock|Updated|Customers?|Add|Edit|Close|Back|Next|Previous|Total|Date|Name)\b/;
+  for (const lang of ["ru", "kk"]) {
+    const ctx = await context();
+    await ctx.addCookies([{ name: "grmn-auth.session_token", value: qa.staffCookie, domain: "localhost", path: "/" }, { name: "GRMN_ADMIN_LOCALE", value: lang, domain: "localhost", path: "/" }]);
+    const page = current = await ctx.newPage();
+    const errors = []; page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error" && /hydrat/i.test(message.text())) errors.push(message.text().slice(0, 160)); });
+    for (const path of SECTIONS) {
+      // next dev can abort a navigation while it recompiles; one retry.
+      await page.goto(path, { waitUntil: "networkidle", timeout: 180000 }).catch(async error => { if (!/ERR_ABORTED/.test(error.message)) throw error; await page.waitForTimeout(2000); await page.goto(path, { waitUntil: "networkidle", timeout: 180000 }); });
+      await page.waitForTimeout(800);
+      await page.waitForLoadState("load").catch(() => {});
+      const htmlLang = await page.locator("html").getAttribute("lang", { timeout: 60000 });
+      const main = (await page.locator("main").innerText().catch(() => "")).replace(/QA [^\n]*|Garmin[^\n]*|SKU|SEO|MFA|KZT|URL|UTM|GA4|GTM|HTML|CSV/g, "");
+      const leftover = main.split("\n").filter(line => ENGLISH.test(line)).slice(0, 3);
+      check(`${lang} ${path}: lang=${lang}, no leftover English`, htmlLang === lang && leftover.length === 0, leftover.join(" | "));
+      await shot(page, `final-${lang}-${path.replace(/^\/admin\/?/, "").replace(/\//g, "-") || "dashboard"}`, { fullPage: false });
+    }
+    check(`${lang}: no page errors or hydration errors`, errors.length === 0, errors.slice(0, 3).join(" | "));
+    const login = await (await browser.newContext({ baseURL: qa.origin })).newPage();
+    await login.context().addCookies([{ name: "GRMN_ADMIN_LOCALE", value: lang, domain: "localhost", path: "/" }]);
+    await login.goto("/admin/login", { waitUntil: "networkidle", timeout: 120000 });
+    check(`${lang} login page translated`, (await login.locator("html").getAttribute("lang")) === lang && !/\b(Sign in|Password|Email)\b/.test(await login.locator("body").innerText()));
+    await shot(login, `final-${lang}-login`);
+  }
+});
+
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 await browser.close();
