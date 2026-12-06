@@ -1425,6 +1425,17 @@ async function categoriesScenario({pool,send,evaluate,navigate,text,click,receip
     await choose(`document.querySelectorAll('${sw} [data-category="wearables-smartwatches"]')[1]`);
     await until(()=>evaluate("!!document.getElementById('category-en')&&/own page/i.test(document.querySelector('[data-type-line]').textContent)"),"The own-page row did not open in the editor");
     assert.equal(await evaluate("!!document.getElementById('category-hidden')"),false,"no visibility box on the top item's own-page row");
+    // "Show under other menus…" adds the subcategory to the Products list of Sports & Fitness too.
+    await choose(`document.querySelector('${trail}')`);
+    await until(async()=>/UI Trail/.test(await title()),"The subcategory did not open again");
+    await paneButton("Show under other menus…");
+    await until(()=>evaluate("(()=>{const d=document.querySelector('[role=dialog]');const l=d&&[...d.querySelectorAll('label')].find(l=>l.textContent.trim()==='Sports & Fitness');if(!l)return false;l.querySelector('input').click();[...d.querySelectorAll('button')].find(b=>b.textContent.trim()==='Save').click();return true;})()"),"The Show under dialog did not open");
+    await until(()=>evaluate("!document.querySelector('[role=dialog]')"),"The Show under dialog did not close after saving");
+    const sports='section[aria-label="Sports & Fitness"]';
+    await choose(`document.querySelector('${sports} [data-category]')`);
+    await until(()=>evaluate(`[...document.querySelectorAll('${sports} [data-menu-group]')].some(r=>r.textContent.includes("Products"))`),"Sports & Fitness did not unfold");
+    await choose(`[...document.querySelectorAll('${sports} [data-menu-group]')].find(r=>r.textContent.includes("Products"))`);
+    await until(()=>evaluate(`!!document.querySelector('${sports} ${trail}')`),"The subcategory is not listed under Sports & Fitness");
     await navigate("/ru");
     await until(async()=>(await menuText()).includes("UI Трейл"),"The /ru header menu does not show the new subcategory").catch(async error=>{await writeFile(path.join(receipt,"categories-ru-menu.txt"),await menuText());throw error;});
     await navigate("/admin/categories");
@@ -1481,6 +1492,10 @@ async function categoriesScenario({pool,send,evaluate,navigate,text,click,receip
     await until(()=>evaluate("!!document.getElementById('menu-category')&&!document.getElementById('menu-en').value"),"The new-link editor did not open again");
     await pick("menu-category","sports-fitness/running-smartwatches");await setById("menu-en","UI Run");await click("Save");
     await until(()=>evaluate(`!!${rowByText("link","UI Run")}`),"The category link is not listed");
+    // Move up: the new link goes above the address link.
+    await until(async()=>/UI Run/.test(await title()),"The new link was not selected after saving");
+    await paneButton("Move up");
+    await until(()=>evaluate(`(()=>{const rows=[...document.querySelectorAll('${sw} [data-menu-link]')].map(r=>r.textContent);const run=rows.findIndex(t=>t.includes("UI Run")),example=rows.findIndex(t=>t.includes("UI Example"));return run>=0&&example>=0&&run<example;})()`),"Move up did not reorder the links");
     // Edit the address link's text; delete the Discover heading.
     await choose(rowByText("link","UI Example"));
     await until(async()=>/UI Example/.test(await title()),"The link editor did not open");
@@ -1493,7 +1508,7 @@ async function categoriesScenario({pool,send,evaluate,navigate,text,click,receip
     await choose(rowByText("link","UI Run"));
     await until(()=>evaluate("!!document.getElementById('menu-category')"),"The link editor did not open");
     assert.match(await evaluate("document.querySelector('[data-type-line]').textContent"),/column 3/,"the type line says which column the link is in");
-    await shot("admin-categories-link-editor-1440.png");
+    await delay(800);await shot("admin-categories-link-editor-1440.png");
     // Unsaved text shows in the live preview at once; Cancel puts it back.
     const previewText="document.querySelector('[data-menu-preview]')?.textContent??''";
     await setById("menu-en","UI Run Draft");
@@ -1535,8 +1550,19 @@ async function categoriesScenario({pool,send,evaluate,navigate,text,click,receip
     await click("Accessories");await evaluate(unfoldAll);await until(async()=>/quickfit 22 mm/i.test(await text()),"The accessories tab did not open");
     await choose("document.querySelector('[data-category]')");await until(async()=>/accessory category/i.test(await text()),"An accessory category did not open in the editor");
     await shot("admin-categories-accessories-1440.png");
+    // 1024 px, the narrowest two-pane width: the editor and the preview fit the narrow pane.
+    await send("Emulation.setDeviceMetricsOverride",{width:1024,height:768,deviceScaleFactor:1,mobile:false});
+    await click("Menu categories");await choose(item);
+    await until(()=>evaluate(`!!${rowByText("group","Maps")}`),"The top item did not unfold at 1024");
+    await choose(rowByText("group","Maps"));await until(async()=>/heading in menu column/i.test(await text()),"The Maps heading did not open at 1024");
+    await delay(800);await shot("admin-categories-editor-1024.png");
+    assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),true,"no horizontal scroll at 1024 px");
+    await send("Emulation.setDeviceMetricsOverride",{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+    await choose(golf);await until(()=>evaluate("!!document.getElementById('menu-link-hidden')"),"The link did not open at 1366");
+    await setById("menu-en","Golf Draft");await delay(800);await shot("admin-categories-editor-1366x768.png");
+    await click("Cancel");
     await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    await click("Menu categories");await shot("admin-categories-menu-390.png");
+    await click("Series (filters)");await click("Menu categories");await shot("admin-categories-menu-390.png");
     assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),true,"no horizontal scroll at 390 px");
     await choose(item);await until(async()=>/top item in the menu bar/i.test(await text()),"The top item did not open at 390");
     await choose(rowByText("group","Maps"));await until(async()=>/heading in menu column/i.test(await text()),"The Maps heading did not open at 390");

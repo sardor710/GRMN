@@ -6,8 +6,8 @@ import { Button, StatusBadge } from "@/components/admin/ui";
 import type { AdminNode, CategoryTree } from "./category-api";
 import { Breadcrumb, type Crumb } from "./Breadcrumb";
 import { TypeChip, type Chip } from "./CategoryTree";
-import { MAX_PROMOS, type Draft } from "./drafts";
-import { HeadingFields, LinkFields, NodeFields, PromoFields } from "./EditorFields";
+import { MAX_PROMOS, type Draft, type HeadingDraft, type LinkDraft, type NodeDraft, type PromoDraft } from "./drafts";
+import { HeadingFields, LinkFields, NodeFields, PromoFields, type Update } from "./EditorFields";
 import { buildPreview } from "./menu-preview";
 import { ListPreview, MenuPreview } from "./MenuPreview";
 import { headingName, nodesByKey, placementLabel, type Resolved, type Selection } from "./selection";
@@ -110,13 +110,13 @@ function describe(tree: CategoryTree, resolved: Resolved, draft: Draft | null): 
   }
 }
 
-function ActionButton({ label, onClick, disabled, icon, tone }: { label: string; onClick: () => void; disabled: boolean; icon: ReactNode; tone?: "danger" }) {
-  return <Button variant="outline" size="sm" onClick={onClick} disabled={disabled} className={tone === "danger" ? "text-[#c20f2f] hover:border-[#c20f2f]" : undefined}>{icon}{label}</Button>;
+function ActionButton({ label, title, onClick, disabled, icon, tone }: { label: string; title?: string; onClick: () => void; disabled: boolean; icon: ReactNode; tone?: "danger" }) {
+  return <Button variant="outline" size="sm" title={title} onClick={onClick} disabled={disabled} className={tone === "danger" ? "text-[#c20f2f] hover:border-[#c20f2f]" : undefined}>{icon}{label}</Button>;
 }
 
 export function CategoryEditorPane({ tree, selection, resolved, draft, dirty, busy, error, onDraft, onSave, onCancel, onSelect, onRun, onShowUnder }: {
   tree: CategoryTree; selection: Selection; resolved: Resolved; draft: Draft | null; dirty: boolean; busy: boolean; error: string;
-  onDraft: (draft: Draft) => void; onSave: () => void; onCancel: () => void; onSelect: (selection: Selection) => void;
+  onDraft: Update<Draft>; onSave: () => void; onCancel: () => void; onSelect: (selection: Selection) => void;
   onRun: (write: Write, options?: RunOptions) => void; onShowUnder: (node: AdminNode) => void;
 }) {
   const info = describe(tree, resolved, draft);
@@ -185,7 +185,11 @@ export function CategoryEditorPane({ tree, selection, resolved, draft, dirty, bu
   const hasPosition = !!(move.up || move.down) || ["item", "placement", "group", "link", "promo", "accessory", "series"].includes(resolved.kind) || (resolved.kind === "type" && resolved.typeIndex >= 0);
   const hasActions = !isNew && (hasPosition || remove || showUnder || restore);
 
-  // ── Fields ──
+  // ── Fields ── (each form changes only its own kind of draft)
+  const onNode: Update<NodeDraft> = (update) => onDraft(current => (current.type === "node" ? update(current) : current));
+  const onHeading: Update<HeadingDraft> = (update) => onDraft(current => (current.type === "heading" ? update(current) : current));
+  const onLink: Update<LinkDraft> = (update) => onDraft(current => (current.type === "link" ? update(current) : current));
+  const onPromo: Update<PromoDraft> = (update) => onDraft(current => (current.type === "promo" ? update(current) : current));
   let fields: ReactNode = null;
   if (draft?.type === "node") {
     const showVisibility = resolved.kind === "item" || resolved.kind === "other" || resolved.kind === "new-item" || resolved.kind === "new-placement" || (resolved.kind === "placement" && !resolved.ownPage);
@@ -193,17 +197,17 @@ export function CategoryEditorPane({ tree, selection, resolved, draft, dirty, bu
       : resolved.kind === "series" || resolved.kind === "new-series" ? "The option in the Series filter."
         : resolved.kind === "type" || resolved.kind === "new-type" ? "The type name staff pick in the product editor (e.g. QuickFit 22 mm)."
           : "The category’s name in the menu and on its page.";
-    fields = <NodeFields draft={draft} onChange={onDraft} showVisibility={showVisibility} showPolicies={!isNew} nameHelp={nameHelp}
+    fields = <NodeFields draft={draft} onChange={onNode} showVisibility={showVisibility} showPolicies={!isNew} nameHelp={nameHelp}
       fixedLink={resolved.kind === "item" ? resolved.item.menuHref : resolved.kind === "placement" ? resolved.placement.href : null} />;
   } else if (draft?.type === "heading" && (resolved.kind === "group" || resolved.kind === "new-group")) {
-    fields = <HeadingFields draft={draft} onChange={onDraft} products={resolved.kind === "group" && resolved.group.products} />;
+    fields = <HeadingFields draft={draft} onChange={onHeading} products={resolved.kind === "group" && resolved.group.products} />;
   } else if (draft?.type === "link" && (resolved.kind === "link" || resolved.kind === "new-link")) {
     const item = resolved.item;
     const headings = item.layout.groups.filter(entry => !entry.products).map(entry => ({ id: entry.id, name: `${headingName(entry.heading)} (column ${entry.column + 1})` }));
     const stored = resolved.kind === "link" ? resolved.layout.category : undefined;
-    fields = <LinkFields draft={draft} onChange={onDraft} targets={tree.targets} headings={headings} missingCategory={stored !== undefined && !tree.targets.some(target => target.key === stored) ? stored : undefined} />;
+    fields = <LinkFields draft={draft} onChange={onLink} targets={tree.targets} headings={headings} missingCategory={stored !== undefined && !tree.targets.some(target => target.key === stored) ? stored : undefined} />;
   } else if (draft?.type === "promo") {
-    fields = <PromoFields draft={draft} onChange={onDraft} />;
+    fields = <PromoFields draft={draft} onChange={onPromo} />;
   }
 
   // ── Preview ──
@@ -232,62 +236,77 @@ export function CategoryEditorPane({ tree, selection, resolved, draft, dirty, bu
   }
 
   const hasForm = draft !== null;
+  const saveButtons = (
+    <>
+      <Button variant="secondary" onClick={onCancel} disabled={busy || (!dirty && !isNew)}>Cancel</Button>
+      <Button type="submit" form="category-editor-form" variant="primary" loading={busy} disabled={busy || (!dirty && !isNew)}>Save</Button>
+    </>
+  );
+  const saveStatus = error ? <p role="alert" className="text-[13px] text-[#c20f2f]">{error}</p>
+    : dirty ? <p role="status" className="text-[13px] font-medium text-black">Unsaved changes — already shown in the preview. Save to apply, Cancel to undo.</p> : null;
+  const lockedHint = dirty ? "Save or cancel your changes first." : busy ? "Saving…" : undefined;
   return (
-    <div className="min-w-0 space-y-4">
-      <section aria-labelledby="category-editor-title" data-category-editor className="border border-[#d9d9d9] bg-white">
-        <header className="space-y-2 border-b border-[#d9d9d9] p-4 sm:p-5">
-          <Breadcrumb crumbs={info.crumbs} onSelect={onSelect} />
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <TypeChip chip={info.chip} />
-            <h2 id="category-editor-title" className="min-w-0 break-words text-[20px] font-medium text-black">{info.title}</h2>
-            {info.hidden && <StatusBadge tone="muted">Hidden</StatusBadge>}
+    // ≥1024 px the pane has the screen's height: the editor keeps its content height (its fields scroll when long)
+    // and the live preview always keeps at least a third below it, so the field you type in and the outlined preview
+    // entry are visible together.
+    <div className="@container flex min-w-0 flex-col gap-4 lg:h-full lg:min-h-0">
+      <section aria-labelledby="category-editor-title" data-category-editor className="flex min-w-0 flex-col border border-[#d9d9d9] bg-white lg:min-h-0 lg:shrink">
+        <header className="shrink-0 space-y-2 border-b border-[#d9d9d9] p-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="min-w-0 flex-1 space-y-2">
+              <Breadcrumb crumbs={info.crumbs} onSelect={onSelect} />
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <TypeChip chip={info.chip} />
+                <h2 id="category-editor-title" className="min-w-0 break-words text-[20px] font-medium text-black">{info.title}</h2>
+                {info.hidden && <StatusBadge tone="muted">Hidden</StatusBadge>}
+              </div>
+            </div>
+            {/* Two panes: Save / Cancel stay at the top so they never scroll away with long forms. */}
+            {hasForm && <div className="hidden shrink-0 gap-2 lg:flex">{saveButtons}</div>}
           </div>
           <p data-type-line className="text-[13px] text-[#595959]">{info.typeLine}</p>
+          {hasForm && <div className="hidden lg:block">{saveStatus}</div>}
+          {hasActions && (
+            <div className="flex flex-wrap items-center gap-2 pt-1" role="group" aria-label="Actions that apply at once">
+              {hasPosition && <ActionButton label="Move up" title={lockedHint ?? (resolved.kind === "group" ? "Headings move within their column" : "Changes the order customers see")} icon={<ArrowUp className="h-4 w-4" aria-hidden />} disabled={locked || !move.up} onClick={() => move.up && onRun(move.up)} />}
+              {hasPosition && <ActionButton label="Move down" title={lockedHint ?? (resolved.kind === "group" ? "Headings move within their column" : "Changes the order customers see")} icon={<ArrowDown className="h-4 w-4" aria-hidden />} disabled={locked || !move.down} onClick={() => move.down && onRun(move.down)} />}
+              {showUnder && <ActionButton label="Show under other menus…" title={lockedHint} icon={<Waypoints className="h-4 w-4" aria-hidden />} disabled={locked} onClick={() => showUnder && onShowUnder(showUnder)} />}
+              {restore && <ActionButton label="Restore original menu" title={lockedHint} icon={<RotateCcw className="h-4 w-4" aria-hidden />} disabled={locked} onClick={() => restore && onRun(restore, { confirm: `Restore the original columns of “${resolved.kind === "item" ? resolved.item.name.en : ""}”? Every heading and link you added, edited or deleted there goes back to how it was. Products subcategories are not affected.` })} />}
+              {remove && <ActionButton tone="danger" label={remove.label} title={lockedHint} icon={<Trash2 className="h-4 w-4" aria-hidden />} disabled={locked} onClick={() => remove && onRun(remove.write, remove.options)} />}
+              {dirty && <span className="text-[12px] text-[#595959]">Save or cancel your changes to move or delete.</span>}
+            </div>
+          )}
         </header>
 
-        {resolved.kind === "promos" && (
-          <div className="space-y-3 p-4 text-[14px] text-black sm:p-5">
-            <p>Pictures shown to the right of the open {resolved.item.name.en} menu, up to {MAX_PROMOS}. Pick one on the left to edit it.</p>
-            {(resolved.item.layout.promos ?? []).length < MAX_PROMOS && <Button variant="secondary" size="sm" onClick={() => onSelect({ kind: "new-promo", item: resolved.item.key })}><Plus className="h-4 w-4" />Add promo picture</Button>}
-          </div>
-        )}
-        {resolved.kind === "others" && (
-          <p className="p-4 text-[14px] text-black sm:p-5">Categories under {resolved.item.name.en} that are not in its Products list (some are linked from a heading). Rename, hide or delete them here; “Show under other menus…” adds one to a Products list.</p>
-        )}
-
-        {hasForm && (
-          <form id="category-editor-form" className="p-4 sm:p-5" onSubmit={(event) => { event.preventDefault(); onSave(); }}>
-            {fields}
-          </form>
-        )}
-
-        {hasActions && (
-          <div className="border-t border-[#d9d9d9] p-4 sm:p-5">
-            <p className="text-[12px] font-medium uppercase tracking-[0.04em] text-[#595959]">Actions</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {hasPosition && <ActionButton label="Move up" icon={<ArrowUp className="h-4 w-4" aria-hidden />} disabled={locked || !move.up} onClick={() => move.up && onRun(move.up)} />}
-              {hasPosition && <ActionButton label="Move down" icon={<ArrowDown className="h-4 w-4" aria-hidden />} disabled={locked || !move.down} onClick={() => move.down && onRun(move.down)} />}
-              {showUnder && <ActionButton label="Show under other menus…" icon={<Waypoints className="h-4 w-4" aria-hidden />} disabled={locked} onClick={() => showUnder && onShowUnder(showUnder)} />}
-              {restore && <ActionButton label="Restore original menu" icon={<RotateCcw className="h-4 w-4" aria-hidden />} disabled={locked} onClick={() => restore && onRun(restore, { confirm: `Restore the original columns of “${resolved.kind === "item" ? resolved.item.name.en : ""}”? Every heading and link you added, edited or deleted there goes back to how it was. Products subcategories are not affected.` })} />}
-              {remove && <ActionButton tone="danger" label={remove.label} icon={<Trash2 className="h-4 w-4" aria-hidden />} disabled={locked} onClick={() => remove && onRun(remove.write, remove.options)} />}
+        <div className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          {resolved.kind === "promos" && (
+            <div className="space-y-3 p-4 text-[14px] text-black">
+              <p>Pictures shown to the right of the open {resolved.item.name.en} menu, up to {MAX_PROMOS}. Pick one on the left to edit it.</p>
+              {(resolved.item.layout.promos ?? []).length < MAX_PROMOS && <Button variant="secondary" size="sm" onClick={() => onSelect({ kind: "new-promo", item: resolved.item.key })}><Plus className="h-4 w-4" />Add promo picture</Button>}
             </div>
-            <p className="mt-2 text-[12px] text-[#595959]">{dirty ? "Save or cancel your changes first." : "These apply at once."}{hasPosition ? resolved.kind === "group" ? " Headings move within their column." : " Moving changes the order customers see." : ""}</p>
-          </div>
-        )}
+          )}
+          {resolved.kind === "others" && (
+            <p className="p-4 text-[14px] text-black">Categories under {resolved.item.name.en} that are not in its Products list (some are linked from a heading). Rename, hide or delete them here; “Show under other menus…” adds one to a Products list.</p>
+          )}
+          {hasForm && (
+            <form id="category-editor-form" className="p-4" onSubmit={(event) => { event.preventDefault(); onSave(); }}>
+              {fields}
+            </form>
+          )}
+        </div>
 
         {hasForm && (
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-[#d9d9d9] bg-white p-3 sm:px-5">
-            {error && <p role="alert" className="mr-auto text-[13px] text-[#c20f2f]">{error}</p>}
-            {!error && dirty && <p role="status" className="mr-auto text-[13px] text-[#595959]">Unsaved changes — shown in the preview below.</p>}
-            <Button variant="secondary" onClick={onCancel} disabled={busy || (!dirty && !isNew)}>Cancel</Button>
-            <Button type="submit" form="category-editor-form" variant="primary" loading={busy} disabled={busy || (!dirty && !isNew)}>Save</Button>
+          // Stacked layout: Save / Cancel under the fields.
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#d9d9d9] bg-white p-3 lg:hidden">
+            <div className="mr-auto">{saveStatus}</div>
+            {saveButtons}
           </div>
         )}
       </section>
 
       {preview && (
-        <section aria-labelledby="category-preview-title" className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <section aria-labelledby="category-preview-title" data-preview-scroll className="min-w-0 lg:min-h-[34%] lg:flex-1 lg:overflow-y-auto">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="category-preview-title" className="text-[12px] font-medium uppercase tracking-[0.06em] text-black">Live preview</h2>
             <p className="text-[12px] text-[#595959]">{menuItem ? "What customers see when this menu opens. Outlined = what you are editing; faded = not shown to customers." : "The order customers and staff see. Outlined = what you are editing."}</p>
           </div>

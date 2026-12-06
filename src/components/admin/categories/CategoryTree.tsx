@@ -21,7 +21,7 @@ const CHIP_CLASS: Record<Chip, string> = {
   Category: "border-[#8c8c8c] bg-white text-[#333]",
   Type: "border-[#8c8c8c] bg-white text-[#333]",
   Series: "border-[#8c8c8c] bg-white text-[#333]",
-  Promo: "border-[#f2f2f2] bg-[#f2f2f2] text-[#333]",
+  Promo: "border-[#8c8c8c] bg-[#f2f2f2] text-[#333]",
   Group: "border-dashed border-[#8c8c8c] bg-white text-[#595959]",
 };
 

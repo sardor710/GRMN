@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { PreviewModel } from "./menu-preview";
 
@@ -9,9 +10,24 @@ import type { PreviewModel } from "./menu-preview";
 
 const outline = "outline-2 outline-offset-2 outline-black";
 
+/** Keeps the outlined entry visible inside the preview's scroll box (≥1024 px the preview scrolls on its own). */
+function useKeepInView(selectedId: string | null) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = selectedId ? root.current?.querySelector<HTMLElement>(`[data-preview="${CSS.escape(selectedId)}"]`) : null;
+    const box = root.current?.closest<HTMLElement>("[data-preview-scroll]");
+    if (!element || !box || box.scrollHeight <= box.clientHeight) return;
+    const area = box.getBoundingClientRect(), spot = element.getBoundingClientRect();
+    if (spot.top < area.top || spot.bottom > area.bottom) box.scrollTop += spot.top - area.top - area.height / 3;
+  }, [selectedId]);
+  return root;
+}
+
 export function MenuPreview({ items, activeKey, model }: { items: { key: string; name: string; hidden: boolean }[]; activeKey: string; model: PreviewModel }) {
+  const selectedId = model.columns.flat().flatMap(group => [group, ...group.links]).find(entry => entry.selected)?.id ?? model.promos.find(promo => promo.selected)?.id ?? null;
+  const root = useKeepInView(selectedId);
   return (
-    <div data-menu-preview className="min-w-0">
+    <div ref={root} data-menu-preview className="min-w-0">
       <div className="flex min-w-0 overflow-x-auto bg-black px-2 text-white" aria-hidden>
         {items.map(entry => {
           const active = entry.key === activeKey;
@@ -24,9 +40,9 @@ export function MenuPreview({ items, activeKey, model }: { items: { key: string;
           );
         })}
       </div>
-      <div className="flex min-w-0 flex-col gap-6 border border-t-0 border-[#d9d9d9] bg-white p-4 sm:p-5 xl:flex-row">
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
-          {model.columns.length === 0 && <p className="text-[13px] text-[#595959] sm:col-span-3">This menu has no columns yet — add a heading.</p>}
+      <div className="flex min-w-0 flex-col gap-6 border border-t-0 border-[#d9d9d9] bg-white p-4 @md:p-5 @2xl:flex-row">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-5 @md:grid-cols-3">
+          {model.columns.length === 0 && <p className="text-[13px] text-[#595959] @md:col-span-3">This menu has no columns yet — add a heading.</p>}
           {model.columns.map((column, index) => (
             <div key={index} className="min-w-0 space-y-4">
               {column.map(group => (
@@ -46,7 +62,7 @@ export function MenuPreview({ items, activeKey, model }: { items: { key: string;
           ))}
         </div>
         {model.promos.length > 0 && (
-          <div className="grid min-w-0 grid-cols-2 gap-3 xl:w-56 xl:grid-cols-1">
+          <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:w-56 @2xl:grid-cols-1">
             {model.promos.map(promo => (
               <div key={promo.id} data-preview={promo.id} className={cn("min-w-0", promo.off && "opacity-40", promo.selected && outline)}>
                 {promo.image

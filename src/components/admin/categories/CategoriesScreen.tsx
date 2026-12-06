@@ -34,6 +34,9 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "series", label: "Series (filters)", hint: "Watch series for the Series filter on category pages (fēnix, Forerunner, MARQ…). Not shown in the menu." },
 ];
 
+/** Admin header (64 px) plus a 16 px gap: where the two panes line up when something is selected. */
+const HEADER_OFFSET = 80;
+
 /** Rows that unfold when selected, so their contents show at once. */
 const UNFOLDS: Selection["kind"][] = ["item", "group", "promos", "others", "accessory"];
 
@@ -48,6 +51,7 @@ export function CategoriesScreen() {
   const [paneError, setPaneError] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const paneRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
     try { setTree(await categoryApi.load()); } catch (error) { setNotice({ tone: "error", text: error instanceof Error ? error.message : "Categories could not be loaded." }); }
@@ -77,16 +81,25 @@ export function CategoriesScreen() {
 
   const unfold = (next: Selection) => setExpanded(previous => new Set([...previous, ...ancestorIds(next), ...(UNFOLDS.includes(next.kind) ? [selectionId(next)] : [])]));
   const select = (next: Selection | null, force = false) => {
-    if (next && currentId === selectionId(next)) return;
+    // A save in flight would reset the editor when it lands: wait for it.
+    if (busy || (next && currentId === selectionId(next))) return;
     if (dirty && !force && !window.confirm("Discard your unsaved changes?")) return;
     setEdit(null); setPaneError(""); setSelection(next);
     if (!next) return;
     setTab(tabOf(next)); unfold(next);
-    // Stacked layout: bring the editor into view, or a tap on the tree looks like it did nothing.
-    if (window.matchMedia("(max-width: 1023px)").matches) requestAnimationFrame(() => paneRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    requestAnimationFrame(() => {
+      if (window.matchMedia("(min-width: 1024px)").matches) {
+        // Two panes: line them up under the admin header so the tree, the editor and the preview fill the screen.
+        const top = (gridRef.current?.getBoundingClientRect().top ?? HEADER_OFFSET) - HEADER_OFFSET;
+        if (Math.abs(top) > 4) window.scrollBy({ top, behavior: "smooth" });
+      } else {
+        // Stacked: bring the editor into view, or a tap on the tree looks like it did nothing.
+        paneRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    });
   };
   const switchTab = (next: Tab) => {
-    if (next === tab) return;
+    if (busy || next === tab) return;
     if (dirty && !window.confirm("Discard your unsaved changes?")) return;
     setEdit(null); setPaneError(""); setSelection(null); setTab(next);
   };
@@ -111,6 +124,11 @@ export function CategoriesScreen() {
   const cancel = () => {
     setEdit(null); setPaneError("");
     if (current?.selection.kind.startsWith("new-")) setSelection(parentOf(current.selection));
+  };
+  const updateDraft = (update: (current: Draft) => Draft) => {
+    if (!currentId || !initial) return;
+    const id = currentId, base = initial;
+    setEdit(previous => ({ id, draft: update(previous && previous.id === id ? previous.draft : base) }));
   };
   const run = (write: Write, options: RunOptions = {}) => {
     if (options.confirm && !window.confirm(options.confirm)) return;
@@ -150,14 +168,15 @@ export function CategoriesScreen() {
 
       {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={cn("mt-4 border p-3 text-[14px]", notice.tone === "error" ? "border-[#c20f2f] text-[#c20f2f]" : "border-[#d9d9d9] text-black")}>{notice.text}</p>}
 
-      <div className="mt-4 grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <div className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+      {/* ≥1024 px: two panes as tall as the screen under the admin header, each scrolling on its own. */}
+      <div ref={gridRef} className="mt-4 grid min-w-0 items-start gap-5 lg:h-[calc(100dvh-96px)] lg:min-h-[560px] lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] lg:items-stretch">
+        <div className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
           <CategoryTree tree={tree} tab={tab} selectedId={currentId} expanded={expanded} onSelect={(next) => select(next)} onToggle={toggle} />
         </div>
-        <div ref={paneRef} className="min-w-0 scroll-mt-4">
+        <div ref={paneRef} className="min-w-0 scroll-mt-20 lg:min-h-0">
           {current
             ? <CategoryEditorPane key={currentId} tree={tree} selection={current.selection} resolved={current.resolved} draft={draft} dirty={dirty} busy={busy} error={paneError}
-              onDraft={(next) => currentId && setEdit({ id: currentId, draft: next })} onSave={() => { void save(); }} onCancel={cancel} onSelect={(next) => select(next)}
+              onDraft={updateDraft} onSave={() => { void save(); }} onCancel={cancel} onSelect={(next) => select(next)}
               onRun={run} onShowUnder={(node) => setDialog({ type: "placements", node })} />
             : <HowItWorks tab={tab} />}
         </div>
