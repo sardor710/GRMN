@@ -1,1 +1,54 @@
-{}
+{
+  "title": "Banners",
+  "intro": "Homepage hero slides, promo tiles and the announcement bar.",
+  "add": "Add New Banner",
+  "loading": "Loading banners...",
+  "reload": "Reload records",
+  "changeFailed": "Change failed",
+  "confirm": {
+    "archive": "Archive this record?",
+    "delete": "Permanently delete this record? This cannot be undone."
+  },
+  "position": {
+    "hero": "Hero Rotator Slide",
+    "promo_pod": "Promo Feature Pod",
+    "announcement": "Top Notification Bar"
+  },
+  "card": {
+    "order": "ORDER #{order}",
+    "openLink": "Open Link",
+    "edit": "Edit Banner",
+    "delete": "Delete Banner"
+  },
+  "modal": {
+    "editTitle": "Edit Promotional Banner",
+    "createTitle": "Create New Banner",
+    "save": "Save Changes",
+    "create": "Create Banner"
+  },
+  "fields": {
+    "title": "Headline title",
+    "titleRequired": "Headline Title *",
+    "subtitle": "Subtitle / supporting text",
+    "imageRequired": "Background Image Path *",
+    "ctaLabel": "Button label",
+    "ctaUrl": "Target URL / Route",
+    "position": "Placement Position",
+    "order": "Display Order",
+    "active": "Banner Active"
+  },
+  "placeholders": {
+    "title": "e.g. MARQ® (Gen 2) Carbon Collection",
+    "subtitle": "e.g. Machined from a solid block of 130 layers of fused carbon fiber.",
+    "image": "/marq/images/kv-bg.jpg or /images/hero/...",
+    "ctaLabel": "e.g. Shop",
+    "ctaUrl": "/minisite/marq or /p/1228429"
+  },
+  "shared": {
+    "image": "Image",
+    "ctaUrl": "Target URL",
+    "position": "Placement",
+    "activeOrder": "Active / order",
+    "activeOrderValue": "{active, select, yes {Yes} other {No}} · {order}"
+  }
+}

@@ -2,6 +2,7 @@
 
 import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import {
   ExternalLink,
@@ -22,6 +23,8 @@ import { BANNER_SPEC } from "@/i18n/translate-record";
 import { Button, Select } from "@/components/admin/ui";
 
 export default function AdminBannersPage() {
+  const t = useTranslations("banners");
+  const tc = useTranslations("common");
   const collection = useAdminCollection<Banner>("banners");
   const {items:banners, loading} = collection;
   const fetchBanners = collection.reload;
@@ -49,7 +52,7 @@ export default function AdminBannersPage() {
   const handleOpenAdd = () => {
     setEditingBanner(null);
     setFormData({
-      title: "New banner",
+      title: "New banner", // i18n-ignore: prefilled EN base content, not interface text
       subtitle: "",
       ctaLabel: "Shop",
       ctaUrl: "/minisite/marq",
@@ -83,12 +86,12 @@ export default function AdminBannersPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if(!confirm(collection.backend==="postgres"?"Archive this record?":"Permanently delete this record? This cannot be undone.")) return;
+    if(!confirm(collection.backend==="postgres"?t("confirm.archive"):t("confirm.delete"))) return;
     try {
       const item=banners.find(item=>item.id===id); if(!item) return;
       await archiveAdminRecord(fetch,"banners",item);
       fetchBanners();
-    } catch(error) { collection.setError(error instanceof Error ? error.message : "Change failed"); }
+    } catch(error) { collection.setError(error instanceof Error ? error.message : t("changeFailed")); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -107,7 +110,7 @@ export default function AdminBannersPage() {
       setIsModalOpen(false);
       fetchBanners();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Change failed";
+      const message = err instanceof Error ? err.message : t("changeFailed");
       const badLocale = /^translations\.(ru|kk)\b/.exec(message)?.[1] as "ru" | "kk" | undefined;
       if (badLocale) { setContentLocale(badLocale); setSaveError(message); return; }
       collection.setError(message);
@@ -121,10 +124,10 @@ export default function AdminBannersPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="g-heading g-h2 text-black">Banners</h1>
+            <h1 className="g-heading g-h2 text-black">{t("title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Homepage hero slides, promo tiles and the announcement bar.
+            {t("intro")}
           </p>
         </div>
 
@@ -132,14 +135,14 @@ export default function AdminBannersPage() {
           type="button"
           onClick={handleOpenAdd}
         >
-          <span>Add New Banner</span>
+          <span>{t("add")}</span>
         </Button>
       </div>
 
       {/* Grid of Banners */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading banners...</p>
+          <p className="text-sm text-muted-foreground">{t("loading")}</p>
         ) : (
           banners.map((b) => (
             <div
@@ -159,19 +162,19 @@ export default function AdminBannersPage() {
                 {/* Badges */}
                 <div className="absolute top-3 left-3 flex gap-2">
                   <span className="text-xs font-semibold px-2 py-0.5 bg-neutral-900/90 text-white rounded-none">
-                    {b.position.replace("_", " ")}
+                    {t(`position.${b.position}`)}
                   </span>
                   <span
                     className={`text-xs font-semibold px-2 py-0.5 rounded-none text-white ${
                       b.active ? "bg-garmin-badge-lime" : "bg-neutral-500"
                     }`}
                   >
-                    {b.active ? "Active" : "Disabled"}
+                    {b.active ? tc("status.active") : tc("status.disabled")}
                   </span>
                 </div>
 
                 <div className="absolute top-3 right-3 text-xs font-semibold bg-white/95 text-black px-2.5 py-0.5 rounded-none">
-                  ORDER #{b.order}
+                  {t("card.order", { order: b.order })}
                 </div>
 
                 <div className="absolute bottom-3 left-3 right-3">
@@ -202,7 +205,7 @@ export default function AdminBannersPage() {
                         target="_blank"
                         rel="noreferrer"
                         className="text-muted-foreground hover:text-black transition-colors"
-                        title="Open Link"
+                        title={t("card.openLink")}
                       >
                         <ExternalLink className="h-4 w-4" />
                       </a>
@@ -214,7 +217,7 @@ export default function AdminBannersPage() {
                       type="button"
                       onClick={() => handleOpenEdit(b)}
                       className="p-2 text-muted-foreground hover:text-black hover:bg-neutral-100 transition-colors rounded-none"
-                      title="Edit Banner"
+                      title={t("card.edit")} aria-label={t("card.edit")}
                     >
                       <Edit className="h-4 w-4" />
                     </button>
@@ -222,7 +225,7 @@ export default function AdminBannersPage() {
                       type="button"
                       onClick={() => handleDelete(b.id)}
                       className="p-2 text-muted-foreground hover:text-garmin-error hover:bg-white transition-colors rounded-none"
-                      title="Delete Banner"
+                      title={t("card.delete")} aria-label={t("card.delete")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -238,10 +241,10 @@ export default function AdminBannersPage() {
       <AdminModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingBanner ? "Edit Promotional Banner" : "Create New Banner"}
+        title={editingBanner ? t("modal.editTitle") : t("modal.createTitle")}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {collection.error&&<div role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{collection.error}<button type="button" className="ml-3 underline" onClick={()=>{setIsModalOpen(false);collection.reload();}}>Reload records</button></div>}
+          {collection.error&&<div role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{collection.error}<button type="button" className="ml-3 underline" onClick={()=>{setIsModalOpen(false);collection.reload();}}>{t("reload")}</button></div>}
           {translatable && <LocaleTabs
             value={contentLocale}
             onChange={setContentLocale}
@@ -255,7 +258,7 @@ export default function AdminBannersPage() {
           {contentLocale !== "en" ? (
             <div key={contentLocale} className="space-y-4">
               <TranslationField
-                label="Headline title"
+                label={t("fields.title")}
                 field="title"
                 value={getOverlayString(formData.translations, contentLocale, ["title"])}
                 source={formData.title}
@@ -264,7 +267,7 @@ export default function AdminBannersPage() {
                 }
               />
               <TranslationField
-                label="Subtitle / supporting text"
+                label={t("fields.subtitle")}
                 field="subtitle"
                 multiline
                 rows={2}
@@ -275,7 +278,7 @@ export default function AdminBannersPage() {
                 }
               />
               <TranslationField
-                label="Button label"
+                label={t("fields.ctaLabel")}
                 field="ctaLabel"
                 value={getOverlayString(formData.translations, contentLocale, ["ctaLabel"])}
                 source={formData.ctaLabel}
@@ -287,21 +290,21 @@ export default function AdminBannersPage() {
                 <SharedAcrossLanguages />
                 <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                   <div>
-                    <dt className="font-semibold text-muted-foreground">Image</dt>
+                    <dt className="font-semibold text-muted-foreground">{t("shared.image")}</dt>
                     <dd className="mt-1 truncate tabular-nums text-black">{formData.image}</dd>
                   </div>
                   <div>
-                    <dt className="font-semibold text-muted-foreground">Target URL</dt>
+                    <dt className="font-semibold text-muted-foreground">{t("shared.ctaUrl")}</dt>
                     <dd className="mt-1 truncate tabular-nums text-black">{formData.ctaUrl}</dd>
                   </div>
                   <div>
-                    <dt className="font-semibold text-muted-foreground">Placement</dt>
-                    <dd className="mt-1 text-black">{formData.position}</dd>
+                    <dt className="font-semibold text-muted-foreground">{t("shared.position")}</dt>
+                    <dd className="mt-1 text-black">{t(`position.${formData.position}`)}</dd>
                   </div>
                   <div>
-                    <dt className="font-semibold text-muted-foreground">Active / order</dt>
+                    <dt className="font-semibold text-muted-foreground">{t("shared.activeOrder")}</dt>
                     <dd className="mt-1 text-black">
-                      {formData.active ? "Yes" : "No"} · {formData.order}
+                      {t("shared.activeOrderValue", { active: formData.active ? "yes" : "no", order: formData.order })}
                     </dd>
                   </div>
                 </dl>
@@ -311,41 +314,41 @@ export default function AdminBannersPage() {
           <>
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Headline Title *
+              {t("fields.titleRequired")}
             </label>
             <input
               type="text"
               required
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="e.g. MARQ® (Gen 2) Carbon Collection"
+              placeholder={t("placeholders.title")}
               className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Subtitle / Supporting Text
+              {t("fields.subtitle")}
             </label>
             <textarea
               rows={2}
               value={formData.subtitle}
               onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-              placeholder="e.g. Machined from a solid block of 130 layers of fused carbon fiber."
+              placeholder={t("placeholders.subtitle")}
               className="w-full border border-border bg-white p-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Background Image Path *
+              {t("fields.imageRequired")}
             </label>
             <input
               type="text"
               required
               value={formData.image}
               onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-              placeholder="/marq/images/kv-bg.jpg or /images/hero/..."
+              placeholder={t("placeholders.image")}
               className="h-10 w-full border border-border bg-white px-3 text-sm tabular-nums text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
@@ -353,25 +356,25 @@ export default function AdminBannersPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Button Label
+                {t("fields.ctaLabel")}
               </label>
               <input
                 type="text"
                 value={formData.ctaLabel}
                 onChange={(e) => setFormData({ ...formData, ctaLabel: e.target.value })}
-                placeholder="e.g. Shop"
+                placeholder={t("placeholders.ctaLabel")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm font-semibold text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Target URL / Route
+                {t("fields.ctaUrl")}
               </label>
               <input
                 type="text"
                 value={formData.ctaUrl}
                 onChange={(e) => setFormData({ ...formData, ctaUrl: e.target.value })}
-                placeholder="/minisite/marq or /p/1228429"
+                placeholder={t("placeholders.ctaUrl")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
@@ -380,21 +383,21 @@ export default function AdminBannersPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Placement Position
+                {t("fields.position")}
               </label>
               <Select
                 value={formData.position}
                 onChange={(e) => setFormData({ ...formData, position: e.target.value as BannerPosition })}
               >
-                <option value="hero">Hero Rotator Slide</option>
-                <option value="promo_pod">Promo Feature Pod</option>
-                <option value="announcement">Top Notification Bar</option>
+                <option value="hero">{t("position.hero")}</option>
+                <option value="promo_pod">{t("position.promo_pod")}</option>
+                <option value="announcement">{t("position.announcement")}</option>
               </Select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Display Order
+                {t("fields.order")}
               </label>
               <input
                 type="number"
@@ -412,7 +415,7 @@ export default function AdminBannersPage() {
                   onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
                   className="h-4 w-4 accent-black rounded-none"
                 />
-                <span>Banner Active</span>
+                <span>{t("fields.active")}</span>
               </label>
             </div>
           </div>
@@ -430,12 +433,12 @@ export default function AdminBannersPage() {
               type="button"
               onClick={() => setIsModalOpen(false)}
             >
-              Cancel
+              {tc("actions.cancel")}
             </Button>
             <Button variant="primary" size="md"
               type="submit"
             >
-              {editingBanner ? "Save Changes" : "Create Banner"}
+              {editingBanner ? t("modal.save") : t("modal.create")}
             </Button>
           </div>
         </form>
