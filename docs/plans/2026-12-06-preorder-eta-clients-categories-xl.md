@@ -7,7 +7,7 @@ Branch `preorder-eta-clients-categories` (worktree /home/nick/worktrees/grmn-dis
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Draft – plan | – | 0/7 modules | 2026-12-06 | Await plan approval |
+| Executing | 1 | 0/7 modules | 2026-12-06 | Wave 1: M1 (lead) ‖ M6 (agent) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -181,6 +181,7 @@ Migration 0038 only adds two nullable columns, so `switch-version.sh 6b01ae9` ke
 
 ## Revisions
 - 2026-12-06: requirement approved by owner ("Approved").
+- 2026-12-06: plan approved by owner ("Approved").
 
 ## Result
 Delivered: · Checks run: · Gaps: · Follow-ups:
