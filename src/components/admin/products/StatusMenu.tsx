@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,22 +15,18 @@ import { statusPillClass } from "./status-pill";
 
 export type ProductListStatus = "published" | "draft" | "archived";
 
-const STATUS_LABELS: Record<ProductListStatus, string> = {
-  published: "Published",
-  draft: "Draft",
-  archived: "Archived",
-};
-
 const STATUS_ORDER: ProductListStatus[] = ["published", "draft", "archived"];
 
 const isStatus = (value: unknown): value is ProductListStatus =>
   value === "published" || value === "draft" || value === "archived";
 
-/** Turns an error body from PATCH /api/admin/products into a sentence for the owner. */
-export function statusErrorMessage(code: string | undefined, message: string | undefined, status: number) {
-  if (code === "VERSION_CONFLICT") return "This product changed elsewhere. Reload the list and try again.";
-  if (code === "CONFLICT") return message || "This product needs a default variant with a price first.";
-  return message || `The status could not be changed (HTTP ${status}).`;
+type StatusMenuT = (key: "versionConflict" | "needsPrice" | "httpFailed", values?: { status: number }) => string;
+
+/** Turns an error body from PATCH /api/admin/products into a sentence for the owner (server messages stay as sent). */
+export function statusErrorMessage(t: StatusMenuT, code: string | undefined, message: string | undefined, status: number) {
+  if (code === "VERSION_CONFLICT") return t("versionConflict");
+  if (code === "CONFLICT") return message || t("needsPrice");
+  return message || t("httpFailed", { status });
 }
 
 interface StatusMenuProps {
@@ -43,6 +40,8 @@ interface StatusMenuProps {
 }
 
 export function StatusMenu({ id, version, status, name, onSaved, onError }: StatusMenuProps) {
+  const t = useTranslations("products.statusMenu");
+  const tStatus = useTranslations("common.status");
   // Optimistic value, tied to the version it was made from. It stays (and the trigger stays disabled) after a
   // successful save until the parent passes the new version, so the old version is never sent again; it is
   // reverted on error.
@@ -65,28 +64,28 @@ export function StatusMenu({ id, version, status, name, onSaved, onError }: Stat
         | null;
       if (!res.ok || typeof data?.version !== "number" || !isStatus(data.status)) {
         setPending(null);
-        onError(statusErrorMessage(data?.error?.code, data?.error?.message, res.status));
+        onError(statusErrorMessage(t, data?.error?.code, data?.error?.message, res.status));
         return;
       }
       // Keep the optimistic value until the reloaded row arrives with the new version.
       onSaved({ id, version: data.version, status: data.status });
     } catch {
       setPending(null);
-      onError("Network error. The status was not changed.");
+      onError(t("network"));
     }
   };
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Status of ${name ?? id}: ${STATUS_LABELS[shown]}. Change status`}
+        aria-label={t("trigger", { name: name ?? id, status: tStatus(shown) })}
         disabled={pending !== null}
         className={cn(
           "inline-flex items-center gap-1 rounded-none border px-3 py-1 text-sm leading-[21px] capitalize outline-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-[#101010] disabled:opacity-60",
           statusPillClass(shown),
         )}
       >
-        {STATUS_LABELS[shown]}
+        {tStatus(shown)}
         <ChevronDown className="h-3 w-3" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-36 rounded-none border border-garmin-rule p-1 shadow-garmin-raised ring-0">
@@ -98,7 +97,7 @@ export function StatusMenu({ id, version, status, name, onSaved, onError }: Stat
         >
           {STATUS_ORDER.map((value) => (
             <DropdownMenuRadioItem key={value} value={value} className="rounded-none text-sm">
-              {STATUS_LABELS[value]}
+              {tStatus(value)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

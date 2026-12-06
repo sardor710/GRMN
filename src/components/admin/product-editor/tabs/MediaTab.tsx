@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ProductImage } from "@/lib/cms/types";
 import { ProductImagesEditor } from "../ProductImagesEditor";
 import { Section } from "../Field";
@@ -7,6 +8,7 @@ import { defaultImageSrc } from "../editor-state";
 import type { ProductEditorState } from "../useProductEditorState";
 
 export function MediaTab({ editor }: { editor: ProductEditorState }) {
+  const t = useTranslations("products");
   const { form, update } = editor;
   const onChange = (images: ProductImage[], defaultImageId: string) =>
     update((previous) => {
@@ -23,7 +25,7 @@ export function MediaTab({ editor }: { editor: ProductEditorState }) {
       };
     });
   return (
-    <Section id="media-photos" title="Photos" description="The starred photo is the main image on catalog cards. Variants pick their own photos in the Variants tab.">
+    <Section id="media-photos" title={t("media.title")} description={t("media.description")}>
       <ProductImagesEditor images={form.images} defaultImageId={form.defaultImageId} onChange={onChange} variants={form.variants} options={form.options} />
     </Section>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from "lucide-react";
 import type { OptionDisplay, ProductImage, ProductOption, ProductOptionValue } from "@/lib/cms/types";
 import { Button, Select } from "@/components/admin/ui";
@@ -19,13 +20,12 @@ interface OptionsEditorProps {
 }
 
 const MAX_OPTIONS = 10;
-const DISPLAYS: { value: OptionDisplay; label: string }[] = [
-  { value: "buttons", label: "Buttons" },
-  { value: "swatch", label: "Swatches" },
-  { value: "dropdown", label: "Dropdown" },
-];
+const DISPLAYS: OptionDisplay[] = ["buttons", "swatch", "dropdown"];
+// The presets add English option names (base content); the buttons show them in the admin language.
+const PRESET_KEYS: Record<string, string> = { "Case size": "caseSize", Color: "color", Edition: "edition" };
 
 export function OptionsEditor({ options, images, onChange }: OptionsEditorProps) {
+  const t = useTranslations("products");
   const presets = presetsAvailable(options);
   const [focusOption, setFocusOption] = useState<string | null>(null);
   const add = (name = "", display: OptionDisplay = "buttons") => {
@@ -39,8 +39,8 @@ export function OptionsEditor({ options, images, onChange }: OptionsEditorProps)
     <div className="space-y-3">
       {options.length === 0 && (
         <div className="border border-dashed border-[#bfbfbf] bg-white px-5 py-6">
-          <p className="text-[14px] font-medium text-black">Sold as one item: one SKU, one price, one stock level.</p>
-          <p className="mt-1 text-[13px] text-[#666]">If shoppers pick a size, colour or edition, add that choice here. Each combination becomes a variant with its own SKU, price and stock.</p>
+          <p className="text-[14px] font-medium text-black">{t("options.emptyTitle")}</p>
+          <p className="mt-1 text-[13px] text-[#666]">{t("options.emptyHelp")}</p>
         </div>
       )}
 
@@ -61,12 +61,12 @@ export function OptionsEditor({ options, images, onChange }: OptionsEditorProps)
       {options.length < MAX_OPTIONS && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {presets.map((preset) => (
-            <Button key={preset.name} size="sm" variant="outline" onClick={() => add(preset.name, preset.display)} title={`Values like ${preset.hint}`}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {preset.name}
+            <Button key={preset.name} size="sm" variant="outline" onClick={() => add(preset.name, preset.display)} title={t("options.presetTitle", { hint: preset.hint })}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {PRESET_KEYS[preset.name] ? t(`options.preset.${PRESET_KEYS[preset.name]}`) : preset.name}
             </Button>
           ))}
           <Button size="sm" variant="outline" onClick={() => add()}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {options.length ? "Another option" : "Custom option"}
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {options.length ? t("options.anotherOption") : t("options.customOption")}
           </Button>
         </div>
       )}
@@ -84,6 +84,7 @@ function OptionCard({ option, index, count, images, autoFocus, onChange, onMove,
   onMove: (to: number) => void;
   onRemove: () => void;
 }) {
+  const t = useTranslations("products");
   const nameId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const valuesRef = useRef<HTMLInputElement>(null);
@@ -93,37 +94,37 @@ function OptionCard({ option, index, count, images, autoFocus, onChange, onMove,
     // only when the card is created
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const label = option.name.trim() || `Option ${index + 1}`;
+  const label = option.name.trim() || t("options.optionN", { number: index + 1 });
   const unnamed = !option.name.trim() && option.values.length > 0;
   return (
     <div className="border border-[#d9d9d9] bg-white">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-[#f0f0f0] px-4 py-3">
         <div className="min-w-[180px] flex-1">
-          <label htmlFor={nameId} className="mb-1 block text-[12px] font-bold text-black">Option name</label>
+          <label htmlFor={nameId} className="mb-1 block text-[12px] font-bold text-black">{t("options.optionName")}</label>
           <input
             ref={nameRef}
             id={nameId}
             type="text"
             value={option.name}
             onChange={(event) => onChange(renameOption(option, event.target.value))}
-            placeholder="e.g. Case size"
+            placeholder={t("options.namePlaceholder")}
             aria-invalid={unnamed || undefined}
             className={cn(inputClass, unnamed && "border-[#920000]")}
           />
-          {unnamed && <p className="mt-1 text-[12px] text-[#a30d28]">Name this option so shoppers know what they are choosing.</p>}
+          {unnamed && <p className="mt-1 text-[12px] text-[#a30d28]">{t("options.nameMissing")}</p>}
         </div>
         <div>
-          <span id={`${nameId}-display`} className="mb-1 block text-[12px] font-bold text-black">Shown as</span>
+          <span id={`${nameId}-display`} className="mb-1 block text-[12px] font-bold text-black">{t("options.shownAs")}</span>
           <Segmented labelledBy={`${nameId}-display`} value={option.display} onChange={(display) => onChange({ ...option, display })} />
         </div>
         <div className="flex items-center gap-0.5">
-          <Button size="icon" variant="ghost" onClick={() => onMove(index - 1)} disabled={index === 0} aria-label={`Move ${label} up`}>
+          <Button size="icon" variant="ghost" onClick={() => onMove(index - 1)} disabled={index === 0} aria-label={t("options.moveUp", { name: label })}>
             <ArrowUp className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <Button size="icon" variant="ghost" onClick={() => onMove(index + 1)} disabled={index === count - 1} aria-label={`Move ${label} down`}>
+          <Button size="icon" variant="ghost" onClick={() => onMove(index + 1)} disabled={index === count - 1} aria-label={t("options.moveDown", { name: label })}>
             <ArrowDown className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <Button size="icon" variant="ghost" onClick={onRemove} aria-label={`Remove option ${label}`} className="text-[#a30d28]">
+          <Button size="icon" variant="ghost" onClick={onRemove} aria-label={t("options.removeOption", { name: label })} className="text-[#a30d28]">
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -137,35 +138,36 @@ function OptionCard({ option, index, count, images, autoFocus, onChange, onMove,
 
 /** Buttons / Swatches / Dropdown as a radiogroup: Tab enters once, arrow keys change the choice. */
 function Segmented({ value, onChange, labelledBy }: { value: OptionDisplay; onChange: (value: OptionDisplay) => void; labelledBy: string }) {
+  const t = useTranslations("products");
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (event: ReactKeyboardEvent, index: number) => {
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
     const next = (index + step + DISPLAYS.length) % DISPLAYS.length;
-    onChange(DISPLAYS[next].value);
+    onChange(DISPLAYS[next]);
     refs.current[next]?.focus();
   };
   return (
     <div role="radiogroup" aria-labelledby={labelledBy} className="inline-flex border border-[#d9d9d9] bg-white">
       {DISPLAYS.map((item, index) => {
-        const checked = item.value === value;
+        const checked = item === value;
         return (
           <button
-            key={item.value}
+            key={item}
             ref={(element) => { refs.current[index] = element; }}
             type="button"
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(item.value)}
+            onClick={() => onChange(item)}
             onKeyDown={(event) => onKey(event, index)}
             className={cn(
               "h-[38px] border-l border-[#d9d9d9] px-3.5 text-[12px] font-medium uppercase tracking-[0.04em] transition-colors first:border-l-0 focus-visible:relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black",
               checked ? "bg-black text-white" : "text-[#333] hover:bg-[#f2f2f2]",
             )}
           >
-            {item.label}
+            {t(`options.display.${item}`)}
           </button>
         );
       })}
@@ -199,6 +201,7 @@ function ChipField({ option, images, inputRef, onChange, label, showHint }: {
   /** The visible how-to line (first card and swatch cards); screen readers always get it. */
   showHint: boolean;
 }) {
+  const t = useTranslations("products");
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -213,7 +216,7 @@ function ChipField({ option, images, inputRef, onChange, label, showHint }: {
     if (!labels.length) { setDraft(""); return; }
     const { option: next, duplicates } = addOptionValues(option, labels, newId);
     if (next !== option) onChange(next);
-    setMessage(duplicates.length ? `${duplicates.map((item) => `“${item}”`).join(", ")} ${duplicates.length === 1 ? "is" : "are"} already a value.` : "");
+    setMessage(duplicates.length ? t("options.duplicates", { values: duplicates.map((item) => `“${item}”`).join(", "), count: duplicates.length }) : "");
     setDraft("");
   };
   const values = option.values;
@@ -245,14 +248,14 @@ function ChipField({ option, images, inputRef, onChange, label, showHint }: {
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="text-[12px] font-bold text-black">Values <span className="font-normal text-[#666]">· {values.length}</span></span>
-        <span id={hintId} className={showHint ? "text-[12px] text-[#666]" : "sr-only"}>Enter or comma adds · drag or Alt+←/→ reorders · click to {swatch ? "set colour or photo" : "rename"}</span>
+        <span className="text-[12px] font-bold text-black">{t("options.values")} <span className="font-normal text-[#666]">· {values.length}</span></span>
+        <span id={hintId} className={showHint ? "text-[12px] text-[#666]" : "sr-only"}>{t("options.hint", { swatch: String(swatch) })}</span>
       </div>
       <div
         className="flex min-h-11 flex-wrap items-center gap-1.5 border border-[#d9d9d9] bg-white p-1.5 focus-within:border-black"
         onClick={(event) => { if (event.target === event.currentTarget) inputRef.current?.focus(); }}
       >
-        <ul className="contents" aria-label={`${label} values`}>
+        <ul className="contents" aria-label={t("options.valuesOf", { name: label })}>
           {values.map((value, index) => (
             <li
               key={value.id}
@@ -273,16 +276,16 @@ function ChipField({ option, images, inputRef, onChange, label, showHint }: {
                   aria-haspopup="dialog"
                   aria-expanded={editing === value.id}
                   aria-describedby={hintId}
-                  aria-label={`${value.label}, value ${index + 1} of ${values.length}. Edit`}
+                  aria-label={t("options.chipLabel", { value: value.label, index: index + 1, total: values.length })}
                   className="inline-flex h-full items-center gap-1.5 px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
                 >
                   {swatch && <SwatchDot value={value} />}
-                  <span className="max-w-[220px] truncate">{value.label || <em className="text-[#8c8c8c]">unnamed</em>}</span>
+                  <span className="max-w-[220px] truncate">{value.label || <em className="text-[#8c8c8c]">{t("options.unnamed")}</em>}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => remove(value.id)}
-                  aria-label={`Remove ${value.label}`}
+                  aria-label={t("options.removeValue", { value: value.label })}
                   className="grid h-full w-7 place-items-center border-l border-[#d9d9d9] text-[#595959] hover:bg-[#ececec] hover:text-black focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -318,8 +321,8 @@ function ChipField({ option, images, inputRef, onChange, label, showHint }: {
             if (/[,\n\t]/.test(text)) { event.preventDefault(); commit(draft + text); }
           }}
           onBlur={() => { if (draft.trim()) commit(draft); }}
-          placeholder={values.length ? "Add a value" : swatch ? "e.g. Black, Slate Gray" : "e.g. 43 mm, 47 mm, 51 mm"}
-          aria-label={`Add values to ${label}`}
+          placeholder={values.length ? t("options.addValue") : swatch ? t("options.swatchPlaceholder") : t("options.sizePlaceholder")}
+          aria-label={t("options.addValuesTo", { name: label })}
           aria-describedby={hintId}
           className="h-8 min-w-[150px] flex-1 bg-transparent px-1.5 text-[13px] text-black placeholder:text-[#8c8c8c] focus:outline-none"
         />
@@ -338,6 +341,7 @@ function ValueEditor({ value, swatch, images, onChange, onRemove, onClose }: {
   onRemove: () => void;
   onClose: () => void;
 }) {
+  const t = useTranslations("products");
   const ref = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLInputElement>(null);
   const [alignRight, setAlignRight] = useState(false);
@@ -356,11 +360,11 @@ function ValueEditor({ value, swatch, images, onChange, onRemove, onClose }: {
     <div
       ref={ref}
       role="dialog"
-      aria-label={`Edit value ${value.label}`}
+      aria-label={t("options.editValue", { value: value.label })}
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } }}
       className={cn("absolute top-full z-30 mt-1 w-[min(18rem,calc(100vw-3rem))] border border-black bg-white p-3 shadow-[0_8px_24px_rgba(0,0,0,0.16)]", alignRight ? "right-0" : "left-0")}
     >
-      <label htmlFor={`${id}-label`} className="mb-1 block text-[12px] font-bold text-black">Value</label>
+      <label htmlFor={`${id}-label`} className="mb-1 block text-[12px] font-bold text-black">{t("options.value")}</label>
       <input
         ref={labelRef}
         id={`${id}-label`}
@@ -373,7 +377,7 @@ function ValueEditor({ value, swatch, images, onChange, onRemove, onClose }: {
       {swatch && (
         <div className="mt-3 space-y-3">
           <div>
-            <label htmlFor={`${id}-color`} className="mb-1 block text-[12px] font-bold text-black">Swatch colour</label>
+            <label htmlFor={`${id}-color`} className="mb-1 block text-[12px] font-bold text-black">{t("options.swatchColour")}</label>
             <div className="flex items-center gap-2">
               <input
                 id={`${id}-color`}
@@ -382,27 +386,27 @@ function ValueEditor({ value, swatch, images, onChange, onRemove, onClose }: {
                 onChange={(event) => onChange({ ...value, swatchColor: event.target.value, swatchColorSource: "editor" })}
                 className="h-8 w-10 cursor-pointer border border-[#d9d9d9] bg-white p-0.5"
               />
-              <span className="font-mono text-[12px] text-[#595959]">{isHex(value.swatchColor) ? value.swatchColor : "none"}</span>
+              <span className="font-mono text-[12px] text-[#595959]">{isHex(value.swatchColor) ? value.swatchColor : t("options.none")}</span>
               {value.swatchColor && (
-                <Button size="sm" variant="link" className="h-auto px-0" onClick={() => onChange({ ...value, swatchColor: undefined, swatchColorSource: undefined })}>Clear</Button>
+                <Button size="sm" variant="link" className="h-auto px-0" onClick={() => onChange({ ...value, swatchColor: undefined, swatchColorSource: undefined })}>{t("options.clear")}</Button>
               )}
             </div>
           </div>
           <div>
-            <label htmlFor={`${id}-photo`} className="mb-1 block text-[12px] font-bold text-black">Swatch photo <span className="font-normal text-[#666]">(wins over the colour)</span></label>
+            <label htmlFor={`${id}-photo`} className="mb-1 block text-[12px] font-bold text-black">{t("options.swatchPhoto")} <span className="font-normal text-[#666]">{t("options.swatchPhotoNote")}</span></label>
             <Select id={`${id}-photo`} size="sm" value={value.swatchImage || ""} onChange={(event) => onChange({ ...value, swatchImage: event.target.value || undefined })}>
-              <option value="">No photo</option>
-              {value.swatchImage && !images.some((image) => image.src === value.swatchImage) && <option value={value.swatchImage}>Current photo</option>}
+              <option value="">{t("options.noPhoto")}</option>
+              {value.swatchImage && !images.some((image) => image.src === value.swatchImage) && <option value={value.swatchImage}>{t("options.currentPhoto")}</option>}
               {images.map((image, index) => (
-                <option key={image.id} value={image.src}>Photo {index + 1}{image.alt ? ` – ${image.alt.slice(0, 30)}` : ""}</option>
+                <option key={image.id} value={image.src}>{t("options.photoN", { number: index + 1 })}{image.alt ? ` – ${image.alt.slice(0, 30)}` : ""}</option>
               ))}
             </Select>
           </div>
         </div>
       )}
       <div className="mt-3 flex items-center justify-between gap-2">
-        <Button size="sm" variant="link" className="h-auto px-0 text-[#a30d28] hover:text-[#7a0a1e]" onClick={onRemove}>Remove value</Button>
-        <Button size="sm" variant="primary" onClick={onClose}>Done</Button>
+        <Button size="sm" variant="link" className="h-auto px-0 text-[#a30d28] hover:text-[#7a0a1e]" onClick={onRemove}>{t("options.removeValueButton")}</Button>
+        <Button size="sm" variant="primary" onClick={onClose}>{t("options.done")}</Button>
       </div>
     </div>
   );

@@ -4,12 +4,14 @@
 // content and the unpriced-publish errors. The structured catalog editor uses VariantsTable (VariantsStep).
 
 import { Fragment, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, Images, RefreshCw, Star } from "lucide-react";
 import type { ProductImage, ProductOption, ProductVariant, VariantStatus } from "@/lib/cms/types";
 import { generateVariants } from "@/lib/cms/product-variants";
 import type { ProductContentDTO, VariantContent } from "@/lib/catalog/variant-content";
-import { formatKzt, formatUsd, labelClass, primaryButtonClass, secondaryButtonClass, smallInputClass } from "./shared";
-import { VariantContentEditor, ownedBlockLabels } from "./VariantContentEditor";
+import { useAdminFormat } from "@/lib/admin/format";
+import { formatUsd, labelClass, primaryButtonClass, secondaryButtonClass, smallInputClass } from "./shared";
+import { VariantContentEditor, ownedBlocks, useBlockLabel } from "./VariantContentEditor";
 
 interface VariantsTableProps {
   options: ProductOption[];
@@ -55,6 +57,10 @@ function variantsOutOfDate(options: ProductOption[], variants: ProductVariant[])
 }
 
 export function LegacyVariantsTable({ options, variants, images, base, conflicts, unpriced = [], onChange, productContent, onContentRemoved }: VariantsTableProps) {
+  const t = useTranslations("products");
+  const tc = useTranslations("common");
+  const blockLabel = useBlockLabel();
+  const { kzt } = useAdminFormat();
   const [notice, setNotice] = useState<{ tone: "error" | "warning" | "info"; text: string } | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [bulk, setBulk] = useState({ price: "", originalPrice: "", stock: "", status: "" });
@@ -99,44 +105,41 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
     setNotice(null);
     const usable = options.filter((o) => o.values.length);
     if (options.some((o) => !o.name.trim())) {
-      setNotice({ tone: "error", text: "Give every option a name before generating variants." });
+      setNotice({ tone: "error", text: t("variants.legacy.nameOptions") });
       return;
     }
     if (!usable.length) {
-      if (variants.length && !window.confirm(`Remove all ${variants.length} variants and make this a simple product?`)) return;
+      if (variants.length && !window.confirm(t("variants.legacy.confirmSimple", { count: variants.length }))) return;
       onChange([]);
-      setNotice({ tone: "info", text: "No option values — this is now a simple, single-SKU product." });
+      setNotice({ tone: "info", text: t("variants.legacy.nowSimple") });
       return;
     }
     try {
       const result = generateVariants(options, variants, base);
-      if (result.warning && !window.confirm(`${result.warning}\n\nContinue?`)) return;
+      if (result.warning && !window.confirm(t("variants.legacy.continue", { text: result.warning }))) return;
       const draftNew = variants.length > 0 && result.added > 0;
       const lines = [
-        result.added > 0 &&
-          `${result.added} new combination${result.added === 1 ? "" : "s"} will be created${draftNew ? " as DRAFT (not for sale until you activate them)" : ""}.`,
-        result.merged > 0 &&
-          `${result.merged} variant${result.merged === 1 ? "" : "s"} will be merged into the remaining combinations (the default / in-stock one is kept).`,
-        result.removed - result.merged > 0 &&
-          `${result.removed - result.merged} existing variant${result.removed - result.merged === 1 ? "" : "s"} no longer match the options and will be removed (with their SKU, price, stock and photos).`,
+        result.added > 0 && t("variants.legacy.willCreate", { count: result.added, draft: String(draftNew) }),
+        result.merged > 0 && t("variants.legacy.willMerge", { count: result.merged }),
+        result.removed - result.merged > 0 && t("variants.legacy.willRemove", { count: result.removed - result.merged }),
       ].filter(Boolean);
-      if ((result.removed > 0 || draftNew) && !window.confirm(`${lines.join("\n")}\n\nContinue?`)) {
+      if ((result.removed > 0 || draftNew) && !window.confirm(t("variants.legacy.continue", { text: lines.join("\n") }))) {
         return;
       }
       onChange(result.variants);
       setFilters({});
       setNotice({
         tone: result.warning ? "warning" : "info",
-        text: `${result.variants.length} variants · ${result.added} new${draftNew ? " (draft)" : ""} · ${result.removed} removed${result.warning ? ` — ${result.warning}` : ""}`,
+        text: t("variants.legacy.result", { total: result.variants.length, added: result.added, draft: String(draftNew), removed: result.removed, warning: result.warning ? ` — ${result.warning}` : "" }),
       });
     } catch (err) {
       if (err instanceof RangeError) {
         setNotice({
           tone: "error",
-          text: `Too many combinations: ${err.message}. Remove some option values or split this into several products.`,
+          text: t("variants.legacy.tooMany", { message: err.message }),
         });
       } else {
-        setNotice({ tone: "error", text: err instanceof Error ? err.message : "Could not generate variants." });
+        setNotice({ tone: "error", text: err instanceof Error ? err.message : t("variants.legacy.couldNotGenerate") });
       }
     }
   };
@@ -178,17 +181,17 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className={labelClass}>Variants ({variants.length})</span>
+          <span className={labelClass}>{t("variants.legacy.heading", { count: variants.length })}</span>
           {stale && (
             <p className="mt-0.5 flex items-center gap-1 text-xs text-black">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              Options changed — click “Generate variants” to update the list.
+              {t("variants.legacy.stale")}
             </p>
           )}
         </div>
         <button type="button" onClick={handleGenerate} className={primaryButtonClass}>
           <RefreshCw className="h-3.5 w-3.5" />
-          Generate variants
+          {t("variants.legacy.generate")}
         </button>
       </div>
 
@@ -216,10 +219,10 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                 key={o.id}
                 value={filters[o.id] || ""}
                 onChange={(e) => setFilters((f) => ({ ...f, [o.id]: e.target.value }))}
-                aria-label={`Filter by ${o.name}`}
+                aria-label={t("variants.legacy.filterBy", { name: o.name })}
                 className={`${smallInputClass} w-auto max-w-[160px]`}
               >
-                <option value="">All {o.name}</option>
+                <option value="">{t("variants.table.allOfOption", { name: o.name })}</option>
                 {o.values.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.label}
@@ -233,8 +236,8 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
               inputMode="numeric"
               value={bulk.price}
               onChange={(e) => setBulk((b) => ({ ...b, price: e.target.value }))}
-              placeholder="Price ₸"
-              aria-label="Bulk price"
+              placeholder={t("fields.price")}
+              aria-label={t("variants.legacy.bulkPrice")}
               className={`${smallInputClass} w-28`}
             />
             <input
@@ -242,9 +245,9 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
               inputMode="numeric"
               value={bulk.originalPrice}
               onChange={(e) => setBulk((b) => ({ ...b, originalPrice: e.target.value }))}
-              placeholder="Compare-at ₸"
-              aria-label="Bulk compare-at price (0 clears)"
-              title="0 clears the compare-at price"
+              placeholder={t("fields.compareAt")}
+              aria-label={t("variants.legacy.bulkCompareAt")}
+              title={t("variants.legacy.compareAtClears")}
               className={`${smallInputClass} w-28`}
             />
             <input
@@ -252,25 +255,25 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
               inputMode="numeric"
               value={bulk.stock}
               onChange={(e) => setBulk((b) => ({ ...b, stock: e.target.value }))}
-              placeholder="Stock"
-              aria-label="Bulk stock"
+              placeholder={t("fields.stock")}
+              aria-label={t("variants.legacy.bulkStock")}
               className={`${smallInputClass} w-20`}
             />
             <select
               value={bulk.status}
               onChange={(e) => setBulk((b) => ({ ...b, status: e.target.value }))}
-              aria-label="Bulk status"
+              aria-label={t("variants.legacy.bulkStatus")}
               className={`${smallInputClass} w-auto`}
             >
-              <option value="">Status…</option>
+              <option value="">{t("variants.legacy.statusPlaceholder")}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {tc(`status.${s}`)}
                 </option>
               ))}
             </select>
             <button type="button" onClick={applyBulk} disabled={bulkEmpty} className={secondaryButtonClass}>
-              Apply to {shown.length === variants.length ? `all ${variants.length}` : `${shown.length} shown`}
+              {t("variants.legacy.applyTo", { all: String(shown.length === variants.length), count: shown.length })}
             </button>
           </div>
 
@@ -279,33 +282,33 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
               <thead className="sticky top-0 z-10 bg-neutral-50">
                 <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Default
+                    {t("fields.default")}
                   </th>
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Variant
+                    {t("fields.variant")}
                   </th>
                   <th className="px-2 py-2 font-semibold" scope="col">
                     SKU
                   </th>
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Price ₸
+                    {t("fields.price")}
                   </th>
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Compare-at ₸
+                    {t("fields.compareAt")}
                   </th>
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Stock
+                    {t("fields.stock")}
                   </th>
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Status
+                    {t("fields.status")}
                   </th>
                   {contentColumn && (
                     <th className="px-2 py-2 font-semibold" scope="col">
-                      Content
+                      {t("fields.content")}
                     </th>
                   )}
                   <th className="px-2 py-2 font-semibold" scope="col">
-                    Photos
+                    {t("fields.photos")}
                   </th>
                 </tr>
               </thead>
@@ -313,11 +316,11 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                 {shown.map((v) => {
                   const skuKey = v.sku.trim().toUpperCase();
                   const skuError = !skuKey
-                    ? "SKU is required"
+                    ? t("variants.skuIssue.required")
                     : conflictSet.has(skuKey)
-                      ? "SKU already used by another product"
+                      ? t("variants.skuIssue.taken")
                       : duplicateSkus.has(skuKey)
-                        ? "Duplicate SKU in this product"
+                        ? t("variants.skuIssue.duplicate")
                         : "";
                   const chips = options
                     .map((o) => valueLabel.get(v.selections[o.id] || ""))
@@ -325,7 +328,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                   const thumb = imageById.get(v.imageIds[0] || "");
                   const imagesOpen = openImagesFor === v.id;
                   const contentOpen = contentColumn && openContentFor === v.id;
-                  const owned = ownedBlockLabels(v.content);
+                  const owned = ownedBlocks(v.content).map(blockLabel);
                   // Cleared as soon as the row's price is above 0 or it is archived.
                   const priceError = unpriced.includes(v.id) && v.status !== "archived" && !(Number(v.price) > 0);
                   return (
@@ -337,7 +340,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                             name="default-variant"
                             checked={v.isDefault}
                             onChange={() => setDefault(v.id)}
-                            aria-label={`Make ${v.title} the default variant`}
+                            aria-label={t("variants.legacy.makeDefault", { name: v.title })}
                             className="mt-1.5 h-4 w-4 accent-black"
                           />
                         </td>
@@ -353,7 +356,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                             type="text"
                             value={v.title}
                             onChange={(e) => patch(v.id, { title: e.target.value })}
-                            aria-label="Variant title"
+                            aria-label={t("variants.legacy.variantTitle")}
                             className="mt-1 h-6 w-full border border-transparent bg-transparent px-1 text-xs text-neutral-600 hover:border-neutral-200 focus:border-black focus:bg-white focus:outline-none"
                           />
                         </td>
@@ -362,7 +365,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                             type="text"
                             value={v.sku}
                             onChange={(e) => patch(v.id, { sku: e.target.value })}
-                            aria-label={`SKU for ${v.title}`}
+                            aria-label={t("variants.legacy.skuFor", { name: v.title })}
                             aria-invalid={Boolean(skuError)}
                             className={`${smallInputClass} font-mono ${skuError ? "border-garmin-error bg-white" : ""}`}
                           />
@@ -374,20 +377,20 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                             min={0}
                             value={v.price ?? ""}
                             onChange={(e) => patch(v.id, { price: Number(e.target.value) })}
-                            aria-label={`Price for ${v.title}`}
+                            aria-label={t("variants.legacy.priceFor", { name: v.title })}
                             aria-invalid={priceError}
                             aria-describedby={priceError ? `variant-price-error-${v.id}` : undefined}
                             className={`${smallInputClass} ${priceError ? "border-garmin-error bg-white" : ""}`}
                           />
                           {priceError && (
                             <p id={`variant-price-error-${v.id}`} className="mt-0.5 text-xs text-garmin-error">
-                              Set a price above 0 before publishing.
+                              {t("variants.legacy.priceAboveZero")}
                             </p>
                           )}
                           {v.sourcePrice && (
-                            <p className="mt-0.5 text-xs text-muted-foreground" title={`Garmin price at ${v.sourcePrice.rateKztPerUsd} ₸/USD`}>
-                              Garmin {formatUsd(v.sourcePrice.sale ?? v.sourcePrice.list)}
-                              {v.sourcePrice.sale !== undefined && ` (list ${formatUsd(v.sourcePrice.list)})`}
+                            <p className="mt-0.5 text-xs text-muted-foreground" title={t("variants.legacy.garminRate", { rate: v.sourcePrice.rateKztPerUsd })}>
+                              {t("variants.legacy.garminPrice", { price: formatUsd(v.sourcePrice.sale ?? v.sourcePrice.list) })}
+                              {v.sourcePrice.sale !== undefined && t("variants.table.listPrice", { price: formatUsd(v.sourcePrice.list) })}
                             </p>
                           )}
                         </td>
@@ -398,7 +401,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                             value={v.originalPrice ?? ""}
                             onChange={(e) => patch(v.id, { originalPrice: numOrUndefined(e.target.value) })}
                             placeholder="—"
-                            aria-label={`Compare-at price for ${v.title}`}
+                            aria-label={t("variants.legacy.compareAtFor", { name: v.title })}
                             className={smallInputClass}
                           />
                         </td>
@@ -408,7 +411,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                             min={0}
                             value={v.stock}
                             onChange={(e) => patch(v.id, { stock: Number(e.target.value) })}
-                            aria-label={`Stock for ${v.title}`}
+                            aria-label={t("variants.legacy.stockFor", { name: v.title })}
                             className={smallInputClass}
                           />
                         </td>
@@ -416,12 +419,12 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                           <select
                             value={v.status}
                             onChange={(e) => patch(v.id, { status: e.target.value as VariantStatus })}
-                            aria-label={`Status for ${v.title}`}
+                            aria-label={t("variants.legacy.statusFor", { name: v.title })}
                             className={smallInputClass}
                           >
                             {STATUSES.map((s) => (
                               <option key={s} value={s}>
-                                {s}
+                                {tc(`status.${s}`)}
                               </option>
                             ))}
                           </select>
@@ -432,12 +435,12 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                               type="button"
                               onClick={() => setOpenContentFor(contentOpen ? null : v.id)}
                               aria-expanded={contentOpen}
-                              aria-label={`Content for ${v.title}`}
+                              aria-label={t("variants.legacy.contentFor", { name: v.title })}
                               className={`flex min-h-7 items-center border px-1.5 py-0.5 text-left text-xs ${
                                 contentOpen ? "border-black bg-neutral-100" : "border-border bg-white hover:border-black"
                               }`}
                             >
-                              {owned.length ? `Own: ${owned.join(", ")}` : "Same as product"}
+                              {owned.length ? t("variants.legacy.own", { blocks: owned.join(", ") }) : t("variants.content.sameAsProduct")}
                             </button>
                           </td>
                         )}
@@ -464,12 +467,11 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                         <tr className="bg-neutral-50">
                           <td colSpan={columnCount} className="px-3 py-2">
                             {images.length === 0 ? (
-                              <p className="text-xs text-muted-foreground">Add product photos first, then pick them for this variant.</p>
+                              <p className="text-xs text-muted-foreground">{t("variants.legacy.photosFirst")}</p>
                             ) : (
                               <>
                                 <p className="mb-1.5 text-xs text-muted-foreground">
-                                  Click photos to use them for <strong>{v.title}</strong>. The starred photo is this variant’s main
-                                  photo. With no photos picked the product gallery is shown.
+                                  {t.rich("variants.legacy.photosHelp", { name: v.title, b: (chunks) => <strong>{chunks}</strong> })}
                                 </p>
                                 <ul className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
                                   {[
@@ -484,7 +486,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                                           type="button"
                                           onClick={() => toggleImage(v, img.id)}
                                           aria-pressed={picked}
-                                          aria-label={`${picked ? "Remove" : "Use"} photo ${img.alt || img.id}`}
+                                          aria-label={picked ? t("variants.legacy.removePhoto", { photo: img.alt || img.id }) : t("variants.legacy.usePhoto", { photo: img.alt || img.id })}
                                           className={`block h-14 w-14 border bg-white ${
                                             picked ? "border-black ring-1 ring-black" : "border-border opacity-60 hover:opacity-100"
                                           }`}
@@ -496,7 +498,7 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
                                           <button
                                             type="button"
                                             onClick={() => makeMainImage(v, img.id)}
-                                            aria-label="Make main photo for this variant"
+                                            aria-label={t("variants.legacy.makeMain")}
                                             className="absolute -right-1 -top-1 bg-white p-0.5"
                                           >
                                             <Star
@@ -527,14 +529,14 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 id="variant-content-heading" className="font-sans text-sm font-bold text-black">
-                    Content for {contentVariant.title}
+                    {t("variants.legacy.contentFor", { name: contentVariant.title })}
                   </h4>
                   <p className="text-xs text-muted-foreground">
-                    Own replaces the product&apos;s block for this variant only. Same as product follows the product tabs.
+                    {t("variants.legacy.ownHelp")}
                   </p>
                 </div>
                 <button type="button" onClick={() => setOpenContentFor(null)} className={secondaryButtonClass}>
-                  Close
+                  {tc("actions.close")}
                 </button>
               </div>
               <VariantContentEditor
@@ -549,13 +551,11 @@ export function LegacyVariantsTable({ options, variants, images, base, conflicts
             </section>
           )}
           <p className="text-xs text-muted-foreground">
-            Default variant price {formatKzt(variants.find((v) => v.isDefault)?.price)} is mirrored to the product price and
-            stock on save. Archived variants are hidden from shoppers.
+            {t("variants.legacy.mirrored", { price: kzt(variants.find((v) => v.isDefault)?.price) })}
           </p>
           {productContent && !contentColumn && variants.length === 1 && (
             <p className="text-xs text-muted-foreground">
-              With one variant, Specs, Overview and In the box come from the product tabs. Per-variant content needs two or
-              more variants.
+              {t("variants.legacy.oneVariant")}
             </p>
           )}
         </>

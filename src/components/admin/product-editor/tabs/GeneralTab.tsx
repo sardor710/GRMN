@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import type { CMSProduct, ProductBadgeOption, ProductStatus } from "@/lib/cms/types";
 import { Button, Select, StatusSelect } from "@/components/admin/ui";
 import { useTaxonomy } from "@/components/admin/catalog/useTaxonomy";
@@ -12,7 +13,8 @@ import { SeriesCombobox } from "../SeriesCombobox";
 import { withSeries } from "../editor-state";
 import { productPath } from "@/lib/catalog/product-url";
 import { Field, Section } from "../Field";
-import { formatKzt, inputClass } from "../shared";
+import { inputClass } from "../shared";
+import { useAdminFormat } from "@/lib/admin/format";
 import type { EditorTab, ProductEditorState } from "../useProductEditorState";
 import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
@@ -31,17 +33,18 @@ export function GeneralTab({ editor, skuConflicts, onOpenTab, locale, onLocale }
 
 /** RU/KZ: only the texts of this tab; prices, categories and filters do not depend on the language. */
 function GeneralTranslation({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
+  const t = useTranslations("products");
   const { get, set } = useLocalizedFields(editor, locale);
   const name = get(["name"]), description = get(["description"]);
   return (
     <div>
       <TranslationBar editor={editor} window="general" locale={locale} onLocale={onLocale} structural={false} />
-      <Section id="general-translation" title="Product texts" description="Prices, stock, categories and filters are the same in every language. Switch to EN to edit them.">
+      <Section id="general-translation" title={t("general.translationTitle")} description={t("general.translationDescription")}>
         <div className="grid gap-4">
-          <Field label="Name" htmlFor="product-name-localized">
+          <Field label={t("fields.name")} htmlFor="product-name-localized">
             <input id="product-name-localized" lang={locale} value={name.value} onChange={(event) => set(["name"], event.target.value)} placeholder={name.fallback} className={cn(inputClass, missingClass(name))} />
           </Field>
-          <Field label="Short description" htmlFor="product-description-localized">
+          <Field label={t("general.shortDescription")} htmlFor="product-description-localized">
             <textarea id="product-description-localized" lang={locale} rows={4} value={description.value} onChange={(event) => set(["description"], event.target.value)} placeholder={description.fallback} className={cn(inputClass, "h-auto py-2 leading-relaxed", missingClass(description))} />
           </Field>
         </div>
@@ -51,6 +54,8 @@ function GeneralTranslation({ editor, locale, onLocale }: { editor: ProductEdito
 }
 
 function GeneralEnglish({ editor, skuConflicts, onOpenTab, locale, onLocale }: { editor: ProductEditorState; skuConflicts: string[]; onOpenTab: (tab: EditorTab) => void } & LocaleProps) {
+  const t = useTranslations("products");
+  const fmt = useAdminFormat();
   const { form, update, base } = editor;
   const { nodes, retry: reloadTaxonomy } = useTaxonomy();
   // Owner 2026-11-22: series come from Admin ▸ Categories ▸ Series, in that order.
@@ -68,91 +73,91 @@ function GeneralEnglish({ editor, skuConflicts, onOpenTab, locale, onLocale }: {
     <div>
     <TranslationBar editor={editor} window="general" locale={locale} onLocale={onLocale} structural={false} />
     <div className="space-y-8">
-      <Section id="general-basics" title="Product">
+      <Section id="general-basics" title={t("fields.product")}>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Name" htmlFor="product-name" required className="md:col-span-2">
-            <input id="product-name" value={form.name} onChange={(event) => update({ name: event.target.value })} placeholder="e.g. fēnix 8 – 47 mm, AMOLED" className={inputClass} />
+          <Field label={t("fields.name")} htmlFor="product-name" required className="md:col-span-2">
+            <input id="product-name" value={form.name} onChange={(event) => update({ name: event.target.value })} placeholder={t("general.namePlaceholder")} className={inputClass} />
           </Field>
-          <Field label="Product code" htmlFor="product-code" hint={form.productCode.trim() ? `Page address: ${SITE_HOST}${productPath(form.productCode.trim())} — each variant is ${SITE_HOST}${productPath(form.productCode.trim())}/<SKU>.` : "Digits only. Leave empty on a new product to get one automatically (imported products keep their garmin.com number)."}>
-            <input id="product-code" inputMode="numeric" value={form.productCode} onChange={(event) => update({ productCode: event.target.value.replace(/\s+/g, "") })} placeholder="e.g. 1953727" className={inputClass} />
+          <Field label={t("general.productCode")} htmlFor="product-code" hint={form.productCode.trim() ? t("general.productCodeAddress", { address: `${SITE_HOST}${productPath(form.productCode.trim())}`, sku: "<SKU>" }) : t("general.productCodeHint")}>
+            <input id="product-code" inputMode="numeric" value={form.productCode} onChange={(event) => update({ productCode: event.target.value.replace(/\s+/g, "") })} placeholder={t("general.codePlaceholder")} className={inputClass} />
           </Field>
-          <Field label="Series" htmlFor="product-series" hint="One series per model, used by the Series filter. Type to find it (e.g. marq → MARQ) or create a new one; the list is in Categories ▸ Series.">
+          <Field label={t("general.series")} htmlFor="product-series" hint={t("general.seriesHint")}>
             <SeriesCombobox id="product-series" series={seriesOptions} value={currentSeries} onChange={(key) => update({ categories: withSeries(form.categories, key, seriesKeys) })} onCreated={reloadTaxonomy} />
           </Field>
-          <Field label="Model name" htmlFor="product-family" hint="Shown under the product title, e.g. fēnix 8 or Forerunner 970.">
-            <input id="product-family" value={form.family} onChange={(event) => update({ family: event.target.value })} placeholder="e.g. fēnix 8" className={inputClass} />
+          <Field label={t("general.modelName")} htmlFor="product-family" hint={t("general.modelNameHint")}>
+            <input id="product-family" value={form.family} onChange={(event) => update({ family: event.target.value })} placeholder={t("general.familyPlaceholder")} className={inputClass} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Status" htmlFor="product-status" hint={form.status === "published" ? "Visible in the store." : form.status === "draft" ? "Hidden until published." : "Hidden and kept for history."}>
+            <Field label={t("fields.status")} htmlFor="product-status" hint={form.status === "published" ? t("general.statusPublished") : form.status === "draft" ? t("general.statusDraft") : t("general.statusArchived")}>
               <StatusSelect id="product-status" value={form.status} options={PRODUCT_STATUSES} onChange={(value) => update({ status: value as ProductStatus })} />
             </Field>
-            <Field label="Badge" htmlFor="product-badge">
+            <Field label={t("general.badge")} htmlFor="product-badge">
               <Select id="product-badge" value={form.badge || "NONE"} onChange={(event) => update({ badge: event.target.value })}>
                 {(BADGES.includes(form.badge as ProductBadgeOption) ? BADGES : [form.badge as ProductBadgeOption, ...BADGES]).map((badge) => (
-                  <option key={badge} value={badge}>{badge === "NONE" ? "No badge" : badge}</option>
+                  <option key={badge} value={badge}>{badge === "NONE" ? t("general.noBadge") : badge}</option>
                 ))}
               </Select>
             </Field>
           </div>
           <label className="flex items-center gap-2 text-[13px] text-black md:col-span-2">
             <input type="checkbox" checked={form.isFeatured} onChange={(event) => update({ isFeatured: event.target.checked })} className="h-4 w-4 rounded-none accent-black" />
-            Featured product (homepage collections can pick it)
+            {t("general.featured")}
           </label>
         </div>
         <div className="mt-4"><SerialSettingField productId={typeof base.id === "string" ? base.id : undefined} /></div>
         <div className="mt-4"><SellingPanel productId={typeof base.id === "string" ? base.id : undefined} simple={form.variants.length === 0} refresh={base.version} /></div>
       </Section>
 
-      <Section id="general-price" title="Price and stock" description={hasVariants ? undefined : "Prices are in tenge (₸). Stock is the on-hand quantity at the main location; saving writes a stock movement."}>
+      <Section id="general-price" title={t("general.priceStock")} description={hasVariants ? undefined : t("general.priceStockDescription")}>
         {hasVariants ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border border-[#d9d9d9] bg-[#f7f7f7] px-4 py-3 text-[13px]">
             <p>
-              <strong>{form.variants.length} variants</strong> · {prices.length ? `${formatKzt(Math.min(...prices))}${Math.min(...prices) !== Math.max(...prices) ? ` – ${formatKzt(Math.max(...prices))}` : ""}` : "no prices yet"} · {stockSum} in stock. SKU, price and stock are set per variant.
+              {t.rich("general.variantsSummary", { b: (chunks) => <strong>{chunks}</strong>, count: form.variants.length, stock: stockSum, prices: prices.length ? `${fmt.kzt(Math.min(...prices))}${Math.min(...prices) !== Math.max(...prices) ? ` – ${fmt.kzt(Math.max(...prices))}` : ""}` : t("general.noPrices") })}
             </p>
-            <Button size="sm" variant="secondary" onClick={() => onOpenTab("variants")}>Edit variants</Button>
+            <Button size="sm" variant="secondary" onClick={() => onOpenTab("variants")}>{t("general.editVariants")}</Button>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="SKU / part number" htmlFor="product-sku" required error={skuConflict ? "Another product already uses this SKU." : undefined}>
+            <Field label={t("general.skuLabel")} htmlFor="product-sku" required error={skuConflict ? t("general.skuConflict") : undefined}>
               <input id="product-sku" value={form.sku} onChange={(event) => update({ sku: event.target.value })} placeholder="010-02905-11" aria-invalid={skuConflict || undefined} className={cn(inputClass, "font-mono", skuConflict && "border-[#c20f2f]")} />
             </Field>
-            <Field label="Price, ₸" htmlFor="product-price" required>
+            <Field label={t("general.priceLabel")} htmlFor="product-price" required>
               <input id="product-price" type="number" inputMode="decimal" min={0} step="1" value={form.price ?? ""} onChange={(event) => update({ price: numberOrNull(event.target.value) })} className={cn(inputClass, "tabular-nums")} />
             </Field>
-            <Field label="Compare-at price, ₸" htmlFor="product-compare" hint="Shown struck through when higher than the price.">
+            <Field label={t("general.compareLabel")} htmlFor="product-compare" hint={t("general.compareHint")}>
               <input id="product-compare" type="number" inputMode="decimal" min={0} step="1" value={form.originalPrice ?? ""} onChange={(event) => update({ originalPrice: numberOrNull(event.target.value) })} className={cn(inputClass, "tabular-nums")} />
             </Field>
-            <Field label="Stock on hand" htmlFor="product-stock" hint={reserved > 0 ? `${reserved} reserved by open orders · ${Math.max(0, form.stock - reserved)} available` : editor.isNew ? "Opening stock for the main location." : undefined}>
+            <Field label={t("general.stockOnHand")} htmlFor="product-stock" hint={reserved > 0 ? t("general.stockReserved", { reserved, available: Math.max(0, form.stock - reserved) }) : editor.isNew ? t("general.openingStock") : undefined}>
               <input id="product-stock" type="number" inputMode="numeric" min={0} step="1" value={form.stock} onChange={(event) => update({ stock: Math.max(0, Math.trunc(Number(event.target.value) || 0)) })} className={cn(inputClass, "tabular-nums")} />
             </Field>
-            <Field label="Price suffix" htmlFor="product-suffix" hint='Optional, e.g. "and up".'>
+            <Field label={t("general.priceSuffix")} htmlFor="product-suffix" hint={t("general.priceSuffixHint")}>
               <input id="product-suffix" value={form.priceSuffix} onChange={(event) => update({ priceSuffix: event.target.value })} className={inputClass} />
             </Field>
           </div>
         )}
         {hasVariants && (
           <div className="mt-4 max-w-xs">
-            <Field label="Price suffix" htmlFor="product-suffix" hint='Optional, e.g. "and up".'>
+            <Field label={t("general.priceSuffix")} htmlFor="product-suffix" hint={t("general.priceSuffixHint")}>
               <input id="product-suffix" value={form.priceSuffix} onChange={(event) => update({ priceSuffix: event.target.value })} className={inputClass} />
             </Field>
           </div>
         )}
       </Section>
 
-      <Section id="general-categories" title="Categories" description="The product appears on every ticked category page and its parents. The primary category drives breadcrumbs.">
+      <Section id="general-categories" title={t("general.categories")} description={t("general.categoriesDescription")}>
         <CategoryPicker value={form.categories} onChange={(categories) => update({ categories })} />
       </Section>
 
-      <Section id="general-description" title="Description">
-        <Field label="Short description" htmlFor="product-description" hint="Shown under the price and used as the default search description.">
+      <Section id="general-description" title={t("general.description")}>
+        <Field label={t("general.shortDescription")} htmlFor="product-description" hint={t("general.descriptionHint")}>
           <textarea id="product-description" rows={4} value={form.description} onChange={(event) => update({ description: event.target.value })} className={cn(inputClass, "h-auto py-2 leading-relaxed")} />
         </Field>
       </Section>
 
-      <Section id="general-filters" title="Catalog filters" description="Optional facets used by catalog filters.">
+      <Section id="general-filters" title={t("general.filters")} description={t("general.filtersDescription")}>
         <div className="space-y-4">
           <fieldset>
-            <legend className="mb-2 text-[12px] font-bold text-black">Activities</legend>
+            <legend className="mb-2 text-[12px] font-bold text-black">{t("general.activities")}</legend>
             <div className="flex flex-wrap gap-1.5">
               {[...new Set([...ACTIVITIES, ...form.activities])].map((activity) => {
                 const on = form.activities.includes(activity);
@@ -171,19 +176,19 @@ function GeneralEnglish({ editor, skuConflicts, onOpenTab, locale, onLocale }: {
             </div>
           </fieldset>
           <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-            <Field label="Size bucket" htmlFor="product-size" hint="≤42 mm Small · 43–46 mm Medium · ≥47 mm Large">
+            <Field label={t("general.sizeBucket")} htmlFor="product-size" hint={t("general.sizeHint")}>
               <Select id="product-size" value={form.caseSize} onChange={(event) => update({ caseSize: event.target.value as CMSProduct["caseSize"] })}>
-                <option value="Small">Small</option>
-                <option value="Medium">Medium</option>
-                <option value="Large">Large</option>
+                <option value="Small">{t("general.sizeSmall")}</option>
+                <option value="Medium">{t("general.sizeMedium")}</option>
+                <option value="Large">{t("general.sizeLarge")}</option>
               </Select>
             </Field>
-            <Field label="Level" htmlFor="product-level">
+            <Field label={t("general.level")} htmlFor="product-level">
               <Select id="product-level" value={form.level} onChange={(event) => update({ level: event.target.value as CMSProduct["level"] })}>
-                <option value="Entry">Entry</option>
-                <option value="Advanced">Advanced</option>
-                <option value="Premium">Premium</option>
-                <option value="Youth">Youth</option>
+                <option value="Entry">{t("general.levelEntry")}</option>
+                <option value="Advanced">{t("general.levelAdvanced")}</option>
+                <option value="Premium">{t("general.levelPremium")}</option>
+                <option value="Youth">{t("general.levelYouth")}</option>
               </Select>
             </Field>
           </div>

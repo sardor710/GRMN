@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { AlertTriangle, ExternalLink, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { SkuRow } from "@/contracts/admin-catalog";
 import type { ProductImage } from "@/lib/cms/types";
 import { Button, StatusSelect } from "@/components/admin/ui";
@@ -22,13 +23,16 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
   onSaved: (variant: SkuRow) => void;
   onOpenEditor: (row: SkuRow) => void;
 }) {
+  const t = useTranslations("products.catalog.quickEdit");
+  const tc = useTranslations("common.actions");
   const titleId = useId();
   const [price, setPrice] = useState(row.price === null ? "" : String(row.price));
   const [compareAt, setCompareAt] = useState(row.compareAt === null ? "" : String(row.compareAt));
   const [stock, setStock] = useState(String(row.stock.onHand));
   const [status, setStatus] = useState(row.status);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loadError, setLoadError] = useState("");
+  // A failed photo load: the HTTP status when there was a response (translated at render).
+  const [loadError, setLoadError] = useState<{ status?: number } | null>(null);
   const [imageIds, setImageIds] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ text: string; reload: boolean } | null>(null);
@@ -38,7 +42,7 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
     let active = true;
     fetch(`/api/admin/catalog/products/${encodeURIComponent(row.productId)}`, { cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error(`Photos could not be loaded (HTTP ${response.status}).`);
+        if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
         const body = (await response.json()) as { product?: { images?: ProductImage[]; version?: number; variants?: { id: string; imageIds?: string[]; stockBaseline?: number }[]; stockBaseline?: number } };
         const product = body.product ?? {};
         const variant = product.variants?.find((item) => item.id === row.variantId);
@@ -46,7 +50,7 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
         setLoaded({ images: product.images ?? [], imageIds: variant?.imageIds ?? [], version: product.version ?? row.productVersion, stockBaseline: variant?.stockBaseline ?? product.stockBaseline ?? row.stock.onHand });
         setImageIds(variant?.imageIds ?? []);
       })
-      .catch((reason: unknown) => { if (active) setLoadError(reason instanceof Error ? reason.message : "Photos could not be loaded."); });
+      .catch((reason: unknown) => { if (active) setLoadError({ status: (reason as { status?: number } | null)?.status }); });
     return () => { active = false; };
   }, [row.productId, row.variantId, row.productVersion, row.stock.onHand, reloadKey]);
 
@@ -86,11 +90,11 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
       const body = (await response.json().catch(() => null)) as { variant?: SkuRow; error?: { code?: string; message?: string } } | null;
       if (response.ok && body?.variant) { onSaved(body.variant); return; }
       const code = body?.error?.code;
-      if (response.status === 409 && code === "STOCK_CONFLICT") setError({ text: "Stock changed since this drawer opened (an order or a restock). Reload to see the current stock.", reload: true });
-      else if (response.status === 409) setError({ text: "This product was saved by someone else. Reload, then make the change again.", reload: true });
-      else setError({ text: body?.error?.message ? `Not saved: ${body.error.message}` : `Not saved (HTTP ${response.status}).`, reload: false });
+      if (response.status === 409 && code === "STOCK_CONFLICT") setError({ text: t("stockConflict"), reload: true });
+      else if (response.status === 409) setError({ text: t("savedElsewhere"), reload: true });
+      else setError({ text: body?.error?.message ? t("notSavedMessage", { message: body.error.message }) : t("notSavedHttp", { status: response.status }), reload: false });
     } catch {
-      setError({ text: "Network error: nothing was saved.", reload: false });
+      setError({ text: t("network"), reload: false });
     } finally {
       setSaving(false);
     }
@@ -111,42 +115,42 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
             <h2 id={titleId} className="g-heading truncate text-[22px] uppercase leading-tight">{row.productName}</h2>
             {row.options.length > 0 && <p className="mt-0.5 truncate text-[13px] text-[#333]">{row.options.map((option) => `${option.option}: ${option.value}`).join(" · ")}</p>}
           </div>
-          <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="Close quick edit"><X className="h-5 w-5" /></Button>
+          <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={t("close")}><X className="h-5 w-5" /></Button>
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="mb-1 block text-[12px] font-bold">Price, ₸</span>
+              <span className="mb-1 block text-[12px] font-bold">{t("price")}</span>
               <input type="number" inputMode="decimal" min={0} value={price} onChange={(event) => setPrice(event.target.value)} aria-invalid={invalidPrice || undefined} className={cn(field, invalidPrice && "border-[#c20f2f]")} />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[12px] font-bold">Compare-at, ₸</span>
+              <span className="mb-1 block text-[12px] font-bold">{t("compareAt")}</span>
               <input type="number" inputMode="decimal" min={0} value={compareAt} onChange={(event) => setCompareAt(event.target.value)} placeholder="—" className={field} />
             </label>
           </div>
           <div>
             <label className="block">
-              <span className="mb-1 block text-[12px] font-bold">Stock on hand</span>
+              <span className="mb-1 block text-[12px] font-bold">{t("stockOnHand")}</span>
               <input type="number" inputMode="numeric" min={0} value={stock} onChange={(event) => setStock(event.target.value)} className={cn(field, "max-w-[160px]")} />
             </label>
             <p className="mt-1 text-[12px] text-[#666]">
-              Loaded: {baseline} on hand · {row.stock.reserved} reserved · {row.stock.available} available. Saving records a stock movement; if stock changed meanwhile you are asked to reload.
+              {t("loaded", { onHand: baseline, reserved: row.stock.reserved, available: row.stock.available })}
             </p>
           </div>
           <label className="block max-w-[220px]">
-            <span className="mb-1 block text-[12px] font-bold">Status</span>
-            <StatusSelect value={status} options={VARIANT_STATUSES} onChange={setStatus} aria-label="Variant status" />
+            <span className="mb-1 block text-[12px] font-bold">{t("status")}</span>
+            <StatusSelect value={status} options={VARIANT_STATUSES} onChange={setStatus} aria-label={t("variantStatus")} />
           </label>
           <fieldset>
-            <legend className="mb-1 text-[12px] font-bold">Photos for this variant</legend>
-            <p className="mb-2 text-[12px] text-[#666]">Tick the product photos to show for this SKU; the first ticked is its main photo. None ticked = the product gallery.</p>
+            <legend className="mb-1 text-[12px] font-bold">{t("photos")}</legend>
+            <p className="mb-2 text-[12px] text-[#666]">{t("photosHint")}</p>
             {loadError ? (
-              <p className="text-[13px] text-[#c20f2f]">{loadError}</p>
+              <p className="text-[13px] text-[#c20f2f]">{loadError.status ? t("photosHttp", { status: loadError.status }) : t("photosFailed")}</p>
             ) : !loaded ? (
               <div className="grid grid-cols-4 gap-2" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-square animate-pulse bg-[#eee]" />)}</div>
             ) : loaded.images.length === 0 ? (
-              <p className="text-[13px] text-[#666]">The product has no photos yet.</p>
+              <p className="text-[13px] text-[#666]">{t("noPhotos")}</p>
             ) : (
               <ul className="grid grid-cols-4 gap-2">
                 {loaded.images.map((image) => {
@@ -156,7 +160,7 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
                       <button
                         type="button"
                         aria-pressed={order >= 0}
-                        aria-label={`${order >= 0 ? "Remove" : "Use"} photo ${image.alt || image.id}`}
+                        aria-label={order >= 0 ? t("removePhoto", { name: image.alt || image.id }) : t("usePhoto", { name: image.alt || image.id })}
                         onClick={() => toggleImage(image.id)}
                         className={cn("relative block aspect-square w-full border bg-white p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black", order >= 0 ? "border-2 border-black" : "border-[#d9d9d9] hover:border-black")}
                       >
@@ -176,15 +180,15 @@ export function QuickEditDrawer({ row, onClose, onSaved, onOpenEditor }: {
           {error && (
             <p role="alert" className="flex items-start gap-2 text-[13px] text-[#a30d28]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{error.text}{error.reload && <> <button type="button" className="font-bold underline" onClick={() => { setError(null); setLoaded(null); setReloadKey((value) => value + 1); }}>Reload</button></>}</span>
+              <span>{error.text}{error.reload && <> <button type="button" className="font-bold underline" onClick={() => { setError(null); setLoaded(null); setReloadKey((value) => value + 1); }}>{t("reload")}</button></>}</span>
             </p>
           )}
           <div className="flex items-center gap-2">
             <Button variant="link" className="mr-auto h-auto px-0" onClick={() => onOpenEditor(row)}>
-              Open full editor <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("openEditor")} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={save} loading={saving} disabled={!dirty || invalidPrice}>Save</Button>
+            <Button variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
+            <Button variant="primary" onClick={save} loading={saving} disabled={!dirty || invalidPrice}>{tc("save")}</Button>
           </div>
         </footer>
       </aside>

@@ -5,6 +5,7 @@
 // /api/admin/products/selling (outside the product's versioned Save). Rows are matched to the editor's variants by
 // SKU (case-insensitive): the product save itself matches variants by SKU, editor ids are not database ids.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 export interface VariantSellingDTO {
   id: string; sku: string; name: string | null; status: string;
@@ -23,6 +24,7 @@ export interface VariantSellingApi {
 
 /** `refresh` changes after a product save so newly created variants appear. */
 export function useVariantSelling(productKey: string | undefined, refresh?: unknown): VariantSellingApi {
+  const t = useTranslations("products");
   const [rows, setRows] = useState<VariantSellingDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -38,11 +40,11 @@ export function useVariantSelling(productKey: string | undefined, refresh?: unkn
         const body = await response.json().catch(() => null) as { variants?: VariantSellingDTO[]; error?: { message?: string } } | null;
         if (!live) return;
         if (response.ok && body?.variants) setRows(body.variants);
-        else setError(body?.error?.message ?? "Pre-order settings could not be loaded.");
+        else setError(body?.error?.message ?? t("selling.loadFailed"));
       })
-      .catch(() => { if (live) setError("Pre-order settings could not be loaded."); });
+      .catch(() => { if (live) setError(t("selling.loadFailed")); });
     return () => { live = false; };
-  }, [key, refresh]);
+  }, [key, refresh, t]);
 
   const setVariants = useCallback((variantIds: string[], change: VariantSellingChange): Promise<boolean> => {
     if (!key || !variantIds.length) return Promise.resolve(false);
@@ -52,16 +54,16 @@ export function useVariantSelling(productKey: string | undefined, refresh?: unkn
         const response = await fetch("/api/admin/products/selling", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "variants", productId: key, variantIds, ...change }) });
         const body = await response.json().catch(() => null) as { variants?: VariantSellingDTO[]; error?: { message?: string } } | null;
         if (response.ok && body?.variants) { setRows(body.variants); return true; }
-        setError(body?.error?.message ?? "Could not save.");
+        setError(body?.error?.message ?? t("selling.couldNotSave"));
         return false;
-      } catch { setError("Could not save."); return false; }
+      } catch { setError(t("selling.couldNotSave")); return false; }
       finally { pending.current -= 1; if (pending.current === 0) setSaving(false); }
     };
     // One after another, so a limit typed and then a tick land in that order.
     const run = queue.current.then(send, send);
     queue.current = run;
     return run;
-  }, [key]);
+  }, [key, t]);
 
   const bySku = useMemo(() => new Map((rows ?? []).map(row => [row.sku.trim().toLowerCase(), row])), [rows]);
   return { bySku, loaded: rows !== null, saving, error, setVariants };

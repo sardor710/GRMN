@@ -268,25 +268,60 @@ export function copyDeviceLinks(links: readonly DeviceLinkModel[], source: reado
 // ---------------------------------------------------------------------------------------------------------
 // Readback sentences (garmin.com "Compatible devices" wording)
 
-const variantCountText = (count: number, whole: boolean): string =>
-  count > 1 ? `all ${count} variants` : whole ? "all variants" : count === 1 ? "1 variant" : "no variants yet";
+/**
+ * Words of the readback sentences. English by default (tests and garmin.com wording); the admin passes the
+ * translated set built from the `products.compat.state.*` messages so RU/KZ staff read them in their language.
+ */
+export interface CompatibilityWords {
+  /** "all 14 variants" (count > 1), "all variants", "1 variant", "no variants yet". */
+  variantCount(count: number, whole: boolean): string;
+  /** " · only this accessory's SKU 010-…" (leading separator included). */
+  onlyAccessorySku(sku: string): string;
+  /** "All variants". */
+  allVariants: string;
+  /** "51 mm only". */
+  scopeOnly(label: string): string;
+  /** "All variants · SKU 010-… of the accessory". */
+  scopeWithAccessorySku(scope: string, sku: string): string;
+  /** Group of accessories outside every accessory category. */
+  otherGroup: string;
+  /** "QuickFit 22 mm fits every MARQ case". */
+  quickFitWhole(width: number, family: string): string;
+  /** "QuickFit 22 mm usually fits the 47 mm / 51 mm case". */
+  quickFitUsual(width: number, labels: string): string;
+  /** "Every Bands › QuickFit 22 mm accessory · 47 mm only · live, 6 products today" (`sizes` null = every size). */
+  typeLink(where: string, sizes: string | null, productCount: number): string;
+}
+
+export const ENGLISH_COMPATIBILITY_WORDS: CompatibilityWords = {
+  variantCount: (count, whole) => (count > 1 ? `all ${count} variants` : whole ? "all variants" : count === 1 ? "1 variant" : "no variants yet"),
+  onlyAccessorySku: (sku) => ` · only this accessory's SKU ${sku}`,
+  allVariants: "All variants",
+  scopeOnly: (label) => `${label} only`,
+  scopeWithAccessorySku: (scope, sku) => `${scope} · SKU ${sku} of the accessory`,
+  otherGroup: "Other",
+  quickFitWhole: (width, family) => `QuickFit ${width} mm fits every ${family} case`,
+  quickFitUsual: (width, labels) => `QuickFit ${width} mm usually fits the ${labels} case`,
+  typeLink: (where, sizes, productCount) =>
+    `Every ${where} accessory${sizes ? ` · ${sizes} only` : ""} · live, ${productCount ? `${productCount} ${productCount === 1 ? "product" : "products"} today` : "none filed yet"}`,
+};
 
 export interface DeviceSentence { line: DeviceLine; text: string }
 
 /** "fēnix 9 Pro – 51 mm (all 14 variants)", "Forerunner 970 (all variants)", "fēnix 9 Pro – SKU 010-… (1 variant)". */
-export function describeDeviceLink(link: DeviceLinkModel): DeviceSentence[] {
-  const suffix = link.accessoryVariantSku ? ` · only this accessory's SKU ${link.accessoryVariantSku}` : "";
-  if (isWholeDevice(link)) return [{ line: { kind: "whole" }, text: `${link.name} (${variantCountText(link.deviceVariantCount, true)})${suffix}` }];
+export function describeDeviceLink(link: DeviceLinkModel, words: CompatibilityWords = ENGLISH_COMPATIBILITY_WORDS): DeviceSentence[] {
+  const suffix = link.accessoryVariantSku ? words.onlyAccessorySku(link.accessoryVariantSku) : "";
+  if (isWholeDevice(link)) return [{ line: { kind: "whole" }, text: `${link.name} (${words.variantCount(link.deviceVariantCount, true)})${suffix}` }];
   return [
-    ...link.optionValues.map((value): DeviceSentence => ({ line: { kind: "value", id: value.id }, text: `${link.name} – ${value.label} (${variantCountText(value.variantCount, false)})${suffix}` })),
-    ...link.variants.map((variant): DeviceSentence => ({ line: { kind: "variant", sku: variant.sku }, text: `${link.name} – SKU ${variant.sku}${variant.title ? ` ${variant.title}` : ""} (1 variant)${suffix}` })),
+    ...link.optionValues.map((value): DeviceSentence => ({ line: { kind: "value", id: value.id }, text: `${link.name} – ${value.label} (${words.variantCount(value.variantCount, false)})${suffix}` })),
+    ...link.variants.map((variant): DeviceSentence => ({ line: { kind: "variant", sku: variant.sku }, text: `${link.name} – SKU ${variant.sku}${variant.title ? ` ${variant.title}` : ""} (${words.variantCount(1, false)})${suffix}` })),
   ];
 }
 
 /** Device-side scope text: "All variants", "51 mm only", "SKU 010-… only". */
-export function describeAccessoryScope(link: { scope?: "device" | "optionValue" | "variant"; scopeLabel?: string; accessoryVariantSku: string | null }): string {
-  const scope = !link.scope || link.scope === "device" ? "All variants" : `${link.scopeLabel ?? ""} only`;
-  return link.accessoryVariantSku ? `${scope} · SKU ${link.accessoryVariantSku} of the accessory` : scope;
+export function describeAccessoryScope(link: { scope?: "device" | "optionValue" | "variant"; scopeLabel?: string; accessoryVariantSku: string | null }, words: CompatibilityWords = ENGLISH_COMPATIBILITY_WORDS): string {
+  const scope = !link.scope || link.scope === "device" ? words.allVariants : words.scopeOnly(link.scopeLabel ?? "");
+  return link.accessoryVariantSku ? words.scopeWithAccessorySku(scope, link.accessoryVariantSku) : scope;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -352,17 +387,17 @@ export interface AccessoryGroup { key: string; name: string; rows: AccessoryDisp
  * form plus read-only finer links from the accessory side. A finer link whose accessory is now linked to the
  * whole device is hidden (the whole-device row covers it and the server collapses it on save).
  */
-export function groupAccessories(accessories: readonly AccessoryLinkModel[], fine: readonly FineAccessoryLink[], taxonomy: readonly TaxonomyNode[]): AccessoryGroup[] {
+export function groupAccessories(accessories: readonly AccessoryLinkModel[], fine: readonly FineAccessoryLink[], taxonomy: readonly TaxonomyNode[], words: CompatibilityWords = ENGLISH_COMPATIBILITY_WORDS): AccessoryGroup[] {
   const rows: AccessoryDisplayRow[] = [
-    ...accessories.map((link) => ({ ...link, editable: true, scopeText: describeAccessoryScope({ accessoryVariantSku: link.accessoryVariantSku }) })),
+    ...accessories.map((link) => ({ ...link, editable: true, scopeText: describeAccessoryScope({ accessoryVariantSku: link.accessoryVariantSku }, words) })),
     ...fine.filter((link) => !hasWholeAccessory(accessories, link.productKey)).map((link) => ({
       productKey: link.productKey, name: link.name, thumbnail: link.thumbnail, categoryKey: link.categoryKey, categoryName: link.categoryName, status: link.status,
-      accessoryVariantSku: link.accessoryVariantSku, editable: false, scopeText: describeAccessoryScope(link),
+      accessoryVariantSku: link.accessoryVariantSku, editable: false, scopeText: describeAccessoryScope(link, words),
     })),
   ];
   const order = accessoryCategories(taxonomy);
   const groups = new Map<string, AccessoryGroup>(order.map((node) => [node.key, { key: node.key, name: node.name, rows: [] }]));
-  const other: AccessoryGroup = { key: "", name: "Other", rows: [] };
+  const other: AccessoryGroup = { key: "", name: words.otherGroup, rows: [] };
   for (const row of rows) {
     const root = accessoryRootFor(row.categoryKey, taxonomy);
     (root ? groups.get(root.key) ?? other : other).rows.push(row);
@@ -389,9 +424,9 @@ const CASE_RANGES: Record<20 | 22 | 26, [number, number]> = { 20: [38, 44], 22: 
  * 26 ≈ 50–51 mm (and every Enduro). Returns the device's matching option values, "whole" for MARQ/Enduro,
  * or null when nothing in the catalog matches.
  */
-export function suggestForWidth(width: 20 | 22 | 26, device: Pick<DeviceSummary, "name" | "options">): { whole: true; text: string } | { whole: false; valueIds: string[]; labels: string[]; text: string } | null {
+export function suggestForWidth(width: 20 | 22 | 26, device: Pick<DeviceSummary, "name" | "options">, words: CompatibilityWords = ENGLISH_COMPATIBILITY_WORDS): { whole: true; text: string } | { whole: false; valueIds: string[]; labels: string[]; text: string } | null {
   if ((width === 22 && /marq/i.test(device.name)) || (width === 26 && /enduro/i.test(device.name))) {
-    return { whole: true, text: `QuickFit ${width} mm fits every ${/marq/i.test(device.name) ? "MARQ" : "Enduro"} case` };
+    return { whole: true, text: words.quickFitWhole(width, /marq/i.test(device.name) ? "MARQ" : "Enduro") };
   }
   const [min, max] = CASE_RANGES[width];
   const values = device.options.flatMap((option) => option.values).filter((value) => {
@@ -402,7 +437,7 @@ export function suggestForWidth(width: 20 | 22 | 26, device: Pick<DeviceSummary,
   });
   if (!values.length) return null;
   const labels = values.map((value) => value.label);
-  return { whole: false, valueIds: values.map((value) => value.id), labels, text: `QuickFit ${width} mm usually fits the ${labels.join(" / ")} case` };
+  return { whole: false, valueIds: values.map((value) => value.id), labels, text: words.quickFitUsual(width, labels.join(" / ")) };
 }
 
 /** Number shown on the tab: links on either side, plus finer accessory-side links shown read-only on a device. */
@@ -421,9 +456,8 @@ export function addTypeLink(links: readonly TypeLinkModel[], link: TypeLinkModel
 export const removeTypeLink = (links: readonly TypeLinkModel[], categoryKey: string): TypeLinkModel[] => links.filter((link) => link.categoryKey !== categoryKey);
 
 /** "Every Bands › QuickFit 22 mm accessory · 47 mm only · live, 6 products today". */
-export function describeTypeLink(link: TypeLinkModel): string {
+export function describeTypeLink(link: TypeLinkModel, words: CompatibilityWords = ENGLISH_COMPATIBILITY_WORDS): string {
   const where = link.parentName ? `${link.parentName} › ${link.name}` : link.name;
-  const sizes = link.optionValues.length ? ` · ${link.optionValues.map((value) => value.label).join(", ")} only` : "";
-  const count = link.productCount ? `${link.productCount} ${link.productCount === 1 ? "product" : "products"} today` : "none filed yet";
-  return `Every ${where} accessory${sizes} · live, ${count}`;
+  const sizes = link.optionValues.length ? link.optionValues.map((value) => value.label).join(", ") : null;
+  return words.typeLink(where, sizes, link.productCount);
 }

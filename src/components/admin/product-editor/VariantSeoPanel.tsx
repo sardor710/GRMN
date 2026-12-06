@@ -4,6 +4,7 @@
 // EN / RU / KK. A blank field means the storefront generates the text (shown here as the placeholder); the button
 // copies the generated text into the fields so it can be edited.
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/admin/ui";
 import { LocaleTabs, type ContentLocale } from "@/components/admin/LocaleTabs";
 import { Section } from "./Field";
@@ -16,6 +17,7 @@ const SITE_HOST = (process.env.NEXT_PUBLIC_SITE_URL || "https://garmin.tigr.uz")
 const textareaClass = inputClass.replace("h-10", "min-h-[64px] py-2");
 
 export function VariantSeoPanel({ editor }: { editor: ProductEditorState }) {
+  const t = useTranslations("products");
   const { form, update } = editor;
   const [locale, setLocale] = useState<ContentLocale>("ru");
   const [overwrite, setOverwrite] = useState(false);
@@ -45,16 +47,16 @@ export function VariantSeoPanel({ editor }: { editor: ProductEditorState }) {
   return (
     <Section
       id="variant-seo"
-      title="Variant pages"
-      description="Each variant has its own page for Google. Leave a field empty to use the generated text (shown in grey); it follows the variant's options and the product's translations."
+      title={t("variants.seo.title")}
+      description={t("variants.seo.description")}
       actions={
         <>
           <label className="flex items-center gap-2 text-[12px] text-black">
             <input type="checkbox" checked={overwrite} onChange={(event) => setOverwrite(event.target.checked)} />
-            Overwrite filled fields
+            {t("variants.seo.overwrite")}
           </label>
           <Button size="sm" onClick={() => update((previous) => ({ ...previous, variants: fillVariantSeo(previous, translations, overwrite) }))}>
-            Generate SEO for all variants (EN/RU/KZ)
+            {t("variants.seo.generate")}
           </Button>
         </>
       }
@@ -74,11 +76,11 @@ export function VariantSeoPanel({ editor }: { editor: ProductEditorState }) {
               </div>
               <div className="grid gap-2">
                 <label className="block text-[12px] font-bold text-black">
-                  SEO title <span className="font-normal text-[#666]">({(title || preview?.title || "").length}/60)</span>
+                  {t("variants.seo.seoTitle")} <span className="font-normal text-[#666]">({(title || preview?.title || "").length}/60)</span>
                   <input value={title} maxLength={70} placeholder={preview?.title} onChange={(event) => setField(variant.id, "title", event.target.value)} className={`${inputClass} mt-1 font-normal`} />
                 </label>
                 <label className="block text-[12px] font-bold text-black">
-                  Meta description <span className="font-normal text-[#666]">({(description || preview?.description || "").length}/160)</span>
+                  {t("variants.seo.metaDescription")} <span className="font-normal text-[#666]">({(description || preview?.description || "").length}/160)</span>
                   <textarea value={description} maxLength={200} placeholder={preview?.description} onChange={(event) => setField(variant.id, "description", event.target.value)} className={`${textareaClass} mt-1 font-normal`} />
                 </label>
               </div>

@@ -4,6 +4,20 @@ import type { TaxonomyNode } from "../../../contracts/admin-catalog.ts";
 // and the quick-edit drawer. Admin ▸ Categories calls invalidateTaxonomy() after every write, and the request
 // revalidates with the server (ETag → cheap 304), so new series and accessory types show at once (2026-11-22).
 let cached: TaxonomyNode[] | null = null;
+
+/** A failed tree load. The message stays English (logs, non-React callers); `reason` lets screens translate it. */
+// No constructor parameter properties: unit tests load this file with Node's type stripping.
+export class TaxonomyLoadError extends Error {
+  readonly reason: "postgres" | "http" | "invalid";
+  readonly status?: number;
+  constructor(message: string, reason: "postgres" | "http" | "invalid", status?: number) {
+    super(message);
+    this.name = "TaxonomyLoadError";
+    this.reason = reason;
+    this.status = status;
+  }
+}
+
 let inflight: Promise<TaxonomyNode[]> | null = null;
 
 export function loadTaxonomy(force = false): Promise<TaxonomyNode[]> {
@@ -11,9 +25,11 @@ export function loadTaxonomy(force = false): Promise<TaxonomyNode[]> {
   if (inflight && !force) return inflight;
   inflight = fetch("/api/admin/catalog/taxonomy", { cache: "no-cache" })
     .then(async (response) => {
-      if (!response.ok) throw new Error(response.status === 501 ? "Categories need the PostgreSQL catalog." : `Categories could not be loaded (HTTP ${response.status}).`);
+      if (!response.ok) throw response.status === 501
+        ? new TaxonomyLoadError("Categories need the PostgreSQL catalog.", "postgres", 501)
+        : new TaxonomyLoadError(`Categories could not be loaded (HTTP ${response.status}).`, "http", response.status);
       const body = (await response.json()) as { categories?: TaxonomyNode[] };
-      if (!Array.isArray(body.categories)) throw new Error("Invalid category response");
+      if (!Array.isArray(body.categories)) throw new TaxonomyLoadError("Invalid category response", "invalid");
       cached = body.categories;
       return cached;
     })

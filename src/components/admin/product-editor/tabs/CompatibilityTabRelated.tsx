@@ -2,22 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { PickerRow } from "@/contracts/admin-catalog";
 import { Button, StatusBadge } from "@/components/admin/ui";
 import { useDebouncedValue } from "@/components/admin/catalog/useDebouncedValue";
 import { cn } from "@/lib/utils";
 import { Section } from "../Field";
-import { formatKzt, inputClass } from "../shared";
+import { inputClass } from "../shared";
+import { useAdminFormat, type AdminFormat } from "@/lib/admin/format";
 import type { ProductEditorState } from "../useProductEditorState";
+import { CatalogLoadError, loadErrorText } from "./CompatibilityTabDialogs";
 
 // "You may also like" / related products (relations.related), the last section of the Accessories &
 // compatibility tab. The picker loads lazily from GET /api/admin/catalog/picker only when the tab is open.
 type PickerState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; items: PickerRow[]; nextCursor: string | null; loadingMore: boolean };
 
-const priceRange = (row: PickerRow) =>
-  row.price.min === null ? "—" : row.price.max !== null && row.price.max !== row.price.min ? `${formatKzt(row.price.min)} – ${formatKzt(row.price.max)}` : formatKzt(row.price.min);
+const priceRange = (row: PickerRow, kzt: AdminFormat["kzt"]) =>
+  row.price.min === null ? "—" : row.price.max !== null && row.price.max !== row.price.min ? `${kzt(row.price.min)} – ${kzt(row.price.max)}` : kzt(row.price.min);
 
 export function RelatedProductsSection({ editor }: { editor: ProductEditorState }) {
+  const t = useTranslations("products");
+  const { kzt } = useAdminFormat();
   const { form, update, productKey } = editor;
   const [query, setQuery] = useState("");
   const search = useDebouncedValue(query.trim(), 250);
@@ -32,7 +37,7 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
     if (productKey) params.set("exclude", productKey);
     if (cursor) params.set("cursor", cursor);
     const response = await fetch(`/api/admin/catalog/picker?${params}`, { cache: "no-store" });
-    if (!response.ok) throw new Error(`Products could not be loaded (HTTP ${response.status}).`);
+    if (!response.ok) throw new CatalogLoadError("products", response.status, `Products could not be loaded (HTTP ${response.status}).`);
     const body = (await response.json()) as { items?: PickerRow[]; nextCursor?: string | null };
     const items = Array.isArray(body.items) ? body.items : [];
     remember(items);
@@ -44,7 +49,7 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
     setState({ status: "loading" });
     fetchPage()
       .then((page) => { if (active) setState({ status: "ready", ...page, loadingMore: false }); })
-      .catch((error: unknown) => { if (active) setState({ status: "error", message: error instanceof Error ? error.message : "Products could not be loaded." }); });
+      .catch((error: unknown) => { if (active) setState({ status: "error", message: loadErrorText(t, error, t("compat.dialogs.productsFailed")) }); });
     return () => { active = false; };
     // fetchPage only reads `search` and `productKey`
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -57,7 +62,7 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
       const page = await fetchPage(state.nextCursor);
       setState({ status: "ready", items: [...state.items, ...page.items], nextCursor: page.nextCursor, loadingMore: false });
     } catch (error) {
-      setState({ status: "error", message: error instanceof Error ? error.message : "Products could not be loaded." });
+      setState({ status: "error", message: loadErrorText(t, error, t("compat.dialogs.productsFailed")) });
     }
   };
 
@@ -68,14 +73,14 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
   return (
     <Section
       id="related-products"
-      title="You may also like"
-      description="Related products shown at the bottom of the product page, in this order. They do not need to fit this product; use the sections above for that."
+      title={t("compat.related.title")}
+      description={t("compat.related.description")}
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div>
-          <h4 className="mb-2 text-[12px] font-bold text-black">Selected · {form.related.length}</h4>
+          <h4 className="mb-2 text-[12px] font-bold text-black">{t("compat.related.selected", { count: form.related.length })}</h4>
           {form.related.length === 0 ? (
-            <p className="border border-dashed border-[#bfbfbf] bg-white px-4 py-6 text-[13px] text-[#666]">None yet. Tick products on the right.</p>
+            <p className="border border-dashed border-[#bfbfbf] bg-white px-4 py-6 text-[13px] text-[#666]">{t("compat.related.none")}</p>
           ) : (
             <ol className="divide-y divide-[#f0f0f0] border border-[#d9d9d9] bg-white">
               {form.related.map((id, index) => {
@@ -85,7 +90,7 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
                     <span className="w-5 shrink-0 text-right tabular-nums text-[#8c8c8c]">{index + 1}</span>
                     <Thumb src={row?.thumbnail ?? null} />
                     <span className="min-w-0 flex-1 truncate">{row?.name ?? <span className="font-mono text-[12px]">{id}</span>}</span>
-                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${row?.name ?? id}`} onClick={() => update((previous) => ({ ...previous, related: previous.related.filter((item) => item !== id) }))}>
+                    <Button size="icon-sm" variant="ghost" aria-label={t("compat.related.remove", { name: row?.name ?? id })} onClick={() => update((previous) => ({ ...previous, related: previous.related.filter((item) => item !== id) }))}>
                       <X className="h-4 w-4" />
                     </Button>
                   </li>
@@ -97,15 +102,15 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
         <div>
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#808080]" aria-hidden="true" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, SKU or family" aria-label="Search products to relate" className={cn(inputClass, "pl-9")} />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("compat.related.searchPlaceholder")} aria-label={t("compat.related.searchLabel")} className={cn(inputClass, "pl-9")} />
           </div>
           <div className="max-h-[460px] overflow-y-auto border border-[#d9d9d9] bg-white" aria-busy={state.status === "loading"}>
             {state.status === "loading" ? (
-              <ul aria-label="Loading products">{Array.from({ length: 6 }, (_, i) => <li key={i} className="flex items-center gap-3 border-b border-[#f0f0f0] px-3 py-2.5"><span className="h-9 w-9 animate-pulse bg-[#eee]" /><span className="h-3 w-1/2 animate-pulse bg-[#eee]" /></li>)}</ul>
+              <ul aria-label={t("compat.dialogs.loadingProducts")}>{Array.from({ length: 6 }, (_, i) => <li key={i} className="flex items-center gap-3 border-b border-[#f0f0f0] px-3 py-2.5"><span className="h-9 w-9 animate-pulse bg-[#eee]" /><span className="h-3 w-1/2 animate-pulse bg-[#eee]" /></li>)}</ul>
             ) : state.status === "error" ? (
               <p role="alert" className="p-4 text-[13px] text-[#c20f2f]">{state.message}</p>
             ) : state.items.length === 0 ? (
-              <p className="p-4 text-[13px] text-[#666]">{search ? `No product matches “${search}”.` : "No other products yet."}</p>
+              <p className="p-4 text-[13px] text-[#666]">{search ? t("compat.related.noMatch", { search }) : t("compat.related.noOthers")}</p>
             ) : (
               <ul className="divide-y divide-[#f0f0f0]">
                 {state.items.map((row) => {
@@ -119,7 +124,7 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
                           <span className="block truncate font-medium text-black">{row.name}</span>
                           <span className="block truncate text-[12px] text-[#666]">{[row.family, row.primaryCategory?.name].filter(Boolean).join(" · ") || "—"}</span>
                         </span>
-                        <span className="hidden shrink-0 text-right tabular-nums sm:block">{priceRange(row)}</span>
+                        <span className="hidden shrink-0 text-right tabular-nums sm:block">{priceRange(row, kzt)}</span>
                         {row.status !== "published" && <StatusBadge status={row.status} />}
                       </label>
                     </li>
@@ -129,7 +134,7 @@ export function RelatedProductsSection({ editor }: { editor: ProductEditorState 
             )}
             {state.status === "ready" && state.nextCursor && (
               <div className="border-t border-[#f0f0f0] p-2 text-center">
-                <Button size="sm" variant="outline" loading={state.loadingMore} onClick={loadMore}>Load more</Button>
+                <Button size="sm" variant="outline" loading={state.loadingMore} onClick={loadMore}>{t("compat.dialogs.loadMore")}</Button>
               </div>
             )}
           </div>

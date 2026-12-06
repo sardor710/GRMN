@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { LanguageSwitch } from "@/components/admin/LanguageSwitch";
 import { cn } from "@/lib/utils";
 import { getLocalizedField, setLocalizedField, windowMissing, type ContentLocale, type LocalizedValue, type OverlayPath, type TranslationWindow } from "./localized-field";
@@ -20,16 +21,17 @@ export function TranslationBar({ editor, window, locale, onLocale, structural = 
   structural?: boolean;
   className?: string;
 }) {
+  const t = useTranslations("products");
   const { form } = editor;
   const missing = { ru: windowMissing(form, "ru", window), kk: windowMissing(form, "kk", window) };
   return (
     <div className={cn("mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 border border-[#e5e5e5] bg-white px-3 py-2", className)}>
-      <span className="text-[12px] font-bold text-black">Language</span>
+      <span className="text-[12px] font-bold text-black">{t("translation.language")}</span>
       <LanguageSwitch value={locale} onChange={onLocale} missing={missing} />
       <p className="min-w-0 flex-1 text-[12px] text-[#666]" role="status">
         {locale === "en"
-          ? missing.ru || missing.kk ? "Switch to RU or KZ to review and fix the translation of this window." : "English is the main text."
-          : `${structural ? "Structure is edited in English. " : ""}Empty fields show the English text in grey; the store uses English there until you fill them.`}
+          ? missing.ru || missing.kk ? t("translation.hintEnMissing") : t("translation.hintEn")
+          : structural ? t("translation.hintStructural") : t("translation.hintOverlay")}
       </p>
     </div>
   );

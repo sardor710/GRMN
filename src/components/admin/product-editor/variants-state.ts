@@ -127,22 +127,34 @@ export function variantReadiness(variant: Pick<ProductVariant, "sku" | "status" 
   return { ready: blockers.length === 0, blockers };
 }
 
-/** SKU problems per variant id: empty, duplicated inside the product, or rejected by the server (409). */
-export function skuIssues(variants: readonly ProductVariant[], conflicts: readonly string[] = []): Map<string, string> {
+/** SKU problem codes per variant id: empty, duplicated inside the product, or rejected by the server (409). */
+export type SkuIssue = "required" | "taken" | "duplicate";
+export const SKU_ISSUE_TEXT: Record<SkuIssue, string> = {
+  required: "SKU is required",
+  taken: "SKU already used by another product",
+  duplicate: "Duplicate SKU in this product",
+};
+
+export function skuIssueCodes(variants: readonly ProductVariant[], conflicts: readonly string[] = []): Map<string, SkuIssue> {
   const conflictSet = new Set(conflicts.map((sku) => sku.trim().toUpperCase()));
   const counts = new Map<string, number>();
   for (const variant of variants) {
     const key = variant.sku.trim().toUpperCase();
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const issues = new Map<string, string>();
+  const issues = new Map<string, SkuIssue>();
   for (const variant of variants) {
     const key = variant.sku.trim().toUpperCase();
-    if (!key) issues.set(variant.id, "SKU is required");
-    else if (conflictSet.has(key)) issues.set(variant.id, "SKU already used by another product");
-    else if ((counts.get(key) ?? 0) > 1) issues.set(variant.id, "Duplicate SKU in this product");
+    if (!key) issues.set(variant.id, "required");
+    else if (conflictSet.has(key)) issues.set(variant.id, "taken");
+    else if ((counts.get(key) ?? 0) > 1) issues.set(variant.id, "duplicate");
   }
   return issues;
+}
+
+/** SKU problems per variant id as English text (the admin screens translate the codes from skuIssueCodes). */
+export function skuIssues(variants: readonly ProductVariant[], conflicts: readonly string[] = []): Map<string, string> {
+  return new Map([...skuIssueCodes(variants, conflicts)].map(([id, code]) => [id, SKU_ISSUE_TEXT[code]]));
 }
 
 export interface VariantsSummary { total: number; ready: number; outOfStock: number; drafts: number; archived: number; skuProblems: number }
