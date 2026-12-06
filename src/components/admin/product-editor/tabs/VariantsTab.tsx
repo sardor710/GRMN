@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import type { ProductImage, ProductOption } from "@/lib/cms/types";
 import { VariantsStep } from "../VariantsStep";
 import type { VariantsUpdater } from "../VariantsTable";
@@ -12,6 +13,7 @@ import { VariantTexts } from "../VariantTexts";
 
 // Thin wrapper: the options/variants UI lives in VariantsStep (OptionsEditor + sync bar + VariantsTable).
 export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale }: { editor: ProductEditorState; skuConflicts: string[]; focusSku?: string | null } & LocaleProps) {
+  const t = useTranslations("products");
   const { form, update } = editor;
   // Owner 2026-12-06: pre-order / ETA / limit / request-only live in the variant rows; reloaded after each product save.
   const selling = useVariantSelling(typeof editor.base.id === "string" ? editor.base.id : undefined, editor.base.version);
@@ -39,7 +41,7 @@ export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale }
     return (
       <div>
         <TranslationBar editor={editor} window="variants" locale={locale} onLocale={onLocale} />
-        {form.variants.length ? <VariantTexts editor={editor} locale={locale} /> : <p className="text-[13px] text-[#666]">This product has no variants. Switch to EN to add them.</p>}
+        {form.variants.length ? <VariantTexts editor={editor} locale={locale} /> : <p className="text-[13px] text-[#666]">{t("variants.texts.noVariants")}</p>}
       </div>
     );
   }
