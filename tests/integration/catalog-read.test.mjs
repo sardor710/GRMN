@@ -190,3 +190,16 @@ test("M5.6 detail exposes sanitized overview HTML, spec groups and in-the-box ph
   assert.ok(!("overviewHtml" in plain)&&!("specGroups" in plain)&&!("inTheBoxItems" in plain));
   assert.deepEqual(plain.inTheBox,[]);
 });
+// M4 T4.2: All SKUs and the grouped view's expanded SKU rows show the product's primary category.
+test("sku rows carry the product primary category",async()=>{
+  const {listSkus,productVariantRows}=await import("../../src/server/cms/catalog-read.ts");
+  const withCategory=await product({name:"SkuCategoryFixture with"}),without=await product({name:"SkuCategoryFixture without"}),primary=randomUUID(),secondary=randomUUID();
+  await q("INSERT INTO categories(id,key,name) VALUES($1,'sku-cat-primary','Watches'),($2,'sku-cat-secondary','Extras')",[primary,secondary]);
+  await q("INSERT INTO product_categories(product_id,category_id,is_primary) VALUES($1,$2,true),($1,$3,false)",[withCategory.id,primary,secondary]);
+  const page=await listSkus(database.pool,{search:"SkuCategoryFixture"});
+  const byProduct=new Map(page.items.map(row=>[row.productId,row]));
+  assert.deepEqual(byProduct.get(withCategory.key).primaryCategory,{key:"sku-cat-primary",name:"Watches"});
+  assert.equal(byProduct.get(without.key).primaryCategory,null);
+  assert.deepEqual((await productVariantRows(database.pool,withCategory.key)).map(row=>row.primaryCategory),[{key:"sku-cat-primary",name:"Watches"}]);
+  assert.deepEqual((await productVariantRows(database.pool,without.key)).map(row=>row.primaryCategory),[null]);
+});

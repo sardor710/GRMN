@@ -1,12 +1,11 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, ChevronRight,  Package, Plus, Search, Trash2, X } from "lucide-react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, Archive, ChevronRight, Package, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import type { CatalogStockState, ProductListRow, SkuRow } from "@/contracts/admin-catalog";
 import { useCatalogList } from "@/hooks/useCatalogList";
 import { AdminDeleteError, archiveAdminRecord, deleteCatalogVariant, deleteProductPermanently } from "@/lib/admin-collection";
-import { Button, Select, StatusBadge, buttonClass } from "@/components/admin/ui";
+import { Button, Select, StatusBadge } from "@/components/admin/ui";
 import { controlRadius } from "@/components/admin/ui/shape";
 import { CategoryFilter } from "@/components/admin/catalog/CategoryFilter";
 import { QuickEditDrawer } from "@/components/admin/catalog/QuickEditDrawer";
@@ -166,8 +165,6 @@ export default function CatalogScreen() {
               </button>
             ))}
           </div>
-          {/* RU/KZ translations, auto-translate and per-variant content still live in the document editor. */}
-          <Link href="/admin/products/content" className={buttonClass({ variant: "outline" })}>Translations</Link>
           {/* Stock file (owner 2026-12-05): download menu + guided upload, icons only. */}
           <StockFileButtons onUpload={() => openStockFile()} />
           <Button variant="primary" onClick={() => setEditor({ key: null })}>
@@ -290,12 +287,31 @@ function StockCell({ available, onHand, compact = false }: { available: number; 
 const th = "px-3 py-2.5 text-left text-[12px] font-bold uppercase tracking-[0.04em] text-[#333]";
 const td = "px-3 py-3 align-middle";
 
-function SkeletonRows({ columns, rows = 8 }: { columns: number; rows?: number }) {
+// Owner 2026-12-06 (A5): Grouped and All SKUs show the same columns, defined once here. `show` is the responsive
+// visibility shared by the header cell and every body cell of that column, so the two views can never drift apart.
+type ColumnKey = "expand" | "product" | "category" | "variants" | "stock" | "price" | "status" | "updated" | "actions";
+const COLUMNS: readonly { key: ColumnKey; label: string; srOnly?: boolean; show: string; head?: string; cell?: string }[] = [
+  { key: "expand", label: "Expand", srOnly: true, show: "", head: "w-10", cell: "pr-0" },
+  { key: "product", label: "Product", show: "", cell: "min-w-[220px]" },
+  { key: "category", label: "Category", show: "hidden xl:table-cell" },
+  { key: "variants", label: "Variants", show: "hidden md:table-cell" },
+  { key: "stock", label: "Stock", show: "" },
+  { key: "price", label: "Price", show: "hidden md:table-cell", cell: "whitespace-nowrap tabular-nums" },
+  { key: "status", label: "Status", show: "hidden sm:table-cell" },
+  { key: "updated", label: "Updated", show: "hidden lg:table-cell", cell: "whitespace-nowrap text-[#666]" },
+  { key: "actions", label: "Actions", srOnly: true, show: "", head: "text-right", cell: "whitespace-nowrap text-right" },
+];
+const COLUMN_COUNT = COLUMNS.length;
+const column = (key: ColumnKey) => COLUMNS.find((entry) => entry.key === key)!;
+const cellClass = (key: ColumnKey, extra?: string) => cn(td, column(key).show, column(key).cell, extra);
+const none = <span className="text-[#a6a6a6]">—</span>;
+
+function SkeletonRows({ rows = 8 }: { rows?: number }) {
   return (
     <>
       {Array.from({ length: rows }, (_, i) => (
         <tr key={i} className="border-t border-[#f0f0f0]">
-          <td className={td} colSpan={columns}>
+          <td className={td} colSpan={COLUMN_COUNT}>
             <div className="flex items-center gap-3"><span className="h-12 w-12 animate-pulse bg-[#efefef]" /><span className="h-3 w-1/3 animate-pulse bg-[#efefef]" /><span className="ml-auto h-3 w-20 animate-pulse bg-[#efefef]" /></div>
           </td>
         </tr>
@@ -304,13 +320,68 @@ function SkeletonRows({ columns, rows = 8 }: { columns: number; rows?: number })
   );
 }
 
-/** Icon-only delete control; it never lets the click reach a clickable row behind it. */
-function BinButton({ label, onClick }: { label: string; onClick: () => void }) {
+/** One table frame for both views: same header cells, same responsive classes. */
+function CatalogTable({ children }: { children: ReactNode }) {
   return (
-    <Button size="sm" variant="ghost" aria-label={label} title={label} className="px-2 text-[#666] hover:text-[#a30d28]"
+    // `relative` keeps the sr-only (absolute) header labels inside the scroll box, so they cannot widen the page.
+    <div className="relative overflow-x-auto">
+      <table className="w-full text-[13px]">
+        <thead className="bg-[#f7f7f7]">
+          <tr>
+            {COLUMNS.map((entry) => (
+              <th key={entry.key} className={cn(th, entry.show, entry.head)}>
+                {entry.srOnly ? <span className="sr-only">{entry.label}</span> : entry.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Icon-only row action; it never lets the click reach a clickable row behind it. */
+function IconAction({ label, onClick, icon: Icon, className }: { label: string; onClick: () => void; icon: typeof Trash2; className?: string }) {
+  return (
+    <Button size="sm" variant="ghost" aria-label={label} title={label} className={cn("px-2", className)}
       onClick={(event: { stopPropagation: () => void }) => { event.stopPropagation(); onClick(); }}>
-      <Trash2 className="h-4 w-4" aria-hidden="true" />
+      <Icon className="h-4 w-4" aria-hidden="true" />
     </Button>
+  );
+}
+function BinButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <IconAction label={label} onClick={onClick} icon={Trash2} className="text-[#666] hover:text-[#a30d28]" />;
+}
+
+const optionText = (row: SkuRow) => row.options.map((option) => option.value).join(" · ");
+
+/** The nine cells of one SKU, identical in All SKUs and in a grouped product's expanded rows. */
+function SkuRowView({ row, nested = false, onSku, onDeleteSku }: { row: SkuRow; nested?: boolean; onSku: (row: SkuRow) => void; onDeleteSku: (row: SkuRow) => void }) {
+  return (
+    <tr className={cn("cursor-pointer border-t border-[#f0f0f0] hover:bg-[#f5f5f5]", nested && "bg-[#fafafa]")} onClick={() => onSku(row)} data-sku-row={nested ? "nested" : "flat"}>
+      <td className={cellClass("expand")} />
+      <td className={cellClass("product")}>
+        <button type="button" onClick={(event) => { event.stopPropagation(); onSku(row); }} className={cn("group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black", nested && "pl-6")} aria-label={`Quick edit ${row.sku}`}>
+          <Thumb src={row.thumbnail} size={nested ? "sm" : undefined} />
+          <span className="min-w-0">
+            <span className="block font-mono text-[12px] font-medium text-black group-hover:underline">{row.sku}</span>
+            {!nested && <span className="block truncate text-[12px] text-[#666]">{row.productName}{row.productStatus !== "published" && <span className="text-[#8c8c8c]"> · product {row.productStatus}</span>}</span>}
+            <span className="block truncate text-[12px] text-[#666] md:hidden">{optionText(row) || row.title || "Default"}</span>
+          </span>
+        </button>
+      </td>
+      <td className={cellClass("category", "text-[#333]")}>{row.primaryCategory?.name ?? none}</td>
+      <td className={cellClass("variants", "text-[#333]")}>{optionText(row) || row.title || "Default"}</td>
+      <td className={cellClass("stock")}><StockCell available={row.stock.available} onHand={row.stock.onHand} /></td>
+      <td className={cellClass("price")}>
+        {formatKzt(row.price ?? undefined)}
+        {row.compareAt !== null && row.price !== null && row.compareAt > row.price && <span className="ml-2 text-[12px] text-[#8c8c8c] line-through">{formatKzt(row.compareAt)}</span>}
+      </td>
+      <td className={cellClass("status")}><StatusBadge status={row.status} /></td>
+      <td className={cellClass("updated")}>{dateText(row.updatedAt)}</td>
+      <td className={cellClass("actions")}><BinButton label={`Delete SKU ${row.sku}`} onClick={() => onDeleteSku(row)} /></td>
+    </tr>
   );
 }
 
@@ -325,145 +396,65 @@ function GroupedTable({ rows, loading, expanded, onToggle, onEdit, onArchive, on
   onDeleteSku: (row: SkuRow) => void;
   onSku: (row: SkuRow) => void;
 }) {
+  const note = (text: string, alert = false) => (
+    <tr className="bg-[#fafafa]">
+      <td colSpan={COLUMN_COUNT} className={cn("px-3 py-3 pl-16 text-[13px]", alert ? "text-[#a30d28]" : "text-[#666]")} role={alert ? "alert" : undefined}>{text}</td>
+    </tr>
+  );
   return (
-    // `relative` keeps the sr-only (absolute) header labels inside the scroll box, so they cannot widen the page.
-    <div className="relative overflow-x-auto">
-      <table className="w-full text-[13px]">
-        <thead className="bg-[#f7f7f7]">
-          <tr>
-            <th className={cn(th, "w-10")}><span className="sr-only">Expand</span></th>
-            <th className={th}>Product</th>
-            <th className={cn(th, "hidden xl:table-cell")}>Category</th>
-            <th className={cn(th, "hidden md:table-cell")}>Variants</th>
-            <th className={th}>Stock</th>
-            <th className={cn(th, "hidden md:table-cell")}>Price</th>
-            <th className={cn(th, "hidden sm:table-cell")}>Status</th>
-            <th className={cn(th, "hidden lg:table-cell")}>Updated</th>
-            <th className={cn(th, "text-right")}><span className="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? <SkeletonRows columns={9} /> : rows.map((row) => {
-            const entry = expanded[row.id];
-            return (
-              <Fragment key={row.id}>
-                <tr className="border-t border-[#f0f0f0] hover:bg-[#fafafa]">
-                  <td className={cn(td, "pr-0")}>
-                    <button
-                      type="button"
-                      onClick={() => onToggle(row)}
-                      aria-expanded={Boolean(entry)}
-                      aria-label={`${entry ? "Hide" : "Show"} variants of ${row.name}`}
-                      className="grid h-8 w-8 place-items-center text-[#666] hover:text-black focus-visible:outline-2 focus-visible:outline-black"
-                    >
-                      <ChevronRight className={cn("h-4 w-4 transition-transform", entry && "rotate-90")} aria-hidden="true" />
-                    </button>
-                  </td>
-                  <td className={cn(td, "min-w-[220px]")}>
-                    <button type="button" onClick={() => onEdit(row)} className="group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
-                      <Thumb src={row.thumbnail} />
-                      <span className="min-w-0">
-                        <span className="block font-medium text-black group-hover:underline">{row.name}</span>
-                        <span className="block text-[12px] text-[#666]">{row.family || "No family"}<span className="sm:hidden"> · {row.status}</span></span>
-                      </span>
-                    </button>
-                  </td>
-                  <td className={cn(td, "hidden text-[#333] xl:table-cell")}>{row.primaryCategory?.name ?? <span className="text-[#a6a6a6]">—</span>}</td>
-                  <td className={cn(td, "hidden tabular-nums md:table-cell")}>{row.variantCount}</td>
-                  <td className={td}><StockCell available={row.stock.available} onHand={row.stock.onHand} /></td>
-                  <td className={cn(td, "hidden whitespace-nowrap tabular-nums md:table-cell")}>{priceText(row.price.min, row.price.max)}</td>
-                  <td className={cn(td, "hidden sm:table-cell")}><StatusBadge status={row.status} /></td>
-                  <td className={cn(td, "hidden whitespace-nowrap text-[#666] lg:table-cell")}>{dateText(row.updatedAt)}</td>
-                  <td className={cn(td, "whitespace-nowrap text-right")}>
-                    <Button size="sm" variant="ghost" onClick={() => onEdit(row)}>Edit</Button>
-                    {row.status !== "archived" && <Button size="sm" variant="ghost" className="hidden text-[#a30d28] md:inline-flex" onClick={() => onArchive(row)}>Archive</Button>}
-                    <BinButton label={`Delete ${row.name}`} onClick={() => onDelete(row)} />
-                  </td>
-                </tr>
-                {entry && (
-                  <tr className="bg-[#fafafa]">
-                    <td />
-                    <td colSpan={8} className="px-3 pb-3 pt-0">
-                      {entry.status === "loading" ? (
-                        <p className="py-3 text-[13px] text-[#666]">Loading variants…</p>
-                      ) : entry.status === "error" ? (
-                        <p role="alert" className="py-3 text-[13px] text-[#a30d28]">{entry.message}</p>
-                      ) : entry.rows.length === 0 ? (
-                        <p className="py-3 text-[13px] text-[#666]">No active variants.</p>
-                      ) : (
-                        <ul className="divide-y divide-[#ececec] border border-[#e5e5e5] bg-white">
-                          {entry.rows.map((sku) => (
-                            <li key={sku.variantId} className="flex items-center">
-                              <button type="button" onClick={() => onSku(sku)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-left hover:bg-[#f7f7f7] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black">
-                                <Thumb src={sku.thumbnail} size="sm" />
-                                <span className="w-36 font-mono text-[12px]">{sku.sku}</span>
-                                <span className="min-w-0 flex-1 truncate text-[#333]">{sku.options.map((option) => option.value).join(" · ") || sku.title || "Default"}</span>
-                                <span className="w-28 text-right tabular-nums">{priceText(sku.price, sku.price)}</span>
-                                <span className="w-32"><StockCell available={sku.stock.available} compact /></span>
-                                <StatusBadge status={sku.status} />
-                              </button>
-                              <span className="pr-2"><BinButton label={`Delete SKU ${sku.sku}`} onClick={() => onDeleteSku(sku)} /></span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <CatalogTable>
+      {loading ? <SkeletonRows /> : rows.map((row) => {
+        const entry = expanded[row.id];
+        return (
+          <Fragment key={row.id}>
+            <tr className="border-t border-[#f0f0f0] hover:bg-[#fafafa]">
+              <td className={cellClass("expand")}>
+                <button
+                  type="button"
+                  onClick={() => onToggle(row)}
+                  aria-expanded={Boolean(entry)}
+                  aria-label={`${entry ? "Hide" : "Show"} variants of ${row.name}`}
+                  className="grid h-8 w-8 place-items-center text-[#666] hover:text-black focus-visible:outline-2 focus-visible:outline-black"
+                >
+                  <ChevronRight className={cn("h-4 w-4 transition-transform", entry && "rotate-90")} aria-hidden="true" />
+                </button>
+              </td>
+              <td className={cellClass("product")}>
+                <button type="button" onClick={() => onEdit(row)} className="group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
+                  <Thumb src={row.thumbnail} />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-black group-hover:underline">{row.name}</span>
+                    <span className="block text-[12px] text-[#666]">{row.family || "No family"}<span className="sm:hidden"> · {row.status}</span></span>
+                  </span>
+                </button>
+              </td>
+              <td className={cellClass("category", "text-[#333]")}>{row.primaryCategory?.name ?? none}</td>
+              <td className={cellClass("variants", "tabular-nums")}>{row.variantCount}</td>
+              <td className={cellClass("stock")}><StockCell available={row.stock.available} onHand={row.stock.onHand} /></td>
+              <td className={cellClass("price")}>{priceText(row.price.min, row.price.max)}</td>
+              <td className={cellClass("status")}><StatusBadge status={row.status} /></td>
+              <td className={cellClass("updated")}>{dateText(row.updatedAt)}</td>
+              <td className={cellClass("actions")}>
+                <IconAction label={`Edit ${row.name}`} icon={Pencil} onClick={() => onEdit(row)} className="text-[#333] hover:text-black" />
+                {row.status !== "archived" && <IconAction label={`Archive ${row.name}`} icon={Archive} onClick={() => onArchive(row)} className="text-[#a30d28] hover:text-[#7a0a1e]" />}
+                <BinButton label={`Delete ${row.name}`} onClick={() => onDelete(row)} />
+              </td>
+            </tr>
+            {entry && (entry.status === "loading" ? note("Loading variants…")
+              : entry.status === "error" ? note(entry.message, true)
+              : entry.rows.length === 0 ? note("No active variants.")
+              : entry.rows.map((sku) => <SkuRowView key={sku.variantId} row={sku} nested onSku={onSku} onDeleteSku={onDeleteSku} />))}
+          </Fragment>
+        );
+      })}
+    </CatalogTable>
   );
 }
 
 function SkuTable({ rows, loading, onSku, onDeleteSku }: { rows: SkuRow[]; loading: boolean; onSku: (row: SkuRow) => void; onDeleteSku: (row: SkuRow) => void }) {
   return (
-    // `relative` keeps the sr-only (absolute) header labels inside the scroll box, so they cannot widen the page.
-    <div className="relative overflow-x-auto">
-      <table className="w-full text-[13px]">
-        <thead className="bg-[#f7f7f7]">
-          <tr>
-            <th className={th}>SKU</th>
-            <th className={cn(th, "hidden md:table-cell")}>Product</th>
-            <th className={cn(th, "hidden lg:table-cell")}>Options</th>
-            <th className={cn(th, "hidden sm:table-cell")}>Price</th>
-            <th className={th}>Stock</th>
-            <th className={cn(th, "hidden sm:table-cell")}>Status</th>
-            <th className={cn(th, "w-12")}><span className="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? <SkeletonRows columns={7} /> : rows.map((row) => (
-            <tr key={row.variantId} className="cursor-pointer border-t border-[#f0f0f0] hover:bg-[#fafafa]" onClick={() => onSku(row)}>
-              <td className={cn(td, "min-w-[200px]")}>
-                <button type="button" onClick={(event) => { event.stopPropagation(); onSku(row); }} className="group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" aria-label={`Quick edit ${row.sku}`}>
-                  <Thumb src={row.thumbnail} />
-                  <span className="min-w-0">
-                    <span className="block font-mono text-[12px] font-medium text-black group-hover:underline">{row.sku}</span>
-                    <span className="block truncate text-[12px] text-[#666] md:hidden">{row.productName}</span>
-                    <span className="block truncate text-[12px] text-[#666] lg:hidden">{row.options.map((option) => option.value).join(" · ")}</span>
-                  </span>
-                </button>
-              </td>
-              <td className={cn(td, "hidden md:table-cell")}>
-                <span className="block font-medium">{row.productName}</span>
-                {row.productStatus !== "published" && <span className="text-[12px] text-[#666]">Product: {row.productStatus}</span>}
-              </td>
-              <td className={cn(td, "hidden text-[#333] lg:table-cell")}>{row.options.map((option) => `${option.option}: ${option.value}`).join(" · ") || <span className="text-[#a6a6a6]">—</span>}</td>
-              <td className={cn(td, "hidden whitespace-nowrap tabular-nums sm:table-cell")}>
-                {formatKzt(row.price ?? undefined)}
-                {row.compareAt !== null && row.price !== null && row.compareAt > row.price && <span className="ml-2 text-[12px] text-[#8c8c8c] line-through">{formatKzt(row.compareAt)}</span>}
-              </td>
-              <td className={td}><StockCell available={row.stock.available} onHand={row.stock.onHand} /></td>
-              <td className={cn(td, "hidden sm:table-cell")}><StatusBadge status={row.status} /></td>
-              <td className={cn(td, "text-right")}><BinButton label={`Delete SKU ${row.sku}`} onClick={() => onDeleteSku(row)} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <CatalogTable>
+      {loading ? <SkeletonRows /> : rows.map((row) => <SkuRowView key={row.variantId} row={row} onSku={onSku} onDeleteSku={onDeleteSku} />)}
+    </CatalogTable>
   );
 }

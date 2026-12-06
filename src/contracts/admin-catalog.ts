@@ -15,6 +15,8 @@ export interface ProductListRow {
 export interface SkuRow {
   variantId: string; sku: string; title: string | null; options: { option: string; value: string }[];
   productId: string; productName: string; productStatus: string; productVersion: number;
+  /** The product's primary category (same as the grouped row's). */
+  primaryCategory: { key: string; name: string } | null;
   price: number | null; compareAt: number | null;
   stock: { onHand: number; reserved: number; available: number; tracked: boolean };
   status: string; isDefault: boolean; thumbnail: string | null; updatedAt: string;
