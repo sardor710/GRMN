@@ -2,6 +2,7 @@
 
 import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import {
   Search,
@@ -24,9 +25,15 @@ import { BLOG_SPEC } from "@/i18n/translate-record";
 
 /** RU/KK tab is "complete" once title and body are translated (storefront indexing rule). */
 const BLOG_REQUIRED_FIELDS = ["title", "content"] as const;
-import { Button, Select } from "@/components/admin/ui";
+/** Storefront article path and the default cover: technical values, shown as they are in every admin language. */
+const blogPath = (slug: string) => `/blog/${slug}`;
+const DEFAULT_COVER = "/images/blog/triathlon.jpg";
+import { Button, Select, useStatusLabel } from "@/components/admin/ui";
 
 export default function AdminBlogsPage() {
+  const t = useTranslations("blog");
+  const tc = useTranslations("common");
+  const statusLabel = useStatusLabel();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const collection = useAdminCollection<CMSBlog>("blogs", {search, category:categoryFilter});
@@ -111,12 +118,12 @@ export default function AdminBlogsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if(!confirm(collection.backend==="postgres"?"Archive this record?":"Permanently delete this record? This cannot be undone.")) return;
+    if(!confirm(collection.backend==="postgres"?t("confirm.archive"):t("confirm.delete"))) return;
     try {
       const item=blogs.find(item=>item.id===id); if(!item) return;
       await archiveAdminRecord(fetch,"blogs",item);
       fetchBlogs();
-    } catch(error) { collection.setError(error instanceof Error ? error.message : "Change failed"); }
+    } catch(error) { collection.setError(error instanceof Error ? error.message : t("changeFailed")); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,7 +143,7 @@ export default function AdminBlogsPage() {
       setIsModalOpen(false);
       fetchBlogs();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Change failed";
+      const message = err instanceof Error ? err.message : t("changeFailed");
       const badLocale = /^translations\.(ru|kk)\b/.exec(message)?.[1] as "ru" | "kk" | undefined;
       if (badLocale) { setContentLocale(badLocale); setSaveError(message); return; }
       collection.setError(message);
@@ -151,15 +158,15 @@ export default function AdminBlogsPage() {
   return (
     <div className="space-y-6">
       <AdminPageControls page={collection} />
-      <p className="text-xs font-semibold">Browse category choices</p><AdminPageControls page={categoryPage} />
+      <p className="text-xs font-semibold">{t("browseCategories")}</p><AdminPageControls page={categoryPage} />
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="g-heading g-h2 text-black">Blog</h1>
+            <h1 className="g-heading g-h2 text-black">{t("title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Articles on the storefront blog.
+            {t("intro")}
           </p>
         </div>
 
@@ -167,7 +174,7 @@ export default function AdminBlogsPage() {
           type="button"
           onClick={handleOpenAdd}
         >
-          <span>Write New Article</span>
+          <span>{t("add")}</span>
         </Button>
       </div>
 
@@ -179,18 +186,18 @@ export default function AdminBlogsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search article titles or categories..."
+            placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")}
             className="h-10 w-full border border-border bg-white pl-9 pr-3 text-sm text-black placeholder-neutral-400 focus:border-black focus:outline-none rounded-none"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-muted-foreground">Category:</span>
+          <span className="text-xs font-semibold text-muted-foreground">{t("filter.category")}</span>
           <Select wrapperClassName="inline-flex"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
-            <option value="all">All Categories</option>
+            <option value="all">{t("filter.all")}</option>
             {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -206,25 +213,25 @@ export default function AdminBlogsPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-muted text-black text-xs font-bold uppercase tracking-[-0.2px]">
-                <th className="py-3.5 px-4 font-semibold">Article Details</th>
-                <th className="py-3.5 px-4 font-semibold">Category</th>
-                <th className="py-3.5 px-4 font-semibold">Author</th>
-                <th className="py-3.5 px-4 font-semibold">Read Time</th>
-                <th className="py-3.5 px-4 font-semibold">Status</th>
-                <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                <th className="py-3.5 px-4 font-semibold">{t("table.article")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("table.category")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("table.author")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("table.readTime")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("table.status")}</th>
+                <th className="py-3.5 px-4 font-semibold text-right">{t("table.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-black">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                    Loading articles...
+                    {t("loading")}
                   </td>
                 </tr>
               ) : filteredBlogs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                    No articles found matching your query.
+                    {t("empty")}
                   </td>
                 </tr>
               ) : (
@@ -242,7 +249,7 @@ export default function AdminBlogsPage() {
                         </div>
                         <div>
                           <p className="font-semibold text-black line-clamp-1">{b.title}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-1 tabular-nums">/blog/{b.slug}</p>
+                          <p className="text-xs text-muted-foreground line-clamp-1 tabular-nums">{blogPath(b.slug)}</p>
                         </div>
                       </div>
                     </td>
@@ -261,7 +268,7 @@ export default function AdminBlogsPage() {
                             : "bg-neutral-100 text-neutral-600 border border-border"
                         }`}
                       >
-                        {b.status}
+                        {statusLabel(b.status)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -271,7 +278,7 @@ export default function AdminBlogsPage() {
                           target="_blank"
                           rel="noreferrer"
                           className="p-2 text-muted-foreground hover:text-black transition-colors rounded-none"
-                          title="View on Store"
+                          title={t("row.view")} aria-label={t("row.view")}
                         >
                           <ExternalLink className="h-4 w-4" />
                         </a>
@@ -279,7 +286,7 @@ export default function AdminBlogsPage() {
                           type="button"
                           onClick={() => handleOpenEdit(b)}
                           className="p-2 text-muted-foreground hover:text-black hover:bg-neutral-100 transition-colors rounded-none"
-                          title="Edit Article"
+                          title={t("row.edit")} aria-label={t("row.edit")}
                         >
                           <Edit className="h-4 w-4" />
                         </button>
@@ -287,7 +294,7 @@ export default function AdminBlogsPage() {
                           type="button"
                           onClick={() => handleDelete(b.id)}
                           className="p-2 text-muted-foreground hover:text-garmin-error hover:bg-white transition-colors rounded-none"
-                          title="Delete Article"
+                          title={t("row.delete")} aria-label={t("row.delete")}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -306,10 +313,10 @@ export default function AdminBlogsPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         maxWidth="3xl"
-        title={editingBlog ? "Edit Article" : "Write Editorial Story"}
+        title={editingBlog ? t("modal.editTitle") : t("modal.createTitle")}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {collection.error&&<div role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{collection.error}<button type="button" className="ml-3 underline" onClick={()=>{setIsModalOpen(false);collection.reload();}}>Reload records</button></div>}
+          {collection.error&&<div role="alert" className="border border-garmin-error bg-white p-3 text-sm text-garmin-error">{collection.error}<button type="button" className="ml-3 underline" onClick={()=>{setIsModalOpen(false);collection.reload();}}>{t("reload")}</button></div>}
           {translatable && <LocaleTabs
             value={contentLocale}
             onChange={setContentLocale}
@@ -331,14 +338,14 @@ export default function AdminBlogsPage() {
           <>
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Article Title *
+              {t("fields.titleRequired")}
             </label>
             <input
               type="text"
               required
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="e.g. How to Train for Your First Marathon with Garmin"
+              placeholder={t("placeholders.title")}
               className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
@@ -346,25 +353,25 @@ export default function AdminBlogsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                URL Slug
+                {t("fields.slug")}
               </label>
               <input
                 type="text"
                 value={formData.slug}
                 onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                placeholder="train-for-first-marathon"
+                placeholder={t("placeholders.slug")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm tabular-nums text-garmin-blue focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Category
+                {t("fields.category")}
               </label>
               <input
                 type="text"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="Running & Fitness"
+                placeholder={t("placeholders.category")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
@@ -373,37 +380,37 @@ export default function AdminBlogsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Cover Image URL
+                {t("fields.coverImage")}
               </label>
               <input
                 type="text"
                 value={formData.coverImage}
                 onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
-                placeholder="/images/blog/triathlon.jpg"
+                placeholder={DEFAULT_COVER}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none tabular-nums rounded-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Reading Time
+                {t("fields.readingTime")}
               </label>
               <input
                 type="text"
                 value={formData.readingTime}
                 onChange={(e) => setFormData({ ...formData, readingTime: e.target.value })}
-                placeholder="5 min read"
+                placeholder={t("placeholders.readingTime")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                Author Name
+                {t("fields.author")}
               </label>
               <input
                 type="text"
                 value={formData.author}
                 onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                placeholder="Garmin Editorial Team"
+                placeholder={t("placeholders.author")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
             </div>
@@ -411,28 +418,28 @@ export default function AdminBlogsPage() {
 
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Summary / Excerpt *
+              {t("fields.excerptRequired")}
             </label>
             <textarea
               rows={2}
               required
               value={formData.excerpt}
               onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
-              placeholder="Short teaser paragraph for cards and social previews..."
+              placeholder={t("placeholders.excerpt")}
               className="w-full border border-border bg-white p-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              Full Article Body (Markdown) *
+              {t("fields.contentRequired")}
             </label>
             <textarea
               rows={6}
               required
               value={formData.content}
               onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-              placeholder="Write the full story, training insights, and heart rate pacing methods..."
+              placeholder={t("placeholders.content")}
               className="w-full border border-border bg-white p-3 text-sm text-black focus:border-black focus:outline-none rounded-none tabular-nums"
             />
           </div>
@@ -440,7 +447,7 @@ export default function AdminBlogsPage() {
           {/* Search & Social SEO Suite */}
           <div className="pt-4 border-t border-border space-y-3">
             <h4 className="font-sans text-sm font-bold text-black">
-              Search and sharing
+              {t("seoHeading")}
             </h4>
             <SEOEditor
               type="blog"
@@ -478,8 +485,8 @@ export default function AdminBlogsPage() {
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as BlogStatus })}
               >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
+                <option value="published">{statusLabel("published")}</option>
+                <option value="draft">{statusLabel("draft")}</option>
               </Select>
             </div>
 
@@ -488,12 +495,12 @@ export default function AdminBlogsPage() {
                 type="button"
                 onClick={() => setIsModalOpen(false)}
               >
-                Cancel
+                {tc("actions.cancel")}
               </Button>
               <Button variant="primary" size="md"
                 type="submit"
               >
-                {editingBlog ? "Save Article" : "Publish Article"}
+                {editingBlog ? t("modal.save") : t("modal.publish")}
               </Button>
             </div>
           </div>
@@ -526,6 +533,8 @@ interface BlogTranslationFieldsProps {
 
 /** RU/KK tab: translatable article text; slug, cover, author and status are shared. */
 function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFieldsProps) {
+  const t = useTranslations("blog");
+  const statusLabel = useStatusLabel();
   const get = (field: keyof BlogTranslatable) => getOverlayString(blog.translations, locale, [field]);
   const set = (field: keyof BlogTranslatable) => (value: string) =>
     onChange(setOverlayValue(blog.translations, locale, [field], value));
@@ -535,28 +544,28 @@ function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFields
         <SharedAcrossLanguages />
         <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
           <div>
-            <dt className="font-semibold text-muted-foreground">Slug</dt>
-            <dd className="mt-1 tabular-nums text-black">/blog/{blog.slug || "—"}</dd>
+            <dt className="font-semibold text-muted-foreground">{t("shared.slug")}</dt>
+            <dd className="mt-1 tabular-nums text-black">{blogPath(blog.slug || "—")}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-muted-foreground">Cover image</dt>
+            <dt className="font-semibold text-muted-foreground">{t("shared.coverImage")}</dt>
             <dd className="mt-1 truncate tabular-nums text-black">{blog.coverImage || "—"}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-muted-foreground">Author</dt>
+            <dt className="font-semibold text-muted-foreground">{t("shared.author")}</dt>
             <dd className="mt-1 text-black">{blog.author || "—"}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-muted-foreground">Status</dt>
-            <dd className="mt-1 text-black">{blog.status}</dd>
+            <dt className="font-semibold text-muted-foreground">{t("shared.status")}</dt>
+            <dd className="mt-1 text-black">{statusLabel(blog.status)}</dd>
           </div>
         </dl>
       </section>
-      <TranslationField label="Article title" field="title" value={get("title")} source={blog.title} onChange={set("title")} />
+      <TranslationField label={t("translation.title")} field="title" value={get("title")} source={blog.title} onChange={set("title")} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TranslationField label="Category" field="category" value={get("category")} source={blog.category} onChange={set("category")} />
+        <TranslationField label={t("translation.category")} field="category" value={get("category")} source={blog.category} onChange={set("category")} />
         <TranslationField
-          label="Reading time"
+          label={t("translation.readingTime")}
           field="readingTime"
           value={get("readingTime")}
           source={blog.readingTime}
@@ -564,7 +573,7 @@ function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFields
         />
       </div>
       <TranslationField
-        label="Summary / excerpt"
+        label={t("translation.excerpt")}
         field="excerpt"
         multiline
         rows={2}
@@ -573,7 +582,7 @@ function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFields
         onChange={set("excerpt")}
       />
       <TranslationField
-        label="Full article body (markdown, shown as plain text)"
+        label={t("translation.content")}
         field="content"
         multiline
         rows={8}
@@ -582,9 +591,9 @@ function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFields
         source={blog.content}
         onChange={set("content")}
       />
-      <TranslationField label="SEO title" field="seoTitle" value={get("seoTitle")} source={blog.seoTitle} onChange={set("seoTitle")} />
+      <TranslationField label={t("translation.seoTitle")} field="seoTitle" value={get("seoTitle")} source={blog.seoTitle} onChange={set("seoTitle")} />
       <TranslationField
-        label="SEO description"
+        label={t("translation.seoDescription")}
         field="seoDescription"
         multiline
         rows={2}

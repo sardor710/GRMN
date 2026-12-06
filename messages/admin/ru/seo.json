@@ -1,1 +1,158 @@
-{}
+{
+  "accessDenied": "Ваш текущий доступ не позволяет просматривать SEO-данные.",
+  "intro": "Заголовки и описания для поисковиков у товаров и статей.",
+  "pagesNote": "Проверка и массовые изменения касаются двух страниц результатов, показанных ниже.",
+  "pages": {
+    "products": "Товары",
+    "articles": "Статьи"
+  },
+  "optimize": "Оптимизировать эти результаты",
+  "searchPlaceholder": "Поиск по названию страницы или пути URL…",
+  "loading": "Загрузка данных SEO-проверки…",
+  "empty": "Подходящих страниц не найдено.",
+  "toast": {
+    "batchSaved": "Сохранены SEO-данные: товаров — {products}, статей — {blogs}.",
+    "saved": "SEO-данные сохранены."
+  },
+  "errors": {
+    "batchPartial": "Не удалось сохранить записей: {failed}; пропущено из-за прав доступа: {skipped}.",
+    "batchFailed": "Не удалось выполнить массовое SEO-обновление.",
+    "forbidden": "Ваши текущие права не позволяют изменить эти метаданные.",
+    "saveFailed": "Не удалось сохранить SEO-данные."
+  },
+  "metrics": {
+    "grade": "Оценка {grade}",
+    "score": "SEO-оценка текущей страницы",
+    "scoreHigh": "Оценка 80 и выше",
+    "scoreLow": "Ниже 80: см. список ниже",
+    "pages": "Страниц в результатах",
+    "activeUrls": "{count, plural, one {активный URL} few {активных URL} many {активных URL} other {активного URL}}",
+    "optimized": "Полностью оптимизированы",
+    "scoreAtLeast": "Оценка ≥ {score}",
+    "attention": "Требуют внимания",
+    "pagesUnit": "{count, plural, one {страница} few {страницы} many {страниц} other {страницы}}",
+    "missingKeywords": "Без ключевых слов",
+    "unassigned": "не заданы"
+  },
+  "tabs": {
+    "audit": "Проверка страниц и каталога",
+    "sitemap": "XML-карта сайта (/sitemap.xml)",
+    "robots": "Правила robots.txt",
+    "schema": "Расширенные результаты Google (JSON-LD)"
+  },
+  "filter": {
+    "all": "Все ({count})",
+    "products": "Товары ({count})",
+    "blogs": "Статьи ({count})",
+    "needsWork": "Требуют доработки ({count})"
+  },
+  "table": {
+    "page": "Страница / заголовок",
+    "type": "Тип",
+    "url": "URL",
+    "health": "SEO-оценка",
+    "snippet": "Сниппет в Google",
+    "actions": "Действия"
+  },
+  "type": {
+    "product": "Товар",
+    "blog": "Статья"
+  },
+  "row": {
+    "noTitle": "Свой заголовок не задан",
+    "tips": "{count, plural, one {# совет} few {# совета} many {# советов} other {# совета}}",
+    "noDescription": "Нет описания",
+    "edit": "Изменить SEO"
+  },
+  "sitemap": {
+    "title": "XML-карта сайта",
+    "intro": "Создаётся автоматически Next.js по адресу <code>/sitemap.xml</code> с динамическими приоритетами и частотой обновления.",
+    "viewXml": "Открыть XML",
+    "merchantFeed": "Фид Merchant {language}",
+    "sampleComment": "Пример структуры для поисковых роботов"
+  },
+  "robots": {
+    "title": "robots.txt",
+    "intro": "Действующие правила в <code>/robots.txt</code> закрывают от индексации админку и личные данные покупателей.",
+    "view": "Открыть /robots.txt"
+  },
+  "schema": {
+    "title": "Структурированные данные",
+    "intro": "JSON-LD-разметка автоматически встраивается в каждую страницу товара и статьи блога — для рейтингов, цен и наличия в выдаче Google.",
+    "product": "schema.org/Product (страница товара)",
+    "article": "schema.org/Article (статьи блога)"
+  },
+  "modal": {
+    "title": "Изменить SEO: {name}",
+    "seoTitle": "SEO-заголовок",
+    "seoDescription": "SEO-описание",
+    "sharedNote": "Ключевые слова, канонический URL, правила для роботов и изображение для соцсетей общие для всех языков — меняйте их на вкладке EN.",
+    "save": "Сохранить SEO-данные"
+  },
+  "editor": {
+    "noDescription": "Описания пока нет.",
+    "grade": "Оценка {grade}",
+    "title": "SEO-проверка",
+    "intro": "Проверяет длину заголовка и описания, ключевые слова и изображение для соцсетей на этой странице.",
+    "autoGenerate": "Сгенерировать SEO-данные",
+    "metaTitle": "SEO-заголовок (meta title)",
+    "charCount": "{count} / {max} симв.{state, select, over { · превышен лимит} short { · слишком коротко} other {}}",
+    "titlePlaceholder": "{name} | Official Garmin GPS & Multisport",
+    "titleHelp": "Оптимальная длина: 45–65 символов. Оставьте в заголовке название товара и бренд Garmin.",
+    "metaDescription": "SEO-описание (meta description)",
+    "descriptionPlaceholder": "Одно-два предложения об этой странице, 120–160 символов.",
+    "descriptionHelp": "Показывается под заголовком в результатах поиска. 120–160 символов.",
+    "keywords": "Ключевые слова для поиска",
+    "keywordsPlaceholder": "напр. Garmin fenix 8, мультиспортивные часы, часы для бега",
+    "addKeyword": "Добавить",
+    "noKeywords": "Ключевых слов пока нет. Нажмите «Сгенерировать» или введите выше.",
+    "removeKeyword": "Удалить ключевое слово {keyword}",
+    "crawling": "Технические правила индексации",
+    "noIndex": "noindex (скрыть от Google)",
+    "noIndexWarning": "Страница выведет <code>'<'meta name=\"robots\" content=\"noindex, nofollow\" /></code> и будет исключена из выдачи Google.",
+    "canonical": "Свой канонический URL (необязательно)",
+    "tabs": {
+      "google": "Выдача Google",
+      "facebook": "Facebook / OG",
+      "twitter": "𝕏 / Twitter"
+    },
+    "desktopPreview": "Вид на компьютере",
+    "mobilePreview": "Вид на телефоне",
+    "checklist": "Чек-лист оптимизации",
+    "passed": "Пройдено: {passed} из {total}",
+    "recommendations": "Главные рекомендации"
+  },
+  "analyzer": {
+    "status": {
+      "excellent": "отлично",
+      "good": "хорошо",
+      "needs_work": "нужна доработка",
+      "critical": "критично"
+    },
+    "checkStatus": {
+      "pass": "ок",
+      "warning": "внимание",
+      "fail": "ошибка"
+    },
+    "label": {
+      "blog_author": "Автор (сигнал E-E-A-T)",
+      "blog_desc_length": "Длина описания",
+      "blog_desc_missing": "Meta description",
+      "blog_image": "Обложка и изображение для соцсетей",
+      "blog_keywords_match": "Ключевые слова",
+      "blog_keywords_missing": "Ключевые слова",
+      "blog_title_length": "Длина заголовка",
+      "blog_title_missing": "Meta title",
+      "blog_word_count": "Объём текста",
+      "desc_length": "Длина описания",
+      "desc_missing": "Meta description",
+      "keywords_match": "Использование ключевых слов",
+      "keywords_missing": "Ключевые слова",
+      "og_image": "Изображение для соцсетей (OpenGraph)",
+      "schema_readiness": "Разметка для расширенных результатов Google",
+      "title_brand": "Упоминание бренда",
+      "title_length": "Длина заголовка",
+      "title_missing": "Meta title"
+    }
+  }
+}

@@ -1,1 +1,246 @@
-{}
+{
+  "title": "Homepage",
+  "intro": "Hero slides, carousels and tiles on the storefront homepage.",
+  "loading": "Loading Homepage CMS Configuration...",
+  "reload": "Reload configuration",
+  "dismiss": "Dismiss",
+  "viewStore": "View Storefront",
+  "resetTitle": "Reset to default template",
+  "reset": "Reset Defaults",
+  "saving": "Saving Changes...",
+  "saveAll": "Save All Changes",
+  "imageFirst": "Add an image first",
+  "empty": {
+    "none": "No homepage has been published.",
+    "failed": "Unable to load homepage configuration.",
+    "create": "Create from default template"
+  },
+  "notify": {
+    "loadFailed": "Failed to load homepage configuration.",
+    "saved": "Homepage saved.",
+    "saveFailed": "Failed to save homepage changes",
+    "reset": "Homepage reset to default template.",
+    "resetFailed": "Failed to reset homepage config."
+  },
+  "confirm": {
+    "reset": "Are you sure you want to reset homepage configuration to defaults? Unsaved changes will be lost.",
+    "delete": "Delete \"{label}\" permanently?",
+    "deleteUnnamed": "Delete \"this item\" permanently?"
+  },
+  "entry": {
+    "archive": "Archive {label}",
+    "delete": "Delete {label}",
+    "banner": "banner {name}",
+    "carousel": "carousel {name}",
+    "card": "card {name}",
+    "tile": "tile {name}"
+  },
+  "archived": {
+    "banners": "Archived banners ({count})",
+    "cards": "Archived cards ({count})",
+    "carousels": "Archived carousels ({count})",
+    "tiles": "Archived tiles ({count})",
+    "untitled": "(Untitled)",
+    "restore": "Restore",
+    "restoreItem": "Restore {title}",
+    "deleteForever": "Delete forever",
+    "deleteItem": "Delete {title} forever"
+  },
+  "specsBox": {
+    "title": "Required Image Upload Specifications & Guidelines",
+    "link": "View full specifications guide →",
+    "hero": "Hero Banners",
+    "heroRatio": "Ratio: 2.4:1 / 16:9 (Max 2MB)",
+    "cards": "Carousel Cards",
+    "cardsRatio": "Ratio: 1:1 Square (Max 1MB)",
+    "tiles": "Containing Pods",
+    "tilesRatio": "Ratio: 3:2 Landscape (Max 1MB)"
+  },
+  "tabs": {
+    "banners": "Hero Banners ({count})",
+    "carousels": "Carousels ({count})",
+    "blocks": "Containing Blocks ({count})",
+    "specs": "Image Specifications"
+  },
+  "banners": {
+    "title": "Homepage Hero Rotator Slides",
+    "intro": "Rotates across the top of the homepage. Use full-width 1920 × 800 px images.",
+    "add": "Add Hero Slide",
+    "alt": "Banner",
+    "untitled": "(Untitled Banner)",
+    "noSubtitle": "No subtitle provided",
+    "url": "URL: {href}",
+    "moveUp": "Move slide up",
+    "moveDown": "Move slide down",
+    "edit": "Edit banner"
+  },
+  "carousels": {
+    "title": "Carousels",
+    "intro": "Every card has an image, title, description and link. Price, badge and button are optional. Card image: 800 × 800 px.",
+    "add": "Add Carousel",
+    "addCard": "Add Card",
+    "edit": "Edit carousel settings"
+  },
+  "cards": {
+    "alt": "Card",
+    "untitled": "(Untitled card)",
+    "noDescription": "No description",
+    "button": "Button: {text}",
+    "number": "Card #{number}",
+    "edit": "Edit card {name}",
+    "empty": "No cards in this carousel.",
+    "addFirst": "+ Add your first card"
+  },
+  "tiles": {
+    "add": "Add tile",
+    "untitled": "(Untitled tile)",
+    "cta": "CTA: {text}",
+    "edit": "Edit tile {name}",
+    "empty": "No tiles in this section.",
+    "promoTiles": {
+      "heading": "1. Promotional Feature Pods (3-Column Grid)",
+      "help": "Recommended size: 600 × 400 px (3:2 aspect ratio). Highlights key sport/lifestyle categories."
+    },
+    "storyTiles": {
+      "heading": "2. Stories & Community Pods (2-Column Grid)",
+      "help": "Recommended size: 600 × 400 px (3:2 aspect ratio). Editorial features, health, and ambassador stories."
+    },
+    "categoryTiles": {
+      "heading": "3. Category Grid Shortcuts (6-Column Grid)",
+      "help": "Recommended size: 600 × 400 px (3:2 aspect ratio). Direct shortcuts to major category hubs."
+    }
+  },
+  "specs": {
+    "title": "Official Media Asset & Image Dimension Guide",
+    "intro": "Follow these exact dimension standards when preparing graphic banners, product cutouts, and promotional cards for the Garmin homepage.",
+    "max": "Max {size}",
+    "resolution": "Recommended Resolution:",
+    "size": "{width} × {height} px",
+    "aspectRatio": "Aspect Ratio:",
+    "formats": "Supported Formats:",
+    "guidelines": "Image guidelines",
+    "guide1": "Use WebP.",
+    "guide2": "Product cards: 800 × 800 px, product centred on a plain background.",
+    "guide3": "Hero slides: 1920 × 800 px, subject in the centre 60% so it is not cropped on phones.",
+    "items": {
+      "heroBanner": {
+        "label": "Hero Banner / Rotator",
+        "description": "Full-width desktop hero rotator. Keep critical subjects and text centered.",
+        "aspectRatio": "2.4:1 (Desktop) / 16:9"
+      },
+      "productCarousel": {
+        "label": "Carousel Card",
+        "description": "Square image (800 × 800). Price, badge and button are optional.",
+        "aspectRatio": "1:1"
+      },
+      "tileBlock": {
+        "label": "Homepage Containing Block / Pod",
+        "description": "Grid tiles for category shortcuts, stories, and promo highlights.",
+        "aspectRatio": "3:2"
+      }
+    }
+  },
+  "bannerModal": {
+    "editTitle": "Edit Hero Banner",
+    "addTitle": "Add Hero Banner",
+    "subtitle": "Image: 1920 × 800 px, up to 2 MB.",
+    "title": "Banner Headline / Title",
+    "titlePlaceholder": "e.g. HOLIDAY GIFT GUIDE",
+    "subtitleLabel": "Subtitle / Description",
+    "subtitlePlaceholder": "e.g. Where 'best gift ever' begins",
+    "image": "Banner image",
+    "href": "Destination Link URL",
+    "hrefPlaceholder": "https://www.garmin.com/en-US/p/...",
+    "active": "Display this slide on storefront",
+    "save": "Save Slide"
+  },
+  "carouselModal": {
+    "editTitle": "Edit Carousel Section",
+    "addTitle": "Add Carousel Section",
+    "subtitle": "Cards show an image, title and link; price, badge and button are optional.",
+    "title": "Section Title",
+    "titlePlaceholder": "e.g. Featured Smartwatches",
+    "subtitleLabel": "Section Subtitle",
+    "subtitlePlaceholder": "e.g. Top picks for training and health",
+    "collection": "Merchandising Collection Key (optional)",
+    "collectionPlaceholder": "e.g. homepage-featured",
+    "collectionHelp": "PostgreSQL mode: the carousel shows the published products of this collection. The cards below stay as a fallback while the collection is unpublished.",
+    "active": "Section is active on storefront",
+    "save": "Save Section"
+  },
+  "cardModal": {
+    "editTitle": "Edit Card",
+    "addTitle": "Add Card",
+    "subtitle": "Image: 800 × 800 px. Price, badge and button are optional.",
+    "image": "Card image",
+    "title": "Title",
+    "titlePlaceholder": "e.g. FĒNIX® 9",
+    "description": "Description",
+    "descriptionPlaceholder": "Short marketing line",
+    "href": "Link",
+    "hrefPlaceholder": "/c/wearables-smartwatches or https://…",
+    "price": "Price (optional)",
+    "oldPrice": "Old price (optional)",
+    "badge": "Badge (optional)",
+    "noBadge": "No badge",
+    "cta": "Button text (optional)",
+    "ctaPlaceholder": "SHOP NOW",
+    "ctaHelp": "Leave empty for no button.",
+    "imageAlt": "Image alt text (optional)",
+    "imageRequired": "Add an image to save this card.",
+    "save": "Save Card"
+  },
+  "badges": {
+    "NEW": "NEW",
+    "SALE": "SALE (shows −% when the old price is set)",
+    "SOON": "SOON (coming soon)",
+    "HIT": "HIT (bestseller)",
+    "LIMITED": "LIMITED",
+    "EXCLUSIVE": "EXCLUSIVE",
+    "PREORDER": "PRE-ORDER"
+  },
+  "tileModal": {
+    "editTitle": "Edit Tile",
+    "addTitle": "Add Tile",
+    "subtitle": "Image: 600 × 400 px, up to 1 MB.",
+    "title": "Tile Title / Headline",
+    "image": "Tile image",
+    "href": "Destination URL",
+    "cta": "Button Text (CTA)",
+    "ctaPlaceholder": "SHOP or LEARN MORE",
+    "save": "Save Tile"
+  },
+  "image": {
+    "uploadFailed": "Upload failed.",
+    "target": "Target: {size}",
+    "previewAlt": "{label} preview",
+    "uploading": "Uploading…",
+    "upload": "Upload from PC",
+    "formats": "JPEG, PNG, WebP or AVIF, up to 10 MB.",
+    "pasteLink": "or paste a link",
+    "linkPlaceholder": "/uploads/homepage/… or https://…"
+  },
+  "translation": {
+    "fieldLabel": "{name} — {field}",
+    "fields": {
+      "title": "title",
+      "button": "button",
+      "subtitle": "subtitle",
+      "disclaimer": "legal disclaimer",
+      "heading": "heading",
+      "subheading": "subheading",
+      "description": "description",
+      "badge": "badge",
+      "imageAlt": "image alt"
+    },
+    "sharedNote": "Images, links, prices, order and visibility are shared. Save with “Save All Changes”.",
+    "heroBanners": "Hero banners ({count})",
+    "carousels": "Carousels ({count})",
+    "carouselSummary": "{title} · {count, plural, one {# card} other {# cards}}",
+    "tileGroups": {
+      "promoTiles": "Promo tiles ({count})",
+      "storyTiles": "Story tiles ({count})",
+      "categoryTiles": "Category tiles ({count})"
+    }
+  }
+}
