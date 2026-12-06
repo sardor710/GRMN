@@ -1223,7 +1223,7 @@ async function ordersBoardScenario({database,runtime,secret,origin,send,evaluate
       let version=0;version=(await carts.addLine(customerHeaders,{variantId:watch,quantity:1,expectedCartVersion:version})).cart.version;
       const quote=await carts.quote(customerHeaders,{cartVersion:version,displayCurrency:"KZT",delivery:{kind:"pickup",contact:{recipientName:"Aigerim Board",phone:"+77000000077"}}});
       assert.equal(quote.shipping.amountMinor,"0","pickup has no shipping");
-      const result=await checkout.placeOrder(pool,secret,{userId:customerId,guestTokenHash:null},"ui-board-"+randomUUID(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo"});
+      const result=await checkout.placeOrder(pool,secret,{userId:customerId,guestTokenHash:null},"ui-board-"+randomUUID(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"demo",contactEmail:"buyer@example.test"});
       pickupOrder=(await pool.query("SELECT id,order_number FROM orders WHERE id=$1",[result.orderId])).rows[0];
     }
     await send("Emulation.setDeviceMetricsOverride",{width:1440,height:960,deviceScaleFactor:1,mobile:false});
