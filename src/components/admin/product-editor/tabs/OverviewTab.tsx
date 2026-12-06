@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { Section } from "../Field";
@@ -14,17 +16,22 @@ const OVERVIEW_LIMIT = 200_000;
 // CKEditor 5 is loaded on demand, in the browser only, when this tab opens (plan M5.1).
 const OverviewEditor = dynamic(() => import("../OverviewEditor").then((module) => module.OverviewEditor), {
   ssr: false,
-  loading: () => (
-    <div aria-busy="true" aria-label="Loading the overview editor" className="space-y-2">
+  loading: () => <OverviewLoading />,
+});
+
+function OverviewLoading() {
+  const t = useTranslations("products");
+  return (
+    <div aria-busy="true" aria-label={t("overview.loading")} className="space-y-2">
       <div className="h-10 animate-pulse border border-[#d9d9d9] bg-[#f2f2f2]" />
       <div className="h-[480px] animate-pulse border border-[#d9d9d9] bg-white" />
     </div>
-  ),
-});
-
-const LANGUAGE_NAMES = { en: "English", ru: "Russian", kk: "Kazakh" } as const;
+  );
+}
 
 export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: ProductEditorState; onPreview: () => void } & LocaleProps) {
+  const t = useTranslations("products");
+  const format = useAdminFormat();
   const { get, set } = useLocalizedFields(editor, locale);
   const field = get(["overviewHtml"]);
   const html = field.value;
@@ -50,19 +57,19 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
     <TranslationBar editor={editor} window="overview" locale={locale} onLocale={onLocale} structural={false} />
     <Section
       id="overview"
-      title={translated ? `Overview — ${LANGUAGE_NAMES[locale]}` : "Overview"}
+      title={translated ? t("overview.titleLanguage", { language: locale }) : t("overview.title")}
       description={translated
-        ? `The ${LANGUAGE_NAMES[locale]} Overview tab of the product page. Empty = the store shows the English overview.`
-        : "The Overview tab of the product page, edited as it will look. Click any text to change it (any language), drag the ⋮⋮ handle beside a block to move it, or cut and paste blocks. Select a video and use the video button to paste another YouTube link."}
+        ? t("overview.descriptionLanguage", { language: locale })
+        : t("overview.description")}
       actions={
         <>
-          {!translated && <Button size="sm" variant="secondary" onClick={onPreview}>Preview</Button>}
+          {!translated && <Button size="sm" variant="secondary" onClick={onPreview}>{t("overview.preview")}</Button>}
           {translated && field.missing && (
-            <Button size="sm" variant="secondary" onClick={() => set(["overviewHtml"], field.fallback)}>Start from the English text</Button>
+            <Button size="sm" variant="secondary" onClick={() => set(["overviewHtml"], field.fallback)}>{t("overview.startFromEnglish")}</Button>
           )}
           {html && (
-            <Button size="sm" variant="ghost" className="text-[#c20f2f]" onClick={() => { if (window.confirm(translated ? `Clear the ${LANGUAGE_NAMES[locale]} overview? The store will show the English one.` : "Clear the whole overview?")) set(["overviewHtml"], ""); }}>
-              Clear
+            <Button size="sm" variant="ghost" className="text-[#c20f2f]" onClick={() => { if (window.confirm(translated ? t("overview.confirmClearLanguage", { language: locale }) : t("overview.confirmClear"))) set(["overviewHtml"], ""); }}>
+              {t("overview.clear")}
             </Button>
           )}
         </>
@@ -70,13 +77,13 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
     >
       {translated && field.missing && (
         <p className="mb-2 border border-[#f0b800] bg-[#fffbea] px-3 py-2 text-[13px] text-[#5c4300]">
-          No {LANGUAGE_NAMES[locale]} overview yet — the store shows the English one. Type it below, use Auto-translate at the top, or start from the English text and translate it in place.
+          {t("overview.missing", { language: locale })}
         </p>
       )}
       {failure ? (
         <>
-          <p role="alert" className="mb-2 text-[13px] text-[#a30d28]">The visual editor could not start ({failure}). You can still edit the HTML below.</p>
-          <label htmlFor="product-overview-html" className="sr-only">Overview HTML</label>
+          <p role="alert" className="mb-2 text-[13px] text-[#a30d28]">{t("overview.editorFailed", { error: failure })}</p>
+          <label htmlFor="product-overview-html" className="sr-only">{t("overview.htmlLabel")}</label>
           <textarea
             id="product-overview-html"
             rows={22}
@@ -91,10 +98,10 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
         <OverviewEditor key={`${locale}-${generation}`} value={html} onChange={fromEditor} onFailure={setFailure} />
       )}
       <p className="mt-1 text-[12px] text-[#666]">
-        Images: upload them here or use garmin.com images. Videos: YouTube only. Scripts, styles, other embeds and unknown formatting are removed when you save.
+        {t("overview.rules")}
         {" "}
         <span className={cn("tabular-nums", size > OVERVIEW_LIMIT && "font-semibold text-[#a30d28]")}>
-          HTML size {size.toLocaleString("en-US")} / {OVERVIEW_LIMIT.toLocaleString("en-US")}
+          {t("overview.htmlSize", { size: format.number(size), limit: format.number(OVERVIEW_LIMIT) })}
         </span>
       </p>
     </Section>

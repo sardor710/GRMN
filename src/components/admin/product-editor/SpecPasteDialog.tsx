@@ -1,16 +1,17 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { SpecGroup } from "@/lib/cms/types";
 import { Button } from "@/components/admin/ui";
 import { mergeSpecGroups, parseSpecPaste } from "@/lib/admin/spec-paste";
 import { EditorDialog } from "./EditorDialog";
 import { inputClass } from "./shared";
 
-const FORMAT_LABEL = { html: "HTML table", tsv: "Spreadsheet (Excel / Google Sheets)", lines: "Label: value lines", empty: "Nothing yet" } as const;
-
 /** Paste specs from Excel/Sheets, a website table or plain "Label: Value" lines, preview, then Replace or Append. */
 export function SpecPasteDialog({ open, onClose, existing, onApply }: { open: boolean; onClose: () => void; existing: SpecGroup[]; onApply: (groups: SpecGroup[]) => void }) {
+  const t = useTranslations("products");
+  const tc = useTranslations("common");
   const [text, setText] = useState("");
   const [html, setHtml] = useState("");
   const pasted = useRef(false);
@@ -24,25 +25,25 @@ export function SpecPasteDialog({ open, onClose, existing, onApply }: { open: bo
       open={open}
       onClose={close}
       wide
-      title="Paste specs"
-      subtitle="Copy a spec table from Excel, Google Sheets or a website, or plain “Label: Value” lines, and paste it below."
+      title={t("specPaste.title")}
+      subtitle={t("specPaste.subtitle")}
       footer={
         <>
-          <Button variant="ghost" onClick={close}>Cancel</Button>
+          <Button variant="ghost" onClick={close}>{tc("actions.cancel")}</Button>
           {existingRows > 0 && (
             <Button variant="secondary" disabled={!parsed.rowCount} onClick={() => apply("append")}>
-              Append to current {existingRows} rows
+              {t("specPaste.append", { count: existingRows })}
             </Button>
           )}
           <Button variant="primary" disabled={!parsed.rowCount} onClick={() => apply("replace")}>
-            {existingRows ? "Replace all specs" : "Add specs"}
+            {existingRows ? t("specPaste.replace") : t("specPaste.add")}
           </Button>
         </>
       }
     >
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="spec-paste-input" className="block text-[12px] font-bold text-black">Paste here</label>
+          <label htmlFor="spec-paste-input" className="block text-[12px] font-bold text-black">{t("specPaste.pasteHere")}</label>
           <textarea
             id="spec-paste-input"
             rows={16}
@@ -58,21 +59,21 @@ export function SpecPasteDialog({ open, onClose, existing, onApply }: { open: bo
               pasted.current = false;
               setText(event.target.value);
             }}
-            placeholder={"General\nLens material: Sapphire crystal\nWater rating: 10 ATM\n\nBattery\nSmartwatch – up to 16 days"}
+            placeholder={t("specPaste.placeholder")}
             className={`${inputClass} h-auto py-2 font-mono text-[12px] leading-relaxed`}
           />
           <p className="text-[12px] text-[#666]">
-            One-cell rows and lines without a value become group titles. Empty rows are dropped.
+            {t("specPaste.rules")}
           </p>
         </div>
         <div className="min-w-0 space-y-2">
           <p className="text-[12px] font-bold text-black" aria-live="polite">
-            Preview · {FORMAT_LABEL[parsed.format]}
-            {parsed.rowCount > 0 && <span className="font-normal text-[#666]"> · {parsed.groups.length} {parsed.groups.length === 1 ? "group" : "groups"}, {parsed.rowCount} rows</span>}
+            {t("specPaste.preview", { format: parsed.format })}
+            {parsed.rowCount > 0 && <span className="font-normal text-[#666]">{t("specPaste.counts", { groups: parsed.groups.length, rows: parsed.rowCount })}</span>}
           </p>
           <div className="max-h-[420px] overflow-y-auto border border-[#d9d9d9] bg-white">
             {parsed.rowCount === 0 ? (
-              <p className="p-4 text-[13px] text-[#666]">{text.trim() ? "No label/value rows found. Use two columns, or “Label: Value” on each line." : "The parsed groups appear here."}</p>
+              <p className="p-4 text-[13px] text-[#666]">{text.trim() ? t("specPaste.noRows") : t("specPaste.empty")}</p>
             ) : (
               parsed.groups.map((group, groupIndex) => (
                 <table key={groupIndex} className="w-full border-b border-[#e5e5e5] text-left text-[13px] last:border-b-0">

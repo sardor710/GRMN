@@ -9,6 +9,8 @@
 //  - Media Embed is YouTube-only; legacy imported `ov-video` links are converted to media blocks on load.
 //  - Blocks move by dragging the block handle (left of each block) or by cut and paste.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useAdminFormat } from "@/lib/admin/format";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
 import {
   Autoformat,
@@ -94,6 +96,8 @@ export interface OverviewEditorProps {
 }
 
 export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorProps) {
+  const t = useTranslations("products");
+  const format = useAdminFormat();
   const [initialData] = useState(() => legacyVideoToMedia(value));
   const [stats, setStats] = useState({ words: 0, characters: 0 });
   const editorRef = useRef<ClassicEditor | null>(null);
@@ -151,10 +155,10 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       blockToolbar: ["heading", "|", "bulletedList", "numberedList", "blockQuote", "|", "insertImage", "mediaEmbed", "insertTable"],
       heading: {
         options: [
-          { model: "paragraph", title: "Paragraph", class: "ck-heading_paragraph" },
-          { model: "heading2", view: "h2", title: "Heading", class: "ck-heading_heading2" },
-          { model: "heading3", view: "h3", title: "Subheading", class: "ck-heading_heading3" },
-          { model: "heading4", view: "h4", title: "Small heading", class: "ck-heading_heading4" },
+          { model: "paragraph", title: t("blocks.headingParagraph"), class: "ck-heading_paragraph" },
+          { model: "heading2", view: "h2", title: t("blocks.headingHeading"), class: "ck-heading_heading2" },
+          { model: "heading3", view: "h3", title: t("blocks.headingSub"), class: "ck-heading_heading3" },
+          { model: "heading4", view: "h4", title: t("blocks.headingSmall"), class: "ck-heading_heading4" },
         ],
       },
       link: { defaultProtocol: "https://", allowedProtocols: ["https"] },
@@ -179,9 +183,9 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       htmlSupport: { allow: overviewHtmlSupportRules() },
       wordCount: { onUpdate: (next: { words: number; characters: number }) => setStats({ words: next.words, characters: next.characters }) },
       ui: { viewportOffset: { top: stickyOffset() } },
-      placeholder: "Write the product overview, or import it from garmin.com…",
+      placeholder: t("blocks.editorPlaceholder"),
     }),
-    [initialData],
+    [initialData, t],
   );
 
   return (
@@ -204,12 +208,12 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
           editorRef.current = null;
         }}
         onError={(error, details) => {
-          if (details.phase === "initialization") onFailure?.(error.message || "The editor could not start.");
+          if (details.phase === "initialization") onFailure?.(error.message || t("blocks.editorFailed"));
         }}
       />
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#666]" aria-live="polite">
-        <span>{stats.characters.toLocaleString("en-US")} characters</span>
-        <span>{stats.words.toLocaleString("en-US")} words</span>
+        <span>{t("blocks.statsCharacters", { count: format.number(stats.characters) })}</span>
+        <span>{t("blocks.statsWords", { count: format.number(stats.words) })}</span>
       </p>
     </div>
   );

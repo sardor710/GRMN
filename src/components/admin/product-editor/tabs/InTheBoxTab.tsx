@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ImageIcon, Loader2, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
@@ -27,8 +28,9 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
   const { form, update } = editor;
   const { get, set } = useLocalizedFields(editor, locale);
+  const tr = useTranslations("products");
   const english = locale === "en";
-  const structure = english ? undefined : "Structure is edited in English";
+  const structure = english ? undefined : tr("blocks.structureEnglish");
   const items = form.inTheBox;
   const restructure = (fn: (list: InTheBoxItem[]) => InTheBoxItem[], translations: (t: ProductTranslations) => ProductTranslations) =>
     update((previous) => ({ ...previous, inTheBox: fn(previous.inTheBox), translations: translations(previous.translations) }));
@@ -51,14 +53,14 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
     <TranslationBar editor={editor} window="box" locale={locale} onLocale={onLocale} />
     <Section
       id="in-the-box"
-      title="In the box"
-      description="What ships in the package, in the order shown on the product page. A photo per item is optional."
-      actions={items.length > 0 ? <Button size="sm" variant="outline" onClick={add} disabled={!english} title={structure}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add item</Button> : undefined}
+      title={tr("inTheBox.title")}
+      description={tr("inTheBox.description")}
+      actions={items.length > 0 ? <Button size="sm" variant="outline" onClick={add} disabled={!english} title={structure}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> {tr("inTheBox.addItem")}</Button> : undefined}
     >
       {items.length === 0 ? (
         <div className="grid place-items-center border border-dashed border-[#bfbfbf] bg-white px-6 py-12 text-center">
-          <p className="max-w-md text-[14px] text-[#333]">{english ? "Nothing listed yet. Add each part that ships in the package, e.g. the device, a charging cable and documentation." : "Nothing is listed in English yet. Switch to EN to add items."}</p>
-          {english && <Button className="mt-4" variant="primary" onClick={add}><Plus className="h-4 w-4" aria-hidden="true" /> Add the first item</Button>}
+          <p className="max-w-md text-[14px] text-[#333]">{english ? tr("inTheBox.emptyEnglish") : tr("inTheBox.emptyTranslation")}</p>
+          {english && <Button className="mt-4" variant="primary" onClick={add}><Plus className="h-4 w-4" aria-hidden="true" /> {tr("inTheBox.addFirst")}</Button>}
         </div>
       ) : (
         <ol ref={listRef} className="divide-y divide-[#f0f0f0] border border-[#d9d9d9] bg-white">
@@ -71,7 +73,7 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
                 disabled={!english}
                 title={structure}
                 onClick={() => setPicking(index)}
-                aria-label={item.image ? `Change photo for ${item.label || `item ${index + 1}`}` : `Add photo for ${item.label || `item ${index + 1}`}`}
+                aria-label={tr(item.image ? "inTheBox.changePhoto" : "inTheBox.addPhoto", { name: item.label || tr("inTheBox.itemFallback", { number: index + 1 }) })}
                 className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden border border-[#d9d9d9] bg-[#fafafa] text-[#8c8c8c] enabled:hover:border-black disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
               >
                 {item.image ? (
@@ -82,20 +84,20 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
                 )}
               </button>
               <div className="min-w-0 flex-1">
-                <label className="sr-only" htmlFor={`box-item-${index}`}>Item {index + 1}</label>
+                <label className="sr-only" htmlFor={`box-item-${index}`}>{tr("inTheBox.item", { number: index + 1 })}</label>
                 <input
                   id={`box-item-${index}`}
                   lang={locale}
                   value={label.value}
                   onChange={(event) => set(["inTheBox", index], event.target.value)}
-                  placeholder={english ? "e.g. Charging/data cable" : label.fallback}
+                  placeholder={english ? tr("inTheBox.placeholder") : label.fallback}
                   className={cn(inputClass, english && !item.label.trim() && "border-[#c20f2f]", missingClass(label))}
                 />
               </div>
               <div className="flex shrink-0 items-center">
-                <Button size="icon-sm" variant="ghost" aria-label="Move up" title={structure} disabled={!english || index === 0} onClick={() => restructure((list) => move(list, index, index - 1), (t) => moveOverlayRow(t, ["inTheBox"], index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
-                <Button size="icon-sm" variant="ghost" aria-label="Move down" title={structure} disabled={!english || index === items.length - 1} onClick={() => restructure((list) => move(list, index, index + 1), (t) => moveOverlayRow(t, ["inTheBox"], index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
-                <Button size="icon-sm" variant="ghost" aria-label={`Delete ${item.label || `item ${index + 1}`}`} title={structure} disabled={!english} className="text-[#c20f2f]" onClick={() => restructure((list) => list.filter((_, i) => i !== index), (t) => removeOverlayRow(t, ["inTheBox"], index))}><Trash2 className="h-4 w-4" /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label={tr("blocks.moveUp")} title={structure} disabled={!english || index === 0} onClick={() => restructure((list) => move(list, index, index - 1), (t) => moveOverlayRow(t, ["inTheBox"], index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label={tr("blocks.moveDown")} title={structure} disabled={!english || index === items.length - 1} onClick={() => restructure((list) => move(list, index, index + 1), (t) => moveOverlayRow(t, ["inTheBox"], index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label={tr("inTheBox.delete", { name: item.label || tr("inTheBox.itemFallback", { number: index + 1 }) })} title={structure} disabled={!english} className="text-[#c20f2f]" onClick={() => restructure((list) => list.filter((_, i) => i !== index), (t) => removeOverlayRow(t, ["inTheBox"], index))}><Trash2 className="h-4 w-4" /></Button>
               </div>
             </li>
             );
@@ -115,6 +117,8 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
 }
 
 function ItemPhotoDialog({ open, item, images, onClose, onChoose }: { open: boolean; item?: InTheBoxItem; images: string[]; onClose: () => void; onChoose: (src: string | undefined) => void }) {
+  const tr = useTranslations("products");
+  const tc = useTranslations("common");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -123,19 +127,19 @@ function ItemPhotoDialog({ open, item, images, onClose, onChoose }: { open: bool
     setBusy(true);
     setError("");
     try { onChoose(await uploadImageFile(file)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Upload failed."); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : tr("blocks.uploadFailed")); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
   return (
     <EditorDialog
       open={open}
       onClose={() => { setError(""); onClose(); }}
-      title="Item photo"
-      subtitle={item?.label ? `For “${item.label}”` : undefined}
+      title={tr("inTheBox.photoTitle")}
+      subtitle={item?.label ? tr("inTheBox.photoFor", { name: item.label }) : undefined}
       footer={
         <>
-          {item?.image && <Button variant="ghost" className="mr-auto text-[#c20f2f]" onClick={() => onChoose(undefined)}><X className="h-3.5 w-3.5" aria-hidden="true" /> Remove photo</Button>}
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          {item?.image && <Button variant="ghost" className="mr-auto text-[#c20f2f]" onClick={() => onChoose(undefined)}><X className="h-3.5 w-3.5" aria-hidden="true" /> {tr("inTheBox.removePhoto")}</Button>}
+          <Button variant="ghost" onClick={onClose}>{tc("actions.cancel")}</Button>
         </>
       }
     >
@@ -143,15 +147,15 @@ function ItemPhotoDialog({ open, item, images, onClose, onChoose }: { open: bool
         <div>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" id="box-item-upload" onChange={(event) => upload(event.target.files?.[0])} />
           <Button variant="secondary" loading={busy} onClick={() => fileRef.current?.click()}>
-            {!busy && <UploadCloud className="h-4 w-4" aria-hidden="true" />} Upload a photo
+            {!busy && <UploadCloud className="h-4 w-4" aria-hidden="true" />} {tr("inTheBox.uploadPhoto")}
           </Button>
-          {busy && <span className="ml-3 inline-flex items-center gap-1 text-[12px] text-[#666]"><Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Uploading…</span>}
+          {busy && <span className="ml-3 inline-flex items-center gap-1 text-[12px] text-[#666]"><Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> {tr("fields.uploading")}</span>}
           {error && <p role="alert" className="mt-2 text-[13px] text-[#c20f2f]">{error}</p>}
         </div>
         <div>
-          <p className="mb-2 text-[12px] font-bold text-black">Or pick one of the product photos</p>
+          <p className="mb-2 text-[12px] font-bold text-black">{tr("inTheBox.pickPhoto")}</p>
           {images.length === 0 ? (
-            <p className="text-[13px] text-[#666]">This product has no photos yet (Media tab).</p>
+            <p className="text-[13px] text-[#666]">{tr("inTheBox.noPhotos")}</p>
           ) : (
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {images.map((src) => (
