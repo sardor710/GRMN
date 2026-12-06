@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 // Status badge in garmin.com's `.g__badge` colour variants (Roboto 400):
@@ -42,11 +43,22 @@ export function toneForStatus(status: string): StatusTone {
   return STATUS_TONES[status.toLowerCase()] ?? "neutral";
 }
 
-const LABELS: Record<string, string> = { in: "In stock", low: "Low stock", out: "Out of stock" };
+// English label for a status code. Kept as a plain function (no next-intl) for callers outside the admin
+// provider; admin screens use useStatusLabel(), which translates by code (common.status.<code>).
+const LABELS: Record<string, string> = { in: "In stock", low: "Low stock", out: "Out of stock" }; // i18n-ignore
 export function statusLabel(status: string): string {
   const known = LABELS[status.toLowerCase()];
   if (known) return known;
   return status ? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ") : "—";
+}
+
+/** Plan 2026-12-06 M2: status label in the admin language by status code; unknown codes fall back to statusLabel. */
+export function useStatusLabel(): (status: string) => string {
+  const t = useTranslations("common.status");
+  return (status: string) => {
+    const code = status.toLowerCase();
+    return code && t.has(code) ? t(code) : statusLabel(status);
+  };
 }
 
 export interface StatusBadgeProps {
@@ -59,6 +71,7 @@ export interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status = "", tone, size = "sm", className, children }: StatusBadgeProps) {
+  const label = useStatusLabel();
   return (
     <span
       data-status-badge
@@ -69,7 +82,7 @@ export function StatusBadge({ status = "", tone, size = "sm", className, childre
         className,
       )}
     >
-      {children ?? statusLabel(status)}
+      {children ?? label(status)}
     </span>
   );
 }
