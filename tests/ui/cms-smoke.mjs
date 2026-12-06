@@ -1384,120 +1384,167 @@ async function trafficScenario({pool,origin,send,evaluate,navigate,text,staffCoo
 }
 
 // Owner 2026-11-22 (CMS_SMOKE_ONLY=categories): Admin ▸ Categories. A subcategory created under Smartwatches with a
-// Russian name appears in the /ru header menu, hiding takes it out, the bin deletes it; admin status badges are square.
+// Russian name appears in the /ru header menu, hiding takes it out, deleting removes it; admin status badges are square.
+// Owner 2026-12-06 (M6): two panes — a row is picked in the tree (left), then edited in the editor pane (right) with
+// Save; moving, restoring and deleting are buttons of the editor pane.
 async function categoriesScenario({pool,send,evaluate,navigate,text,click,receipt}){
   const setById=(id,value)=>evaluate(`(()=>{const input=document.getElementById(${JSON.stringify(id)});if(!input)throw Error('Missing input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
   // The mega menu renders its links only while open: open the first top item (Smartwatches) and read them.
   const menuText=()=>evaluate("(()=>{const nav=document.querySelector('header nav');const button=nav&&[...nav.querySelectorAll('button[aria-expanded]')][0];if(button&&button.getAttribute('aria-expanded')!=='true')button.click();return [...document.querySelectorAll('header a')].map(a=>a.textContent.trim()).join('|');})()");
   const shot=async name=>{const image=await send("Page.captureScreenshot",{format:"png"});await saveShot(name,image.data);};
+  const sw='section[aria-label="Smartwatches"]';
+  // Tree rows carry data-category / data-menu-*; the row's last direct button selects it (the first one folds it).
+  const choose=row=>evaluate(`(()=>{window.confirm=()=>true;const r=${row};if(!r)throw Error('no row');const b=[...r.querySelectorAll(':scope > button')].pop();b.click();return true;})()`);
+  const rowByText=(kind,textValue)=>`[...document.querySelectorAll('${sw} [data-menu-${kind}]')].find(r=>r.textContent.includes(${JSON.stringify(textValue)}))`;
+  const item=`document.querySelector('${sw} [data-category="wearables-smartwatches"]')`;
+  const editor="document.querySelector('[data-category-editor]')";
+  const paneButton=label=>evaluate(`(()=>{window.confirm=()=>true;const b=[...${editor}.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)});if(!b||b.disabled)throw Error('no ${label}');b.click();return true;})()`);
+  const addButton=(label,scope)=>evaluate(`(()=>{const b=[...(${scope}).querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)});if(!b)throw Error('no button');b.click();return true;})()`);
+  const tick=id=>evaluate(`(()=>{document.getElementById(${JSON.stringify(id)}).click();return true;})()`);
+  const title=()=>evaluate("document.getElementById('category-editor-title')?.textContent??''");
+  const trail='[data-category="wearables-smartwatches/ui-trail"]';
+  const openProducts=async()=>{await until(()=>evaluate(`!!${item}`),"The Smartwatches top item is not listed");await choose(item);
+    await until(()=>evaluate(`!!${rowByText("group","Products")}`),"Selecting the top item did not unfold it");await choose(rowByText("group","Products"));
+    await until(async()=>/products/i.test(await title()),"The Products heading did not open in the editor");};
   await send("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   try{
     await navigate("/admin/categories");
     await until(async()=>/menu categories/i.test(await text())&&/smartwatches/i.test(await text()),"The categories page did not load").catch(async error=>{await writeFile(path.join(receipt,"categories-body.txt"),await text());throw error;});
+    assert.ok(/how the menu works/i.test(await text()),"nothing selected shows the guide");
     await shot("admin-categories-menu-1440.png");
-    await evaluate(`(()=>{const section=document.querySelector('section[aria-label="Smartwatches"]');[...section.querySelectorAll('button')].find(b=>/add subcategory/i.test(b.textContent)).click();return true;})()`);
-    await until(()=>setById("category-en","UI Trail"),"The name dialog did not open");
+    await openProducts();
+    await addButton("Add subcategory",`document.querySelector('${sw}')`);
+    await until(()=>setById("category-en","UI Trail"),"The new-subcategory editor did not open");
     await setById("category-ru","UI Трейл");
+    await until(async()=>/UI Trail/.test(await evaluate("document.querySelector('[data-menu-preview]')?.textContent??''")),"The live preview does not show the unsaved name");
     await click("Save");
-    await until(()=>evaluate("!!document.querySelector('[data-category=\"wearables-smartwatches/ui-trail\"]')"),"The new subcategory was not listed");
+    await until(()=>evaluate(`!!document.querySelector('${trail}')`),"The new subcategory was not listed");
+    await until(async()=>/UI Trail/.test(await title()),"The new subcategory was not selected after saving");
+    assert.match(await evaluate("document.querySelector('[data-category-editor] nav')?.textContent??''"),/Smartwatches.*Products.*UI Trail/,"the breadcrumb shows where the subcategory is");
     // Final review: the top item's own-page row ("All Smartwatches") must not offer hiding the whole top item.
-    await evaluate(`(()=>{const rows=[...document.querySelectorAll('[data-category="wearables-smartwatches"]')];rows[1].querySelector('button[aria-label="Edit Smartwatches"]').click();return true;})()`);
-    await until(()=>evaluate("!!document.getElementById('category-en')"),"The own-page edit dialog did not open");
-    assert.equal(await evaluate("[...document.querySelectorAll('label')].some(l=>/show in the top menu/i.test(l.textContent))"),false,"no visibility box on the top item's own-page row");
-    await click("Cancel");
+    await choose(`document.querySelectorAll('${sw} [data-category="wearables-smartwatches"]')[1]`);
+    await until(()=>evaluate("!!document.getElementById('category-en')&&/own page/i.test(document.querySelector('[data-type-line]').textContent)"),"The own-page row did not open in the editor");
+    assert.equal(await evaluate("!!document.getElementById('category-hidden')"),false,"no visibility box on the top item's own-page row");
     await navigate("/ru");
     await until(async()=>(await menuText()).includes("UI Трейл"),"The /ru header menu does not show the new subcategory").catch(async error=>{await writeFile(path.join(receipt,"categories-ru-menu.txt"),await menuText());throw error;});
     await navigate("/admin/categories");
-    await until(()=>evaluate("!!document.querySelector('[data-category=\"wearables-smartwatches/ui-trail\"]')"),"The subcategory vanished");
-    await evaluate(`(()=>{document.querySelector('[data-category="wearables-smartwatches/ui-trail"] button[aria-label="Edit UI Trail"]').click();return true;})()`);
-    await until(()=>evaluate("!!document.getElementById('category-en')"),"The edit dialog did not open");
-    await evaluate("(()=>{const box=[...document.querySelectorAll('label')].find(l=>/show in the top menu/i.test(l.textContent)).querySelector('input');box.click();return true;})()");
+    await openProducts();
+    await until(()=>evaluate(`!!document.querySelector('${trail}')`),"The subcategory vanished");
+    await choose(`document.querySelector('${trail}')`);
+    await until(()=>evaluate("!!document.getElementById('category-hidden')"),"The subcategory editor did not open");
+    await tick("category-hidden");
     await click("Save");
-    await until(()=>evaluate("[...document.querySelectorAll('[data-category=\"wearables-smartwatches/ui-trail\"]')].some(row=>/hidden/i.test(row.textContent))"),"The subcategory was not marked hidden");
-    const hidden=await evaluate("getComputedStyle(document.querySelector('[data-category=\"wearables-smartwatches/ui-trail\"] [data-status-badge]')).borderRadius");
+    await until(()=>evaluate(`/hidden/i.test(document.querySelector('${trail}').textContent)`),"The subcategory was not marked hidden");
+    const hidden=await evaluate(`getComputedStyle(document.querySelector('${trail} [data-status-badge]')).borderRadius`);
     assert.equal(hidden,"0px","admin status badges are square");
     await navigate("/en");
     await until(async()=>!(await menuText()).includes("UI Trail")&&(await menuText()).includes("Running"),"Hiding did not take the subcategory out of the menu");
     await navigate("/admin/categories");
-    await until(()=>evaluate("!!document.querySelector('[data-category=\"wearables-smartwatches/ui-trail\"]')"),"The hidden subcategory is not listed in the admin");
-    await evaluate("window.confirm=()=>true;document.querySelector('[data-category=\"wearables-smartwatches/ui-trail\"] button[aria-label=\"Delete UI Trail\"]').click();true");
-    await until(()=>evaluate("!document.querySelector('[data-category=\"wearables-smartwatches/ui-trail\"]')"),"The bin did not delete the subcategory");
+    await openProducts();
+    await until(()=>evaluate(`!!document.querySelector('${trail}')`),"The hidden subcategory is not listed in the admin");
+    await choose(`document.querySelector('${trail}')`);
+    await until(async()=>/UI Trail/.test(await title()),"The hidden subcategory did not open");
+    await paneButton("Delete category");
+    await until(()=>evaluate(`!document.querySelector('${trail}')`),"Delete did not remove the subcategory");
     // Owner 2026-11-24: every heading and link of the menu is listed under its top item and can be added, edited,
     // hidden and deleted; "Restore original menu" brings back the built-in columns.
     // Menu layouts live in the store settings row; a fresh database has none (production does).
     await pool.query("INSERT INTO store_settings(id,maintenance_mode) VALUES(1,false) ON CONFLICT (id) DO NOTHING");
-    const sw='section[aria-label="Smartwatches"]';
     const openMenu="(()=>{const nav=document.querySelector('header nav');const button=nav&&[...nav.querySelectorAll('button[aria-expanded]')][0];if(button&&button.getAttribute('aria-expanded')!=='true')button.click();return document.querySelector('header').innerText;})()";
     const storeMenu=async()=>{await navigate("/en");await until(async()=>/Running/.test(await evaluate(openMenu)),"The /en menu did not open");return evaluate(openMenu);};
-    const adminPage=async()=>{await navigate("/admin/categories");await until(()=>evaluate(`!!document.querySelector('${sw} [data-menu-group="maps"]')`),"The menu columns are not listed");};
-    const press=(row,label)=>evaluate(`(()=>{window.confirm=()=>true;const b=${row}.querySelector('button[aria-label="${label}"]');if(!b)throw Error('no ${label}');b.click();return true;})()`);
-    const rowByText=(kind,textValue)=>`[...document.querySelectorAll('${sw} [data-menu-${kind}]')].find(r=>r.textContent.includes(${JSON.stringify(textValue)}))`;
     const pick=(id,value)=>evaluate(`(()=>{const el=document.getElementById(${JSON.stringify(id)});Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
-    const addButton=(label,scope)=>evaluate(`(()=>{window.confirm=()=>true;const b=[...(${scope}).querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)});if(!b)throw Error('no button');b.click();return true;})()`);
+    const adminPage=async()=>{await navigate("/admin/categories");await until(()=>evaluate(`!!${item}`),"The Smartwatches top item is not listed");await choose(item);
+      await until(()=>evaluate(`!!document.querySelector('${sw} [data-menu-group="maps"]')`),"The menu columns are not listed");};
     await adminPage();
     await shot("admin-categories-menu-columns-1440.png");
     // Hide one built-in link.
     const golf=`document.querySelector('${sw} [data-menu-link="maps|https://www.garmin.com/en-US/golf-courses/"]')`;
-    await press(golf,"Hide this link");
+    await choose(`document.querySelector('${sw} [data-menu-group="maps"]')`);
+    await until(()=>evaluate(`!!${golf}`),"The Maps heading did not unfold");
+    await choose(golf);
+    await until(()=>evaluate("!!document.getElementById('menu-link-hidden')"),"The link editor did not open");
+    await tick("menu-link-hidden");await click("Save");
     await until(()=>evaluate(`/hidden/i.test(${golf}.textContent)`),"The link was not marked hidden");
     // A new heading in column 3 with a web-address link and a category link.
     await addButton("Add heading",`document.querySelector('${sw}')`);
-    await until(()=>setById("menu-en","UI Picks"),"The heading dialog did not open");
+    await until(()=>setById("menu-en","UI Picks"),"The new-heading editor did not open");
     await pick("menu-column","2");await click("Save");
     await until(()=>evaluate(`!!${rowByText("group","UI Picks")}`),"The new heading is not listed");
-    const picks=`${rowByText("group","UI Picks")}.closest('li:not([data-menu-group])')`;
-    await addButton("Add link",picks);
-    await until(()=>evaluate("!!document.getElementById('menu-category')"),"The link dialog did not open");
+    const picks=`${rowByText("group","UI Picks")}.closest('li')`;
+    await until(()=>addButton("Add link",picks),"The new heading did not unfold");
+    await until(()=>evaluate("!!document.getElementById('menu-category')"),"The new-link editor did not open");
     await evaluate("(()=>{[...document.querySelectorAll('input[name=menu-mode]')][1].click();return true;})()");
     await until(()=>setById("menu-href","https://example.com/ui"),"No address field");
     await setById("menu-en","UI Example");await click("Save");
     await until(()=>evaluate(`!!${rowByText("link","UI Example")}`),"The address link is not listed");
     await addButton("Add link",picks);
-    await until(()=>evaluate("!!document.getElementById('menu-category')"),"The link dialog did not open again");
+    await until(()=>evaluate("!!document.getElementById('menu-category')&&!document.getElementById('menu-en').value"),"The new-link editor did not open again");
     await pick("menu-category","sports-fitness/running-smartwatches");await setById("menu-en","UI Run");await click("Save");
     await until(()=>evaluate(`!!${rowByText("link","UI Run")}`),"The category link is not listed");
     // Edit the address link's text; delete the Discover heading.
-    await press(rowByText("link","UI Example"),"Edit this link");
-    await until(()=>setById("menu-en","UI Example 2"),"The edit dialog did not open");await click("Save");
+    await choose(rowByText("link","UI Example"));
+    await until(async()=>/UI Example/.test(await title()),"The link editor did not open");
+    await setById("menu-en","UI Example 2");await click("Save");
     await until(()=>evaluate(`!!${rowByText("link","UI Example 2")}`),"The link was not renamed");
-    await press(`document.querySelector('${sw} [data-menu-group="discover"]')`,"Delete this heading");
+    await choose(`document.querySelector('${sw} [data-menu-group="discover"]')`);
+    await until(async()=>/delete heading/i.test(await evaluate(`${editor}.textContent`)),"The Discover heading did not open");
+    await paneButton("Delete heading");
     await until(()=>evaluate(`!document.querySelector('${sw} [data-menu-group="discover"]')`),"The heading was not deleted");
-    await evaluate(`${rowByText("group","Accessories")}.scrollIntoView({block:"start"});true`);
-    await shot("admin-categories-menu-edited-1440.png");
-    await press(rowByText("link","UI Run"),"Edit this link");
-    await until(()=>evaluate("!!document.getElementById('menu-category')"),"The edit dialog did not open");
-    await shot("admin-categories-link-dialog-1440.png");await click("Cancel");
+    await choose(rowByText("link","UI Run"));
+    await until(()=>evaluate("!!document.getElementById('menu-category')"),"The link editor did not open");
+    assert.match(await evaluate("document.querySelector('[data-type-line]').textContent"),/column 3/,"the type line says which column the link is in");
+    await shot("admin-categories-link-editor-1440.png");
+    // Unsaved text shows in the live preview at once; Cancel puts it back.
+    const previewText="document.querySelector('[data-menu-preview]')?.textContent??''";
+    await setById("menu-en","UI Run Draft");
+    await until(async()=>/UI Run Draft/.test(await evaluate(previewText)),"The live preview does not show the unsaved link text");
+    await evaluate("document.querySelector('[data-menu-preview]').scrollIntoView({block:'center'});true");
+    await shot("admin-categories-preview-1440.png");
+    await click("Cancel");
+    await until(async()=>!/UI Run Draft/.test(await evaluate(previewText))&&(await evaluate("document.getElementById('menu-en').value"))==="UI Run","Cancel did not put the link text back");
     let menu=await storeMenu();
     assert.ok(menu.includes("UI Picks")&&menu.includes("UI Example 2")&&menu.includes("UI Run"),"The new heading and links are in the /en menu");
     assert.ok(!menu.includes("Golf Course Locator")&&!menu.includes("Watch Finder"),"The hidden link and the deleted heading are gone from the /en menu");
     assert.match(await evaluate("[...document.querySelectorAll('header a')].find(a=>a.textContent.trim()==='UI Run')?.getAttribute('href')"),/^(\/en)?\/c\/sports-fitness\/running-smartwatches$/);
     // Promo pictures: the first one gets a picture uploaded from the PC and a new title; it shows in the /en menu.
     await adminPage();
+    await choose(`document.querySelector('${sw} [data-menu-promos]')`);
     const promo=`document.querySelector('${sw} [data-menu-promo]')`;
     await until(()=>evaluate(`!!${promo}`),"The promo pictures are not listed");
-    await press(promo,"Edit this promo picture");
-    await until(()=>setById("promo-title-en","UI Promo"),"The promo dialog did not open");
+    await choose(promo);
+    await until(()=>setById("promo-title-en","UI Promo"),"The promo editor did not open");
     {const {root}=await send("DOM.getDocument",{depth:-1});const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"[data-testid=homepage-image-file]"});assert.ok(nodeId,"promo picture upload missing");
      await send("DOM.setFileInputFiles",{nodeId,files:[path.resolve("public/homepage/nav/HOLIDAY-SALE-TOP-NAV.jpg")]});}
     await until(()=>evaluate("/^\\/uploads\\/homepage\\//.test(document.querySelector('img[alt=\"Picture preview\"]')?.getAttribute('src')??'')"),"The promo picture did not upload");
-    await shot("admin-categories-promo-dialog-1440.png");
+    await shot("admin-categories-promo-editor-1440.png");
     await click("Save");
     await until(()=>evaluate(`/UI Promo/.test(${promo}.textContent)`),"The promo was not saved");
     await storeMenu();
     assert.ok(await evaluate("[...document.querySelectorAll('header img')].some(img=>/^\\/uploads\\/homepage\\//.test(img.getAttribute('src')))&&/UI Promo/.test(document.querySelector('header').innerText)"),"The uploaded promo picture and title are in the /en menu");
-    await adminPage();
     // Restore the original columns.
     await adminPage();
-    await addButton("Restore original menu",`document.querySelector('${sw}')`);
+    await paneButton("Restore original menu");
     await until(()=>evaluate(`!${rowByText("group","UI Picks")}&&!!document.querySelector('${sw} [data-menu-group="discover"]')`),"Restore did not bring back the original columns");
     menu=await storeMenu();
     assert.ok(menu.includes("Golf Course Locator")&&menu.includes("Watch Finder")&&!menu.includes("UI Picks"),"The /en menu is back to the original");
     await adminPage();
-    await click("Series (filters)");await until(async()=>/fēnix/i.test(await text()),"The series tab did not open");await shot("admin-categories-series-1440.png");
-    await click("Accessories");await until(async()=>/quickfit 22 mm/i.test(await text()),"The accessories tab did not open");await shot("admin-categories-accessories-1440.png");
+    const unfoldAll="(()=>{for(const b of document.querySelectorAll('nav[aria-label=\"Categories tree\"] button[aria-label^=\"Unfold\"]'))b.click();return true;})()";
+    await click("Series (filters)");await until(async()=>/fēnix/i.test(await text()),"The series tab did not open");
+    await choose("document.querySelector('[data-category]')");await until(async()=>/series filter/i.test(await text()),"A series did not open in the editor");
+    await shot("admin-categories-series-1440.png");
+    await click("Accessories");await evaluate(unfoldAll);await until(async()=>/quickfit 22 mm/i.test(await text()),"The accessories tab did not open");
+    await choose("document.querySelector('[data-category]')");await until(async()=>/accessory category/i.test(await text()),"An accessory category did not open in the editor");
+    await shot("admin-categories-accessories-1440.png");
     await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await click("Menu categories");await shot("admin-categories-menu-390.png");
     assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),true,"no horizontal scroll at 390 px");
+    await choose(item);await until(async()=>/top item in the menu bar/i.test(await text()),"The top item did not open at 390");
+    await choose(rowByText("group","Maps"));await until(async()=>/heading in menu column/i.test(await text()),"The Maps heading did not open at 390");
+    await delay(600);await shot("admin-categories-editor-390.png");
+    assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),true,"no horizontal scroll with the editor and preview at 390 px");
+    await click("Series (filters)");await choose("document.querySelector('[data-category]')");await delay(600);await shot("admin-categories-series-390.png");
+    await click("Accessories");await choose("document.querySelector('[data-category]')");await delay(600);await shot("admin-categories-accessories-390.png");
+    assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),true,"no horizontal scroll on the accessories tab at 390 px");
   }finally{await send("Emulation.clearDeviceMetricsOverride");}
 }
 // Task 4.2 dashboard scenario, self-contained (its own customer, product, stock and store setting, so
