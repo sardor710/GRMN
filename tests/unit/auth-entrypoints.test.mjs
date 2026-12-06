@@ -75,7 +75,9 @@ test("staff UI has no preset credentials and handles enrollment, proof, failed a
 test("unavailable export and customer mutation controls cannot present a successful operation",()=>{
   const orders=read("src/app/admin/orders/_components/OrdersScreen.tsx");
   assert.ok(!orders.includes("generateOrdersExcelXml"),"No unguarded browser export workflow");
-  assert.ok(orders.includes("Exports are unavailable"));
+  // Plan 2026-12-06 M7: the notice lives in the admin message catalog; the screen renders it by key.
+  assert.ok(orders.includes('t("exportsUnavailable")'));
+  assert.equal(JSON.parse(read("messages/admin/en/orders.json")).legacy.exportsUnavailable,"Exports are unavailable.");
   const clients=read("src/app/admin/clients/_components/ClientsScreen.tsx");
   assert.ok(clients.includes("Customer changes are unavailable"));
 });
