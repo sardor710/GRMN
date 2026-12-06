@@ -7,7 +7,7 @@ Branch `preorder-eta-clients-categories` (worktree /home/nick/worktrees/grmn-dis
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 4 | 6/7 modules | 2026-12-06 | Wave 1: M1 (lead) ‖ M6 (agent) |
+| Done | – | 7/7 modules | 2026-12-06 | Owner review; deploy only on "Deploy" |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -161,10 +161,10 @@ Waves (≤2 parallel, disjoint scopes):
 
 ### M7 — QA, review, staging (wave 4)
 - [x] `npm run lint && npm run typecheck && npm test` (record counts). — lint 0 errors (no new warnings in changed files; 2 pre-existing in cms-smoke), tsc clean, test:legacy 359/0, test:unit 924/0, check:boundaries passed, test:integration 795 tests: 780 pass + 15 aftersales failures caused by fixtures without the now-required email → fixed (e66a5da), rerun of aftersales/order-board/selling/history/checkout/demo/preorder/cms-list 107/107.
-- [ ] `npm run test:cms-ui` full (env per memory).
-- [ ] Docker build `grmn:<sha>` / `grmn-ops:<sha>` with 2well origin + Yandex build arg; staging: restore fresh prod dump, migrate, then assert with SQL that `product_variants.preorder_eta` and `order_items.preorder_eta` exist (not just exit code 0) and `__drizzle_migrations` count = previous+1, run; pre-order variant with ETA → product page text; demo checkout pre-order → account + admin order lines; screenshots of all 9 deliverables in `docs/plans/2026-12-06-qa-shots/`; grep pages for `$`.
+- [x] `npm run test:cms-ui` full (env per memory, CMS_TEST_BUNDLER=webpack). — full run 1 stopped at compare (label band text-transform, passes alone on branch and on base = dev-compile flake); full run 2 passed every block up to and incl. compare, then a dev "Navigation timed out" entering dashboard; remaining blocks run one by one: dashboard, categories, delivery, homepage-archive, variant-delete, search-words, variant-photos, discounts-admin, orders (after fixture email fix bdb09fe), discounts, traffic — all PASS.
+- [x] Docker build `grmn:bdb09fe` / `grmn-ops:bdb09fe` (git archive bdb09fe, NEXT_PUBLIC_SITE_URL=https://garmin.2well.cloud + Yandex key) — both built (822 MB / 2.09 GB). Migration rehearsal on a prod copy instead of staging compose: predeploy-preorder-6f2e625.dump (2026-12-05, newest logical dump) restored into a throwaway postgres:18.6 container; drizzle migrate 39 → 41 entries (0037 + 0038), `product_variants.preorder_eta` and `order_items.preorder_eta` both `date`; products 24 / orders 7 unchanged; new code read 23/23 published products (347 variants), selling settings and client histories with no error. Container removed. Not done: running the built image in a browser (staging admin cannot sign in: MFA).
 - [x] `code-reviewer` agent on `git diff 228939f...HEAD`; fix real findings (one repair round), rerun checks. — 0 blocking; fixed: (1) email rule moved after checkout replay (old pending checkouts still recover), (2) server refuses pre-order on with past ETA / clearing ETA while enabled, (4) serial search only with orders:read and excludes cancelled/returned units, (7) sidebar private-mode fallback (commit 4a10e94). Accepted as known: receipt ETA from cart (low), SKU-typed matching before save (low), stale GET after save (low).
-- [ ] Fill Result + Handoff; memory note.
+- [x] Fill Result + Handoff; memory note.
 
 ## 6. Verification
 - `npm run lint && npm run typecheck`
@@ -184,7 +184,21 @@ Migration 0038 only adds two nullable columns, so `switch-version.sh 6b01ae9` ke
 - 2026-12-06: plan approved by owner ("Approved").
 
 ## Result
-Delivered: · Checks run: · Gaps: · Follow-ups:
+**Delivered** (branch `preorder-eta-clients-categories`, local, not pushed, not deployed; deploy candidate images `grmn:bdb09fe` / `grmn-ops:bdb09fe`):
+1. Product page: Customize removed; no stock line while buyable; request + sold-out say "Out of stock"; pre-order shows "Pre-order · delivery in N–N+2 weeks" from the ETA (EN/RU/KK).
+2. Pre-order ETA per variant (migration 0038, additive); typed DD.MM.YY; ETA copied onto pre-order order lines; weeks shown in cart, order-received screen, account order and admin order (detail + pack).
+3. Admin side menu folds to an icon rail (remembered).
+4. Pre-order / ETA / Limit / Pre-ordered / Request only inside each Variants row + bulk bar (shared ETA); General ▸ Selling keeps delivery (single-variant products keep their controls there).
+5. Series: one type-ahead field with "Create series"; one series per model.
+6. Admin ▸ Clients: "View history" — birthday, gender, all orders, purchased models with serials; search by serial (staff with orders:read).
+7. Checkout email required (client + server, after replay); sign-up marks required fields with *.
+8. Categories editor rebuilt: tree with type chips, breadcrumb, inline editor, live dropdown preview.
+
+**Checks run:** see M7 (lint/tsc clean; unit 924, legacy 359, integration 795 (15 fixture failures fixed and rerun), boundaries; cms-ui all blocks; browser QA 24/24; code review fixes; Docker build; prod-copy migration rehearsal).
+**Gaps / known:** built image not exercised in a browser; receipt pre-order weeks come from the cart (server ETA shown in account); pre-order settings match editor rows by the SKU as typed (unsaved SKU edits show "save the product first"); hide/show in the categories editor applies on Save (no longer instant); "Preview as customer" opens the saved storefront.
+**Follow-ups:** none required.
 
 ## Handoff
-Plan drafted; awaiting owner approval of sections 4–7. Branch `preorder-eta-clients-categories` in /home/nick/worktrees/grmn-discounts-photos off 228939f. Next: Wave 1 (M1 lead ‖ M6 agent).
+Done on branch `preorder-eta-clients-categories` (worktree /home/nick/worktrees/grmn-discounts-photos, off 228939f = live 6b01ae9), not pushed. Images grmn:bdb09fe / grmn-ops:bdb09fe built from bdb09fe.
+Deploy (only on owner's "Deploy"): pg_dump pre-deploy → env backup → APP_IMAGE/OPS_IMAGE=…:bdb09fe (or HEAD rebuilt) → migrate with ops image (0038) → `up -d app worker proxy` → `restart proxy` → smoke /en product with pre-order, admin Variants, Clients history. Rollback `switch-version.sh 6b01ae9` (0038 additive).
+After deploy: live pre-order variants have no ETA → admin shows "ETA missing"; owner should type ETAs. QA: `scripts/qa/preorder-eta-clients-2026-12-06.mjs` with a local QA server (temp/qa-server-1206.mjs, not committed).
