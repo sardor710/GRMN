@@ -104,6 +104,61 @@ await step("preorder", async () => {
   await shot(page, "p05-preorder-ru");
 });
 
+await step("devices", async () => {
+  const customer = await context();
+  await customer.addCookies([{ name: "grmn-auth.session_token", value: qa.customerCookie, domain: "localhost", path: "/" }]);
+  const page = current = await customer.newPage();
+  await page.goto(`/en/account`, { waitUntil: "networkidle", timeout: 180000 });
+  await page.getByRole("button", { name: "My devices" }).first().click();
+  await page.locator("[data-devices], [data-add-device-open]").first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(1000);
+  const before = await page.locator("[data-device-status]").count();
+  const statuses = await page.locator("[data-device-status]").evaluateAll(nodes => nodes.map(node => node.getAttribute("data-device-status")));
+  check("seeded orders show in My devices", before > 0, JSON.stringify(statuses));
+  await shot(page, "d01-my-devices", { fullPage: true });
+  // Add by typed name.
+  await page.locator("[data-add-device-open]").click();
+  await page.getByRole("button", { name: "Not in the list? Type the name" }).click();
+  await page.getByLabel("Device name").fill("Forerunner 235 (old)");
+  await page.getByLabel("Serial number").fill("QA-MANUAL-1");
+  await page.getByLabel("Purchase date (optional)").fill("2024-03-01");
+  await shot(page, "d02-add-device-form");
+  await page.locator("[data-add-device]").getByRole("button", { name: "Add device" }).click();
+  await page.locator('[data-device-status="manual"]').first().waitFor({ timeout: 30000 });
+  const manualText = await page.locator('[data-device-status="manual"]').first().innerText();
+  check("hand-added device shows as Added by you", /Added by you/.test(manualText) && /QA-MANUAL-1/.test(manualText) && /Forerunner 235 \(old\)/.test(manualText), manualText.replace(/\s+/g, " "));
+  // Add from the catalog search.
+  await page.locator("[data-add-device-open]").click();
+  await page.getByLabel("Device", { exact: true }).fill("fenix");
+  const hit = page.locator("[data-add-device] ul button").first();
+  const found = await hit.waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+  if (found) {
+    await hit.click();
+    await page.getByLabel("Serial number").fill("QA-CATALOG-1");
+    await page.locator("[data-add-device]").getByRole("button", { name: "Add device" }).click();
+    await page.getByText("QA-CATALOG-1").waitFor({ timeout: 30000 });
+    check("catalog-picked device is added", true);
+  } else { check("catalog search answers in the add form (search index may be empty in the QA DB)", false); await page.getByRole("button", { name: "Cancel" }).last().click(); }
+  await shot(page, "d03-my-devices-added", { fullPage: true });
+  // Remove the typed one.
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('[data-device-status="manual"]').filter({ hasText: "QA-MANUAL-1" }).getByRole("button", { name: "Remove" }).click();
+  await page.getByText("QA-MANUAL-1").waitFor({ state: "detached", timeout: 30000 });
+  check("hand-added device can be removed", true);
+  // Russian labels.
+  await page.goto(`/ru/account`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.getByRole("button", { name: "Мои устройства" }).first().click();
+  await page.locator("[data-add-device-open]").waitFor({ timeout: 60000 });
+  check("RU: Add device button", /Добавить устройство/i.test(await page.locator("[data-add-device-open]").innerText()));
+  await shot(page, "d04-my-devices-ru", { fullPage: true });
+  // Staff: the client's history lists the catalog-picked manual device.
+  if (found) {
+    const pg = (await import("pg")).default; const db = new pg.Client({ connectionString: qa.databaseUrl }); await db.connect();
+    const rows = (await db.query("SELECT d.serial FROM customer_devices d")).rows.map(r => r.serial); await db.end();
+    check("database holds the remaining hand-added device", JSON.stringify(rows) === JSON.stringify(["QA-CATALOG-1"]), JSON.stringify(rows));
+  }
+});
+
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 await browser.close();
