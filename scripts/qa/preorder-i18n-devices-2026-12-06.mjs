@@ -271,6 +271,129 @@ await step("admin-i18n", async () => {
   }
 });
 
+await step("editor-translations", async () => {
+  // AC11 in full: EN content in Specs / In the box / Overview / SEO / variant title → Auto-translate (the model call is
+  // answered by a stub here; QA has no OPENROUTER key) → review RU/KZ in each window → edit one RU spec by hand →
+  // save → reopen → kept; the storefront /ru shows the hand-edited spec.
+  const ctx = await context();
+  await ctx.addCookies([{ name: "grmn-auth.session_token", value: qa.staffCookie, domain: "localhost", path: "/" }]);
+  const page = current = await ctx.newPage();
+  await page.goto(`/admin/products`, { waitUntil: "networkidle", timeout: 180000 });
+  // English content through the editor's own API (same save path as the form).
+  const seeded = await page.evaluate(async (key) => {
+    const url = `/api/admin/catalog/products/${encodeURIComponent(key)}`;
+    const product = (await (await fetch(url, { cache: "no-store" })).json()).product ?? await (await fetch(url, { cache: "no-store" })).json();
+    const body = { ...product, specGroups: [{ title: "Display", items: [{ label: "Screen", value: "1.4 in AMOLED" }, { label: "Resolution", value: "454 x 454" }] }, { title: "Battery", items: [{ label: "Battery life", value: "Up to 16 days" }] }],
+      specs: [{ label: "Screen", value: "1.4 in AMOLED" }, { label: "Resolution", value: "454 x 454" }, { label: "Battery life", value: "Up to 16 days" }],
+      inTheBox: ["QA watch", "Charging cable"], overviewHtml: "<p>Built for every adventure.</p>", seoTitle: "QA fenix 9 Pro | Garmin", seoDescription: "Rugged multisport GPS watch with AMOLED display.", translations: {} };
+    const response = await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: response.status, text: response.ok ? "" : (await response.text()).slice(0, 300) };
+  }, qa.product.key);
+  check("English content seeded through the editor API", seeded.status === 200, JSON.stringify(seeded));
+  // Stub translator: every English text becomes "RU: …" / "KZ: …" in the overlay shape the endpoint returns.
+  await page.route("**/api/admin/translate", async (route) => {
+    const { record } = JSON.parse(route.request().postData() || "{}");
+    const tr = (prefix) => ({
+      name: `${prefix}: ${record.name}`, description: record.description ? `${prefix}: ${record.description}` : undefined,
+      overviewHtml: record.overviewHtml ? `<p>${prefix}: Built for every adventure.</p>` : undefined,
+      seoTitle: record.seoTitle ? `${prefix}: ${record.seoTitle}` : undefined, seoDescription: record.seoDescription ? `${prefix}: ${record.seoDescription}` : undefined,
+      inTheBox: (record.inTheBox ?? []).map(item => `${prefix}: ${item}`),
+      specGroups: (record.specGroups ?? []).map(group => ({ title: `${prefix}: ${group.title}`, items: group.items.map(item => ({ label: `${prefix}: ${item.label}`, value: `${prefix}: ${item.value}` })) })),
+      variantTitles: Object.fromEntries((record.variants ?? []).filter(v => v.title).map(v => [v.id, `${prefix}: ${v.title}`])),
+    });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, translations: { ...(record.translations ?? {}), ru: tr("RU"), kk: tr("KZ") }, filled: 10, remaining: 0 }) });
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).click();
+  await page.getByRole("button", { name: /Auto-translate/i }).waitFor({ timeout: 60000 });
+  await page.getByRole("button", { name: /Auto-translate/i }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.waitForTimeout(3000);
+  // Reopen fresh and review each window in RU / KZ.
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).click();
+  await page.locator("[data-language-switch]").first().waitFor({ timeout: 60000 });
+  const tab = async (name) => { await page.getByRole("tab", { name: new RegExp(`^${name}`) }).click(); await page.waitForTimeout(600); };
+  const to = async (code) => { await page.locator("[data-language-switch]").first().getByRole("button", { name: code, exact: true }).click(); await page.waitForTimeout(400); };
+  await tab("Specs"); await to("RU");
+  const specLabel = await page.getByLabel("Label, row 1").first().inputValue(), specValue = await page.getByLabel("Value, row 1").first().inputValue();
+  check("Specs RU shows the translation", specLabel === "RU: Screen" && specValue === "RU: 1.4 in AMOLED", `${specLabel} / ${specValue}`);
+  await shot(page, "et01-specs-ru", { fullPage: true });
+  await to("KZ");
+  check("Specs KZ shows the translation", (await page.getByLabel("Label, row 1").first().inputValue()) === "KZ: Screen");
+  await to("RU");
+  await page.getByLabel("Value, row 1").first().fill("RU: 1,4 дюйма AMOLED");
+  await tab("In the box");
+  check("In the box RU shows the translation", (await page.locator("#box-item-0").inputValue()) === "RU: QA watch");
+  await tab("Overview");
+  // The overview editor loads lazily; wait for its content.
+  const overviewOk = await page.waitForFunction(() => [...document.querySelectorAll("[contenteditable]")].some(el => /RU: Built for every adventure/.test(el.innerText)), null, { timeout: 20000 }).then(() => true, () => false);
+  check("Overview RU shows the translation", overviewOk, overviewOk ? "" : (await page.locator("#overview").innerText()).slice(0, 160));
+  await tab("SEO");
+  check("SEO RU shows the translation", (await page.locator("#seo-title-localized").inputValue()) === "RU: QA fenix 9 Pro | Garmin");
+  await tab("Variants");
+  check("Variant texts RU show translated titles", /RU: /.test(await page.locator("main, [role=dialog]").last().innerText()) || /RU: /.test(await page.locator("body").innerText()));
+  await shot(page, "et02-variants-ru", { fullPage: true });
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.waitForTimeout(3000);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Edit QA fēnix 9 Pro$/ }).click();
+  await page.locator("[data-language-switch]").first().waitFor({ timeout: 60000 });
+  await tab("Specs"); await to("RU");
+  check("hand-edited RU spec kept after save and reopen", (await page.getByLabel("Value, row 1").first().inputValue()) === "RU: 1,4 дюйма AMOLED");
+  await to("EN");
+  check("English spec unchanged", (await page.getByLabel("Value, row 1").first().inputValue()) === "1.4 in AMOLED");
+  const store = await ctx.newPage();
+  await store.goto(`/ru/p/${qa.product.code}`, { waitUntil: "networkidle", timeout: 120000 });
+  await store.getByText(/^Характеристики$/i).first().click();
+  await store.waitForTimeout(1200);
+  check("storefront /ru shows the hand-edited spec", /1,4 дюйма AMOLED/.test(await store.locator("body").innerText()));
+  await shot(store, "et03-store-ru-specs", { fullPage: true });
+});
+
+await step("guest", async () => {
+  await seedCheckout();
+  // 1. A guest (no account) pre-orders and places the order.
+  const guestCtx = await context();
+  const page = current = await guestCtx.newPage();
+  await page.goto(`/en/p/${qa.product.code}/QA-FENIX-47`, { waitUntil: "networkidle", timeout: 180000 });
+  await page.getByRole("button", { name: /^Pre-order$/i }).click();
+  await page.waitForURL(/\/en\/preorder$/, { timeout: 60000 });
+  await page.waitForSelector("[data-preorder-checkout-line]", { timeout: 60000 });
+  check("guest: Pre-order opens the one-product checkout", (await page.locator("[data-preorder-checkout-line]").count()) === 1);
+  const fill = async (name, value) => { const field = page.locator(`input[name="${name}"]`); if (await field.count() && !(await field.inputValue())) await field.fill(value); };
+  // Guests type the address in AddressForm (recipient, phone, region, city, street) plus the contact e-mail. The form
+  // appears once the delivery options have loaded; typing earlier is lost when it renders.
+  await page.locator('select[name="region"]').waitFor({ timeout: 60000 }); await page.waitForTimeout(1500);
+  await fill("name", "Guest QA"); await fill("recipientName", "Guest QA"); await fill("email", "guest@example.invalid");
+  for (const phone of await page.locator('input[name="phone"]').all()) if (!(await phone.inputValue())) await phone.fill("+77015550199");
+  const region = page.locator('select[name="region"]');
+  if (await region.count()) { const values = await region.locator("option").evaluateAll(options => options.map(o => o.value).filter(Boolean)); await region.selectOption(values.find(v => /almaty/i.test(v) && !/region|obl/i.test(v)) ?? values[0]); }
+  await fill("city", "Almaty"); await fill("line1", "Guest street 1");
+  await page.getByRole("button", { name: /Review order/i }).click();
+  const pay = page.getByRole("button", { name: /^(Pay|Place order)$/i });
+  await pay.waitFor({ timeout: 60000 }); await pay.click();
+  const note = page.locator("[data-preorder-note]");
+  check("guest: pre-order placed (order received with the pre-order note)", await note.waitFor({ timeout: 60000 }).then(() => true, () => false));
+  await shot(page, "g01-guest-preorder-received");
+  // 2. A guest starts a pre-order, then signs in: /preorder still holds the item (moved to the account).
+  const signIn = await context();
+  const p2 = current = await signIn.newPage();
+  await p2.goto(`/en/p/${qa.product.code}/QA-FENIX-47`, { waitUntil: "networkidle", timeout: 120000 });
+  await p2.getByRole("button", { name: /^Pre-order$/i }).click();
+  await p2.waitForURL(/\/en\/preorder$/, { timeout: 60000 });
+  await p2.waitForSelector("[data-preorder-checkout-line]", { timeout: 60000 });
+  // Sign in = the account session cookie arrives next to the guest cart cookie (what the sign-in form does).
+  await signIn.addCookies([{ name: "grmn-auth.session_token", value: qa.customerCookie, domain: "localhost", path: "/" }]);
+  await p2.goto(`/en/preorder`, { waitUntil: "networkidle", timeout: 120000 });
+  const held = await p2.waitForSelector("[data-preorder-checkout-line]", { timeout: 60000 }).then(() => true, () => false);
+  check("guest → sign in: /preorder still holds the pre-order", held && /47 mm/.test(await p2.locator("[data-preorder-checkout-line]").innerText()));
+  const owner = await p2.evaluate(async () => (await (await fetch("/api/cart?cart=preorder", { credentials: "same-origin" })).json()).owner);
+  check("guest → sign in: the pre-order now belongs to the account", owner === "account", owner);
+  await shot(p2, "g02-preorder-after-sign-in");
+});
+
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 await browser.close();

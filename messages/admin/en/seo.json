@@ -56,7 +56,8 @@
   },
   "type": {
     "product": "Product",
-    "blog": "Blog"
+    "blog": "Blog",
+    "page": "Page"
   },
   "row": {
     "noTitle": "No custom title",
