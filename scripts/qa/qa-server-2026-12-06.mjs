@@ -95,7 +95,8 @@ const orders = { packed: await order(base, "QA fēnix 9 Pro", "QA-FENIX-43", "st
 
 const log = fs.openSync(out.replace(/\.json$/, ".log"), "w");
 const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--webpack", "--hostname", "localhost", "--port", String(port)], { stdio: ["ignore", log, log],
-  env: { ...process.env, CMS_BACKEND: "postgres", AUTH_ENABLED: "1", AUTH_SECRET: secret, AUTH_BASE_URL: origin, DATABASE_URL: temporary.url, DATABASE_CONNECT_TIMEOUT_MS: "10000", NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", AUTH_TEST_OTP_CODE: "1234", DEMO_PURCHASES: "1" } });
+  // A long QA run compiles every admin route in webpack dev; the default heap runs out (next-server OOM, 2026-12-07).
+  env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=6144`.trim(), CMS_BACKEND: "postgres", AUTH_ENABLED: "1", AUTH_SECRET: secret, AUTH_BASE_URL: origin, DATABASE_URL: temporary.url, DATABASE_CONNECT_TIMEOUT_MS: "10000", NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", AUTH_TEST_OTP_CODE: "1234", DEMO_PURCHASES: "1" } });
 fs.writeFileSync(out, JSON.stringify({ origin, staffCookie, customerCookie, simple: { key: simpleRow.public_key, code: simpleRow.product_code }, databaseUrl: temporary.url, product: { id: product.id, key: product.public_key, code: product.product_code }, variants, eta, profile, user, orders }, null, 2));
 console.log("QA ready", origin);
 const stop = async () => { app.kill("SIGTERM"); await database.close().catch(() => {}); await temporary.stop().catch(() => {}); process.exit(0); };

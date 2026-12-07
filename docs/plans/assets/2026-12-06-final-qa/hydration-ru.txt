@@ -1,0 +1,57 @@
+http://localhost:3231/admin/traffic
+A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <LoadingBoundary name="traffic/" loading={null}>
+      <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>
+        <RedirectBoundary>
+          <RedirectErrorBoundary router={{...}}>
+            <InnerLayoutRouter url="/admin/tra..." tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} ...>
+              <SegmentViewNode type="page" pagePath="admin/traf...">
+                <SegmentTrieNode>
+                <AdminTrafficPage>
+                  <TrafficScreen>
+                    <div className="space-y-5">
+                      <div className="space-y-1">
+                        <div className="flex flex-...">
+                          <h1>
+                          <RangePicker compact={true} from="2026-11-08" to="2026-12-07" ...>
+                            <div role="group" aria-label="Период" className="flex flex-...">
+                              <div>
+                              <div className="flex items...">
+                                <input
+                                  aria-label="Дата начала"
+                                  type="date"
+                                  value="2026-11-08"
+                                  max="2026-12-07"
+                                  onChange={function onChange}
+                                  className="h-8 border border-garmin-control bg-white px-2 text-sm font-normal tabula..."
+-                                 style={{caret-color:"transparent"}}
+                                >
+                                <span>
+                                <input
+                                  aria-label="Дата окончания"
+                                  type="date"
+                                  value="2026-12-07"
+                                  min="2026-11-08"
+                                  onChange={function onChange}
+                                  className="h-8 border border-garmin-control bg-white px-2 text-sm font-normal tabula..."
+-                                 style={{caret-color:"transparent"}}
+                                >
+                          ...
+                        ...
+                      ...
+              ...
+            ...
+
+

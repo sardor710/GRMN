@@ -250,7 +250,7 @@ await step("admin-i18n", async () => {
     await ctx.addCookies([{ name: "grmn-auth.session_token", value: qa.staffCookie, domain: "localhost", path: "/" }, { name: "GRMN_ADMIN_LOCALE", value: lang, domain: "localhost", path: "/" }]);
     const page = current = await ctx.newPage();
     const errors = []; page.on("pageerror", error => errors.push(error.message));
-    page.on("console", message => { if (message.type() === "error" && /hydrat/i.test(message.text())) errors.push(message.text().slice(0, 160)); });
+    page.on("console", message => { if (message.type() === "error" && /hydrat/i.test(message.text())) { errors.push(`${page.url()} ${message.text().slice(0, 160)}`); import("node:fs").then(fs => fs.appendFileSync(`${out}/hydration-${lang}.txt`, `${page.url()}\n${message.text()}\n\n`)); } });
     for (const path of SECTIONS) {
       // next dev can abort a navigation while it recompiles; one retry.
       await page.goto(path, { waitUntil: "networkidle", timeout: 180000 }).catch(async error => { if (!/ERR_ABORTED/.test(error.message)) throw error; await page.waitForTimeout(2000); await page.goto(path, { waitUntil: "networkidle", timeout: 180000 }); });
