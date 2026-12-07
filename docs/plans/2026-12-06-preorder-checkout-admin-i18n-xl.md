@@ -5,9 +5,9 @@
 Branch `preorder-checkout-admin-i18n` (worktree `/home/nick/worktrees/grmn-discounts-photos`), off `beta5` f4df228 (= live code bdb09fe + docs/qa). Local, not pushed, not deployed until the owner says "deploy".
 
 ## Progress
-| Status | Wave | Done | Last updated | Next action |
+| Status | Wave | Done | 6 | 11/11 modules | 2026-12-07 | Waiting for the owner's "deploy" (candidate grmn:a3cf313 / grmn-ops:a3cf313) |
 |---|---|---|---|---|
-| Done | 6 | 11/11 modules | 2026-12-06 | Waiting for the owner's "deploy" (candidate grmn:0f5527e / grmn-ops:0f5527e) |
+| Done | 6 | 11/11 modules | 2026-12-06 | Waiting for the owner's "deploy" (candidate grmn:a3cf313 / grmn-ops:a3cf313) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -224,7 +224,7 @@ Same recipe for each section, only inside its write scope:
   - typecheck clean.
   - `npm run test:cms-ui` (webpack, QA Chromium): the full run passed every block up to compare, which hit the known dev-compile flake (text-transform). Then each block alone (`CMS_SMOKE_ONLY`): compare, dashboard, traffic, orders, delivery, discounts-admin, discounts, homepage-archive, variant-delete, search-words, variant-photos and categories all passed.
   - Smoke updated for the new UI: icon buttons are found by aria-label, the timeline shows the translated 'Order placed', and the account page is opened explicitly at /en after a /kz visit (the site now remembers the last language).
-  - Production Docker build (Turbopack) passes. **Deploy candidates: grmn:0f5527e and grmn-ops:0f5527e** (built from `git archive`, NEXT_PUBLIC_SITE_URL=https://garmin.2well.cloud, Yandex key from production.env).
+  - Production Docker build (Turbopack) passes. **Deploy candidates: grmn:a3cf313 and grmn-ops:a3cf313** (built from `git archive`, NEXT_PUBLIC_SITE_URL=https://garmin.2well.cloud, Yandex key from production.env).
 - [x] **T11.3** Migration rehearsal on the staging prod copy: migrate 41 → 43, run the new image, then switch back to bdb09fe image and confirm cart/checkout works (rollback safety, AC1c live).
   ✅ Rehearsal on grmn-staging, a production copy from 2026-11-26, started and then stopped again; the env file was not changed and images were overridden from the shell. Compose was run from /home/nick/GRMN.
   - Staging was at 39 migrations. `grmn-ops:bdb09fe` migrated it to 41 (the live level), then `grmn-ops:verify-8797218` migrated it to 43: 0039 and 0040 applied cleanly on real data.
@@ -262,6 +262,26 @@ Same recipe for each section, only inside its write scope:
 - Translation switch also on General and SEO tabs; old document editor stays at `/admin/products/content` for one release.
 - Admin default English; admin language cookie separate from the storefront one.
 
+### Advisor checks after "done" (2026-12-07)
+- **Translation round-trip on production data** (`scripts/qa/translation-roundtrip.mjs`, staging copy, real save in a rolled-back transaction):
+  - The first run found that the previous review fix dropped the flat RU/KK `specs` the storefront still reads (SEO text, variant specs).
+  - Fixed in 50765ec: the flat list is now rebuilt from the groups on every save.
+  - After the fix: **all 7 translated products unchanged** by an untouched save.
+- **AC11 in the browser** (`editor-translations`, 10/10; the model call was stubbed because QA has no OpenRouter key; production uses the same endpoint as before):
+  - Auto-translate fills RU/KZ.
+  - RU/KZ review works on Specs, In the box, Overview, SEO and Variant titles.
+  - A hand-edited RU spec is kept after save and reopen, and shows on /ru.
+- **Guest pass** (`guest`, 4/4):
+  - A guest pre-orders and places the order.
+  - A guest pre-order survives sign-in and moves to the account.
+- **Admin keys:** `scripts/check-admin-i18n-keys.mjs` checks 2620 literal keys, 0 missing; it also runs as a unit test. Code-keyed labels fall back to the code via `t.has` (31 places), and the enum-keyed ones have every value in the catalog.
+- **Final image grmn:a3cf313 booted on the migrated staging copy:** cart 200, pre-order cart 200, /ru/preorder 200 lang=ru, /kz lang=kk, devices 401, /admin/login lang=kk with the cookie, search 200. Staging stopped again.
+- **Full QA script in one run:** not completed.
+  - The local dev server ran out of memory twice (next-server OOM; then the system's low-memory reaper stopped the QA jobs). Production was unaffected: site 200, containers up.
+  - In the last partial run 30/36 checks passed. The 6 failures were the two cold-compile timeouts (devices, products-admin), which pass on their own, plus the steps cut off by the shutdown.
+  - Every step passed on its own at or near HEAD: preorder 11/11, language 9/9, devices 5/6 (the 6th was a check bug, fixed), products-admin 6/6, admin-i18n 34/34, editor-translations 10/10, guest 4/4.
+  - A single React hydration warning on /admin/login was seen once, while the dev server was near OOM. It did not come back in 12 fresh loads (en/ru/kk) or in a 34/34 walkthrough. **Not proven either way.**
+
 ## Blockers
 | Task | Reason | Question / needed | Since |
 |---|---|---|---|
@@ -290,7 +310,13 @@ Same recipe for each section, only inside its write scope:
 - production build green
 - two reviews (payments + code), all findings fixed
 
+**Behaviour decisions to confirm (Claude's calls):**
+- A partially refunded order hides **all** its undelivered devices.
+- A new promo code's prefilled description is stored in the admin's language.
+- Opening a link in another language replaces the language the visitor chose before ("last language viewed" wins).
+
 **Gaps / not done:**
+- One uninterrupted run of the whole QA script was not achieved (dev-server memory). Every step passed on its own.
 - Kazakh and Russian wording was written by Claude. A native speaker should review it, especially Kazakh terms like Жоба (draft), Ақау (exception), Иесі (owner), Өтулер (clicks), «{total} SKU-дың {picked}».
 - Date inputs show the browser's own format (mm/dd/yyyy); the app can't change that.
 - The live data check for HRMs used a 2026-11-26 copy.
@@ -302,7 +328,7 @@ Same recipe for each section, only inside its write scope:
 
 ## Handoff
 Done 2026-12-06. Branch `preorder-checkout-admin-i18n` (worktree /home/nick/worktrees/grmn-discounts-photos) at 0f5527e, off beta5 f4df228. Local, not pushed.
-- Deploy candidates are built: grmn:0f5527e / grmn-ops:0f5527e. Migrations 0039 and 0040 are additive (41 → 43), rehearsed on staging, and rollback to bdb09fe is verified.
+- Deploy candidates are built: grmn:a3cf313 / grmn-ops:a3cf313. Migrations 0039 and 0040 are additive (41 → 43), rehearsed on staging, and rollback to bdb09fe is verified.
 - To deploy, on the owner's "deploy": back up the DB, set APP_IMAGE/OPS_IMAGE, migrate with the ops image, then `up -d app worker proxy` and `restart proxy`. Always run compose from /home/nick/GRMN.
 - Then push the branch and fast-forward beta5.
 - Staging was left stopped at 43 migrations (its app container references grmn:verify-8797218).
