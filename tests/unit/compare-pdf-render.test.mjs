@@ -1,5 +1,6 @@
 // Plan 2026-12-01 (compare PDF) M2: the rendered PDF, read back with pdfjs — tailored columns, ₸ prices and the
-// date line, no site chrome, Kazakh letters, and on EVERY page a link to the same comparison plus the QR image.
+// date line, no site chrome, Kazakh letters, a link to the same comparison on EVERY page, and the QR image on page 1 only
+// (owner 2026-12-07: one small QR beside the photos, not a footer band on every page).
 import test from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
@@ -62,14 +63,14 @@ test("two products: a valid PDF with exactly the two columns, ₸-free en price 
   assert.equal(first.images, 3);
 });
 
-test("five products with many rows: several pages, each with the link to the same comparison and the QR", async () => {
+test("five products with many rows: several pages, each with the link to the same comparison; the QR only on page 1", async () => {
   const m = model(5, { rows: 60 });
   assert.equal(m.orientation, "landscape");
   const pages = await read(await renderComparePdf(m, LABELS, [null, null, null, null, null]));
   assert.ok(pages.length >= 2, `pages: ${pages.length}`);
   for (const [i, page] of pages.entries()) {
     assert.ok(page.links.length >= 1 && page.links.every((url) => url === m.url), `page ${i + 1} links: ${page.links}`);
-    assert.equal(page.images, 1, `page ${i + 1}: only the QR image (photos are grey boxes here)`);
+    assert.equal(page.images, i === 0 ? 1 : 0, `page ${i + 1}: the QR image on page 1 only (photos are grey boxes here)`);
     assert.match(page.text, new RegExp(`${i + 1} / ${pages.length}`));
   }
   assert.equal(m.url, `${SITE}/en/compare?item=p1~S1&item=p2~S2&item=p3~S3&item=p4~S4&item=p5~S5`);

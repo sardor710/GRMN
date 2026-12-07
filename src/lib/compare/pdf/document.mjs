@@ -1,8 +1,10 @@
 // Plan 2026-12-01 (compare PDF) M2/M5: the comparison PDF itself (react-pdf). Plain JavaScript because it runs inside
 // the render worker (worker.mjs), which Node loads directly, also from the standalone image where src/ is not
 // compiled. Layout: the Garmin logo and title on every page, product cards once (photo, name, variant, ₸ price),
-// then the spec groups as a label column + one column per compared product (never empty slots), and on every
-// page a light link + QR code back to the same comparison online. No site chrome: no menu, footer, buttons.
+// then the spec groups as a label column + one column per compared product (never empty slots). One small QR code
+// back to the same comparison online sits on page 1 only, in the otherwise empty label column beside the product
+// photos, so it costs no height; every page keeps a one-line footer with the link and the page number (owner
+// 2026-12-07: a QR in every page's footer ate a band of each page and added pages). No site chrome.
 // Input shapes: PdfModel (model.ts), PdfLabels (render.ts); images are JPEG bytes or null (grey box).
 import path from "node:path";
 import { createElement as h } from "react";
@@ -31,10 +33,11 @@ const RULE = "#dcdcdc";
 const BAND = "#f2f2f2";
 /** The spec label column: wider on a sideways page, where long RU/KZ labels otherwise wrap to 4–5 lines. */
 const LABEL_WIDTH = { portrait: 150, landscape: 200 };
-const QR_SIZE = 84;
+/** Page 1 only. 80pt keeps a 5-item link's QR (~55–61 modules at level L) above ~1.3pt a module: scannable in print. */
+const QR_SIZE = 80;
 
 const styles = StyleSheet.create({
-  page: { fontFamily: FONT, fontSize: 8.5, color: INK, paddingTop: 30, paddingHorizontal: 34, paddingBottom: 122 },
+  page: { fontFamily: FONT, fontSize: 8.5, color: INK, paddingTop: 30, paddingHorizontal: 34, paddingBottom: 52 },
   header: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", paddingBottom: 10, marginBottom: 14, borderBottomWidth: 1.5, borderBottomColor: INK },
   title: { fontSize: 13, fontWeight: 700, letterSpacing: 0.2 },
   row: { flexDirection: "row" },
@@ -53,14 +56,14 @@ const styles = StyleSheet.create({
   stripName: { flex: 1, paddingHorizontal: 6, paddingBottom: 5, fontSize: 8.5, fontWeight: 700 },
   band: { backgroundColor: BAND, paddingVertical: 4, paddingHorizontal: 6, marginTop: 8, fontSize: 9.5, fontWeight: 700 },
   specRow: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: RULE },
-  footer: { position: "absolute", left: 34, right: 34, bottom: 24, flexDirection: "row", alignItems: "flex-end", borderTopWidth: 0.5, borderTopColor: RULE, paddingTop: 8 },
-  footerText: { flex: 1, paddingRight: 12 },
-  footerLabel: { fontSize: 7, color: GREY, marginBottom: 2 },
-  footerLink: { fontSize: 8, color: "#6e6e6e", textDecoration: "underline" },
-  pageNumber: { fontSize: 7, color: "#8a8a8a", marginTop: 4 },
-  qrBox: { alignItems: "center", textDecoration: "none" },
+  footer: { position: "absolute", left: 34, right: 34, bottom: 22, flexDirection: "row", alignItems: "center", borderTopWidth: 0.5, borderTopColor: RULE, paddingTop: 6 },
+  footerText: { flex: 1, flexDirection: "row", alignItems: "center", paddingRight: 12 },
+  footerLabel: { fontSize: 7, color: GREY, marginRight: 4 },
+  footerLink: { fontSize: 7.5, color: GREY, textDecoration: "underline" },
+  pageNumber: { fontSize: 7, color: "#8a8a8a" },
+  qrBox: { alignItems: "flex-start", textDecoration: "none", marginBottom: 10 },
   qr: { width: QR_SIZE, height: QR_SIZE },
-  qrLabel: { fontSize: 6, color: GREY, marginTop: 2, textDecoration: "none" },
+  qrLabel: { fontSize: 6.5, color: GREY, marginTop: 3, textDecoration: "none" },
 });
 
 /** "https://garmin.2well.cloud/en/compare?item=…" → "garmin.2well.cloud/en/compare". */
@@ -118,18 +121,22 @@ export function comparePdfDocument({ model, labels, images, qr, logoPath }) {
         ? h(View, { style: styles.strip }, h(View, { style: { width: labelWidth } }), ...model.columns.map((column, i) => h(Text, { key: i, style: styles.stripName }, column.name)))
         : null }),
       h(View, { style: { ...styles.row, borderBottomWidth: 1, borderBottomColor: INK }, wrap: false },
-        h(View, { style: { width: labelWidth, justifyContent: "flex-end", paddingBottom: 12 } }, h(Text, { style: styles.asOf }, labels.pricesAsOf)),
+        // The label column is empty beside the photos: the one QR code lives here, on page 1 only.
+        // Top edge level with the photos, the date line level with the prices (visual audit 2026-12-07).
+        h(View, { style: { width: labelWidth, justifyContent: "space-between", paddingBottom: 12, paddingRight: 10 } },
+          h(Link, { src: model.url, style: styles.qrBox }, h(Image, { src: qr, style: styles.qr }), h(Text, { style: styles.qrLabel }, labels.scan)),
+          h(Text, { style: styles.asOf }, labels.pricesAsOf),
+        ),
         ...model.columns.map((_, i) => productCard(model, i, images[i] ?? null)),
       ),
       ...specRows(model),
       h(View, { style: styles.footer, fixed: true },
         h(View, { style: styles.footerText },
-          h(Text, { style: styles.footerLabel }, labels.footer),
+          h(Text, { style: styles.footerLabel }, `${labels.footer}:`),
           // The full address (with every compared item) is long and unbreakable; the visible text is the readable page.
           h(Link, { src: model.url, style: styles.footerLink }, displayUrl(model.url)),
-          h(Text, { style: styles.pageNumber, render: ({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}` }),
         ),
-        h(Link, { src: model.url, style: styles.qrBox }, h(Image, { src: qr, style: styles.qr }), h(Text, { style: styles.qrLabel }, labels.scan)),
+        h(Text, { style: styles.pageNumber, render: ({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}` }),
       ),
     ),
   );
