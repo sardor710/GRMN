@@ -38,7 +38,7 @@ const cms = createCMSService({ pool: database.pool, authorize: async (h, p) => {
 const common = { family: "fenix", image: "/images/products/1228429.jpg", activities: [], level: "Entry", caseSize: "Medium" };
 const priced = await cms.save("products", headers, { ...common, name: "QA Forerunner Priced", sku: "QA-PRICED", price: "250000", status: "published" });
 // Saved and published without a price (owner 2026-12-08): stays hidden from the shop until priced.
-const unpriced = await cms.save("products", headers, { ...common, name: "QA Venu Unpriced", sku: "QA-UNPRICED", status: "published" });
+const unpriced = await cms.save("products", headers, { ...common, name: "QA Venu Unpriced", sku: "QA-UNPRICED", price: null, status: "published" });
 const row = async (saved) => (await q("SELECT id,public_key,product_code FROM products WHERE id::text=$1 OR public_key=$1 LIMIT 1", [saved.id])).rows[0];
 const pricedRow = await row(priced), unpricedRow = await row(unpriced);
 await q("INSERT INTO product_categories(product_id,category_id,is_primary) SELECT p,c.id,true FROM unnest($1::uuid[]) p, categories c WHERE c.key='wearables-smartwatches' ON CONFLICT DO NOTHING", [[pricedRow.id, unpricedRow.id]]);

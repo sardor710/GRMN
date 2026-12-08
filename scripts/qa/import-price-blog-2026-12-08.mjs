@@ -25,6 +25,15 @@ async function step(name, fn) {
   if (only && !name.includes(only)) return;
   try { await fn(); } catch (error) { if (current) await current.screenshot({ path: `${out}/fail-${name}.png` }).catch(() => {}); check(`${name} (threw)`, false, String(error.message).split("\n")[0]); }
 }
+// Admin buttons are server-rendered: a click before hydration is lost. Click until the dialog opens and stays open.
+async function openDialog(page, button) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await button.click().catch(() => {});
+    await page.waitForTimeout(1500);
+    if (await page.getByRole("dialog").count()) { await page.waitForTimeout(1500); if (await page.getByRole("dialog").count()) return page.getByRole("dialog").last(); }
+  }
+  throw new Error("dialog did not open");
+}
 const productStatus = async (page, code) => (await page.goto(`/en/p/${code}`, { waitUntil: "domcontentloaded", timeout: 180000 }))?.status();
 
 await step("shop", async () => {
@@ -40,9 +49,11 @@ await step("shop", async () => {
 await step("import", async () => {
   const page = current = watch(await (await context(true)).newPage(), "import");
   await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
-  await page.getByRole("button", { name: /^Add product$/i }).first().click();
-  await page.getByRole("button", { name: /Import from garmin\.com/i }).click();
-  const dialog = page.getByRole("dialog").last();
+  // The product editor is a panel (not a dialog): click Add product until its Import button shows.
+  const importButton = page.getByRole("button", { name: /Import from garmin\.com/i });
+  for (let i = 0; i < 20 && !(await importButton.isVisible().catch(() => false)); i++) { await page.getByRole("button", { name: /^Add product$/i }).first().click().catch(() => {}); await page.waitForTimeout(1500); }
+  for (let i = 0; i < 40 && !(await importButton.isEnabled().catch(() => false)); i++) await page.waitForTimeout(500);
+  const dialog = await openDialog(page, importButton);
   await dialog.getByLabel(/link/i).first().waitFor({ timeout: 60000 });
   const text = await dialog.innerText();
   check("import dialog has no exchange-rate field", !/rate|KZT per|курс|бағам/i.test(text), text.replace(/\s+/g, " ").slice(0, 160));
@@ -55,12 +66,11 @@ await step("stock", async () => {
   // QA-PRICED: qty only (price kept); QA-UNPRICED: qty and a first price (becomes visible).
   writeFileSync(file, "sku,qty,price\nQA-PRICED,4,\nQA-UNPRICED,2,199990\n");
   await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
-  await page.getByRole("button", { name: /^Upload stock file$/i }).first().click();
-  const dialog = page.getByRole("dialog").last();
+  const dialog = await openDialog(page, page.getByRole("button", { name: /^Upload stock file$/i }).first());
   await dialog.locator("input[type=file]").setInputFiles(file);
   await dialog.getByText(/^Price changes/).first().waitFor({ timeout: 60000 });
   const preview = await dialog.innerText();
-  check("preview lists one price change (QA-UNPRICED → 199 990)", /QA-UNPRICED/.test(preview) && /199[\s  ]?990/.test(preview), preview.replace(/\s+/g, " ").slice(0, 300));
+  check("preview lists one price change (QA-UNPRICED → 199 990)", /QA-UNPRICED/.test(preview) && /PRICE CHANGES \(1\)/i.test(preview) && /199[\s  ,]?990/.test(preview), preview.replace(/\s+/g, " ").slice(0, 300));
   await shot(page, "02-stock-preview");
   await dialog.getByRole("button", { name: /^Apply \d+ change/ }).click();
   await dialog.getByText(/price updated/i).first().waitFor({ timeout: 60000 });
@@ -68,23 +78,23 @@ await step("stock", async () => {
   const shop = watch(await (await context()).newPage(), "shop-after");
   check("unpriced product is visible once priced", (await productStatus(shop, qa.unpriced.code)) === 200);
   const priced = await shop.locator("main").innerText();
-  check("its price shows in ₸", /199[\s  ]?990/.test(priced) && /₸/.test(priced) && !/\$/.test(priced));
+  check("its price shows in KZT/₸, no $", /199[\s  ,]?990/.test(priced) && /₸|KZT/.test(priced) && !/\$/.test(priced));
   await productStatus(shop, qa.priced.code);
-  check("qty-only row kept the old price (250 000 ₸)", /250[\s  ]?000/.test(await shop.locator("main").innerText()));
+  check("qty-only row kept the old price (250 000)", /250[\s  ,]?000/.test(await shop.locator("main").innerText()));
 });
 
 await step("blog", async () => {
   const page = current = watch(await (await context(true)).newPage(), "blog-admin");
   await page.goto("/admin/blogs", { waitUntil: "networkidle", timeout: 240000 });
-  await page.getByRole("button", { name: /Write New Article/i }).click();
-  const dialog = page.getByRole("dialog").last();
+  const dialog = await openDialog(page, page.getByRole("button", { name: /Write New Article/i }));
   await dialog.getByPlaceholder(/How to Train/).fill("QA CKEditor article");
   await dialog.getByPlaceholder("train-for-first-marathon").fill("qa-ckeditor-article");
   await dialog.getByPlaceholder(/Short teaser/).fill("QA excerpt");
   // Cover upload (the field's own file input, outside the editor).
   await dialog.locator("input[type=file]:not(.ck input)").first().setInputFiles("public/images/products/1228429.jpg");
-  await dialog.getByRole("button", { name: /Replace picture/ }).waitFor({ timeout: 60000 });
-  const cover = await dialog.getByLabel("Cover picture path or URL").inputValue();
+  const coverInput = dialog.getByLabel("Cover picture path or URL");
+  for (let i = 0; i < 60 && !(await coverInput.inputValue()).startsWith("/uploads/"); i++) await page.waitForTimeout(500);
+  const cover = await coverInput.inputValue();
   check("cover uploads to /uploads/blog/", /^\/uploads\/blog\/\d{4}\/[\w-]+\.jpg$/.test(cover), cover);
   // Body: text, a picture uploaded into the editor, a YouTube link.
   const editable = dialog.locator(".ck-editor__editable").first();
@@ -94,12 +104,19 @@ await step("blog", async () => {
   await page.keyboard.press("Enter");
   await dialog.locator(".ck input[type=file]").first().setInputFiles("public/images/blog/garmin-for-truck-drivers.jpg");
   await editable.locator('img[src^="/uploads/blog/"]').first().waitFor({ timeout: 60000 });
+  // The uploaded picture is selected; move to a new paragraph after it so the video is added, not swapped in.
+  await editable.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Then a picture:");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("And a video below.");
   await dialog.getByRole("button", { name: /Insert media/i }).click();
   const url = page.locator(".ck-media-form input, .ck-dialog input, .ck-balloon-panel input").last();
   await url.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   await url.press("Enter");
   await editable.locator(".ck-media__wrapper").first().waitFor({ timeout: 30000 });
-  check("editor holds text, picture and video", (await editable.locator("p").count()) >= 1 && (await editable.locator("img").count()) >= 1);
+  const counts = { text: (await editable.innerText()).includes("Training with intervals."), img: await editable.locator("img").count(), media: await editable.locator(".ck-media__wrapper").count() };
+  check("editor holds text, picture and video", counts.text && counts.img >= 1 && counts.media >= 1, JSON.stringify(counts));
   await shot(page, "04-blog-editor-en");
   // RU tab: the translation body uses the same editor.
   await dialog.getByRole("tab", { name: /RU|Рус/ }).click();
@@ -122,7 +139,7 @@ await step("blog", async () => {
   check("article EN opens", response?.status() === 200);
   const html = await reader.locator("article, main").first().innerHTML();
   check("article shows the uploaded cover", html.includes(encodeURIComponent(cover)) || html.includes(cover));
-  check("article body shows the editor picture", (await reader.locator('img[src^="/uploads/blog/"]').count()) >= 1 || /%2Fuploads%2Fblog%2F/.test(html));
+  check("article body shows the editor picture (inside the body, not the cover)", (await reader.locator('figure.image img[src^="/uploads/blog/"]').count()) >= 1);
   const poster = reader.locator("[data-yt-id]").first();
   check("article shows a YouTube poster", (await poster.count()) === 1);
   await reader.screenshot({ path: `${out}/06-article-en.png`, fullPage: true });

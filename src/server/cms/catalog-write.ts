@@ -87,7 +87,7 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
   const simpleDefault = (): ProductCommandVariant => ({
     id: defaultCurrent?.id ?? "default", sku: data.sku ?? defaultCurrent?.sku ?? invalid("A product without variants needs a SKU"), title: "", selections: {},
     // null (sent, or read back for a variant without an active price) stays null: never a made-up 0 KZT.
-    price: data.price !== undefined ? data.price : defaultCurrent ? defaultCurrent.priceMinor : invalid("A product without variants needs a price"),
+    price: data.price !== undefined ? data.price : defaultCurrent ? defaultCurrent.priceMinor : invalid("A product without variants needs a price field (null = no price yet, hidden from the shop)"),
     originalPrice: data.originalPrice === undefined ? defaultCurrent?.compareAtMinor ?? null : data.originalPrice,
     stock: data.stock, stockBaseline: data.stockBaseline, status: variantStatusFor(status), isDefault: true, imageIds: [],
   });

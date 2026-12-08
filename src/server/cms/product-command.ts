@@ -109,7 +109,7 @@ export const productCommandSchema = productInput.extend({
   // variants keeps the stored ones.
   if (!variants.length && (!value.id || value.variants !== undefined)) {
     if (!value.sku) issue(["sku"], "A product without variants needs a SKU");
-    if (value.price === undefined) issue(["price"], "A product without variants needs a price");
+    if (value.price === undefined) issue(["price"], "A product without variants needs a price field (null = no price yet, hidden from the shop)");
   }
   if (value.categories?.length) {
     const keys = value.categories.map(category => category.key.toLowerCase());
