@@ -45,10 +45,18 @@ await q("INSERT INTO product_categories(product_id,category_id,is_primary) SELEC
 const uploads = fs.mkdtempSync(path.join(os.tmpdir(), "grmn-qa-uploads-"));
 
 const log = fs.openSync(out.replace(/\.json$/, ".log"), "w");
-const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--webpack", "--hostname", "localhost", "--port", String(port)], { stdio: ["ignore", log, log],
-  env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=6144`.trim(), CMS_BACKEND: "postgres", AUTH_ENABLED: "1", AUTH_SECRET: secret, AUTH_BASE_URL: origin, DATABASE_URL: temporary.url, DATABASE_CONNECT_TIMEOUT_MS: "10000", NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", UPLOAD_DIR: uploads } });
+// QA_IMAGE=grmn:<commit> runs the production build (the release image, `node server.js`) on the host network
+// instead of `next dev`, so QA sees exactly what would be deployed.
+const image = process.env.QA_IMAGE;
+if (image) fs.chmodSync(uploads, 0o777);
+const appEnv = { CMS_BACKEND: "postgres", AUTH_ENABLED: "1", AUTH_SECRET: secret, AUTH_BASE_URL: origin, DATABASE_URL: temporary.url, DATABASE_CONNECT_TIMEOUT_MS: "10000", NEXT_TELEMETRY_DISABLED: "1", UPLOAD_DIR: image ? "/qa-uploads" : uploads, STAFF_MFA_REQUIRED: "1" };
+const container = `grmn-qa-${port}`;
+const app = image
+  ? spawn("docker", ["run", "--rm", "--name", container, "--network", "host", "-v", `${uploads}:/qa-uploads`, "-e", `PORT=${port}`, "-e", "HOSTNAME=localhost", ...Object.entries(appEnv).flatMap(([key, value]) => ["-e", `${key}=${value}`]), image], { stdio: ["ignore", log, log] })
+  : spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--webpack", "--hostname", "localhost", "--port", String(port)], { stdio: ["ignore", log, log],
+      env: { ...process.env, ...appEnv, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=6144`.trim(), NODE_ENV: "development" } });
 fs.writeFileSync(out, JSON.stringify({ origin, staffCookie, databaseUrl: temporary.url, uploads, priced: { key: pricedRow.public_key, code: pricedRow.product_code }, unpriced: { key: unpricedRow.public_key, code: unpricedRow.product_code } }, null, 2));
 console.log("QA ready", origin);
-const stop = async () => { app.kill("SIGTERM"); await database.close().catch(() => {}); await temporary.stop().catch(() => {}); fs.rmSync(uploads, { recursive: true, force: true }); process.exit(0); };
+const stop = async () => { if (image) spawn("docker", ["stop", container], { stdio: "ignore" }); app.kill("SIGTERM"); await database.close().catch(() => {}); await temporary.stop().catch(() => {}); fs.rmSync(uploads, { recursive: true, force: true }); process.exit(0); };
 process.on("SIGTERM", stop); process.on("SIGINT", stop);
 app.on("exit", code => { console.log("next exited", code); void stop(); });

@@ -93,8 +93,8 @@ await step("editor", async () => {
       const name = page.getByPlaceholder(/e\.g\. fēnix 8 – 47 mm/);
       for (let i = 0; i < 20 && !(await name.isVisible().catch(() => false)); i++) { await page.getByRole("button", { name: /^Add product$/i }).first().click().catch(() => {}); await page.waitForTimeout(1500); }
       await name.fill(`QA editor ${sku}`);
-      await page.getByLabel("SKU / part number").fill(sku);
-      await page.getByLabel("Price, ₸").fill(price);
+      await page.getByLabel("SKU / part number", { exact: true }).fill(sku);
+      await page.getByLabel("Price, ₸", { exact: true }).fill(price);
       await page.locator("#product-status").selectOption("published");
       await page.getByRole("button", { name: /^Create product$/ }).click();
       let row;
