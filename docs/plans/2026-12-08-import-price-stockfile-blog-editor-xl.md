@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | W4 | 25/26 | 2026-12-08 | Owner says "Deploy" |
+| Done | W4 | 26/26 | 2026-12-08 | Deployed live grmn:cc974bc (rollback switch-version.sh 18447a5); owner clicks through stock dialog + blog editor on live admin |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
