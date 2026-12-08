@@ -358,7 +358,7 @@ export default function AdminBlogsPage() {
               type="text"
               required
               value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, title: value })); }}
               placeholder={t("placeholders.title")}
               className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
@@ -372,7 +372,7 @@ export default function AdminBlogsPage() {
               <input
                 type="text"
                 value={formData.slug}
-                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, slug: value })); }}
                 placeholder={t("placeholders.slug")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm tabular-nums text-garmin-blue focus:border-black focus:outline-none rounded-none"
               />
@@ -384,7 +384,7 @@ export default function AdminBlogsPage() {
               <input
                 type="text"
                 value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, category: value })); }}
                 placeholder={t("placeholders.category")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
@@ -401,7 +401,7 @@ export default function AdminBlogsPage() {
               <input
                 type="text"
                 value={formData.readingTime}
-                onChange={(e) => setFormData({ ...formData, readingTime: e.target.value })}
+                onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, readingTime: value })); }}
                 placeholder={t("placeholders.readingTime")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
@@ -413,7 +413,7 @@ export default function AdminBlogsPage() {
               <input
                 type="text"
                 value={formData.author}
-                onChange={(e) => setFormData({ ...formData, author: e.target.value })}
+                onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, author: value })); }}
                 placeholder={t("placeholders.author")}
                 className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
               />
@@ -428,7 +428,7 @@ export default function AdminBlogsPage() {
               rows={2}
               required
               value={formData.excerpt}
-              onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
+              onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, excerpt: value })); }}
               placeholder={t("placeholders.excerpt")}
               className="w-full border border-border bg-white p-3 text-sm text-black focus:border-black focus:outline-none rounded-none"
             />
@@ -475,7 +475,7 @@ export default function AdminBlogsPage() {
             <div>
               <Select wrapperClassName="inline-flex"
                 value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as BlogStatus })}
+                onChange={(e) => { const value = e.target.value as BlogStatus; setFormData((prev) => ({ ...prev, status: value })); }}
               >
                 <option value="published">{statusLabel("published")}</option>
                 <option value="draft">{statusLabel("draft")}</option>
