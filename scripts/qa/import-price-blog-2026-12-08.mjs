@@ -85,6 +85,14 @@ await step("stock", async () => {
 
 await step("blog", async () => {
   const page = current = watch(await (await context(true)).newPage(), "blog-admin");
+  // Warm-up (dev server only): the first open compiles the CKEditor chunk and webpack dev reloads the page once,
+  // closing the modal. Open it until the editor shows, then start from a fresh page.
+  await page.goto("/admin/blogs", { waitUntil: "networkidle", timeout: 240000 });
+  for (let i = 0; i < 6; i++) {
+    await openDialog(page, page.getByRole("button", { name: /Write New Article/i })).catch(() => {});
+    if (await page.locator(".ck-editor__editable").first().waitFor({ timeout: 60000 }).then(() => true, () => false)) break;
+  }
+  await page.waitForTimeout(3000);
   await page.goto("/admin/blogs", { waitUntil: "networkidle", timeout: 240000 });
   const dialog = await openDialog(page, page.getByRole("button", { name: /Write New Article/i }));
   await dialog.getByPlaceholder(/How to Train/).fill("QA CKEditor article");
