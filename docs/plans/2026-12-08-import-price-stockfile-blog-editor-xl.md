@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | W4 | 21/26 | 2026-12-08 | Task 9 verify and package |
+| Executing | W4 | 25/26 | 2026-12-08 | Owner says "Deploy" |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -117,10 +117,10 @@ Gaps: none. Waves run **serially by me in one worktree** (shared messages files 
 - [x] 8.1 Add/remove keys in `messages/admin/{en,ru,kk}/` for import, products, stock file, blogs; verify `node scripts/check-admin-i18n.mjs` clean. Commit. *(blog.json editor.*/cover.* in EN/RU/KK; blog-editor added to blog scope; `--all`: 0 findings)*
 
 ### Task 9 (M5): Verify and package
-- [ ] 9.1 `npm run typecheck`, `npm run lint`, `npm run test:legacy`, `npm run test:unit`, `npm run test:integration`, `npm run check:boundaries` — record results here.
-- [ ] 9.2 Browser QA: `scripts/qa/import-price-blog-2026-12-08.mjs` on the `qa-server-2026-12-06.mjs` pattern (temp DB, `next dev --webpack`, staff cookie): import dialog; save unpriced product → absent from shop, priced → present; stock file round trip + mixed file; blog post with uploaded cover, image and YouTube link; article EN + RU. Screenshots to `outputs/qa/2026-12-08/`; 0 console errors.
-- [ ] 9.3 `code-reviewer` subagent on `git diff 18447a5...HEAD`; fix confirmed findings.
-- [ ] 9.4 `docker build --target runner` from `git archive`; build `grmn:<commit>` / `grmn-ops:<commit>`; confirm `drizzle/` unchanged.
+- [x] 9.1 `npm run typecheck`, `npm run lint`, `npm run test:legacy`, `npm run test:unit`, `npm run test:integration`, `npm run check:boundaries` — record results here. *(typecheck 0, lint 0 errors (2 old warnings in cms-smoke), legacy ok, unit 960+ pass, integration 813/813, boundaries ok, i18n --all 0 findings; test:cms-ui full pass with CMS_TEST_BUNDLER=webpack CMS_TEST_CHROME=<playwright chromium> CMS_TEST_CHROME_NO_SANDBOX=1 (Turbopack refuses the worktree node_modules symlink); smoke blog step now drives CKEditor)*
+- [x] 9.2 Browser QA: `scripts/qa/import-price-blog-2026-12-08.mjs` on the `qa-server-2026-12-06.mjs` pattern (temp DB, `next dev --webpack`, staff cookie): import dialog; save unpriced product → absent from shop, priced → present; stock file round trip + mixed file; blog post with uploaded cover, image and YouTube link; article EN + RU. Screenshots to `outputs/qa/2026-12-08/`; 0 console errors. *(scripts/qa/qa-server-2026-12-08.mjs + import-price-blog-2026-12-08.mjs: shop hides unpriced (404, not in search), no $; import dialog has no rate; stock preview 1 price change, apply → product visible at KZT 199,990, qty-only row kept 250,000; blog cover → /uploads/blog/…, editor text+picture+YouTube, article EN cover + in-body figure + poster → youtube-nocookie iframe, RU title/body, 390 px no overflow; 0 console errors on a warm dev server. Found and fixed on the way: lost title/excerpt (stale setFormData), public CMS reads now hide unpriced products. Dev-only: first CKEditor compile reloads the page once (QA warms up). Screenshots outputs/qa/2026-12-08/)*
+- [x] 9.3 `code-reviewer` subagent on `git diff 18447a5...HEAD`; fix confirmed findings. *(no XSS bypass found; fixed: href &amp; double-escape, xlsx float tiyn prices rejected, download carried stale prices back (download now leaves price empty + read-only "current price (not imported)" column), lock order product→variant→price + updated_at, re-import keeps simple compare-at. Left: hand-written comma CSV with unquoted 12,990 (preview shows it).)*
+- [x] 9.4 `docker build --target runner` from `git archive`; build `grmn:<commit>` / `grmn-ops:<commit>`; confirm `drizzle/` unchanged. *(runner build with NEXT_PUBLIC_SITE_URL + Yandex key: exit 0 → grmn:6c5941b 827 MB; ops: grmn-ops:6c5941b; `git diff 18447a5 -- drizzle` empty)*
 - [ ] 9.5 Update memory and this file's Result/Handoff; wait for "Deploy".
 
 ## 6. Verification
@@ -138,7 +138,8 @@ No migration: `deploy/ops/switch-version.sh 18447a5`. Prices changed through the
 - 2026-12-08: requirement agreed in chat (hide unpriced; go with suggestions). Plan revised after review: price-removal rule, stock-file permission/units/round-trip, blog sanitizer path (`content-input.js`), video via OverviewContent pattern, drop `sourcePrice` on import.
 
 ## Result
-Delivered: · Checks run: · Gaps: · Follow-ups:
+Delivered: import without rate (price null, qty 0); save/publish without price, hidden until priced (storefront + public CMS reads), clearing a price refused; stock file price column (empty = keep, download leaves price empty, current price read-only), preview/apply with baselines; blog cover upload (thumbnail + hero), CKEditor body EN/RU/KK (pictures, YouTube, tables, text tools), sanitized on save and render, article renders figures/tables/click-to-play video.
+Checks run: see 9.1–9.3. Gaps: none known. Follow-ups: dev-only CKEditor first-compile reload (no effect on production build).
 
 ## Handoff
-Executing on branch `import-price-blog-editor` (off live 18447a5) in /home/nick/worktrees/grmn-discounts-photos. M1 done (6b8fbbe), M2 done (a78adef), M3+M4 done (ad9ca48, 339971b). Next: Task 9 full checks, browser QA, review, docker build. Integration tests run locally (temporary postgres, ~20 s per file).
+Executing on branch `import-price-blog-editor` (off live 18447a5) in /home/nick/worktrees/grmn-discounts-photos. M1 done (6b8fbbe), M2 done (a78adef), M3+M4 done (ad9ca48, 339971b), review fixes 5a7e69e/6e6ce9e/7ce8913. Head 6c5941b; images grmn:6c5941b / grmn-ops:6c5941b. No migration: deploy = switch-version.sh 6c5941b + restart proxy; rollback switch-version.sh 18447a5. Waiting for owner's "Deploy". Integration tests run locally (temporary postgres, ~20 s per file).
