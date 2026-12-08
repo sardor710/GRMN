@@ -148,7 +148,7 @@ export function createCMSService({pool,authorize}:Options) {
     if(query.category){if(resource!=="blogs")return fail("INVALID_INPUT",400,"Invalid category filter");conditions.push(`b.category=${param(query.category)}`);}
     if(query.status){const allowed=resource==="clients"?["active","vip","pending","suspended"]:["published","draft","archived"];if(!allowed.includes(query.status))return fail("INVALID_INPUT",400,"Invalid status");conditions.push(`${alias}.status=${param(query.status)}`);}
     if(resource==="blogs"||resource==="banners")conditions.push(`p.kind=${param(resource==="blogs"?"blog":"banner")}`);
-    if(published){conditions.push("p.status='published'");if(resource==="products")conditions.push("v.status='active'");}
+    if(published){conditions.push("p.status='published'");if(resource==="products")conditions.push("v.status='active'","pr.id IS NOT NULL");}
     else if(!query.status&&(resource==="blogs"||resource==="banners"))conditions.push("p.status<>'archived'");
     const base=resource==="products"?productSelect:resource==="clients"?customerSelect:contentSelect(published);
     const rows=(await pool.query(`${base}${conditions.length?" WHERE "+conditions.join(" AND "):""} ORDER BY ${alias}.id LIMIT ${param(query.limit+1)}`,values)).rows;
@@ -291,8 +291,10 @@ export function createCMSService({pool,authorize}:Options) {
     async publicCollectionProducts(collectionId:string):Promise<CMSItem[]>{
       return (await pool.query(`${productSelect} JOIN collection_published_products c ON c.product_id=p.id WHERE c.collection_id=$1 AND p.status='published' AND v.status='active' ORDER BY c.position`,[collectionId])).rows.map(productDTO);
     },
+    // 2026-12-08: a product without an active KZT price row is saved and published but hidden until priced
+    // (same rule as the storefront catalog), never served as a free product.
     async publicProducts(input:{id?:string;limit?:number;cursor?:string}={}):Promise<CMSPage>{
-      if(input.id){const row=(await pool.query(`${productSelect} WHERE p.public_key=$1 AND p.status='published' AND v.status='active'`,[input.id])).rows[0];return{items:row?[productDTO(row)]:[],nextCursor:null};}
+      if(input.id){const row=(await pool.query(`${productSelect} WHERE p.public_key=$1 AND p.status='published' AND v.status='active' AND pr.id IS NOT NULL`,[input.id])).rows[0];return{items:row?[productDTO(row)]:[],nextCursor:null};}
       return listing("products",{limit:input.limit??24,cursor:input.cursor},undefined,true);
     },
     async publicContent(kind:"blog"|"banner"|"homepage",input:{slug?:string;limit?:number;cursor?:string;search?:string;category?:string}={}):Promise<CMSPage>{

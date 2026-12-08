@@ -167,10 +167,16 @@ test("database HTTP adapter returns cursor metadata and enforces versioned same-
   assert.equal((await http.handle("products",request("GET",undefined,"products?limit=1&limit=2"))).status,400);
 });
 
-test("unpriced published rows fail visibly rather than becoming free products",async()=>{
+// 2026-12-08 (owner): published without a price is allowed, and such a product is hidden until priced — never free.
+test("unpriced published rows are hidden from public reads rather than becoming free products",async()=>{
   const cms=await service(),key=randomUUID();await q("INSERT INTO products(id,public_key,name,status) VALUES(gen_random_uuid(),$1,'Unpriced synthetic','published')",[key]);
   await q("INSERT INTO product_variants(id,product_id,sku,is_default,status) SELECT gen_random_uuid(),id,$2,true,'active' FROM products WHERE public_key=$1",[key,"UNPRICED-"+key]);
-  await assert.rejects(cms.publicProducts({id:key}),error=>error.status===503);
+  assert.deepEqual((await cms.publicProducts({id:key})).items,[]);
+  const listed=[];let cursor;do{const page=await cms.publicProducts({limit:100,cursor});listed.push(...page.items);cursor=page.nextCursor??undefined;}while(cursor);
+  assert.ok(!listed.some(item=>item.id===key||item.publicKey===key||item.name==="Unpriced synthetic"));
+  await q("INSERT INTO prices(id,variant_id,amount_minor) SELECT gen_random_uuid(),v.id,1299000 FROM product_variants v JOIN products p ON p.id=v.product_id WHERE p.public_key=$1",[key]);
+  const priced=(await cms.publicProducts({id:key})).items[0];
+  assert.equal(priced?.price,12990);
 });
 
 test("customer country codes persist and unsupported country labels are rejected rather than discarded",async()=>{
