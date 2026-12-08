@@ -81,29 +81,61 @@ test("xlsx: formula results and rich text cells are read by value", async () => 
   assert.deepEqual(pick(parsed.rows), [{ line: 2, sku: "AB-9", qty: 5 }]);
 });
 
-test("round trip: build then parse gives the same rows, in both formats", async () => {
-  const rows = [{ sku: "0123", qty: 4, product: "Watch, \"Pro\"" }, { sku: "-DASH", qty: 0, product: "=cmd()" }, { sku: "Ёж-1", qty: 12, product: "Кириллица" }];
+test("round trip: build then parse gives the same rows (qty and price), in both formats", async () => {
+  const rows = [{ sku: "0123", qty: 4, price: 129990.5, product: "Watch, \"Pro\"" }, { sku: "-DASH", qty: 0, price: null, product: "=cmd()" }, { sku: "Ёж-1", qty: 12, price: 5000, product: "Кириллица" }];
   for (const format of ["csv", "xlsx"]) {
     const bytes = await buildStockWorkbook(rows, format);
     assert.ok(bytes instanceof Uint8Array);
     const parsed = await parseStockFile(bytes, `stock.${format}`);
     assert.equal(parsed.error, undefined, format);
-    assert.deepEqual(parsed.rows.map(r => ({ sku: r.sku, qty: r.qty })), rows.map(r => ({ sku: r.sku, qty: r.qty })), format);
+    // An empty price cell (a variant without a price) reads back as "keep" (undefined), never as a price.
+    assert.deepEqual(parsed.rows.map(r => ({ sku: r.sku, qty: r.qty, price: r.price })), rows.map(r => ({ sku: r.sku, qty: r.qty, price: r.price ?? undefined })), format);
   }
 });
 
-test("csv download neutralises formulas and has a BOM; the template has only sku and qty", async () => {
-  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await buildStockWorkbook([{ sku: "A", qty: 1, product: "=HYPERLINK(1)" }], "csv"));
-  assert.ok(text.startsWith("﻿\"sku\",\"qty\",\"product\"\r\n"));
+test("csv download neutralises formulas and has a BOM; columns are sku, qty, price (+ product); the template has sku, qty, price", async () => {
+  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await buildStockWorkbook([{ sku: "A", qty: 1, price: 2500, product: "=HYPERLINK(1)" }], "csv"));
+  assert.ok(text.startsWith("﻿\"sku\",\"qty\",\"price\",\"product\"\r\n"));
   assert.ok(text.includes("\"'=HYPERLINK(1)\""));
-  const template = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await buildStockWorkbook([{ sku: "EXAMPLE-SKU", qty: 7 }], "csv"));
-  assert.equal(template, "﻿\"sku\",\"qty\"\r\n\"EXAMPLE-SKU\",\"7\"\r\n");
+  assert.ok(text.includes("\"A\",\"1\",\"2500\","));
+  const template = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await buildStockWorkbook([{ sku: "EXAMPLE-SKU", qty: 7, price: 12990 }], "csv"));
+  assert.equal(template, "﻿\"sku\",\"qty\",\"price\"\r\n\"EXAMPLE-SKU\",\"7\",\"12990\"\r\n");
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(Buffer.from(await buildStockWorkbook([{ sku: "0123", qty: 7 }], "xlsx")));
+  await workbook.xlsx.load(Buffer.from(await buildStockWorkbook([{ sku: "0123", qty: 7, price: null }], "xlsx")));
   const sheet = workbook.worksheets[0];
-  assert.deepEqual(sheet.getRow(1).values.slice(1), ["sku", "qty"]);
+  assert.deepEqual(sheet.getRow(1).values.slice(1), ["sku", "qty", "price"]);
   assert.equal(sheet.getCell("A2").value, "0123");
   assert.equal(sheet.getCell("B2").value, 7);
+  assert.equal(sheet.getCell("C2").value, null, "no price: empty cell");
+});
+
+// 2026-12-08 (owner): the file carries prices too. Empty price = keep the price, empty qty = keep the stock.
+test("price column: aliases, tenge with up to 2 decimals, Excel spellings; empty = keep; 0, negative, 3 decimals and text are invalid", async () => {
+  for (const header of ["sku;qty;price", "Артикул;Кол-во;Цена", "SKU;QTY;Баға", "sku;qty;Price, ₸"]) {
+    const parsed = await parseStockFile(enc(`${header}\nX1;4;12990\n`), "a.csv");
+    assert.equal(parsed.error, undefined, header);
+    assert.deepEqual(parsed.rows.map(r => [r.sku, r.qty, r.price]), [["X1", 4, 12990]], header);
+  }
+  const parsed = await parseStockFile(enc("sku;qty;price\nA;1;12 990\nB;2;12990.0\nC;3;\"12,990\"\nD;4; 12 990 ₸\nE;5;0\nF;6;-5\nG;7;12.5\nH;8;abc\nI;9;\nJ;1;12 990,50\nK;1;1.005\nL;1;\"1,250.5\"\n"), "a.csv");
+  assert.deepEqual(parsed.rows.map(r => [r.sku, r.qty, r.price, r.priceRaw]), [
+    ["A", 1, 12990, "12 990"], ["B", 2, 12990, "12990.0"], ["C", 3, 12990, "12,990"], ["D", 4, 12990, "12 990 ₸"],
+    ["E", 5, null, "0"], ["F", 6, null, "-5"], ["G", 7, 12.5, "12.5"], ["H", 8, null, "abc"], ["I", 9, undefined, undefined],
+    ["J", 1, 12990.5, "12 990,50"], ["K", 1, null, "1.005"], ["L", 1, 1250.5, "1,250.5"],
+  ]);
+});
+
+test("price column: an empty qty keeps the stock; a row with neither qty nor price is skipped", async () => {
+  const parsed = await parseStockFile(enc("sku,qty,price\nA,,5000\nB,,\nC,3,\n"), "a.csv");
+  assert.deepEqual(parsed.rows.map(r => [r.sku, r.qty, r.keepQty ?? false, r.price]), [["A", null, true, 5000], ["C", 3, false, undefined]]);
+  // Without a price column an empty qty is still a missing qty (older files keep their meaning).
+  const old = await parseStockFile(enc("sku,qty\nA,\n"), "a.csv");
+  assert.deepEqual(old.rows.map(r => [r.sku, r.qty, r.keepQty ?? false, r.price]), [["A", null, false, undefined]]);
+});
+
+test("xlsx: a numeric price cell is read as tenge; 12990.5 is fine, 12990.555 is not", async () => {
+  const bytes = await xlsx([["sku", "qty", "price"], ["A", 1, 12990], ["B", 2, 12990.5], ["C", null, 700], ["D", 1, 12990.555]]);
+  const parsed = await parseStockFile(bytes, "a.xlsx");
+  assert.deepEqual(parsed.rows.map(r => [r.sku, r.qty, r.keepQty ?? false, r.price]), [["A", 1, false, 12990], ["B", 2, false, 12990.5], ["C", null, true, 700], ["D", 1, false, null]]);
 });
 
 test("a CSV saved by Russian-locale Excel (Windows-1251) still finds the Cyrillic headers", async () => {

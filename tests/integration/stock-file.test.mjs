@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import ExcelJS from "exceljs";
 import { startCatalogFixture, simpleCommand, nextSerial, config } from "./catalog-helpers.mjs";
-import { previewStockFile, applyStockFile, parseStockFile } from "../../src/server/inventory/stock-file.ts";
+import { previewStockFile, applyStockFile, parseStockFile, listStockRows, buildStockWorkbook } from "../../src/server/inventory/stock-file.ts";
 import { createStockFileHTTP } from "../../src/server/inventory/stock-file-http.ts";
 import { reconcileStock } from "../../src/server/inventory/service.ts";
 
@@ -127,7 +127,7 @@ test("HTTP: download stock and template as csv/xlsx with catalog:read; bad param
   assert.match(xlsx.headers.get("content-type"), /spreadsheetml/);
   assert.equal((await parseStockFile(new Uint8Array(await xlsx.arrayBuffer()), "x.xlsx")).rows.find(r => r.sku === a.sku).qty, 13);
   const template = await http(new Request(base + "/api/admin/inventory/stock-file?format=csv&template=1", { headers: f.admin }));
-  assert.equal(new TextDecoder().decode(await template.arrayBuffer()), "\"sku\",\"qty\"\r\n\"EXAMPLE-SKU\",\"7\"\r\n");
+  assert.equal(new TextDecoder().decode(await template.arrayBuffer()), "\"sku\",\"qty\",\"price\"\r\n\"EXAMPLE-SKU\",\"7\",\"12990\"\r\n");
   assert.match(template.headers.get("content-disposition"), /stock-template\.csv/);
   assert.equal((await http(new Request(base + "/api/admin/inventory/stock-file?format=pdf", { headers: f.admin }))).status, 400);
   assert.equal((await http(new Request(base + "/api/admin/inventory/stock-file?format=csv&x=1", { headers: f.admin }))).status, 400);
@@ -165,4 +165,83 @@ test("HTTP: upload preview, then apply with the preview baseline; permissions, o
   const big = csvFile("sku,qty\n" + "x".repeat(2 * 1024 * 1024 + 10));
   assert.equal((await http(multipart({ mode: "preview", file: big }))).status, 413);
   assert.equal((await http(new Request(base + "/api/admin/inventory/stock-file", { method: "DELETE", headers: new Headers([...f.admin, ["origin", base]]) }))).status, 405);
+});
+
+// 2026-12-08 (owner): the stock file carries prices. Empty price = keep the price; empty qty = keep the stock.
+const priceOf = async id => (await f.q("SELECT amount_minor::text AS amount,compare_at_minor::text AS compare FROM prices WHERE variant_id=$1 AND is_active AND market='default'", [id])).rows[0] ?? null;
+const versionOf = async id => (await f.q("SELECT p.version FROM products p JOIN product_variants v ON v.product_id=p.id WHERE v.id=$1", [id])).rows[0].version;
+async function priced(stock, price, compare) {
+  const n = nextSerial();
+  const saved = await f.catalog.saveProduct(f.admin, simpleCommand(n, { stock, price, ...(compare ? { originalPrice: compare } : {}) }));
+  return { ...(await variantOf(saved.id)), name: saved.name, key: saved.id };
+}
+const line = (sku, qty, price, extra = {}) => ({ line: 2, sku, qty: qty ?? null, raw: qty === null || qty === undefined ? "" : String(qty), ...(qty === null || qty === undefined ? { keepQty: true } : {}), ...(price === undefined ? {} : { price, priceRaw: String(price) }), ...extra });
+
+test("price round trip: download, upload unchanged → no qty and no price changes (incl. tiyn and unpriced)", async () => {
+  const a = await priced(4, "12990"), b = await priced(0, "12500.5");
+  const none = await priced(2, null);
+  const workbookRows = (await listStockRows(f.database.pool)).filter(r => [a.sku, b.sku, none.sku].includes(r.sku));
+  const bySku = Object.fromEntries(workbookRows.map(r => [r.sku, [r.qty, r.price]]));
+  assert.deepEqual(bySku, { [a.sku]: [4, 12990], [b.sku]: [0, 12500.5], [none.sku]: [2, null] });
+  for (const format of ["csv", "xlsx"]) {
+    const parsed = await parseStockFile(await buildStockWorkbook(workbookRows, format), `s.${format}`);
+    const preview = await previewStockFile(f.database.pool, parsed.rows);
+    assert.deepEqual([preview.changes.length, preview.priceChanges.length, preview.invalid.length, preview.unchanged], [0, 0, 0, 3], format);
+  }
+});
+
+test("price rows: qty-only keeps the price, price-only keeps the stock, both change both; bad price skips the row", async () => {
+  const qtyOnly = await priced(5, "1000"), priceOnly = await priced(5, "1000"), both = await priced(5, "1000"), bad = await priced(5, "1000"), fresh = await priced(3, null);
+  const file = [line(qtyOnly.sku, 7), line(priceOnly.sku, null, 2000), line(both.sku, 9, 3000), line(bad.sku, 8, null, { priceRaw: "0" }), line(fresh.sku, null, 4500)];
+  const preview = await previewStockFile(f.database.pool, file);
+  assert.deepEqual(preview.changes.map(c => [c.sku, c.from, c.to]), [[qtyOnly.sku, 5, 7], [both.sku, 5, 9]]);
+  assert.deepEqual(preview.priceChanges.map(c => [c.sku, c.fromMinor, c.toMinor, c.clearsCompareAt]), [[priceOnly.sku, "100000", "200000", false], [both.sku, "100000", "300000", false], [fresh.sku, null, "450000", false]]);
+  assert.deepEqual(preview.invalid.map(i => [i.sku, i.reason]), [[bad.sku, "price must be a number above 0 (at most 2 decimals)"]]);
+  const versionBefore = await versionOf(priceOnly.id);
+  const result = await applyStockFile(f.database.pool, file, f.adminId,
+    Object.fromEntries(preview.changes.map(c => [c.variantId, c.from])), Object.fromEntries(preview.priceChanges.map(c => [c.variantId, c.fromMinor])));
+  assert.deepEqual([result.applied, result.pricesApplied, result.conflicts], [2, 3, []]);
+  assert.deepEqual([(await onHand(qtyOnly.id)).on_hand, (await onHand(priceOnly.id)).on_hand, (await onHand(both.id)).on_hand, (await onHand(bad.id)).on_hand, (await onHand(fresh.id)).on_hand], [7, 5, 9, 5, 3]);
+  assert.deepEqual([(await priceOf(qtyOnly.id)).amount, (await priceOf(priceOnly.id)).amount, (await priceOf(both.id)).amount, (await priceOf(bad.id)).amount, (await priceOf(fresh.id)).amount], ["100000", "200000", "300000", "100000", "450000"]);
+  assert.ok(await versionOf(priceOnly.id) > versionBefore, "a price change bumps the product version (a stale editor gets a conflict)");
+  const audit = (await f.q("SELECT redacted_changes FROM audit_events WHERE action='inventory.stock_file_applied' AND target_id=$1", [result.runId])).rows[0].redacted_changes;
+  assert.equal(audit.pricesApplied, 3);
+  // The newly priced product is on the shop now, at the file's price.
+  const { createCatalogService } = await import("../../src/server/catalog/service.ts");
+  const detail = await createCatalogService({ pool: f.database.pool }).getProductByPublicKey(fresh.key, "default", "KZT");
+  assert.equal(detail?.price?.selling?.amountMinor ?? detail?.variants?.[0]?.price?.selling?.amountMinor, "450000");
+});
+
+test("a price above the old (compare-at) price clears it; a price below keeps it", async () => {
+  const up = await priced(1, "1000", "1500"), down = await priced(1, "1000", "1500");
+  const file = [line(up.sku, null, 2000), line(down.sku, null, 900)];
+  const preview = await previewStockFile(f.database.pool, file);
+  assert.deepEqual(preview.priceChanges.map(c => [c.sku, c.clearsCompareAt]), [[up.sku, true], [down.sku, false]]);
+  await applyStockFile(f.database.pool, file, f.adminId, {}, Object.fromEntries(preview.priceChanges.map(c => [c.variantId, c.fromMinor])));
+  assert.deepEqual(await priceOf(up.id), { amount: "200000", compare: null });
+  assert.deepEqual(await priceOf(down.id), { amount: "90000", compare: "150000" });
+});
+
+test("a price changed between preview and apply is a conflict, not an overwrite", async () => {
+  const a = await priced(1, "1000");
+  const file = [line(a.sku, null, 2000)];
+  const preview = await previewStockFile(f.database.pool, file);
+  await f.q("UPDATE prices SET amount_minor=150000 WHERE variant_id=$1 AND is_active", [a.id]);
+  const result = await applyStockFile(f.database.pool, file, f.adminId, {}, Object.fromEntries(preview.priceChanges.map(c => [c.variantId, c.fromMinor])));
+  assert.deepEqual([result.pricesApplied, result.conflicts], [0, [a.sku]]);
+  assert.equal((await priceOf(a.id)).amount, "150000");
+});
+
+test("HTTP: a price-only upload applies with expectedPrices; malformed expectedPrices is refused", async () => {
+  const http = createStockFileHTTP({ pool: f.database.pool, authorize: f.authorize, baseURL: base });
+  const a = await priced(4, "1000");
+  const text = `sku;qty;price\n${a.sku};;2 500\n`;
+  const { preview } = await (await http(multipart({ mode: "preview", file: csvFile(text) }))).json();
+  assert.deepEqual(preview.priceChanges.map(c => [c.sku, c.toMinor]), [[a.sku, "250000"]]);
+  const expectedPrices = JSON.stringify(Object.fromEntries(preview.priceChanges.map(c => [c.variantId, c.fromMinor])));
+  assert.equal((await http(multipart({ mode: "apply", file: csvFile(text), expected: "{}", expectedPrices: "{bad" }))).status, 400);
+  const applied = await http(multipart({ mode: "apply", file: csvFile(text), expected: "{}", expectedPrices }));
+  assert.equal(applied.status, 200);
+  assert.equal((await applied.json()).pricesApplied, 1);
+  assert.deepEqual([(await priceOf(a.id)).amount, (await onHand(a.id)).on_hand], ["250000", 4]);
 });

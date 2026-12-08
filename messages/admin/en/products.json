@@ -9,11 +9,11 @@
     "downloads": {
       "current": {
         "label": "Current stock",
-        "hint": "every SKU with its qty now"
+        "hint": "every SKU with its qty and price now"
       },
       "template": {
         "label": "Empty template",
-        "hint": "sku and qty columns only"
+        "hint": "sku, qty and price columns only"
       }
     },
     "downloadAs": "{file}, {format}",
@@ -33,8 +33,8 @@
     "subtitle": "Change stock for many SKUs at once with an Excel or CSV file.",
     "step1": "Get a file",
     "step1Hint": "Current stock lists every SKU with its qty today. The template is empty: type only the SKUs you want to change.",
-    "step2": "Change the qty column",
-    "step2Hint": "Write the new amount on hand: for example, 7 sets that SKU to 7. Don't change the SKU. SKUs you delete or leave out stay as they are. The product column is ignored.",
+    "step2": "Change the qty and price columns",
+    "step2Hint": "qty is the new amount on hand (7 sets that SKU to 7). price is the selling price in ₸ (for example 129990). Leave a price cell empty to keep the current price, or a qty cell empty to keep the stock. Don't change the SKU. SKUs you delete or leave out stay as they are. The product column is ignored.",
     "step3": "Upload it here",
     "checking": "Checking the file…",
     "drop": "Drop the file here, or click to choose",
@@ -54,13 +54,16 @@
     "unknown": "Unknown SKUs",
     "invalid": "Invalid rows",
     "line": "Line",
-    "qty": "qty",
     "problem": "Problem",
     "duplicates": "Duplicate SKUs (listed more than once, not changed)",
     "belowReserved": "Below reserved (orders hold more units, not changed)",
     "belowReservedRow": "new {to}, reserved {reserved}",
     "chooseAnother": "Choose another file",
-    "apply": "{count, plural, one {Apply {formatted} change} other {Apply {formatted} changes}}"
+    "apply": "{count, plural, one {Apply {formatted} change} other {Apply {formatted} changes}}",
+    "priceChanges": "Price changes",
+    "compareCleared": "old price removed",
+    "value": "Value",
+    "pricesApplied": "{count, plural, one {{formatted} price updated.} other {{formatted} prices updated.}}"
   },
   "legacy": {
     "confirmDiscard": "Discard your unsaved changes to this product?",

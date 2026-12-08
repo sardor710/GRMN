@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 // F1 stock file: download every SKU's stock (or the template), upload an edited file, review the preview,
 // then Apply. qty is the new absolute on-hand amount at the main location; SKUs not in the file never change.
+// 2026-12-08 (owner): price (₸) too; an empty price or qty cell keeps that value.
 const ENDPOINT = "/api/admin/inventory/stock-file";
 
 /** A numbered step of the upload guide. */
@@ -25,15 +26,17 @@ function Step({ n, title, done, children }: { n: number; title: string; done?: b
 const MAX_BYTES = 2 * 1024 * 1024;
 
 interface Change { variantId: string; sku: string; fileSku?: string; product: string; from: number; to: number }
+interface PriceChange { variantId: string; sku: string; fileSku?: string; product: string; fromMinor: string | null; toMinor: string; clearsCompareAt: boolean }
 interface Preview {
   changes: Change[];
+  priceChanges: PriceChange[];
   unchanged: number;
   unknown: string[];
   invalid: { line: number; sku: string; raw: string; reason: string }[];
   duplicates: string[];
   belowReserved: { sku: string; reserved: number; to: number }[];
 }
-interface ApplyResult { applied: number; conflicts: string[] }
+interface ApplyResult { applied: number; pricesApplied: number; conflicts: string[] }
 type State =
   | { step: "idle" }
   | { step: "previewing" }
@@ -118,6 +121,8 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
     form.append("file", state.file);
     // The on-hand amounts shown in this preview: stock that moved since is reported, not overwritten.
     form.append("expected", JSON.stringify(Object.fromEntries(state.preview.changes.map((change) => [change.variantId, change.from]))));
+    // The same for prices: a price changed since this preview is reported, not overwritten.
+    form.append("expectedPrices", JSON.stringify(Object.fromEntries(state.preview.priceChanges.map((change) => [change.variantId, change.fromMinor]))));
     try {
       const response = await fetch(ENDPOINT, { method: "POST", body: form, cache: "no-store" });
       if (!response.ok) throw new Error(await errorMessage(response, t("stockFile.errors.saveHttp", { status: response.status })));
@@ -132,6 +137,8 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
 
   const preview = state.step === "preview" || state.step === "applying" || state.step === "done" ? state.preview : null;
   const skipped = preview ? preview.unknown.length + preview.invalid.length + preview.duplicates.length + preview.belowReserved.length : 0;
+  const changeCount = preview ? preview.changes.length + preview.priceChanges.length : 0;
+  const tenge = (minor: string | null) => (minor === null ? "—" : format.kzt(Number(minor) / 100));
 
   return (
     <AdminModal isOpen onClose={close} title={t("stockFile.title")} subtitle={preview ? t("stockFile.subtitlePreview") : t("stockFile.subtitle")} maxWidth="3xl">
@@ -178,6 +185,7 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
         {state.step === "done" && (
           <div role="status" className="space-y-1 border border-black bg-[#f7f7f7] px-3 py-2">
             <p className="font-semibold">{t("stockFile.applied", { count: state.result.applied, formatted: n(state.result.applied) })}</p>
+            {state.result.pricesApplied > 0 && <p className="font-semibold">{t("stockFile.pricesApplied", { count: state.result.pricesApplied, formatted: n(state.result.pricesApplied) })}</p>}
             {state.result.conflicts.length > 0 && (
               <p className="text-[#a30d28]">{t("stockFile.conflicts")} <span className="font-mono">{state.result.conflicts.join(", ")}</span></p>
             )}
@@ -195,7 +203,7 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
               <p aria-live="polite">
                 {"rows" in state ? t("stockFile.rowsRead", { count: state.rows, formatted: n(state.rows) }) + " " : ""}
                 {t.rich(skipped ? "stockFile.summaryProblems" : "stockFile.summary", {
-                  changes: n(preview.changes.length), unchanged: n(preview.unchanged), skipped: n(skipped),
+                  changes: n(changeCount), unchanged: n(preview.unchanged), skipped: n(skipped),
                   b: (chunks) => <strong>{chunks}</strong>, warn: (chunks) => <span className="text-[#a30d28]">{chunks}</span>,
                 })}
               </p>
@@ -219,12 +227,33 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
               </div>
             </Section>
 
+            <Section title={t("stockFile.priceChanges")} count={preview.priceChanges.length}>
+              <div className="max-h-72 overflow-auto border border-[#eee]">
+                <table className="w-full border-collapse text-[13px]">
+                  <thead className="sticky top-0 bg-white"><tr><th className={th}>SKU</th><th className={th}>{t("fields.product")}</th><th className={cn(th, "text-right")}>{t("stockFile.old")}</th><th className={cn(th, "text-right")}>{t("stockFile.new")}</th></tr></thead>
+                  <tbody>
+                    {preview.priceChanges.map((change) => (
+                      <tr key={change.variantId}>
+                        <td className={cn(td, "font-mono")}>{change.sku}{change.fileSku && <span className="block text-[12px] text-[#666]">{t("stockFile.fileSku", { sku: change.fileSku })}</span>}</td>
+                        <td className={td}>{change.product}</td>
+                        <td className={cn(td, "whitespace-nowrap text-right tabular-nums text-[#666]")}>{tenge(change.fromMinor)}</td>
+                        <td className={cn(td, "whitespace-nowrap text-right font-semibold tabular-nums")}>
+                          {tenge(change.toMinor)}
+                          {change.clearsCompareAt && <span className="block text-[12px] font-normal text-[#666]">{t("stockFile.compareCleared")}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+
             <Section title={t("stockFile.unknown")} count={preview.unknown.length} tone="warn"><SkuList skus={preview.unknown} /></Section>
 
             <Section title={t("stockFile.invalid")} count={preview.invalid.length} tone="warn">
               <div className="max-h-48 overflow-auto border border-[#eee]">
                 <table className="w-full border-collapse text-[13px]">
-                  <thead className="sticky top-0 bg-white"><tr><th className={th}>{t("stockFile.line")}</th><th className={th}>SKU</th><th className={th}>{t("stockFile.qty")}</th><th className={th}>{t("stockFile.problem")}</th></tr></thead>
+                  <thead className="sticky top-0 bg-white"><tr><th className={th}>{t("stockFile.line")}</th><th className={th}>SKU</th><th className={th}>{t("stockFile.value")}</th><th className={th}>{t("stockFile.problem")}</th></tr></thead>
                   <tbody>
                     {preview.invalid.map((row) => (
                       <tr key={row.line}><td className={cn(td, "tabular-nums")}>{row.line}</td><td className={cn(td, "font-mono")}>{row.sku || "—"}</td><td className={cn(td, "font-mono")}>{row.raw || "—"}</td><td className={td}>{row.reason}</td></tr>
@@ -245,8 +274,8 @@ export function StockFileDialog({ onClose, onApplied }: { onClose: () => void; o
             {state.step !== "done" && (
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#eee] pt-4">
                 <Button variant="ghost" disabled={state.step === "applying"} onClick={() => { setState({ step: "idle" }); setError(""); }}>{t("stockFile.chooseAnother")}</Button>
-                <Button variant="primary" loading={state.step === "applying"} disabled={!preview.changes.length} onClick={apply}>
-                  {t("stockFile.apply", { count: preview.changes.length, formatted: n(preview.changes.length) })}
+                <Button variant="primary" loading={state.step === "applying"} disabled={!changeCount} onClick={apply}>
+                  {t("stockFile.apply", { count: changeCount, formatted: n(changeCount) })}
                 </Button>
               </div>
             )}

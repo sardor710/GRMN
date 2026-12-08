@@ -18,27 +18,40 @@ export const MAX_STOCK_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_ON_HAND = 2_000_000_000;
 const TOO_MANY = `The file has more than ${MAX_STOCK_FILE_ROWS.toLocaleString("en-US")} rows. Split it into smaller files.`;
 
-export interface StockFileRow { line: number; sku: string; qty: number | null; raw: string }
+/**
+ * One data row. `qty` null is a bad or missing qty, unless `keepQty` (the file has a price column and the qty cell
+ * is empty: leave the stock alone). `price` (whole tenge): undefined = no price column or an empty cell (keep the
+ * price), null = an invalid price (`priceRaw` keeps what was typed). 2026-12-08 (owner): prices in the stock file.
+ */
+export interface StockFileRow { line: number; sku: string; qty: number | null; raw: string; keepQty?: true; price?: number | null; priceRaw?: string }
 export interface StockFileParse { rows: StockFileRow[]; error?: string }
-export interface StockWorkbookRow { sku: string; qty: number; product?: string }
+/** A download row; `price` is whole tenge (null = the variant has no price: an empty cell). */
+export interface StockWorkbookRow { sku: string; qty: number; price?: number | null; product?: string }
 export type StockFileFormat = "xlsx" | "csv";
 
 export interface StockChange { variantId: string; sku: string; fileSku?: string; product: string; from: number; to: number }
 export interface StockFilePreview {
   changes: StockChange[];
+  priceChanges: StockPriceChange[];
   unchanged: number;
   unknown: string[];
   invalid: { line: number; sku: string; raw: string; reason: string }[];
   duplicates: string[];
   belowReserved: { variantId: string; sku: string; reserved: number; to: number }[];
 }
-export interface StockFileApplyResult { runId: string; applied: number; conflicts: string[] }
+/** A price change from the file (minor units as decimal strings; `fromMinor` null = the variant had no price). */
+export interface StockPriceChange { variantId: string; sku: string; fileSku?: string; product: string; fromMinor: string | null; toMinor: string; clearsCompareAt: boolean }
+export interface StockFileApplyResult { runId: string; applied: number; pricesApplied: number; conflicts: string[] }
 
 const SKU_HEADERS = new Set(["sku", "артикул"]);
 const QTY_HEADERS = new Set(["qty", "quantity", "кол-во", "количество"]);
+const PRICE_HEADERS = new Set(["price", "цена", "баға"]);
+/** Largest tenge amount accepted from the file (ten digits, like the editor). */
+const MAX_PRICE_TENGE = 9_999_999_999;
 // The formula guard csvCell adds on export (leading apostrophe before = + - @ etc.) is removed on import.
 const GUARDED = /^'(?=[\s ]*[=+\-@＝＋－＠]|[\t\r\n])/;
-const normalizeHeader = (value: string) => value.replace(/^﻿/, "").trim().toLowerCase();
+// "Price, ₸", "Цена (тг)", "price kzt" → "price": a trailing currency note is ignored.
+const normalizeHeader = (value: string) => value.replace(/^﻿/, "").trim().toLowerCase().replace(/[\s,]*\(?\s*(₸|kzt|тг|тенге|теңге)\s*\)?$/u, "").trim();
 
 function parseQty(value: string | number | null): { qty: number | null; raw: string } {
   if (typeof value === "number") return { qty: Number.isInteger(value) && value >= 0 && value <= MAX_ON_HAND ? value : null, raw: String(value) };
@@ -48,22 +61,44 @@ function parseQty(value: string | number | null): { qty: number | null; raw: str
   return { qty: qty <= MAX_ON_HAND ? qty : null, raw };
 }
 
+// Tenge above 0 with at most 2 decimals (prices in the editor may have tiyn). Excel and staff write 12990,
+// 12 990, 12,990, 12990.0, "12 990 ₸" or 12 990,50; 0, a negative, 3 decimals or text is invalid (null). A comma
+// followed by groups of exactly 3 digits is a thousands separator; any other comma is a decimal mark.
+function parsePrice(value: string | number): number | null {
+  if (typeof value === "number") return Number.isFinite(value) && value > 0 && value <= MAX_PRICE_TENGE && Math.round(value * 100) === value * 100 ? value : null;
+  let text = value.replace(/[\s\u00a0\u202f]/g, "").replace(/(₸|kzt|тг|тенге|теңге)$/iu, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(text)) text = text.replace(/,/g, "");
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(text);
+  if (!match) return null;
+  const tenge = Number(`${match[1]}.${match[2] ?? "0"}`);
+  return tenge > 0 && tenge <= MAX_PRICE_TENGE ? tenge : null;
+}
+
+/** Tenge (at most 2 decimals) → minor units as a decimal string, exact. */
+export const tengeToMinor = (tenge: number): string => String(Math.round(tenge * 100));
+
 // Header row = the first non-empty record; data rows follow. Records are [line, cells].
 function rowsFromRecords(records: [number, (string | number | null)[]][]): StockFileParse {
   const cellText = (value: string | number | null | undefined) => (value === null || value === undefined ? "" : String(value).trim());
   const nonEmpty = records.filter(([, cells]) => cells.some(cell => cellText(cell) !== ""));
   if (!nonEmpty.length) return { rows: [], error: "The file is empty. It needs a header row with sku and qty columns." };
   const header = nonEmpty[0][1].map(cell => normalizeHeader(cellText(cell)));
-  const skuAt = header.findIndex(name => SKU_HEADERS.has(name)), qtyAt = header.findIndex(name => QTY_HEADERS.has(name));
+  const skuAt = header.findIndex(name => SKU_HEADERS.has(name)), qtyAt = header.findIndex(name => QTY_HEADERS.has(name)), priceAt = header.findIndex(name => PRICE_HEADERS.has(name));
   if (skuAt < 0 || qtyAt < 0) return { rows: [], error: "The file needs a header row with sku and qty columns." };
   const data = nonEmpty.slice(1);
   if (data.length > MAX_STOCK_FILE_ROWS) return { rows: [], error: TOO_MANY };
   const rows: StockFileRow[] = [];
   for (const [line, cells] of data) {
     const sku = cellText(cells[skuAt]);
-    const qtyCell = cells[qtyAt] ?? null;
-    if (!sku && cellText(qtyCell) === "") continue; // a row with only a product name or other columns
-    rows.push({ line, sku, ...parseQty(typeof qtyCell === "number" ? qtyCell : cellText(qtyCell)) });
+    const qtyCell = cells[qtyAt] ?? null, priceCell = priceAt < 0 ? null : cells[priceAt] ?? null;
+    const qtyEmpty = cellText(qtyCell) === "", priceText = cellText(priceCell);
+    if (!sku && qtyEmpty && priceText === "") continue; // a row with only a product name or other columns
+    // With a price column, a row whose qty and price are both empty changes nothing: skipped.
+    if (priceAt >= 0 && sku && qtyEmpty && priceText === "") continue;
+    const row: StockFileRow = { line, sku, ...parseQty(typeof qtyCell === "number" ? qtyCell : cellText(qtyCell)) };
+    if (priceAt >= 0 && qtyEmpty) row.keepQty = true;
+    if (priceText !== "") { row.price = parsePrice(typeof priceCell === "number" ? priceCell : priceText); row.priceRaw = priceText; }
+    rows.push(row);
   }
   return { rows };
 }
@@ -140,35 +175,43 @@ export async function parseStockFile(bytes: Uint8Array, filename: string): Promi
   return { rows: [], error: "Upload a .csv or .xlsx file." };
 }
 
-/** Builds the download (sku, qty, product) or template (sku, qty) file. CSV cells go through csvCell. */
+/** Builds the download (sku, qty, price, product) or template (sku, qty, price) file. CSV cells go through csvCell. */
 export async function buildStockWorkbook(rows: StockWorkbookRow[], format: StockFileFormat): Promise<Uint8Array> {
   const withProduct = rows.some(row => row.product !== undefined);
-  const header = withProduct ? ["sku", "qty", "product"] : ["sku", "qty"];
-  const values = rows.map(row => withProduct ? [row.sku, row.qty, row.product ?? ""] : [row.sku, row.qty]);
+  const header = withProduct ? ["sku", "qty", "price", "product"] : ["sku", "qty", "price"];
+  const values = rows.map(row => {
+    const price = row.price ?? null;
+    return withProduct ? [row.sku, row.qty, price, row.product ?? ""] : [row.sku, row.qty, price];
+  });
   if (format === "csv") {
     const text = "﻿" + [header, ...values].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
     return new TextEncoder().encode(text);
   }
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Stock");
-  sheet.columns = [{ key: "sku", width: 24 }, { key: "qty", width: 10 }, ...(withProduct ? [{ key: "product", width: 48 }] : [])];
+  sheet.columns = [{ key: "sku", width: 24 }, { key: "qty", width: 10 }, { key: "price", width: 14 }, ...(withProduct ? [{ key: "product", width: 48 }] : [])];
   sheet.getColumn(1).numFmt = "@"; // SKUs stay text in Excel: 0123 is not turned into 123
   sheet.addRow(header).font = { bold: true };
   for (const row of values) sheet.addRow(row);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
 
-interface VariantStock { id: string; sku: string; product: string; on_hand: number; reserved: number }
-const stockSelect = `SELECT v.id,v.sku,p.name AS product,COALESCE(b.on_hand,0)::int AS on_hand,COALESCE(b.reserved,0)::int AS reserved
+interface VariantStock { id: string; sku: string; product: string; on_hand: number; reserved: number; price_minor: string | null; compare_minor: string | null }
+// The price is the active KZT price of the default market (the one the editor and the storefront use).
+const stockSelect = `SELECT v.id,v.sku,p.name AS product,COALESCE(b.on_hand,0)::int AS on_hand,COALESCE(b.reserved,0)::int AS reserved,
+  pr.amount_minor::text AS price_minor,pr.compare_at_minor::text AS compare_minor
   FROM product_variants v JOIN products p ON p.id=v.product_id
   LEFT JOIN stock_locations l ON l.key=$1
   LEFT JOIN inventory_balances b ON b.variant_id=v.id AND b.location_id=l.id
+  LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market='default'
   WHERE v.status<>'archived'`;
+const PRICE_INVALID = "price must be a number above 0 (at most 2 decimals)";
 
-/** Every non-archived SKU with its on-hand at `main` (0 when there is no balance yet), for the download. */
+/** Every non-archived SKU with its on-hand at `main` (0 when there is no balance yet) and price (tenge; null = none), for the download. */
 export async function listStockRows(client: Pool | PoolClient): Promise<StockWorkbookRow[]> {
   const rows = (await client.query<VariantStock>(`${stockSelect} ORDER BY p.name,v.sku`, [MAIN_LOCATION_KEY])).rows;
-  return rows.map(row => ({ sku: row.sku, qty: row.on_hand, product: row.product }));
+  // A 0 KZT row (request-only models) is no price for staff: the cell stays empty.
+  return rows.map(row => ({ sku: row.sku, qty: row.on_hand, price: row.price_minor && row.price_minor !== "0" ? Number(row.price_minor) / 100 : null, product: row.product }));
 }
 
 const stripZeros = (digits: string) => digits.replace(/^0+/, "");
@@ -179,7 +222,7 @@ const stripZeros = (digits: string) => digits.replace(/^0+/, "");
  * digits are equal once leading zeros are stripped, and is unknown when none or several match.
  */
 export async function previewStockFile(client: Pool | PoolClient, rows: StockFileRow[]): Promise<StockFilePreview> {
-  const preview: StockFilePreview = { changes: [], unchanged: 0, unknown: [], invalid: [], duplicates: [], belowReserved: [] };
+  const preview: StockFilePreview = { changes: [], priceChanges: [], unchanged: 0, unknown: [], invalid: [], duplicates: [], belowReserved: [] };
   const keys = [...new Set(rows.filter(row => row.sku).map(row => row.sku.toLowerCase()))];
   const exact = new Map<string, VariantStock>();
   for (const row of (await client.query<VariantStock>(`${stockSelect} AND lower(v.sku)=ANY($2::text[])`, [MAIN_LOCATION_KEY, keys])).rows) exact.set(row.sku.toLowerCase(), row);
@@ -209,11 +252,19 @@ export async function previewStockFile(client: Pool | PoolClient, rows: StockFil
     const { row, variant } = entry;
     if (!row.sku) { preview.invalid.push({ line: row.line, sku: "", raw: row.raw, reason: "Missing SKU" }); continue; }
     if ((counts.get(keyOf(entry)) ?? 0) > 1) { duplicates.add(variant?.sku ?? row.sku); continue; }
-    if (row.qty === null) { preview.invalid.push({ line: row.line, sku: row.sku, raw: row.raw, reason: row.raw === "" ? "Missing qty" : "qty must be a whole number, 0 or more" }); continue; }
+    // A row with any problem is skipped whole (its qty and its price), so staff fix it and upload again.
+    if (row.qty === null && !row.keepQty) { preview.invalid.push({ line: row.line, sku: row.sku, raw: row.raw, reason: row.raw === "" ? "Missing qty" : "qty must be a whole number, 0 or more" }); continue; }
+    if (row.price === null) { preview.invalid.push({ line: row.line, sku: row.sku, raw: row.priceRaw ?? "", reason: PRICE_INVALID }); continue; }
     if (!variant) { unknown.add(row.sku); continue; }
-    if (row.qty < variant.reserved) { preview.belowReserved.push({ variantId: variant.id, sku: variant.sku, reserved: variant.reserved, to: row.qty }); continue; }
-    if (row.qty === variant.on_hand) { preview.unchanged++; continue; }
-    preview.changes.push({ variantId: variant.id, sku: variant.sku, ...(variant.sku !== row.sku ? { fileSku: row.sku } : {}), product: variant.product, from: variant.on_hand, to: row.qty });
+    if (row.qty !== null && row.qty < variant.reserved) { preview.belowReserved.push({ variantId: variant.id, sku: variant.sku, reserved: variant.reserved, to: row.qty }); continue; }
+    const fileSku = variant.sku !== row.sku ? { fileSku: row.sku } : {};
+    const qtyChanges = row.qty !== null && row.qty !== variant.on_hand;
+    const toMinor = row.price === undefined ? null : tengeToMinor(row.price);
+    const priceChanges = toMinor !== null && toMinor !== variant.price_minor;
+    if (!qtyChanges && !priceChanges) { preview.unchanged++; continue; }
+    if (qtyChanges) preview.changes.push({ variantId: variant.id, sku: variant.sku, ...fileSku, product: variant.product, from: variant.on_hand, to: row.qty! });
+    if (priceChanges) preview.priceChanges.push({ variantId: variant.id, sku: variant.sku, ...fileSku, product: variant.product, fromMinor: variant.price_minor, toMinor: toMinor!,
+      clearsCompareAt: variant.compare_minor !== null && BigInt(variant.compare_minor) < BigInt(toMinor!) });
   }
   preview.unknown = [...unknown];
   preview.duplicates = [...duplicates];
@@ -227,13 +278,15 @@ const CONFLICT_CONSTRAINTS = new Set(["stock_movements_dedupe_key_unique", "inve
  * Applies the file's changes, one transaction per SKU, all under source reference `stock-file:<runId>`.
  * `expected` (variantId → on-hand the staff member saw in the preview) is the conflict baseline: a SKU whose
  * stock moved since, or that is a change now but was not one in the preview, is reported, not written.
- * Without `expected`, the baseline is a fresh preview. One audit event records the run.
+ * Without `expected`, the baseline is a fresh preview. `expectedPrices` (variantId → price in minor units the
+ * preview showed, null = none) is the same baseline for prices. One audit event records the run.
  */
-export async function applyStockFile(pool: Pool, rows: StockFileRow[], actorUserId: string, expected?: Record<string, number>): Promise<StockFileApplyResult> {
+export async function applyStockFile(pool: Pool, rows: StockFileRow[], actorUserId: string, expected?: Record<string, number>, expectedPrices?: Record<string, string | null>): Promise<StockFileApplyResult> {
   const runId = randomUUID(), sourceReference = `stock-file:${runId}`;
   const preview = await previewStockFile(pool, rows);
-  const result: StockFileApplyResult = { runId, applied: 0, conflicts: [] };
+  const result: StockFileApplyResult = { runId, applied: 0, pricesApplied: 0, conflicts: [] };
   const applied: { sku: string; from: number; to: number }[] = [];
+  const pricesApplied: { sku: string; fromMinor: string | null; toMinor: string; clearedCompareAt: boolean }[] = [];
   // A change the staff member saw that is now below the reserved quantity is a conflict, not a silent skip.
   if (expected) for (const below of preview.belowReserved) if (below.variantId in expected) result.conflicts.push(below.sku);
   try {
@@ -254,9 +307,36 @@ export async function applyStockFile(pool: Pool, rows: StockFileRow[], actorUser
         else throw error;
       } finally { client.release(broken); }
     }
+    // 2026-12-08: prices, one transaction per SKU. The active default-market KZT price is updated in place
+    // (version+1) or created; a compare-at below the new price is cleared (prices_amounts_valid); the product
+    // version is bumped so an editor holding the old price gets a version conflict instead of writing it back.
+    for (const change of preview.priceChanges) {
+      const baseline = expectedPrices ? (change.variantId in expectedPrices ? expectedPrices[change.variantId] : undefined) : change.fromMinor;
+      if (baseline === undefined) { result.conflicts.push(change.sku); continue; }
+      const client = await pool.connect();
+      let broken = false;
+      try {
+        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await client.query("SELECT id FROM product_variants WHERE id=$1 FOR UPDATE", [change.variantId]);
+        const current = (await client.query<{ id: string; amount: string; compare: string | null }>("SELECT id,amount_minor::text AS amount,compare_at_minor::text AS compare FROM prices WHERE variant_id=$1 AND market='default' AND currency='KZT' AND is_active FOR UPDATE", [change.variantId])).rows[0];
+        if ((current?.amount ?? null) !== baseline) { await client.query("ROLLBACK"); result.conflicts.push(change.sku); continue; }
+        const clears = current?.compare != null && BigInt(current.compare) < BigInt(change.toMinor);
+        if (current) await client.query("UPDATE prices SET amount_minor=$2,compare_at_minor=$3,version=version+1,updated_at=clock_timestamp() WHERE id=$1", [current.id, change.toMinor, clears ? null : current.compare]);
+        else await client.query("INSERT INTO prices(id,variant_id,market,amount_minor) VALUES($1,$2,'default',$3)", [randomUUID(), change.variantId, change.toMinor]);
+        await client.query("UPDATE products SET version=version+1 WHERE id=(SELECT product_id FROM product_variants WHERE id=$1)", [change.variantId]);
+        await client.query("COMMIT");
+        result.pricesApplied++;
+        pricesApplied.push({ sku: change.sku, fromMinor: change.fromMinor, toMinor: change.toMinor, clearedCompareAt: clears });
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { broken = true; }
+        // Another writer created the active price at the same moment (prices_active_unique): a conflict.
+        if ((error as { constraint?: string } | null)?.constraint === "prices_active_unique") result.conflicts.push(change.sku);
+        else throw error;
+      } finally { client.release(broken); }
+    }
   } finally {
     await pool.query("INSERT INTO audit_events(id,actor_user_id,action,target_type,target_id,dedupe_key,redacted_changes) VALUES($1,$2,'inventory.stock_file_applied','stock_file',$3,$4,$5)",
-      [randomUUID(), actorUserId, runId, sourceReference, JSON.stringify({ runId, sourceReference, applied: result.applied, conflicts: result.conflicts.slice(0, 500), changes: applied.slice(0, 500), unchanged: preview.unchanged, unknown: preview.unknown.length, invalid: preview.invalid.length, duplicates: preview.duplicates.length, belowReserved: preview.belowReserved.length })]);
+      [randomUUID(), actorUserId, runId, sourceReference, JSON.stringify({ runId, sourceReference, applied: result.applied, pricesApplied: result.pricesApplied, conflicts: result.conflicts.slice(0, 500), changes: applied.slice(0, 500), prices: pricesApplied.slice(0, 500), unchanged: preview.unchanged, unknown: preview.unknown.length, invalid: preview.invalid.length, duplicates: preview.duplicates.length, belowReserved: preview.belowReserved.length })]);
   }
   return result;
 }
