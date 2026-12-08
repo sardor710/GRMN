@@ -40,11 +40,11 @@
     "titleRequired": "Article Title *",
     "slug": "URL Slug",
     "category": "Category",
-    "coverImage": "Cover Image URL",
+    "coverImage": "Cover image",
     "readingTime": "Reading Time",
     "author": "Author Name",
     "excerptRequired": "Summary / Excerpt *",
-    "contentRequired": "Full Article Body (Markdown) *"
+    "contentRequired": "Article body *"
   },
   "placeholders": {
     "title": "e.g. How to Train for Your First Marathon with Garmin",
@@ -66,8 +66,31 @@
     "category": "Category",
     "readingTime": "Reading time",
     "excerpt": "Summary / excerpt",
-    "content": "Full article body (markdown, shown as plain text)",
+    "content": "Article body",
     "seoTitle": "SEO title",
     "seoDescription": "SEO description"
+  },
+  "editor": {
+    "paragraph": "Paragraph",
+    "heading": "Heading",
+    "subheading": "Subheading",
+    "smallHeading": "Small heading",
+    "placeholder": "Write the article. Add pictures, YouTube videos and tables from the toolbar…",
+    "failed": "The editor could not start.",
+    "characters": "{count} characters",
+    "words": "{count} words",
+    "hint": "Pictures: upload, paste or drag in. Video: paste a YouTube link.",
+    "loading": "Loading editor…",
+    "fallback": "The editor could not start ({message}). You can still edit the body as HTML below.",
+    "bodyRequired": "Write the article body before saving."
+  },
+  "cover": {
+    "upload": "Upload picture",
+    "uploading": "Uploading…",
+    "replace": "Replace picture",
+    "remove": "Remove",
+    "path": "Cover picture path or URL",
+    "hint": "One picture, used as the blog card thumbnail and at the top of the article. JPEG, PNG, WebP or AVIF, up to 10 MB; wide (16:9) pictures look best.",
+    "failed": "The picture could not be uploaded."
   }
 }

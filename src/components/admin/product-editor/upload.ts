@@ -2,8 +2,8 @@
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-/** Storage folder on the server; homepage images are kept apart from product photos. */
-export type UploadFolder = "products" | "homepage";
+/** Storage folder on the server; homepage and blog images are kept apart from product photos. */
+export type UploadFolder = "products" | "homepage" | "blog";
 
 export async function uploadImageFile(file: File, folder: UploadFolder = "products"): Promise<string> {
   if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) throw new Error("Use a JPEG, PNG, WebP or AVIF image.");

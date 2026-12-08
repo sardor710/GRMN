@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { sanitizeRichText } from "@/server/content/sanitize";
+import { sanitizeBlogHtml } from "@/server/content/sanitize";
+import { BlogBody } from "@/components/blog/BlogBody";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
@@ -184,9 +185,10 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/blog/[s
             <span>{t("byline", { author: activeBlog.author })}</span>
           </div>
           <div className="mt-8 space-y-5">
-            {/* Task 18A: CMS rich text is sanitized on save and again here (older rows predate the sanitizer). */}
+            {/* Task 18A / 2026-12-08: CKEditor HTML is sanitized on save and again here (older rows predate the sanitizer);
+                pictures, tables and YouTube posters render through BlogBody. */}
             {richContent ? (
-              <div className="space-y-5 text-[17px] leading-relaxed text-neutral-700 [&_a]:underline [&_strong]:font-semibold" dangerouslySetInnerHTML={{ __html: sanitizeRichText(richContent) }} />
+              <BlogBody html={sanitizeBlogHtml(richContent)} />
             ) : paragraphs.map((para, i) => (
               <p
                 key={i}

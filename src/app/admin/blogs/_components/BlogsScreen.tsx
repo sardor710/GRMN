@@ -22,6 +22,8 @@ import { TranslationField } from "@/components/admin/TranslationField";
 import { translationStatus } from "@/lib/cms/translation-input";
 import { getOverlayString, setOverlayValue } from "@/lib/cms/translation-edit";
 import { BLOG_SPEC } from "@/i18n/translate-record";
+import { BlogBodyField } from "@/components/admin/blog-editor/BlogBodyField";
+import { BlogCoverField } from "@/components/admin/blog-editor/BlogCoverField";
 
 /** RU/KK tab is "complete" once title and body are translated (storefront indexing rule). */
 const BLOG_REQUIRED_FIELDS = ["title", "content"] as const;
@@ -45,6 +47,9 @@ export default function AdminBlogsPage() {
   const [editingBlog, setEditingBlog] = useState<CMSBlog | null>(null);
   const [contentLocale, setContentLocale] = useState<ContentLocale>("en");
   const [saveError, setSaveError] = useState("");
+  // Remount keys for the CKEditor bodies: a new modal session or an auto-translation loads fresh content.
+  const [session, setSession] = useState(0);
+  const [translatedAt, setTranslatedAt] = useState(0);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -89,6 +94,7 @@ export default function AdminBlogsPage() {
     });
     setContentLocale("en");
     setSaveError("");
+    setSession((n) => n + 1);
     setIsModalOpen(true);
   };
 
@@ -114,6 +120,7 @@ export default function AdminBlogsPage() {
     });
     setContentLocale("en");
     setSaveError("");
+    setSession((n) => n + 1);
     setIsModalOpen(true);
   };
 
@@ -129,6 +136,12 @@ export default function AdminBlogsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError("");
+    // The body is a CKEditor field (no native `required`): an article needs some text, a picture or a video.
+    if (!/<(img|oembed)\b/i.test(formData.content) && !formData.content.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim()) {
+      setContentLocale("en");
+      setSaveError(t("editor.bodyRequired"));
+      return;
+    }
     try {
       // ru/kk overlays are stored by the legacy JSON CMS only (the PostgreSQL service rejects them).
       const { translations, ...base } = formData;
@@ -325,11 +338,12 @@ export default function AdminBlogsPage() {
               kk: translationStatus(formData, "kk", BLOG_SPEC, BLOG_REQUIRED_FIELDS),
             }}
           />}
-          <AutoTranslateButton kind="blog" record={() => formData} onTranslated={(translations) => setFormData((prev) => ({ ...prev, translations: translations as typeof prev.translations }))} />
+          <AutoTranslateButton kind="blog" record={() => formData} onTranslated={(translations) => { setFormData((prev) => ({ ...prev, translations: translations as typeof prev.translations })); setTranslatedAt((n) => n + 1); }} />
 
           {contentLocale !== "en" ? (
             <BlogTranslationFields
-              key={contentLocale}
+              key={`${contentLocale}-${session}-${translatedAt}`}
+              editorKey={`${session}-${translatedAt}`}
               locale={contentLocale}
               blog={formData}
               onChange={(translations) => setFormData((prev) => ({ ...prev, translations }))}
@@ -377,19 +391,9 @@ export default function AdminBlogsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                {t("fields.coverImage")}
-              </label>
-              <input
-                type="text"
-                value={formData.coverImage}
-                onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
-                placeholder={DEFAULT_COVER}
-                className="h-10 w-full border border-border bg-white px-3 text-sm text-black focus:border-black focus:outline-none tabular-nums rounded-none"
-              />
-            </div>
+          <BlogCoverField value={formData.coverImage} placeholder={DEFAULT_COVER} onChange={(coverImage) => setFormData((prev) => ({ ...prev, coverImage }))} />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
                 {t("fields.readingTime")}
@@ -430,19 +434,7 @@ export default function AdminBlogsPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-neutral-700 mb-1">
-              {t("fields.contentRequired")}
-            </label>
-            <textarea
-              rows={6}
-              required
-              value={formData.content}
-              onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-              placeholder={t("placeholders.content")}
-              className="w-full border border-border bg-white p-3 text-sm text-black focus:border-black focus:outline-none rounded-none tabular-nums"
-            />
-          </div>
+          <BlogBodyField id={`en-${session}-${translatedAt}`} label={t("fields.contentRequired")} value={formData.content} onChange={(content) => setFormData((prev) => ({ ...prev, content }))} />
 
           {/* Search & Social SEO Suite */}
           <div className="pt-4 border-t border-border space-y-3">
@@ -529,10 +521,12 @@ interface BlogTranslationFieldsProps {
     translations: BlogTranslations;
   };
   onChange: (next: BlogTranslations) => void;
+  /** Remount key for the body editor (modal session + auto-translation). */
+  editorKey: string;
 }
 
 /** RU/KK tab: translatable article text; slug, cover, author and status are shared. */
-function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFieldsProps) {
+function BlogTranslationFields({ locale, blog, onChange, editorKey }: BlogTranslationFieldsProps) {
   const t = useTranslations("blog");
   const statusLabel = useStatusLabel();
   const get = (field: keyof BlogTranslatable) => getOverlayString(blog.translations, locale, [field]);
@@ -581,16 +575,7 @@ function BlogTranslationFields({ locale, blog, onChange }: BlogTranslationFields
         source={blog.excerpt}
         onChange={set("excerpt")}
       />
-      <TranslationField
-        label={t("translation.content")}
-        field="content"
-        multiline
-        rows={8}
-        mono
-        value={get("content")}
-        source={blog.content}
-        onChange={set("content")}
-      />
+      <BlogBodyField id={`${locale}-${editorKey}`} label={t("translation.content")} value={get("content")} onChange={set("content")} />
       <TranslationField label={t("translation.seoTitle")} field="seoTitle" value={get("seoTitle")} source={blog.seoTitle} onChange={set("seoTitle")} />
       <TranslationField
         label={t("translation.seoDescription")}

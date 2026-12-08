@@ -34,7 +34,8 @@ export function AdminModal({
   const t = useTranslations("common.actions");
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      // Escape inside a rich-text editor (CKEditor toolbars, link and image balloons) closes that popup, not the modal.
+      if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest(".ck"))) onClose();
     };
     if (isOpen) {
       document.body.style.overflow = "hidden";

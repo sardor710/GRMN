@@ -38,7 +38,7 @@ export const SCOPES = {
   staff: ["src/app/admin/admins/"],
   homepage: ["src/app/admin/homepage/", "src/components/admin/HomepageTranslationPanel.tsx"],
   banners: ["src/app/admin/banners/"],
-  blog: ["src/app/admin/blogs/"],
+  blog: ["src/app/admin/blogs/", "src/components/admin/blog-editor/"],
   seo: ["src/app/admin/seo/", "src/components/admin/SEOEditor.tsx"],
   dashboard: ["src/app/admin/_components/", "src/app/admin/page.tsx"],
   traffic: ["src/app/admin/traffic/"],

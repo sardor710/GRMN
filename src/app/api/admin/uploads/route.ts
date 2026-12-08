@@ -6,11 +6,11 @@ export const runtime = "nodejs";
 
 const MAX_FILES = 20;
 /** Storage folders a client may ask for; anything else falls back to "products". */
-const FOLDERS = new Set(["products", "homepage"]);
+const FOLDERS = new Set(["products", "homepage", "blog"]);
 /** 20 files × 10 MB plus multipart overhead: refuse bigger bodies before parsing them into memory. */
 const MAX_REQUEST_BYTES = MAX_FILES * MAX_UPLOAD_BYTES + 1024 * 1024;
 
-/** POST multipart `files` (1–20 images), optional `folder` ("products" | "homepage") → { images: { src }[] }. Staff with catalog:write or content:write. */
+/** POST multipart `files` (1–20 images), optional `folder` ("products" | "homepage" | "blog") → { images: { src }[] }. Staff with catalog:write or content:write. */
 export async function POST(request: Request) {
   const denied = await requireMediaWriter(request);
   if (denied) return denied;

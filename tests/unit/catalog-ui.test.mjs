@@ -128,7 +128,7 @@ test("normalized structured offers keep exact KZT money and real availability",(
 
 test("article form preserves a Unicode title when deriving its public slug",async()=>{
  const fixture=componentFixture("src/app/admin/blogs/_components/BlogsScreen.tsx");let tree=fixture.render();const title=nodes(tree).find(n=>n.props?.placeholder==="e.g. Meet the new fēnix 8");
- const input=title??nodes(tree).find(n=>n.type==="input"&&n.props.required&&n.props.value==="");assert.ok(input);input.props.onChange({target:{value:"Қазақша жаттығу"}});tree=fixture.render();await nodes(tree).find(n=>n.type==="form").props.onSubmit({preventDefault(){}});assert.equal(fixture.writes[0]?.body.slug,"қазақша-жаттығу");
+ const input=title??nodes(tree).find(n=>n.type==="input"&&n.props.required&&n.props.value==="");assert.ok(input);input.props.onChange({target:{value:"Қазақша жаттығу"}});nodes(fixture.render()).find(n=>String(n.props?.id??"").startsWith("en-")).props.onChange("<p>Мәтін</p>");tree=fixture.render();await nodes(tree).find(n=>n.type==="form").props.onSubmit({preventDefault(){}});assert.equal(fixture.writes[0]?.body.slug,"қазақша-жаттығу");
 });
 
 // Owner 2026-12-06: no Customize button; no stock line while the buy button works; request and sold-out variants say

@@ -1,0 +1,21 @@
+/* Admin blog body editor chrome. The editable wears the article stylesheet (BlogBody.module.css). */
+.shell :global(.ck.ck-editor__main > .ck-editor__editable) {
+  min-height: 360px;
+  max-height: 60vh;
+  padding: 16px 24px 24px;
+  background: #fff;
+}
+.shell :global(.ck.ck-toolbar) {
+  border-color: #d9d9d9;
+  background: #f7f7f7;
+}
+.shell :global(.ck.ck-editor__main > .ck-editor__editable:not(.ck-focused)) {
+  border-color: #d9d9d9;
+}
+/* A selected picture or video gets the editor's outline, not the article's centering margins only. */
+.surface :global(.ck-widget.image) {
+  margin-top: 1.25em;
+}
+.surface :global(.ck-media__wrapper) {
+  max-width: 100%;
+}
