@@ -178,6 +178,23 @@ test("unpriced published rows are hidden from public reads rather than becoming 
   const priced=(await cms.publicProducts({id:key})).items[0];
   assert.equal(priced?.price,12990);
 });
+test("a product whose default variant is unpriced but another active variant is priced stays public",async()=>{
+  const cms=await service(),key=randomUUID();await q("INSERT INTO products(id,public_key,name,status) VALUES(gen_random_uuid(),$1,'Partly priced synthetic','published')",[key]);
+  // Two sizes (distinct option values, as the editor makes them); the default 43 mm has no price.
+  const product=(await q("SELECT id FROM products WHERE public_key=$1",[key])).rows[0].id,option=randomUUID(),base=randomUUID(),other=randomUUID();
+  await q("INSERT INTO product_options(id,product_id,key,name) VALUES($1,$2,'size','Size')",[option,product]);
+  for(const [variant,sku,isDefault,label] of [[base,"PART-A-"+key,true,"43mm"],[other,"PART-B-"+key,false,"47mm"]]){
+    const value=randomUUID();await q("INSERT INTO option_values(id,product_id,option_id,key,label) VALUES($1,$2,$3,$4,$4)",[value,product,option,label]);
+    await q("INSERT INTO product_variants(id,product_id,sku,is_default,status) VALUES($1,$2,$3,$4,'draft')",[variant,product,sku,isDefault]);
+    await q("INSERT INTO variant_option_values(variant_id,product_id,option_id,option_value_id) VALUES($1,$2,$3,$4)",[variant,product,option,value]);
+    await q("UPDATE product_variants SET status='active' WHERE id=$1",[variant]);
+  }
+  assert.deepEqual((await cms.publicProducts({id:key})).items,[]);
+  await q("INSERT INTO prices(id,variant_id,amount_minor) VALUES(gen_random_uuid(),$1,1500000)",[other]);
+  const listed=(await cms.publicProducts({id:key})).items[0];
+  assert.ok(listed,"listed once any active variant is priced");
+  assert.equal(listed.price ?? null,null,"the unpriced default variant shows no made-up price");
+});
 
 test("customer country codes persist and unsupported country labels are rejected rather than discarded",async()=>{
   const cms=await service(),saved=await cms.save("clients",admin,{name:"Country fixture",phone:"+77000000005",country:"KZ"});

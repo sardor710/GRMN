@@ -8,6 +8,13 @@ import type {
 } from "@/lib/cms/types";
 import { generateProductSeo, seoKind } from "./generate.ts";
 
+/** Visible text of a blog body (HTML from CKEditor, or older plain text). */
+export function blogText(value: string | undefined): string {
+  return String(value ?? "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ").trim();
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -273,7 +280,8 @@ export function analyzeBlogSEO(blog: Partial<CMSBlog>): SEOScoreReport {
   const title = (blog.seoTitle || blog.title || '').trim();
   const description = (blog.seoDescription || blog.excerpt || '').trim();
   const keywords = blog.focusKeywords || [];
-  const content = blog.content || '';
+  // Blog bodies are CKEditor HTML (2026-12-08): count and search the visible text, not tags or attributes.
+  const content = blogText(blog.content);
   const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
   const image = blog.coverImage || blog.ogImage || '';
 
@@ -492,7 +500,7 @@ export function generateBlogSEOMeta(blog: Partial<CMSBlog>): {
   focusKeywords: string[];
 } {
   const title = `${blog.title || 'Garmin Story'} | Garmin Fitness & Tech Blog`;
-  let description = (blog.excerpt || blog.content || 'Read our in-depth fitness, smartwatch, and adventure guides.')
+  let description = (blog.excerpt || blogText(blog.content).slice(0, 300) || 'Read our in-depth fitness, smartwatch, and adventure guides.')
     .replace(/[#*`]/g, '')
     .trim();
 

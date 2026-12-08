@@ -359,7 +359,7 @@ export function saveBlog(blog: Partial<CMSBlog> & { title: string; content: stri
       id: blog.id || `blog-${Date.now()}`,
       slug,
       title: blog.title,
-      excerpt: blog.excerpt || blog.content.slice(0, 150) + "...",
+      excerpt: blog.excerpt || String(blog.content ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) + "...",
       content: blog.content,
       coverImage: blog.coverImage || "/images/blog/triathlon.jpg",
       category: blog.category || "Smartwatches",

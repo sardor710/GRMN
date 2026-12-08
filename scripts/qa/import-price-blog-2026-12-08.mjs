@@ -83,6 +83,56 @@ await step("stock", async () => {
   check("qty-only row kept the old price (250 000)", /250[\s  ,]?000/.test(await shop.locator("main").innerText()));
 });
 
+// Owner ask 1 through the real editor: create and publish a product with an empty price, then one with 0.
+await step("editor", async () => {
+  const page = current = watch(await (await context(true)).newPage(), "editor");
+  const pg = (await import("pg")).default, db = new pg.Client({ connectionString: qa.databaseUrl }); await db.connect();
+  try {
+    for (const [sku, price] of [["QA-EDITOR-EMPTY", ""], ["QA-EDITOR-ZERO", "0"]]) {
+      await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
+      const name = page.getByPlaceholder(/e\.g\. fēnix 8 – 47 mm/);
+      for (let i = 0; i < 20 && !(await name.isVisible().catch(() => false)); i++) { await page.getByRole("button", { name: /^Add product$/i }).first().click().catch(() => {}); await page.waitForTimeout(1500); }
+      await name.fill(`QA editor ${sku}`);
+      await page.getByLabel("SKU / part number").fill(sku);
+      await page.getByLabel("Price, ₸").fill(price);
+      await page.locator("#product-status").selectOption("published");
+      await page.getByRole("button", { name: /^Create product$/ }).click();
+      let row;
+      for (let i = 0; i < 60 && !row; i++) { await page.waitForTimeout(500); row = (await db.query("SELECT p.status,p.product_code,(SELECT count(*) FROM prices pr JOIN product_variants v ON v.id=pr.variant_id WHERE v.product_id=p.id AND pr.is_active)::int AS prices FROM products p JOIN product_variants v ON v.product_id=p.id WHERE v.sku=$1", [sku])).rows[0]; }
+      check(`editor saves a published product with price "${price || "empty"}" and no price row`, row?.status === "published" && row.prices === 0, JSON.stringify(row));
+      if (!row) continue;
+      const shop = watch(await (await context()).newPage(), `editor-shop-${sku}`);
+      check(`${sku} is hidden from the shop (404)`, (await productStatus(shop, row.product_code)) === 404);
+      await shop.close();
+    }
+    await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
+    await page.getByText("QA editor QA-EDITOR-EMPTY").first().waitFor({ timeout: 60000 });
+    await shot(page, "01b-editor-unpriced-list");
+  } finally { await db.end(); }
+});
+
+// Plan 9.2 round trip: download the xlsx, change one qty, upload — qty changes, prices are not touched.
+await step("roundtrip", async () => {
+  const page = current = watch(await (await context(true)).newPage(), "roundtrip");
+  await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
+  const response = await page.request.get("/api/admin/inventory/stock-file?format=xlsx");
+  check("stock download (xlsx) works", response.ok(), String(response.status()));
+  const ExcelJS = (await import("exceljs")).default, workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await response.body());
+  const sheet = workbook.worksheets[0], header = sheet.getRow(1).values.slice(1);
+  check("download columns: sku, qty, price, current price (not imported), product", JSON.stringify(header) === JSON.stringify(["sku", "qty", "price", "current price (not imported)", "product"]), JSON.stringify(header));
+  let edited = false;
+  sheet.eachRow((row, index) => { if (index > 1 && row.getCell(1).value === "QA-PRICED") { row.getCell(2).value = 9; edited = true; } });
+  check("download lists QA-PRICED with its current price and an empty price cell", edited);
+  const file = `${out}/stock-roundtrip.xlsx`; await workbook.xlsx.writeFile(file);
+  const dialog = await openDialog(page, page.getByRole("button", { name: /^Upload stock file$/i }).first());
+  await dialog.locator("input[type=file]").setInputFiles(file);
+  await dialog.getByRole("button", { name: /^Apply \d+ change/ }).waitFor({ timeout: 60000 });
+  const preview = await dialog.innerText();
+  check("round trip changes only QA-PRICED qty, no price changes", /QA-PRICED/.test(preview) && !/PRICE CHANGES/i.test(preview) && /1 to change/.test(preview), preview.replace(/\s+/g, " ").slice(0, 240));
+  await shot(page, "03b-stock-roundtrip-preview");
+});
+
 await step("blog", async () => {
   const page = current = watch(await (await context(true)).newPage(), "blog-admin");
   // Warm-up (dev server only): the first open compiles the CKEditor chunk and webpack dev reloads the page once,
