@@ -14,17 +14,17 @@ import {
 
 const fixture = (name) => fs.readFileSync(new URL(`./fixtures/garmin/${name}.html`, import.meta.url), 'utf8');
 const NOW = '2026-11-17T00:00:00.000Z';
-const parse = (name, rate = 500) =>
-  parseGarminProduct(fixture(name), { sourceUrl: 'https://www.garmin.com/en-US/p/1953453', rateKztPerUsd: rate, now: NOW });
+const parse = (name) =>
+  parseGarminProduct(fixture(name), { sourceUrl: 'https://www.garmin.com/en-US/p/1953453', now: NOW });
 
-test('fēnix 9: ≥30 variants with part number, KZT price and ≥10 images each', () => {
+test('fēnix 9: ≥30 variants with part number, no price and ≥10 images each', () => {
   const { product, remoteImages } = parse('fenix9');
   assert.ok(product.variants.length >= 30, `variants: ${product.variants.length}`);
   const imageIds = new Set(remoteImages.map((i) => i.id));
   for (const v of product.variants) {
     assert.match(v.sourcePartNumber, /^\d{3}-\d{5}-\d{2}$/);
     assert.equal(v.sku, v.sourcePartNumber);
-    assert.ok(v.price > 0);
+    assert.equal(v.price, null, 'imports leave the price for staff to set');
     assert.ok(v.imageIds.length >= 1, `${v.sku} has no images`);
     for (const id of v.imageIds) assert.ok(imageIds.has(id));
   }
@@ -68,20 +68,18 @@ test('fēnix 9: family, grouped specs, in the box and a safe non-empty overview'
   assert.equal(product.sku, 'GARMIN-1953453', 'I4: imported base SKU never collides with legacy GRM-<id>');
 });
 
-test('rate 500 KZT/USD converts $1,249.99 to 624,995 KZT and keeps the USD source price', () => {
-  const { product } = parse('fenix9', 500);
-  const v = product.variants.find((x) => x.sourcePrice && x.sourcePrice.list === 1249.99 && x.sourcePrice.sale === undefined);
-  assert.ok(v, 'a $1,249.99 variant exists');
-  assert.equal(v.price, 624995);
-  assert.deepEqual(v.sourcePrice, { currency: 'USD', list: 1249.99, rateKztPerUsd: 500 });
-});
-
-test('on-sale variants use the sale price and keep the list price as compare-at', () => {
-  const { product } = parse('venu4', 500);
-  const sale = product.variants.find((v) => v.sourcePrice?.sale !== undefined);
-  assert.ok(sale, 'venu 4 fixture has a sale variant');
-  assert.equal(sale.price, Math.round(sale.sourcePrice.sale * 500));
-  assert.equal(sale.originalPrice, Math.round(sale.sourcePrice.list * 500));
+test('2026-12-08: imports need no exchange rate and leave price empty, qty 0, no USD source price', () => {
+  for (const name of ['fenix9', 'venu4']) {
+    const { product } = parse(name);
+    assert.equal(product.price, null);
+    assert.equal(product.stock, 0);
+    for (const v of product.variants) {
+      assert.equal(v.price, null);
+      assert.equal(v.stock, 0);
+      assert.equal('originalPrice' in v, false);
+      assert.equal('sourcePrice' in v, false);
+    }
+  }
 });
 
 test('Venu 4 image-swatch axis gets labels from variation names and swatch images', () => {
@@ -271,7 +269,7 @@ test('Edge 1060 fixture extended with in-the-box photos imports image items (A7)
     original,
     '<ul>\\r\\n\\t<li><img src=\\"https://res.garmin.com/en/products/010-02908-00/g/box-watch.png\\"> Edge 1060 GPS cycling computer</li>',
   );
-  const { product } = parseGarminProduct(extended, { sourceUrl: 'https://www.garmin.com/en-US/p/1953453', rateKztPerUsd: 500, now: NOW });
+  const { product } = parseGarminProduct(extended, { sourceUrl: 'https://www.garmin.com/en-US/p/1953453', now: NOW });
   assert.deepEqual(product.inTheBox[0], { label: 'Edge 1060 GPS cycling computer', image: 'https://res.garmin.com/en/products/010-02908-00/g/box-watch.png' });
   assert.equal(product.inTheBox.length, 6);
   assert.ok(product.inTheBox.slice(1).every((item) => typeof item === 'string'));

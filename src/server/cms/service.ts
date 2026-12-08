@@ -11,7 +11,6 @@ import { assertPurgeable, deleteVariantReferences, purgeVariantStock } from "./c
 import { CONTENT_INVALIDATE_KIND } from "../content/events.ts";
 import { appendOutboxEvent } from "../operations/outbox.ts";
 import { LOCALES, mergedTranslations } from "./product-translations.ts";
-import { PRICE_TO_PUBLISH, hasSellableOptions } from "../../lib/cms/publish-price.ts";
 import { BLOG_HTML_FIELDS } from "../../lib/cms/content-input.ts";
 import { BANNER_SPEC, BLOG_SPEC, HOMEPAGE_SPEC } from "../../i18n/translate-record.ts";
 
@@ -53,8 +52,9 @@ function numericVariantPrices(content:unknown):unknown{
   return{...doc,variants:doc.variants.map(v=>{const variant=record(v);return{...variant,price:num(variant.price),...(variant.originalPrice===undefined?{}:{originalPrice:num(variant.originalPrice)})};})};
 }
 function productDTO(row:Record<string,unknown>):CMSItem {
-  const extra=adminDTO("products",numericVariantPrices(row.legacy_content)), amount=Number(row.amount_minor??0)/100;
-  if(row.amount_minor==null||!Number.isSafeInteger(Number(row.amount_minor))||(row.compare_at_minor!=null&&!Number.isSafeInteger(Number(row.compare_at_minor))))return fail("UNAVAILABLE",503,"Price is unavailable or outside the supported display range");
+  // 2026-12-08: a default variant without a price row (imported or not priced yet) reads as price null, not a 503.
+  const extra=adminDTO("products",numericVariantPrices(row.legacy_content)), amount=row.amount_minor==null?null:Number(row.amount_minor)/100;
+  if((row.amount_minor!=null&&!Number.isSafeInteger(Number(row.amount_minor)))||(row.compare_at_minor!=null&&!Number.isSafeInteger(Number(row.compare_at_minor))))return fail("UNAVAILABLE",503,"Price is unavailable or outside the supported display range");
   const defaults={image:"",category:"",subCategory:"",activities:[],level:"Entry",caseSize:"Medium",compatibleAccessories:[]};
   const projected=adminDTO("products",{...extra,
     id:String(row.public_key),name:String(row.name),sku:String(row.sku??""),description:String(row.description),family:String(row.family??""),badge:row.badge??undefined,priceSuffix:row.price_suffix??undefined,
@@ -90,13 +90,9 @@ export function createCMSService({pool,authorize}:Options) {
     const old=(await client.query(`${productSelect} WHERE p.public_key=$1 FOR UPDATE OF p`,[data.id])).rows[0];
     if(!old)return fail("NOT_FOUND",404,"Product was not found");
     if(data.version!==Number(old.version))return fail("VERSION_CONFLICT",409,"Product changed; reload before saving");
-    // No default variant or no price row at all: only the editor can repair it (409), whatever the target status.
-    if(old.sku==null||old.amount_minor==null)return fail("CONFLICT",409,"This product has no default variant or price; open it in the editor and save it first");
-    const meta=record(old.legacy_content);
-    // Fast path for a simple product's own price; projectProduct below checks the variants the storefront
-    // sells (active ones), so a draft default variant at 0 does not block a variant product (I1).
-    const hasVariants=hasSellableOptions({options:Array.isArray(meta.options)?meta.options:[],variants:Array.isArray(meta.variants)?meta.variants:[]});
-    if(data.status==="published"&&!hasVariants&&BigInt(old.amount_minor)<=BigInt(0))return fail("INVALID_INPUT",400,PRICE_TO_PUBLISH);
+    // No default variant: only the editor can repair it (409), whatever the target status. 2026-12-08 (owner): a
+    // product without a price may be published; the storefront hides it until it is priced.
+    if(old.sku==null)return fail("CONFLICT",409,"This product has no default variant; open it in the editor and save it first");
     // beta5 merge: the status goes through the catalog writer like any save (variant statuses, legacy_content,
     // audit), so it never re-projects legacy_content over the relational catalog. No stock is sent, so
     // inventory:write is never needed here.

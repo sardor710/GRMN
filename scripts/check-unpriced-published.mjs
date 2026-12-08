@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Final review I1 (read-only data check): lists published products that have an active variant (the only
-// ones the storefront sells; draft and archived variants are not sold) with no KZT price or a price of 0 or
-// less, and published products that sell no variant at all (published yet invisible; listed once with
-// variant_status "none"). Before I1 only the default variant was checked on publish, so such rows could exist;
-// the storefront would show and sell that size at 0 ₸.
+// Read-only data check. 2026-12-08 (owner): a published product may have unpriced variants; with no price row
+// the storefront hides them. What is still wrong is an active, non-request-only variant of a published product
+// with an ACTIVE 0 KZT price row: the storefront would list it (as unavailable). Saving the product in the
+// editor retires such a row. (The --json legacy-store mode keeps its older rule.)
 // It never writes: the query runs in a READ ONLY transaction that is rolled back.
 // Usage: DATABASE_URL=postgres://... node scripts/check-unpriced-published.mjs [--allow-remote]
 //        node scripts/check-unpriced-published.mjs --json [src/lib/cms/data.json]   (legacy JSON store)
@@ -16,13 +15,9 @@ export const UNPRICED_PUBLISHED_SQL = `
 SELECT p.public_key AS product, p.name AS product_name, v.sku, v.name AS variant, v.status::text AS variant_status,
        v.is_default, pr.amount_minor
   FROM products p
-  JOIN product_variants v ON v.product_id = p.id AND v.status = 'active'
-  LEFT JOIN prices pr ON pr.variant_id = v.id AND pr.is_active AND pr.currency = 'KZT' AND pr.market = 'default'
- WHERE p.status = 'published' AND (pr.amount_minor IS NULL OR pr.amount_minor <= 0)
-UNION ALL
-SELECT p.public_key, p.name, NULL, NULL, 'none', false, NULL
-  FROM products p
- WHERE p.status = 'published' AND NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.status = 'active')
+  JOIN product_variants v ON v.product_id = p.id AND v.status = 'active' AND NOT v.request_only
+  JOIN prices pr ON pr.variant_id = v.id AND pr.is_active AND pr.currency = 'KZT' AND pr.market = 'default'
+ WHERE p.status = 'published' AND pr.amount_minor <= 0
  ORDER BY 2, 3`;
 
 /** Rows of published products with an unpriced active variant, or with no active variant (variant_status

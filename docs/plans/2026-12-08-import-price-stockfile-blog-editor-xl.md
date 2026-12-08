@@ -1,0 +1,144 @@
+# Import without rate, price column in stock file, blog images + CKEditor — XL Plan
+
+> Managed by `/vibe`. This file is the single spec and progress tracker. Execute with `superpowers:executing-plans`. Update the markers and Progress block on every state change.
+
+## Progress
+| Status | Wave | Done | Last updated | Next action |
+|---|---|---|---|---|
+| Executing | W1 | 0/21 | 2026-12-08 | Task 1 import without rate |
+
+Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
+Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
+
+## 1. Requirement
+- **Goal:** the owner can bring products in from garmin.com without any USD rate, set prices and quantities later (in the editor or in bulk through the Excel stock file), and write blog articles with real photos, videos and formatting.
+- **Deliverables:**
+  1. **Garmin import without exchange rate.** Rate field, remembered rate and the server's rate requirement removed. Imported products come in with **no price** (empty field, no price row) and qty 0. New imports no longer store `sourcePrice` (USD list price); older products keep theirs and the admin column still shows it.
+  2. **Save with no price / 0 qty.** Admin can save and publish a product whose variants have no price and qty 0. Unpriced variants are **hidden from the storefront until priced** (owner, 2026-12-08). This works because the storefront only lists variants with an active KZT price row, and a variant saved without a price gets none (`variant-sync.ts:288`). A `0` typed in the price field is saved as "no price". Removing the price of a variant that **already has one** is refused with the message "A price can't be removed — set the variant to Draft to hide it" (today the old price would silently stay live). Request-only variants are unchanged.
+  3. **Stock file with prices.** The download (.xlsx/.csv) gains a `price` column (current KZT price, whole tenge). On upload: a filled price changes that variant's price; **empty price = keep**; empty qty = keep; a row with both empty is skipped; `price` column missing entirely (old files) = qty-only as today. Price `0`, negative or non-whole → row invalid. If the new price is above the variant's current compare-at ("old") price, the compare-at is cleared (DB rule compare_at ≥ price) and the preview says so. Preview lists qty and price changes (from → to); Apply writes both in one transaction with conflict checks. Upload already needs `catalog:write` + `inventory:write` (`stock-file-http.ts:82-83`), so stock-only staff cannot change prices.
+  4. **Blog images.** Upload button (with preview) for the cover; the path field stays. The cover is shown as the blog-card thumbnail and as the main picture at the top of the article (current behaviour of `coverImage`, `blog/[slug]/page.tsx:133`).
+  5. **Blog body in CKEditor** for EN and the RU/KK translations: headings, bold/italic, lists, links, quotes, tables, images (upload, paste, drag) and YouTube links. The article page shows them; a YouTube link shows as a poster that plays inline on click (same as the product Overview).
+- **Constraints:** live store garmin.2well.cloud, live code 18447a5. Customers never see `$`. Branch off 18447a5 in `/home/nick/worktrees/grmn-discounts-photos`; never `npm ci` there (node_modules is a shared symlink). Admin text in EN/RU/KK (`messages/admin/<locale>/*.json`, `node scripts/check-admin-i18n.mjs`). No DB migration. No deploy without the owner's "Deploy".
+- **Non-goals:** the USD display-rate setting (storefront USD equivalent; untouched); compare-at column in the stock file; banners/pages in CKEditor; request-only pricing.
+- **Assumptions:** listed as "my calls" in the summary shown to the owner; the one-cover-vs-two question is asked there.
+- **Open questions:** none (owner 2026-12-08: one cover used in both places, as today).
+
+## 2. Acceptance
+| ID | Criterion | Mode | Check |
+|---|---|---|---|
+| A1 | Import API takes `{url, downloadImages?}`; draft prices null, stock 0, no `sourcePrice`; dialog has no rate field | auto + manual | `node --test tests/garmin-import.test.mjs`; screenshot |
+| A2 | Published product with unpriced variant saves; absent from category listing, search, sitemap; its product URL shows no buy button / 404 as today for non-eligible; after setting a price it appears | auto + manual | integration test + QA script |
+| A3 | Removing an existing price in the editor is refused with the message | auto | integration test on variant sync |
+| A4 | Download has `sku, product, qty, price`; round trip download→upload unchanged gives 0 qty and 0 price changes | auto | `tests/unit/stock-file.test.mjs`, `tests/integration/stock-file.test.mjs` |
+| A5 | Mixed upload: qty-only, price-only, both, both-empty, price 0, bad price, compare-at clearing — each does exactly what §1.3 says | auto | same tests |
+| A6 | Blog cover upload lands in `/uploads/blog/…`, shows on card and article | manual | QA script screenshots |
+| A7 | CKEditor body (EN/RU/KK) saves images + YouTube; server keeps them, strips script/on*/javascript:/iframe; article renders them, video plays on click | auto + manual | `tests/unit/sanitize.test.mjs` + QA screenshots |
+| A8 | No regressions | auto | §6 |
+
+## 3. Anti-drift
+- **Primary objective:** the owner's three workflows work end to end in the real admin and on the storefront.
+- **Proxy signals:** tests/typecheck passing; CKEditor visible in admin while the article page drops images/video; Docker build passing.
+- **Intended scope:** files listed per task below only.
+- **Completion target:** full delivery on a branch with deploy-candidate images built; deploy on owner's word.
+
+## 4. Modules and skill map
+| Module | Outcome | Skill / agent (role) | Write scope | Depends on |
+|---|---|---|---|---|
+| M1 Import & no-price save | §1.1–1.2 | `superpowers:test-driven-development` (owner) | importer files, `variant-sync.ts`, product editor guard files, tests | – |
+| M2 Stock file prices | §1.3 | `superpowers:test-driven-development` (owner) | `src/server/inventory/stock-file*.ts`, stock-file route/dialog, tests | – |
+| M3 Blog cover + CKEditor | §1.4–1.5 | `frontend-developer` (owner), TDD (support for sanitizer) | blog admin, new `src/components/admin/blog-editor/`, uploads route, content sanitizers, blog page, tests | – |
+| M4 Messages | EN/RU/KK strings | `agent_direct` | `messages/admin/*/` | M1–M3 |
+| M5 Verify & package | evidence + images | `code-reviewer` + `evidence-collector` (verifier) | `scripts/qa/`, plan file | M1–M4 |
+
+Gaps: none. Waves run **serially by me in one worktree** (shared messages files and one build; parallel worktrees would need the node_modules workaround): W1 M1 → W2 M2 → W3 M3 → W4 M4, M5.
+
+## Global Constraints
+- Prices: DB `amount_minor` = tenge × 100 (`SellingPanel.tsx` `tengeToMinor`); staff type and the file shows whole tenge.
+- Customer-facing text never shows `$`.
+- Every new admin string in EN, RU, KK.
+
+## Review Focus
+1. Stock file opened and saved by Excel turns `12990` into a number cell or `12 990` text → both parse as 12990 (test in 2.1).
+2. Old stock file without a price column → qty-only behaviour unchanged (test in 2.1).
+3. Product with options where only some variants are priced → priced ones listed, unpriced hidden, product page doesn't offer the hidden one (test in 1.6).
+4. Blog body pasted from Word/Google Docs → styles/classes stripped, text and images kept, no foreign-host `<img>` hotlinks except https (test in 3.2).
+5. Auto-translate on a CKEditor body → HTML tags survive (check `AutoTranslateButton`/translate API on an HTML sample in 3.4; if it mangles, translate text only and say so).
+
+---
+
+## 5. Tasks
+- [ ] **S1** `git switch -c import-price-blog-editor 18447a5` — verify `git log -1 --oneline` shows 18447a5.
+
+### Task 1 (M1): Import without rate
+**Files:** `src/lib/import/garmin-parse.js` (`parseGarminProduct`, lines ~394–520), `src/lib/import/garmin-parse.ts` (`GarminDraft.price: number | null`), `src/app/api/admin/import/garmin/route.ts:160-195`, `src/components/admin/product-editor/GarminImportDialog.tsx`, `tests/garmin-import.test.mjs`.
+**Produces:** `parseGarminProduct(html, { sourceUrl, now? })` → draft with `price: null`, variants `price: null`, no `originalPrice`, no `sourcePrice`, `stock: 0`.
+- [ ] 1.1 Update test `parses without a rate and leaves prices empty`: assert the above on the existing fixture; remove rate cases. Run `node --test tests/garmin-import.test.mjs` → FAIL.
+- [ ] 1.2 Implement in parser + types; route drops `rateKztPerUsd` validation and `saveSettings`; dialog drops rate input/prefill/`DEFAULT_RATE`, preview shows "Price: not set". Check the draft→editor mapping keeps `null` (not 0). Run test → PASS. Commit.
+
+### Task 2 (M1): Save and publish without a price; refuse removing an existing price
+**Files:** `src/server/catalog/variant-sync.ts:134,288`, `src/app/admin/products/_components/ProductsScreen.tsx:535-560,1127`, `src/components/admin/product-editor/tabs/GeneralTab.tsx:124`, `src/components/admin/product-editor/LegacyVariantsTable.tsx:333`, product publish validation (find via `tests/publish-price.test.mjs`), `tests/publish-price.test.mjs`, `tests/integration/` catalog test (pick the file covering listing).
+- [ ] 2.1 Tests: `active variant without price saves` (variant-sync no longer throws at :134); `price 0 is stored as no price` (no prices row); `clearing an existing price is refused` (error text above); `unpriced published product is not in listing, search or sitemap; appears after price set`. Run → FAIL.
+- [ ] 2.2 Server: remove the :134 rule; before step 7, if price is null/0 and an active price row exists → `invalid("A price can't be removed — set the variant to Draft to hide it")`; treat 0 as null. Relax publish validation the same way.
+- [ ] 2.3 Client: drop the blocking `unpriced` guard and `required` on the price field; show a non-blocking note "N variant(s) without a price are hidden from the shop"; LegacyVariantsTable shows a hint instead of an error. `variants-state.ts` keeps the "noPrice" readiness label.
+- [ ] 2.4 Run tests → PASS; `npm run typecheck`. Commit.
+
+### Task 3 (M2): Stock file parse/export with price
+**Files:** `src/server/inventory/stock-file.ts`, `tests/unit/stock-file.test.mjs`.
+**Produces:** `StockFileRow { line; sku; qty: number | null /*null=keep*/; price: number | null /*whole tenge, null=keep*/; raw; error?: string }`; `StockWorkbookRow { sku; qty; price: number | null; product? }`; headers price: `price`, `цена`, `баға`.
+- [ ] 3.1 Tests: header variants; no price column → `price: null` everywhere; `12990`, `"12 990"`, `"12990.0"`, number cell 12990 → 12990; `0`, `-5`, `12.5`, `abc` → row error "price must be a whole number above 0"; empty qty+price → skipped; workbook export writes 4 columns. Run `npm run test:unit` → FAIL.
+- [ ] 3.2 Implement. Run → PASS. Commit.
+
+### Task 4 (M2): Preview and apply prices
+**Files:** `src/server/inventory/stock-file.ts` (preview/apply), `src/server/inventory/stock-file-http.ts`, `src/app/admin/products/_components/StockFileDialog.tsx`, `tests/integration/stock-file.test.mjs`.
+**Produces:** `StockFilePreview.priceChanges: { variantId; sku; product; fromMinor: string | null; toMinor: string; clearsCompareAt: boolean }[]`; apply result adds `pricesApplied`.
+- [ ] 4.1 Integration tests: round trip unchanged → 0 changes; qty-only row keeps price; price-only row keeps on-hand; both; compare-at cleared when new price > compare; price changed between preview and apply → reported conflict, not written; listing shows the new price after apply. Run → FAIL.
+- [ ] 4.2 Implement: export joins the active KZT `default`-market price (minor → tenge). Apply writes prices in the stock transaction with the same statements as `product-projection.ts:166-167` (update version+1 / insert), plus compare-at clearing, plus `audit(client, userId, "catalog.price_file", …)`; baseline = preview's `fromMinor`.
+- [ ] 4.3 Dialog: table columns qty from→to, price from→to (₸), "old price removed" badge, invalid rows with reasons; help text "Leave price empty to keep the current price". Run tests → PASS. Commit.
+
+### Task 5 (M3): Blog content sanitizer accepts editor HTML
+**Files:** `src/server/content/sanitize.ts` (new `sanitizeBlogHtml(input: string): string`), `src/lib/cms/content-input.js` (`sanitizeBlogContent` → uses it), `src/server/cms/service.ts:169`, `tests/unit/sanitize.test.mjs`.
+- [ ] 5.1 Tests `sanitizeBlogHtml`: keeps `h2–h4, p, br, strong, em, u, a[href safe], ul/ol/li, blockquote, table/thead/tbody/tr/th/td, figure[class=image|media|table], img[src=/uploads/…|https://…][alt], figcaption, oembed[url=YouTube]`; drops `script, style, iframe, on*`, `javascript:` hrefs/srcs, non-YouTube oembed, all other classes/styles; Word paste sample → clean; idempotent. Run → FAIL.
+- [ ] 5.2 Implement by extending the existing tokenizer approach (per-tag attribute allowlist; YouTube check via `isAllowedOverviewMediaUrl`). Wire base + translated content through it. Run → PASS. Commit.
+
+### Task 6 (M3): Blog admin — cover upload and CKEditor body
+**Files:** `src/app/api/admin/uploads/route.ts:9` (add `"blog"`), new `src/components/admin/blog-editor/BlogBodyEditor.tsx` (+ `.module.css`), `src/app/admin/blogs/_components/BlogsScreen.tsx` (cover ~383, body ~437, `BlogTranslationFields` ~585), `src/components/admin/product-editor/upload.ts` (accept folder param if missing).
+**Produces:** `<BlogBodyEditor value: string; onChange(html: string); label: string />`, loaded with `next/dynamic({ ssr: false })`.
+- [ ] 6.1 Editor config from `OverviewEditor.tsx` (same plugins minus overview-specific HTML support; upload adapter → folder `blog`; MediaEmbed YouTube-only; `licenseKey: "GPL"`). Plain-text old bodies are wrapped into `<p>` paragraphs on load.
+- [ ] 6.2 Cover: Upload button + thumbnail preview + Remove, path input kept.
+- [ ] 6.3 RU/KK translation body uses the same editor; check auto-translate keeps HTML (Review Focus 5).
+- [ ] 6.4 `npm run typecheck && npm run lint`. Commit.
+
+### Task 7 (M3): Article page renders images and video
+**Files:** `src/app/[lang]/blog/[slug]/page.tsx:129-140`, new `src/components/blog/BlogBody.tsx` (client; `renderOverviewVideos` + click-to-play like `OverviewContent.tsx:18-41`), its CSS module (images full width, captions, tables scroll on mobile, 16:9 video).
+- [ ] 7.1 Render rich bodies through `sanitizeBlogHtml` then `BlogBody`; plain-text bodies keep `splitParagraphs`. No CSP header blocks youtube-nocookie frames (checked: only `/uploads` and content routes set CSP).
+- [ ] 7.2 Commit.
+
+### Task 8 (M4): Admin messages
+- [ ] 8.1 Add/remove keys in `messages/admin/{en,ru,kk}/` for import, products, stock file, blogs; verify `node scripts/check-admin-i18n.mjs` clean. Commit.
+
+### Task 9 (M5): Verify and package
+- [ ] 9.1 `npm run typecheck`, `npm run lint`, `npm run test:legacy`, `npm run test:unit`, `npm run test:integration`, `npm run check:boundaries` — record results here.
+- [ ] 9.2 Browser QA: `scripts/qa/import-price-blog-2026-12-08.mjs` on the `qa-server-2026-12-06.mjs` pattern (temp DB, `next dev --webpack`, staff cookie): import dialog; save unpriced product → absent from shop, priced → present; stock file round trip + mixed file; blog post with uploaded cover, image and YouTube link; article EN + RU. Screenshots to `outputs/qa/2026-12-08/`; 0 console errors.
+- [ ] 9.3 `code-reviewer` subagent on `git diff 18447a5...HEAD`; fix confirmed findings.
+- [ ] 9.4 `docker build --target runner` from `git archive`; build `grmn:<commit>` / `grmn-ops:<commit>`; confirm `drizzle/` unchanged.
+- [ ] 9.5 Update memory and this file's Result/Handoff; wait for "Deploy".
+
+## 6. Verification
+`npm run typecheck && npm run lint && npm run test:legacy && npm run test:unit && npm run test:integration && npm run check:boundaries`; `node scripts/check-admin-i18n.mjs`; Docker runner build; QA script + screenshots.
+
+## 7. Rollback
+No migration: `deploy/ops/switch-version.sh 18447a5`. Prices changed through the stock file are normal audited price edits and stay after a version switch. Pre-deploy dump as usual.
+
+## Blockers
+| Task | Reason | Question / needed | Since |
+|---|---|---|---|
+
+## Revisions
+- 2026-12-08: plan approved by owner; one cover for thumbnail + main picture.
+- 2026-12-08: requirement agreed in chat (hide unpriced; go with suggestions). Plan revised after review: price-removal rule, stock-file permission/units/round-trip, blog sanitizer path (`content-input.js`), video via OverviewContent pattern, drop `sourcePrice` on import.
+
+## Result
+Delivered: · Checks run: · Gaps: · Follow-ups:
+
+## Handoff
+Plan drafted 2026-12-08, awaiting approval. Work goes on new branch `import-price-blog-editor` off live 18447a5 in /home/nick/worktrees/grmn-discounts-photos. No code changed yet.

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { requireCatalogWriter } from "@/lib/cms/admin-guard";
-import { saveSettings } from "@/lib/cms/store";
 import { downloadRemoteImage, type DownloadResult } from "@/lib/media/storage";
 import { parseGarminProduct, validateGarminUrl, type GarminDraft } from "@/lib/import/garmin-parse";
 import { fillVariantContentFromPages, fitDraftToSaveLimit } from "@/lib/import/garmin-variant-content";
@@ -157,12 +156,12 @@ async function localizeImages(draft: GarminDraft, remoteImages: { id: string; ur
   return warnings;
 }
 
-/** POST { url, rateKztPerUsd, downloadImages? } → { draft, warnings }. Never saves the product. */
+/** POST { url, downloadImages? } → { draft, warnings }. Never saves the product. Drafts carry no price (owner 2026-12-08). */
 export async function POST(request: Request) {
   const denied = await requireCatalogWriter(request);
   if (denied) return denied;
 
-  let body: { url?: unknown; rateKztPerUsd?: unknown; downloadImages?: unknown };
+  let body: { url?: unknown; downloadImages?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -170,10 +169,6 @@ export async function POST(request: Request) {
   }
   const checked = validateGarminUrl(String(body.url || ""));
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
-  const rate = Number(body.rateKztPerUsd);
-  if (!(rate > 0) || rate > 100_000) {
-    return NextResponse.json({ error: "Enter how many tenge equal 1 USD (a positive number)." }, { status: 400 });
-  }
 
   if (importInFlight) {
     return NextResponse.json({ error: "Another import is running — try again when it finishes." }, { status: 429 });
@@ -181,7 +176,7 @@ export async function POST(request: Request) {
   importInFlight = true;
   try {
     const { html, finalUrl } = await fetchGarminPage(checked.url);
-    const { product, remoteImages, warnings, variantSkusWithoutTabs } = parseGarminProduct(html, { sourceUrl: finalUrl.href, rateKztPerUsd: rate });
+    const { product, remoteImages, warnings, variantSkusWithoutTabs } = parseGarminProduct(html, { sourceUrl: finalUrl.href });
     // Task 2.5: variants whose tabs the page doesn't embed are read from their own page (garmin.com hosts
     // only: the URL is re-validated and every redirect hop is checked by fetchGarminPage). Before localizing,
     // so their overview photos are downloaded with the product's.
@@ -191,8 +186,6 @@ export async function POST(request: Request) {
     if (body.downloadImages !== false) warnings.push(...(await localizeImages(product, remoteImages)));
     // The editor saves this draft through cms.save (4 MiB body limit): drop variant overviews that don't fit.
     warnings.push(...fitDraftToSaveLimit(product));
-    // Remember the rate for the next import (legacy JSON store only; PostgreSQL uses the USD rate editor).
-    if (process.env.CMS_BACKEND !== "postgres") saveSettings({ importRateKztPerUsd: rate });
     return NextResponse.json({ draft: product, warnings });
   } catch (err) {
     const status = err instanceof ImportError ? err.status : err instanceof Error && err.name === "GarminParseError" ? 422 : 502;

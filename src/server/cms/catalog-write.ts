@@ -10,7 +10,6 @@ import { collapseRedundantCompatibility, writeAccessoryCompatibility, writeDevic
 import { parseProductCommand, READ_ONLY_KEYS, READ_ONLY_VARIANT_KEYS, type ProductCommand, type ProductCommandVariant } from "./product-command.ts";
 import { loadEditorProduct, type EditorProduct } from "./catalog-read.ts";
 import { PRODUCT_HTML_FIELDS } from "../../lib/cms/product-input.ts";
-import { findUnpricedForPublish, unpricedMessage } from "../../lib/cms/publish-price.ts";
 import { PRODUCT_SPEC } from "../../i18n/translate-record.ts";
 import { LOCALES, mergedTranslations, rekeyVariantTranslations, sortedJSON, variantTranslations } from "./product-translations.ts";
 
@@ -152,24 +151,13 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
   const isSimple = !data.variants?.length && !options.length;
 
   // 2. Exact money rules and SKU uniqueness (case-insensitive, across every product) before any write.
+  // 2026-12-08 (owner): a product may be saved and published without prices (a typed 0 is "no price"); a variant
+  // without a price has no price row, so the storefront doesn't offer it until staff price it. variant-sync
+  // refuses removing a price a variant already has.
+  variants = variants.map(variant => variant.price === "0" ? { ...variant, price: null, originalPrice: null } : variant);
   for (const variant of variants) {
-    // A missing price is never invented (no price row is written); only a variant that is for sale needs one.
-    if (variant.price === null) {
-      if (variant.status === "active") invalid(isSimple ? "A published product needs a price" : `Active variant ${variant.sku} needs a price (or keep it as a draft)`);
-      continue;
-    }
+    if (variant.price === null) continue;
     if (variant.originalPrice != null && BigInt(variant.originalPrice) < BigInt(variant.price)) invalid(`Compare-at price of ${variant.sku} cannot be below its selling price`);
-  }
-  // beta5 merge (beta F-a / final review I1, owner rule): a published product sells nothing at 0 KZT. Its own price
-  // (simple product), or every variant the storefront sells, must be above 0, and a variant product must sell at
-  // least one. Same rule and messages as the legacy projection (lib/cms/publish-price), on every save path.
-  if (status === "published") {
-    const positive = (price: string | null | undefined) => price !== null && price !== undefined && BigInt(price) > BigInt(0);
-    const found = findUnpricedForPublish<string | null, { sku: string; title: string; status: string; price: string | null }>({
-      published: true, hasVariants: !isSimple, price: isSimple ? variants[0]?.price ?? null : null,
-      variants: variants.map(variant => ({ sku: variant.sku, title: variant.title, status: variant.status, price: variant.price })),
-    }, positive);
-    if (found) invalid(unpricedMessage(found));
   }
   const lowered = variants.map(variant => variant.sku.toLowerCase());
   const duplicates = [...new Set(variants.filter((variant, index) => lowered.indexOf(variant.sku.toLowerCase()) !== index).map(variant => variant.sku))];

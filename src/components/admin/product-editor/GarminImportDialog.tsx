@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAdminFormat } from "@/lib/admin/format";
 import { EditorDialog } from "./EditorDialog";
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass, type ProductDraft } from "./shared";
 
@@ -20,8 +19,6 @@ interface ImportResult {
   warnings: string[];
 }
 
-const DEFAULT_RATE = 500;
-
 /** Message key of the progress line for the seconds spent so far. */
 const progressHint = (seconds: number, downloading: boolean) => {
   if (seconds < 6) return "garminImport.progressFetch";
@@ -32,31 +29,13 @@ const progressHint = (seconds: number, downloading: boolean) => {
 export function GarminImportDialog({ open, onClose, formHasData, onApply }: GarminImportDialogProps) {
   const t = useTranslations("products");
   const tc = useTranslations("common");
-  const { kzt } = useAdminFormat();
   const [url, setUrl] = useState("");
-  const [rate, setRate] = useState<string>(String(DEFAULT_RATE));
   const [downloadImages, setDownloadImages] = useState(true);
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-
-  // Prefill the remembered KZT/USD rate each time the dialog opens.
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    fetch("/api/admin/settings")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { settings?: { importRateKztPerUsd?: number } } | null) => {
-        const remembered = data?.settings?.importRateKztPerUsd;
-        if (!cancelled && remembered && remembered > 0) setRate(String(remembered));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!busy) return;
@@ -74,11 +53,6 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
     e.preventDefault();
     setError("");
     setResult(null);
-    const rateNum = Number(rate);
-    if (!(rateNum > 0)) {
-      setError(t("garminImport.errorRate"));
-      return;
-    }
     const controller = new AbortController();
     abortRef.current = controller;
     setElapsed(0);
@@ -87,7 +61,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
       const res = await fetch("/api/admin/import/garmin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), rateKztPerUsd: rateNum, downloadImages }),
+        body: JSON.stringify({ url: url.trim(), downloadImages }),
         signal: controller.signal,
       });
       const data = (await res.json().catch(() => ({}))) as Partial<ImportResult> & { error?: string };
@@ -121,9 +95,6 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
   };
 
   const draft = result?.draft;
-  const prices = (draft?.variants || []).map((v) => v.price).filter((p): p is number => p !== null && p > 0);
-  const minPrice = prices.length ? Math.min(...prices) : draft?.price;
-  const maxPrice = prices.length ? Math.max(...prices) : draft?.price;
 
   return (
     <EditorDialog
@@ -160,25 +131,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
             className={`mt-1 ${inputClass} font-mono`}
           />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
-          <div>
-            <label className={labelClass} htmlFor="garmin-rate">
-              {t("garminImport.rate")}
-            </label>
-            <input
-              id="garmin-rate"
-              type="number"
-              min={1}
-              step="0.01"
-              required
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              disabled={busy}
-              className={`mt-1 ${inputClass}`}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">{t("garminImport.rateHint")}</p>
-          </div>
-          <label className="flex items-center gap-2 pb-6 text-[13px] text-black">
+        <label className="flex items-center gap-2 text-[13px] text-black">
             <input
               type="checkbox"
               checked={downloadImages}
@@ -188,7 +141,6 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
             />
             {t("garminImport.downloadPhotos")}
           </label>
-        </div>
         <button type="submit" disabled={busy || !url.trim()} className={primaryButtonClass}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
           {busy ? t("garminImport.importing") : result ? t("garminImport.importAgain") : t("garminImport.import")}
@@ -227,9 +179,7 @@ export function GarminImportDialog({ open, onClose, formHasData, onApply }: Garm
               <p className="text-xs text-muted-foreground">
                 {[draft.family, draft.category, draft.subCategory].filter(Boolean).join(" · ")}
               </p>
-              <p className="mt-1 text-[13px] text-black">
-                {minPrice === maxPrice ? kzt(minPrice) : `${kzt(minPrice)} – ${kzt(maxPrice)}`}
-              </p>
+              <p className="mt-1 text-[13px] text-black">{t("garminImport.priceNotSet")}</p>
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">

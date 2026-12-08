@@ -210,13 +210,13 @@ export function validateForm(form: EditorForm): { tab: "general" | "variants" | 
   if (!form.name.trim()) return { tab: "general", code: "name", message: "Give the product a name." };
   if (!form.variants.length) {
     if (!form.sku.trim()) return { tab: "general", code: "sku", message: "A product without variants needs a SKU." };
-    if (form.price === null || form.price < 0) return { tab: "general", code: "price", message: "A product without variants needs a price." };
+    // 2026-12-08 (owner): no price (or 0) is allowed; the storefront hides the product until it is priced.
+    if (form.price !== null && form.price < 0) return { tab: "general", code: "price", message: "A product without variants needs a price." };
   }
   if (form.productCode.trim() && !/^[0-9]{1,12}$/.test(form.productCode.trim())) return { tab: "general", code: "productCode", message: "The product code is 1 to 12 digits." };
   if (form.variants.some(variant => !variant.sku.trim())) return { tab: "variants", code: "variantSku", message: "Every variant needs a SKU." };
-  // A variant may have no price (null round-trips as null, never 0 KZT); only an active one must have one.
-  const unpriced = form.variants.find(variant => variant.status === "active" && variant.price === null);
-  if (unpriced) return { tab: "variants", code: "variantPrice", values: { sku: unpriced.sku.trim() }, message: `Active variant ${unpriced.sku.trim()} needs a price (or set it to draft).` };
+  // A variant may have no price (null round-trips as null, never 0 KZT); 2026-12-08 (owner): active ones too —
+  // the storefront only offers variants with a price.
   if (form.categories.length && form.categories.filter(category => category.primary).length !== 1) return { tab: "general", code: "primaryCategory", message: "Mark exactly one category as primary." };
   if (form.inTheBox.some(item => !item.label.trim())) return { tab: "box", code: "boxName", message: "Every in-the-box item needs a name (or delete the empty row)." };
   return null;
@@ -283,7 +283,10 @@ export function buildCommand(base: RawPayload, form: EditorForm, isNew: boolean)
   if (form.source) command.source = form.source; else delete command.source;
   if (!form.defaultImageId) delete command.defaultImageId;
   const price = moneyValue(form.price);
-  if (price !== undefined) command.price = price; else delete command.price;
+  if (price !== undefined) command.price = price;
+  // A simple product without a price says so (null); omitting it would be refused on create.
+  else if (form.price === null && !hasVariants) command.price = null;
+  else delete command.price;
   const compareAt = moneyValue(form.originalPrice);
   if (compareAt !== undefined) command.originalPrice = compareAt;
   else if (isNew) delete command.originalPrice;
@@ -327,7 +330,12 @@ export function applyImportedDraft(form: EditorForm, draft: Partial<CMSProduct>,
     images,
     defaultImageId,
     options: draft.options ?? [],
-    variants: draft.variants ?? [],
+    // 2026-12-08: imports carry no price; a re-import keeps the prices staff already set on matching SKUs.
+    variants: (draft.variants ?? []).map(variant => {
+      if (variant.price !== null && variant.price !== undefined) return variant;
+      const same = form.variants.find(old => old.sku.trim().toLowerCase() === variant.sku.trim().toLowerCase());
+      return same && same.price !== null ? { ...variant, price: same.price, ...(same.originalPrice != null ? { originalPrice: same.originalPrice } : {}) } : variant;
+    }),
     overviewHtml: draft.overviewHtml ?? "",
     specGroups: specGroupsFrom(draft as RawPayload),
     inTheBox: normalizeInTheBox(draft.inTheBox),

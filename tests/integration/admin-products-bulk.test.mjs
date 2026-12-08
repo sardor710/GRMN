@@ -141,166 +141,77 @@ test("bulk delete refuses an ordered product and deletes the other",async()=>{
   assert.equal((await q("SELECT count(*)::int AS n FROM products WHERE public_key=$1",[a.id])).rows[0].n,1);
 });
 
-// Follow-up F-a: publishing needs a selling price above 0 on every path; drafts and archived products may stay at 0.
-const NEEDS_PRICE = "Set a price above 0 before publishing.";
-const refusedPublish = (promise) => assert.rejects(promise,error=>error.code==="INVALID_INPUT"&&error.status===400&&error.message===NEEDS_PRICE);
-
-test("publishing a price-0 product through save is refused; a price-0 draft saves fine",async()=>{
-  const cms=await cmsService();
-  await refusedPublish(cms.save("products",admin,product({price:"0",status:"published"})));
-  const draft=await cms.save("products",admin,product({price:"0",status:"draft"}));
-  assert.equal(draft.status,"draft");assert.equal(Number(draft.price),0);
-  await refusedPublish(cms.save("products",admin,{...product({price:"0",status:"published",sku:draft.sku}),id:draft.id,version:draft.version}));
-  assert.equal((await cms.get("products",admin,draft.id)).status,"draft");
-  const archived=await cms.save("products",admin,product({price:"0",status:"archived"}));
-  assert.equal(archived.status,"archived");
-});
-
-test("publishing a variant product whose default variant costs 0 is refused through save",async()=>{
-  const cms=await cmsService(),sku=`SYN-VAR-${++serial}`;
-  const options=[{id:"size",key:"size",name:"Size",display:"buttons",values:[{id:"s",key:"s",label:"S"},{id:"m",key:"m",label:"M"}]}];
-  const variants=(def)=>[{id:"va",sku:`${sku}-S`,title:"S",selections:{size:"s"},price:def,stock:0,status:"active",isDefault:true,imageIds:[]},{id:"vb",sku:`${sku}-M`,title:"M",selections:{size:"m"},price:5000,stock:0,status:"active",isDefault:false,imageIds:[]}];
-  await refusedVariant(cms.save("products",admin,product({sku,price:"5000",options,variants:variants(0)})),`S (${sku}-S)`);
-  const saved=await cms.save("products",admin,product({sku,price:"5000",options,variants:variants(5000)}));
-  assert.equal(saved.status,"published");
-});
-
-// Final review I1: every non-archived variant of a published product needs a price above 0, not only the
-// default one (the storefront picks the cheapest available size, so a 0 size would sell at 0).
-const refusedVariant = (promise,label) => assert.rejects(promise,error=>error.code==="INVALID_INPUT"&&error.status===400&&error.message===`Set a price above 0 for ${label} before publishing.`);
+// 2026-12-08 (owner) replaces Follow-up F-a / Final review I1: a product may be published without prices on every
+// path (save, status PATCH, bulk). A price of 0 means "not priced yet": no price row is kept, so the storefront
+// doesn't offer that variant (or the product, when nothing is priced) until staff price it.
+const activePrices = async key => (await q("SELECT v.sku,pr.amount_minor::text AS amount FROM prices pr JOIN product_variants v ON v.id=pr.variant_id JOIN products p ON p.id=v.product_id WHERE p.public_key=$1 AND pr.is_active ORDER BY v.sku",[key])).rows.map(r=>[r.sku,r.amount]);
 const sizes = (sku,{m=5000,mStatus="active"}={}) => ({
   options:[{id:"size",key:"size",name:"Size",display:"buttons",values:[{id:"s",key:"s",label:"S"},{id:"m",key:"m",label:"M"}]}],
   variants:[{id:"va",sku:`${sku}-S`,title:"S",selections:{size:"s"},price:5000,stock:0,status:"active",isDefault:true,imageIds:[]},{id:"vb",sku:`${sku}-M`,title:"M",selections:{size:"m"},price:m,stock:0,status:mStatus,isDefault:false,imageIds:[]}],
 });
 
-test("a published product with a 0 non-default variant is refused through save; as a draft it saves",async()=>{
-  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
-  await refusedVariant(cms.save("products",admin,product({sku,price:"5000",...sizes(sku,{m:0})})),`M (${sku}-M)`);
-  const draft=await cms.save("products",admin,product({sku,price:"5000",status:"draft",...sizes(sku,{m:0})}));
+test("a price-0 product publishes through save with no price row; drafts and archived ones save too",async()=>{
+  const cms=await cmsService();
+  const published=await cms.save("products",admin,product({price:"0",status:"published"}));
+  assert.equal(published.status,"published");assert.equal(published.price??null,null);
+  assert.deepEqual(await activePrices(published.id),[]);
+  const draft=await cms.save("products",admin,product({price:"0",status:"draft"}));
   assert.equal(draft.status,"draft");
-  await refusedVariant(cms.save("products",admin,{...product({sku,price:"5000",...sizes(sku,{m:0})}),id:draft.id,version:draft.version}),`M (${sku}-M)`);
-  assert.equal((await cms.get("products",admin,draft.id)).status,"draft");
-});
-
-test("a 0 non-default variant blocks publishing through the status PATCH and bulk publish",async()=>{
-  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
-  const draft=await cms.save("products",admin,product({sku,price:"5000",status:"draft",...sizes(sku,{m:0})}));
-  await refusedVariant(cms.setProductStatus(admin,{id:draft.id,version:draft.version,status:"published"}),`M (${sku}-M)`);
-  const after=await cms.get("products",admin,draft.id);
-  assert.equal(after.status,"draft");assert.equal(after.version,draft.version);
-  const out=await cms.bulkProducts(admin,{action:"publish",items:[{id:draft.id,version:draft.version}]});
-  assert.equal(out.results[0].ok,false);assert.equal(out.results[0].code,"INVALID_INPUT");
-  assert.equal(out.results[0].message,`Set a price above 0 for M (${sku}-M) before publishing.`);
-  assert.equal((await cms.get("products",admin,draft.id)).status,"draft");
-  // beta5 merge: the catalog writer keeps variant statuses apart from the product status (the M size stays as the
-  // editor saved it); the refused publish changed nothing, which the product status and version above show.
-});
-
-test("the read-only data check lists a published product with an active 0 variant (pre-I1 data)",async()=>{
-  const {listUnpricedPublished}=await import("../../scripts/check-unpriced-published.mjs");
-  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
-  const draft=await cms.save("products",admin,product({sku,price:"5000",status:"draft",...sizes(sku,{m:0})}));
-  // Data written before I1: the product row is published while its M size costs 0.
-  await q("UPDATE products SET status='published' WHERE public_key=$1",[draft.id]);
-  await q("UPDATE product_variants SET status='active' WHERE product_id=(SELECT id FROM products WHERE public_key=$1)",[draft.id]);
-  const client=await database.pool.connect();
-  let rows;
-  try{rows=await listUnpricedPublished(sql=>client.query(sql));}finally{client.release();}
-  const mine=rows.filter(row=>row.product===draft.id);
-  assert.deepEqual(mine.map(row=>[row.sku,String(row.amount_minor)]),[[`${sku}-M`,"0"]]);
-  // A draft size at 0 on a published product is not sold, so it is not listed.
-  const waiting=await cms.save("products",admin,product({sku:`${sku}-D`,price:"5000",...sizes(`${sku}-D`,{m:0,mStatus:"draft"})}));
-  const again=await database.pool.connect();
-  try{rows=await listUnpricedPublished(sql=>again.query(sql));}finally{again.release();}
-  assert.equal(rows.some(row=>row.product===waiting.id),false);
-  assert.equal(rows.some(row=>(row.sku??"").startsWith("SYN-VZ-")&&row.product!==draft.id&&row.variant_status==="archived"),false);
-  // A published product that sells no variant at all is listed once, without a variant.
-  const hidden=await cms.save("products",admin,product({sku:`${sku}-H`,price:"5000",...sizes(`${sku}-H`)}));
-  await q("UPDATE product_variants SET status='draft' WHERE product_id=(SELECT id FROM products WHERE public_key=$1)",[hidden.id]);
-  const third=await database.pool.connect();
-  try{rows=await listUnpricedPublished(sql=>third.query(sql));}finally{third.release();}
-  assert.deepEqual(rows.filter(row=>row.product===hidden.id).map(row=>[row.sku,row.variant_status]),[[null,"none"]]);
-});
-
-// Review round: a published product with variants must sell at least one (active and priced), on every path;
-// and a stored variant without a status is projected active, so it is checked like one.
-const NO_ACTIVE = "Make at least one variant active with a price above 0 before publishing.";
-test("publishing a product whose variants are all draft is refused through save, the status PATCH and bulk",async()=>{
-  const cms=await cmsService(),sku=`SYN-NA-${++serial}`;
-  const refusedNoActive=(promise)=>assert.rejects(promise,error=>error.code==="INVALID_INPUT"&&error.status===400&&error.message===NO_ACTIVE);
-  const all=sizes(sku);all.variants=all.variants.map(v=>({...v,status:"draft"}));
-  await refusedNoActive(cms.save("products",admin,product({sku,price:"5000",...all})));
-  const draft=await cms.save("products",admin,product({sku,price:"5000",status:"draft",...all}));
-  await refusedNoActive(cms.setProductStatus(admin,{id:draft.id,version:draft.version,status:"published"}));
-  const out=await cms.bulkProducts(admin,{action:"publish",items:[{id:draft.id,version:draft.version}]});
-  assert.deepEqual([out.results[0].ok,out.results[0].message],[false,NO_ACTIVE]);
-  assert.equal((await cms.get("products",admin,draft.id)).status,"draft");
-});
-
-// beta5 merge: "a stored variant without a status" was a legacy editor-document case. The catalog writer reads
-// variant statuses from product_variants (never from legacy_content), so that document state no longer exists.
-
-// The storefront sells only active variants of a published product: a draft size at 0 does not block
-// publishing on any path, while an active one is refused.
-test("a draft 0 variant does not block publishing through save, the status PATCH or bulk; an active one is refused",async()=>{
-  const cms=await cmsService(),sku=`SYN-VD-${++serial}`;
-  const saved=await cms.save("products",admin,product({sku,price:"5000",...sizes(sku,{m:0,mStatus:"draft"})}));
-  assert.equal(saved.status,"published");
-  const variant=(await q("SELECT v.status FROM product_variants v WHERE v.sku=$1",[`${sku}-M`])).rows[0];
-  assert.equal(variant.status,"draft","the unpriced size is not sold");
-  const draft=await cms.setProductStatus(admin,{id:saved.id,version:saved.version,status:"draft"});
-  const republished=await cms.setProductStatus(admin,{id:saved.id,version:draft.version,status:"published"});
-  assert.equal(republished.status,"published");
-  const again=await cms.setProductStatus(admin,{id:saved.id,version:republished.version,status:"draft"});
-  const out=await cms.bulkProducts(admin,{action:"publish",items:[{id:saved.id,version:again.version}]});
-  assert.equal(out.results[0].ok,true);
-  // A draft default variant at 0 does not block the status PATCH either (the default is not what is sold).
-  const dsku=`SYN-VD-${++serial}`,dsizes=sizes(dsku);
-  dsizes.variants[0]={...dsizes.variants[0],price:0,status:"draft"};
-  const ddraft=await cms.save("products",admin,product({sku:dsku,price:"5000",status:"draft",...dsizes}));
-  assert.equal((await cms.setProductStatus(admin,{id:ddraft.id,version:ddraft.version,status:"published"})).status,"published");
-  const current=await cms.get("products",admin,saved.id);
-  await refusedVariant(cms.save("products",admin,{...product({sku,price:"5000",...sizes(sku,{m:0,mStatus:"active"})}),id:saved.id,version:current.version}),`M (${sku}-M)`);
-});
-
-test("an archived 0 variant does not block publishing",async()=>{
-  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
-  const saved=await cms.save("products",admin,product({sku,price:"5000",...sizes(sku,{m:0,mStatus:"archived"})}));
-  assert.equal(saved.status,"published");
-  const draft=await cms.setProductStatus(admin,{id:saved.id,version:saved.version,status:"draft"});
-  const out=await cms.bulkProducts(admin,{action:"publish",items:[{id:saved.id,version:draft.version}]});
-  assert.equal(out.results[0].ok,true);
-});
-
-test("publishing a price-0 draft through the status PATCH is refused and the product stays a draft",async()=>{
-  const cms=await cmsService(),draft=await cms.save("products",admin,product({price:"0",status:"draft"}));
-  await refusedPublish(cms.setProductStatus(admin,{id:draft.id,version:draft.version,status:"published"}));
-  const after=await cms.get("products",admin,draft.id);
-  assert.equal(after.status,"draft");assert.equal(after.version,draft.version);
-  const archived=await cms.setProductStatus(admin,{id:draft.id,version:draft.version,status:"archived"});
+  const archived=await cms.save("products",admin,product({price:"0",status:"archived"}));
   assert.equal(archived.status,"archived");
 });
 
-test("bulk publish reports a price-0 product as INVALID_INPUT per item and publishes the others",async()=>{
-  const cms=await cmsService(),free=await cms.save("products",admin,product({price:"0",status:"draft"})),paid=await cms.save("products",admin,product({status:"draft"}));
-  const out=await cms.bulkProducts(admin,{action:"publish",items:[{id:free.id,version:free.version},{id:paid.id,version:paid.version}]});
-  assert.deepEqual(out.results.map(r=>r.ok),[false,true]);
-  assert.equal(out.results[0].code,"INVALID_INPUT");assert.equal(out.results[0].message,NEEDS_PRICE);
-  assert.equal((await cms.get("products",admin,free.id)).status,"draft");
-  assert.equal((await cms.get("products",admin,paid.id)).status,"published");
+test("a variant product with a 0 default or 0 non-default variant publishes; only priced variants keep a price row",async()=>{
+  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
+  const saved=await cms.save("products",admin,product({sku,price:"5000",...sizes(sku,{m:0})}));
+  assert.equal(saved.status,"published");
+  assert.deepEqual(await activePrices(saved.id),[[`${sku}-S`,"500000"]]);
+  const dsku=`SYN-VZ-${++serial}`,dsizes=sizes(dsku);
+  dsizes.variants[0]={...dsizes.variants[0],price:0};
+  const d=await cms.save("products",admin,product({sku:dsku,price:"5000",...dsizes}));
+  assert.equal(d.status,"published");
+  assert.deepEqual(await activePrices(d.id),[[`${dsku}-M`,"500000"]]);
 });
 
-// Follow-up F-b (F-a review): a product with no price row cannot be published from the list; the editor
-// must save it first (409 CONFLICT). The 400 price message is only for an existing price of 0 or less.
-test("publishing a product with no price row through the status PATCH is a 409 CONFLICT, not the price message",async()=>{
-  const cms=await cmsService(),draft=await cms.save("products",admin,product({status:"draft"}));
-  const fixup=await database.pool.connect();
-  try{await fixup.query("SET session_replication_role=replica");await fixup.query("DELETE FROM prices WHERE variant_id IN (SELECT v.id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE p.public_key=$1)",[draft.id]);}
-  finally{await fixup.query("RESET session_replication_role");fixup.release();}
-  await assert.rejects(cms.setProductStatus(admin,{id:draft.id,version:draft.version,status:"published"}),
-    error=>error.code==="CONFLICT"&&error.status===409&&/open it in the editor/.test(error.message));
-  // (the admin read cannot project a product with no price, so check the row itself)
-  assert.equal((await q("SELECT status FROM products WHERE public_key=$1",[draft.id])).rows[0].status,"draft");
+test("the status PATCH and bulk publish publish a draft without prices",async()=>{
+  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
+  const draft=await cms.save("products",admin,product({sku,price:"5000",status:"draft",...sizes(sku,{m:0})}));
+  const published=await cms.setProductStatus(admin,{id:draft.id,version:draft.version,status:"published"});
+  assert.equal(published.status,"published");
+  const free=await cms.save("products",admin,product({price:"0",status:"draft"})),paid=await cms.save("products",admin,product({status:"draft"}));
+  const out=await cms.bulkProducts(admin,{action:"publish",items:[{id:free.id,version:free.version},{id:paid.id,version:paid.version}]});
+  assert.deepEqual(out.results.map(r=>r.ok),[true,true]);
+  assert.equal((await cms.get("products",admin,free.id)).status,"published");
+  // A product whose default variant has no price row at all publishes from the list too (no more 409).
+  const bare=await cms.save("products",admin,product({status:"draft"}));
+  await q("DELETE FROM prices WHERE variant_id IN (SELECT v.id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE p.public_key=$1)",[bare.id]);
+  assert.equal((await cms.setProductStatus(admin,{id:bare.id,version:bare.version,status:"published"})).status,"published");
+  assert.equal((await cms.get("products",admin,bare.id)).price??null,null,"the admin read shows no price instead of failing");
+});
+
+test("a product whose variants are all draft or archived may be published (the storefront shows nothing)",async()=>{
+  const cms=await cmsService(),sku=`SYN-NA-${++serial}`;
+  const all=sizes(sku);all.variants=all.variants.map((v,i)=>({...v,status:i?"archived":"draft"}));
+  const saved=await cms.save("products",admin,product({sku,price:"5000",...all}));
+  assert.equal(saved.status,"published");
+});
+
+test("the read-only data check lists a published product with an active 0 KZT price row (stale data)",async()=>{
+  const {listUnpricedPublished}=await import("../../scripts/check-unpriced-published.mjs");
+  const cms=await cmsService(),sku=`SYN-VZ-${++serial}`;
+  const saved=await cms.save("products",admin,product({sku,price:"5000",...sizes(sku)}));
+  // Data written before 2026-12-08: the M size has an active 0 KZT row (it would be listed as unavailable).
+  await q("UPDATE prices SET amount_minor=0,compare_at_minor=NULL WHERE variant_id=(SELECT id FROM product_variants WHERE sku=$1)",[`${sku}-M`]);
+  const client=await database.pool.connect();
+  let rows;
+  try{rows=await listUnpricedPublished(sql=>client.query(sql));}finally{client.release();}
+  assert.deepEqual(rows.filter(row=>row.product===saved.id).map(row=>[row.sku,String(row.amount_minor)]),[[`${sku}-M`,"0"]]);
+  // A save retires that row, so the check is clean again.
+  const read=await cms.get("products",admin,saved.id);
+  await cms.save("products",admin,{...read});
+  const again=await database.pool.connect();
+  try{rows=await listUnpricedPublished(sql=>again.query(sql));}finally{again.release();}
+  assert.equal(rows.some(row=>row.product===saved.id&&row.sku===`${sku}-M`),false);
 });
 
 // Final review I2 (plan 2026-11-27-variant-photos-discounts-groups-xl): a product ticked as a "whole product" in an automatic

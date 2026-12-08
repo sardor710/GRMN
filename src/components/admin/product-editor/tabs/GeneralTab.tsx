@@ -68,6 +68,8 @@ function GeneralEnglish({ editor, skuConflicts, onOpenTab, locale, onLocale }: {
   const reserved = typeof base.stockReserved === "number" ? base.stockReserved : 0;
   const prices = form.variants.map((variant) => variant.price).filter((price): price is number => price !== null && Number.isFinite(price));
   const stockSum = form.variants.filter((variant) => variant.status !== "archived").reduce((total, variant) => total + (variant.stock || 0), 0);
+  // 2026-12-08 (owner): saving without a price is allowed; the shop hides what has no price yet.
+  const unpricedCount = hasVariants ? form.variants.filter((variant) => variant.status === "active" && !(Number(variant.price) > 0)).length : form.price !== null && form.price > 0 ? 0 : 1;
 
   return (
     <div>
@@ -115,13 +117,14 @@ function GeneralEnglish({ editor, skuConflicts, onOpenTab, locale, onLocale }: {
               {t.rich("general.variantsSummary", { b: (chunks) => <strong>{chunks}</strong>, count: form.variants.length, stock: stockSum, prices: prices.length ? `${fmt.kzt(Math.min(...prices))}${Math.min(...prices) !== Math.max(...prices) ? ` – ${fmt.kzt(Math.max(...prices))}` : ""}` : t("general.noPrices") })}
             </p>
             <Button size="sm" variant="secondary" onClick={() => onOpenTab("variants")}>{t("general.editVariants")}</Button>
+            {unpricedCount > 0 && <p className="w-full text-[12px] text-[#555]">{t("general.variantsHiddenHint", { count: unpricedCount })}</p>}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={t("general.skuLabel")} htmlFor="product-sku" required error={skuConflict ? t("general.skuConflict") : undefined}>
               <input id="product-sku" value={form.sku} onChange={(event) => update({ sku: event.target.value })} placeholder="010-02905-11" aria-invalid={skuConflict || undefined} className={cn(inputClass, "font-mono", skuConflict && "border-[#c20f2f]")} />
             </Field>
-            <Field label={t("general.priceLabel")} htmlFor="product-price" required>
+            <Field label={t("general.priceLabel")} htmlFor="product-price" hint={unpricedCount ? t("general.priceHiddenHint") : undefined}>
               <input id="product-price" type="number" inputMode="decimal" min={0} step="1" value={form.price ?? ""} onChange={(event) => update({ price: numberOrNull(event.target.value) })} className={cn(inputClass, "tabular-nums")} />
             </Field>
             <Field label={t("general.compareLabel")} htmlFor="product-compare" hint={t("general.compareHint")}>

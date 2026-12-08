@@ -131,8 +131,8 @@ function validate(data: Input): string | null {
       if (combinations.has(signature)) invalid(`Variant ${variant.sku} repeats another variant's option combination`);
       combinations.add(signature);
     }
-    if (variant.price === null) { if (variant.status === "active") invalid(`Active variant ${variant.sku} needs a price`); }
-    else if (variant.originalPrice != null && variant.originalPrice < variant.price) invalid(`Compare-at price of ${variant.sku} is below its selling price`);
+    // 2026-12-08 (owner): an active variant may have no price; the storefront only offers variants with a price row.
+    if (variant.price !== null && variant.originalPrice != null && variant.originalPrice < variant.price) invalid(`Compare-at price of ${variant.sku} is below its selling price`);
   }
   const live = data.variants.filter(variant => variant.status !== "archived"), defaults = live.filter(variant => variant.isDefault);
   if (defaults.length > 1) invalid("Only one variant can be the default");
@@ -285,9 +285,19 @@ export async function syncProductVariants(client: PoolClient, raw: VariantSyncIn
 
   // 7. One active KZT price per live variant and market, updated in place (version+1) when it changes.
   for (const plan of variantPlan.filter(plan => plan.variant.status !== "archived")) {
-    if (plan.variant.price === null) continue; // no price given: never create one (no 0 KZT row)
+    const price = (await client.query<{ id: string; amount: string; compare: string | null; requestOnly: boolean }>("SELECT pr.id,pr.amount_minor::text AS amount,pr.compare_at_minor::text AS compare,v.request_only AS \"requestOnly\" FROM prices pr JOIN product_variants v ON v.id=pr.variant_id WHERE pr.variant_id=$1 AND pr.market=$2 AND pr.currency='KZT' AND pr.is_active", [plan.id, data.market])).rows[0];
+    // No price given, or 0 (owner 2026-12-08: 0 means "not priced yet"): never create a row, so the storefront
+    // doesn't offer the variant. A price the variant already has is never removed by a save (it would stay live
+    // unnoticed before); a stale 0 KZT row of a variant that isn't request-only is retired so it stays hidden.
+    if (plan.variant.price === null || plan.variant.price.toString() === "0") {
+      if (price && price.amount !== "0") invalid(`A price can't be removed (${plan.variant.sku}). Set the variant to Draft to hide it.`);
+      if (price && !price.requestOnly) {
+        await client.query("UPDATE prices SET is_active=false,version=version+1,updated_at=clock_timestamp() WHERE id=$1", [price.id]);
+        result.prices.updated++;
+      }
+      continue;
+    }
     const amount = plan.variant.price.toString(), compare = plan.variant.originalPrice == null ? null : plan.variant.originalPrice.toString();
-    const price = (await client.query<{ id: string; amount: string; compare: string | null }>("SELECT id,amount_minor::text AS amount,compare_at_minor::text AS compare FROM prices WHERE variant_id=$1 AND market=$2 AND currency='KZT' AND is_active", [plan.id, data.market])).rows[0];
     if (!price) {
       const inserted = await client.query("INSERT INTO prices(id,variant_id,market,amount_minor,compare_at_minor) VALUES($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING", [syncId(plan.id, "price", data.market, "KZT"), plan.id, data.market, amount, compare]);
       if (!inserted.rowCount) await client.query("INSERT INTO prices(id,variant_id,market,amount_minor,compare_at_minor) VALUES($1,$2,$3,$4,$5)", [randomUUID(), plan.id, data.market, amount, compare]);

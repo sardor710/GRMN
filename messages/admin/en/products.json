@@ -708,7 +708,9 @@
     "levelEntry": "Entry",
     "levelAdvanced": "Advanced",
     "levelPremium": "Premium",
-    "levelYouth": "Youth"
+    "levelYouth": "Youth",
+    "priceHiddenHint": "No price yet: the product is hidden from the shop until you set one.",
+    "variantsHiddenHint": "{count, plural, one {# active variant has} other {# active variants have}} no price and {count, plural, one {is} other {are}} hidden from the shop until priced."
   },
   "blocks": {
     "structureEnglish": "Structure is edited in English",
@@ -1143,7 +1145,6 @@
     "progressFetch": "Fetching the product page from garmin.com…",
     "progressRead": "Reading variants, specs and prices…",
     "progressPhotos": "Downloading photos into the store (big families take ~30 s)…",
-    "errorRate": "Enter how many tenge equal 1 USD (a positive number).",
     "errorSession": "Your admin session expired — sign in again.",
     "errorHttp": "Import failed (HTTP {status}).",
     "cancelled": "Import cancelled.",
@@ -1154,8 +1155,6 @@
     "cancelImport": "Cancel import",
     "apply": "Apply to form",
     "link": "Product link",
-    "rate": "Tenge per 1 USD",
-    "rateHint": "Garmin USD prices × rate → KZT. The rate is remembered.",
     "downloadPhotos": "Download photos into our store",
     "importing": "Importing…",
     "importAgain": "Import again",
@@ -1165,7 +1164,8 @@
     "draftReady": "Draft ready",
     "specGroups": "Spec groups",
     "options": "Options",
-    "warnings": "{count, plural, one {# warning} other {# warnings}}"
+    "warnings": "{count, plural, one {# warning} other {# warnings}}",
+    "priceNotSet": "Price: not set — add prices in Variants or with the stock file."
   },
   "categoryPicker": {
     "empty": "No category yet. Tick every category page the product should appear on; the starred one drives breadcrumbs.",

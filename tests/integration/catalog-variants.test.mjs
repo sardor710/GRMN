@@ -178,7 +178,12 @@ test("a garmin.com import (fēnix 9 fixture) saves into PostgreSQL and is sellab
   const keep=new Set();for(const v of product.variants)for(const id of v.imageIds.slice(0,8))if(keep.size<300)keep.add(id);
   const local={...product,status:"published",variants:product.variants.map(v=>({...v,imageIds:v.imageIds.filter(id=>keep.has(id))})),
     images:product.images.filter(i=>keep.has(i.id)).map(i=>({...i,src:photo(`/uploads/products/garmin/f9/${i.id}.jpg`)}))};
-  const saved=await (await service()).save("products",admin,local);
+  // 2026-12-08 (owner): imports carry no price, so the published import is not on the shop yet ...
+  const unpriced=await (await service()).save("products",admin,local);
+  assert.equal(await (await catalog()).getProductByPublicKey(unpriced.id,"default","KZT"),null);
+  // ... and once staff price every variant, every variant is sellable.
+  const current=await (await service()).get("products",admin,unpriced.id);
+  const saved=await (await service()).save("products",admin,{...local,id:unpriced.id,version:current.version,variants:local.variants.map((v,i)=>({...v,price:300000+i}))});
   const detail=await (await catalog()).getProductByPublicKey(saved.id,"default","KZT");
   assert.ok(detail.variants.length>=30,`variants ${detail.variants.length}`);
   for(const v of detail.variants){assert.ok(Number(v.price.selling.amountMinor)>0);assert.ok(v.gallery.length>=1,v.sku);}
@@ -225,7 +230,8 @@ test("admin editor: editing a saved imported product (Save Changes) is accepted,
   const html=fs.readFileSync(new URL("../fixtures/garmin/fenix9.html",import.meta.url),"utf8");
   const {product}=parseGarminProduct(html,{sourceUrl:"https://www.garmin.com/en-US/p/1953453",rateKztPerUsd:500,now:"2026-11-17T00:00:00.000Z"});
   const keep=new Set();for(const v of product.variants)for(const id of v.imageIds.slice(0,8))if(keep.size<300)keep.add(id);
-  const draft={...product,variants:product.variants.map(v=>({...v,sku:"E-"+v.sku,imageIds:v.imageIds.filter(id=>keep.has(id))})),images:product.images.filter(i=>keep.has(i.id)).map(i=>({...i,src:photo(`/uploads/products/garmin/edit/${i.id}.jpg`)}))};
+  // Priced by staff first (imports carry no price since 2026-12-08; the legacy JSON-store form still asks for one).
+  const draft={...product,price:300000,variants:product.variants.map(v=>({...v,price:300000,sku:"E-"+v.sku,imageIds:v.imageIds.filter(id=>keep.has(id))})),images:product.images.filter(i=>keep.has(i.id)).map(i=>({...i,src:photo(`/uploads/products/garmin/edit/${i.id}.jpg`)}))};
   draft.sku="E-"+product.sku;
   const cms=await service(),{createCMSHTTP}=await import("../../src/server/cms/http.ts");
   const http=createCMSHTTP({cms,authorize,baseURL:config.baseURL,dimensionSpecs:{},defaults:()=>home});

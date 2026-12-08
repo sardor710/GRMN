@@ -88,7 +88,7 @@ test("clearing the compare-at price on an existing product sends null; money kee
 });
 
 // M9.3 review finding 4: a variant with no active price round-trips as null, never as 0 KZT.
-test("a variant without a price round-trips null; an active one without a price is flagged", () => {
+test("a variant without a price round-trips null; 2026-12-08: an active one without a price saves too (hidden until priced)", () => {
   const variant = (extra) => ({ id: "v1", sku: "A-1", title: "Black", selections: {}, price: null, stock: 0, stockBaseline: 0, status: "draft", isDefault: true, imageIds: [], ...extra });
   const base = { ...simplePayload(), price: null, variants: [variant(), variant({ id: "v2", sku: "A-2", price: 100, status: "active", isDefault: false })] };
   const form = formFromPayload(base);
@@ -99,13 +99,22 @@ test("a variant without a price round-trips null; an active one without a price 
   assert.equal(command.variants[1].price, 100);
   assert.equal(validateForm(form), null, "a draft variant may lack a price");
   const active = { ...form, variants: [{ ...form.variants[0], status: "active" }, form.variants[1]] };
-  assert.deepEqual([validateForm(active)?.tab, /A-1/.test(validateForm(active)?.message ?? ""), /price/.test(validateForm(active)?.message ?? "")], ["variants", true, true]);
+  assert.equal(validateForm(active), null, "an active variant may wait for its price");
+  assert.equal(buildCommand(base, active, false).variants[0].price, null);
+});
+
+test("2026-12-08: a simple product without a price is valid and sends price null (never omitted, never 0)", () => {
+  const form = { ...blankForm(), name: "X", sku: "S" };
+  assert.equal(validateForm(form), null);
+  const created = buildCommand({}, form, true);
+  assert.ok("price" in created && created.price === null, JSON.stringify(created.price));
+  assert.match(validateForm({ ...form, price: -1 })?.message ?? "", /price/);
 });
 
 test("validation points at the tab to fix", () => {
   assert.equal(validateForm(blankForm()).tab, "general");
   assert.match(validateForm({ ...blankForm(), name: "X" }).message, /SKU/);
-  assert.match(validateForm({ ...blankForm(), name: "X", sku: "S" }).message, /price/);
+  assert.equal(validateForm({ ...blankForm(), name: "X", sku: "S" }), null, "2026-12-08: no price needed");
   assert.equal(validateForm({ ...blankForm(), name: "X", sku: "S", price: 0 }), null);
   assert.equal(validateForm({ ...blankForm(), name: "X", variants: [{ id: "v", sku: " ", title: "", selections: {}, price: 1, stock: 0, status: "active", isDefault: true, imageIds: [] }] }).tab, "variants");
   assert.equal(validateForm({ ...blankForm(), name: "X", sku: "S", price: 1, inTheBox: [{ label: " " }] }).tab, "box");
@@ -203,4 +212,17 @@ test("smart search M2: Generate fills only empty languages unless replacing all;
   const form = { ...blankForm(), name: " fēnix 9 Pro ", family: "fēnix", categories: [{ key: "watches", primary: true }, { key: "gone", primary: false }],
     options: [{ id: "o1", name: "Size", values: [{ id: "a", label: "43 mm" }, { id: "b", label: "47 mm" }] }, { id: "o2", name: "Display", values: [{ id: "c", label: "AMOLED" }, { id: "d", label: "43 mm" }] }] };
   assert.deepEqual(searchWordsRequest(form, new Map([["watches", "Smartwatches"]])), { name: "fēnix 9 Pro", family: "fēnix", categories: ["Smartwatches"], options: ["43 mm", "47 mm", "AMOLED"] });
+});
+
+test("2026-12-08: re-importing over a priced product keeps prices of matching SKUs (imports carry none)", () => {
+  const priced = { ...blankForm(), name: "Old", sku: "GARMIN-1", price: 5000, variants: [
+    { id: "a", sku: "010-1", title: "A", selections: {}, price: 300000, originalPrice: 350000, stock: 2, status: "active", isDefault: true, imageIds: [] },
+  ] };
+  const draft = { name: "New", sku: "GARMIN-1", price: null, variants: [
+    { id: "var-010-1", sku: "010-1", title: "A", selections: {}, price: null, stock: 0, status: "active", isDefault: true, imageIds: [] },
+    { id: "var-010-2", sku: "010-2", title: "B", selections: {}, price: null, stock: 0, status: "active", isDefault: false, imageIds: [] },
+  ] };
+  const form = applyImportedDraft(priced, draft, null);
+  assert.deepEqual(form.variants.map(v => [v.sku, v.price, v.originalPrice ?? null]), [["010-1", 300000, 350000], ["010-2", null, null]]);
+  assert.equal(form.price, 5000, "a simple-product price already set is kept too");
 });

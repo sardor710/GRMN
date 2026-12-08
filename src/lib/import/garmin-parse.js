@@ -391,9 +391,7 @@ function stableId(prefix, s) {
  * @returns {{ product: object, remoteImages: {id:string,url:string,alt:string}[], warnings: string[],
  *   variantSkusWithoutTabs: string[] }} the last lists skus whose tabs the page doesn't embed.
  */
-export function parseGarminProduct(html, { sourceUrl, rateKztPerUsd, now = new Date().toISOString() }) {
-  const rate = Number(rateKztPerUsd);
-  if (!(rate > 0)) throw new GarminParseError('A positive KZT per USD rate is required.');
+export function parseGarminProduct(html, { sourceUrl, now = new Date().toISOString() }) {
   const boot = extractBootstrap(html);
   const ld = extractJsonLdProduct(html);
   const warnings = [];
@@ -455,10 +453,6 @@ export function parseGarminProduct(html, { sourceUrl, rateKztPerUsd, now = new D
   };
 
   const variants = skus.map((s) => {
-    const list = Number(s.price?.listPrice?.price ?? (s === def ? ld?.offers?.price : undefined));
-    const saleRaw = s.price?.salePrice?.price;
-    const sale = saleRaw !== undefined && saleRaw !== null && Number(saleRaw) < list ? Number(saleRaw) : undefined;
-    if (!(list > 0)) warnings.push(`${s.partNumber}: no price on the page — set it manually.`);
     const urls = [s.images?.defaultImage?.image, ...(s.images?.gallery || []).map((g) => g.image)].filter(Boolean);
     const imageIds = [...new Set(urls.map((u) => imageId(u, s.pvName || s.productName)))];
     const selections = {};
@@ -467,21 +461,19 @@ export function parseGarminProduct(html, { sourceUrl, rateKztPerUsd, now = new D
       const val = o.values.find((v) => v.key === String(key));
       if (val) selections[o.id] = val.id;
     }
-    const sourcePrice = { currency: 'USD', list: list > 0 ? list : 0, rateKztPerUsd: rate };
-    if (sale !== undefined) sourcePrice.sale = sale;
     return {
       id: `var-${s.partNumber}`,
       sku: s.partNumber,
       title: s.productVariation || s.pvName || s.productName || s.partNumber,
       selections,
-      price: Math.round((sale ?? (list > 0 ? list : 0)) * rate),
-      ...(sale !== undefined ? { originalPrice: Math.round(list * rate) } : {}),
+      // 2026-12-08 (owner): no exchange rate — imports come in without a price; staff set it (editor or
+      // stock file). A variant without a price has no price row, so the storefront doesn't list it.
+      price: null,
       stock: 0,
       status: (s.isSellable ?? s.sellable) !== false && s.displayable !== false ? 'active' : 'draft',
       isDefault: s.partNumber === def.partNumber,
       imageIds,
       sourcePartNumber: s.partNumber,
-      sourcePrice,
     };
   });
 

@@ -39,13 +39,14 @@ test("every legacy data.json product and every legacy-valid payload parses (supe
 
 test("the garmin.com import draft (fēnix 9 fixture) validates against the command schema", () => {
   const html = readFileSync(new URL("../fixtures/garmin/fenix9.html", import.meta.url), "utf8");
-  const { product } = parseGarminProduct(html, { sourceUrl: "https://www.garmin.com/en-US/p/1953453", rateKztPerUsd: 500, now: "2026-11-21T00:00:00.000Z" });
+  const { product } = parseGarminProduct(html, { sourceUrl: "https://www.garmin.com/en-US/p/1953453", now: "2026-11-21T00:00:00.000Z" });
   const command = ok(product);
   assert.ok(command.variants.length >= 30);
   assert.ok(command.options.length >= 2);
-  assert.equal(command.price, String(product.price * 100));
+  assert.equal(command.price, null, "2026-12-08: imports carry no price");
+  assert.ok(command.variants.every(v => v.price === null));
   for (const name of ["venu4", "edge1060"]) {
-    const draft = parseGarminProduct(readFileSync(new URL(`../fixtures/garmin/${name}.html`, import.meta.url), "utf8"), { sourceUrl: "https://www.garmin.com/en-US/p/1", rateKztPerUsd: 500 }).product;
+    const draft = parseGarminProduct(readFileSync(new URL(`../fixtures/garmin/${name}.html`, import.meta.url), "utf8"), { sourceUrl: "https://www.garmin.com/en-US/p/1" }).product;
     ok(draft);
   }
 });

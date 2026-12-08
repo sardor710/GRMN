@@ -199,8 +199,11 @@ test("the legacy HTTP adapter accepts the full command, keeps the SKU-conflict s
 
 test("a garmin.com import draft (fēnix 9 fixture) saves as a draft product with its variants", async () => {
   const html = readFileSync(new URL("../fixtures/garmin/fenix9.html", import.meta.url), "utf8");
-  const { product } = parseGarminProduct(html, { sourceUrl: "https://www.garmin.com/en-US/p/1953453", rateKztPerUsd: 500, now: "2026-11-21T00:00:00.000Z" });
+  const { product } = parseGarminProduct(html, { sourceUrl: "https://www.garmin.com/en-US/p/1953453", now: "2026-11-21T00:00:00.000Z" });
   const saved = await f.catalog.saveProduct(f.admin, product);
+  // 2026-12-08 (owner): imports carry no price; saving creates no price row and every variant reads back unpriced.
+  assert.deepEqual(await rows("SELECT p.id FROM prices p JOIN product_variants v ON v.id=p.variant_id WHERE v.product_id=$1", [await internal(saved.id)]), []);
+  assert.ok(saved.variants.every(v => v.price === null));
   assert.equal(saved.status, "draft");
   assert.equal(saved.variants.length, product.variants.length);
   assert.equal(saved.images.length, product.images.length, "remote images stay in the editor list");
@@ -214,8 +217,9 @@ test("a garmin.com import draft (fēnix 9 fixture) saves as a draft product with
 });
 
 // M9.3 review finding 4: a missing price is carried as null (read → editor → write); a resave never
-// invents a 0 KZT price row, and an ACTIVE variant without a price is a clear 400.
-test("a variant without an active price stays unpriced on resave; an active one without a price is refused", async () => {
+// invents a 0 KZT price row. 2026-12-08 (owner): an ACTIVE variant may have no price (hidden from the shop
+// until priced), a typed 0 means "no price", and removing a price a variant already has is refused.
+test("a variant without an active price stays unpriced on resave; an active one may be unpriced; a price is never removed", async () => {
   const n = nextSerial();
   const device = await f.catalog.saveProduct(f.admin, deviceCommand(n));
   const productId = await internal(device.id);
@@ -235,22 +239,58 @@ test("a variant without an active price stays unpriced on resave; an active one 
   assert.deepEqual(await priceRows(), before);
   await f.cms.save("products", f.admin, { id: device.id, version: quick.product.version, name: read.name, description: "Older screen" });
   assert.deepEqual(await priceRows(), before, "the variants-omitted path keeps the unpriced variant unpriced");
-  // Publishing that variant without giving it a price is refused with a clear message; with a price it saves.
+  // Activating it without a price (or with 0) saves and still writes no price row; with a price it gets one.
   read = await f.catalog.getProduct(f.admin, device.id);
-  const activate = price => ({ ...read, variants: read.variants.map(v => v.sku === sku ? { ...v, status: "active", price } : v) });
-  await assert.rejects(f.catalog.saveProduct(f.admin, activate(null)), e => e.status === 400 && e.message.includes(`Active variant ${sku} needs a price`));
-  await f.catalog.saveProduct(f.admin, activate(3799.95));
+  const activate = (from, price) => ({ ...from, variants: from.variants.map(v => v.sku === sku ? { ...v, status: "active", price } : v) });
+  read = await f.catalog.saveProduct(f.admin, activate(read, null));
+  assert.deepEqual(await priceRows(), before);
+  read = await f.catalog.saveProduct(f.admin, activate(read, 0));
+  assert.deepEqual(await priceRows(), before, "a typed 0 is no price, never a 0 KZT row");
+  assert.equal(read.variants.find(v => v.sku === sku).price, null);
+  read = await f.catalog.saveProduct(f.admin, activate(read, 3799.95));
+  assert.equal((await priceRows()).find(r => r.sku === sku).amount, "379995");
+  // Clearing (null or 0) a price the variant already has is refused; the price stays.
+  for (const cleared of [null, 0]) {
+    await assert.rejects(f.catalog.saveProduct(f.admin, activate(read, cleared)), e => e.status === 400 && e.message === `A price can't be removed (${sku}). Set the variant to Draft to hide it.`);
+  }
   assert.equal((await priceRows()).find(r => r.sku === sku).amount, "379995");
 });
 
-test("a draft simple product may be created without a price; publishing it needs one", async () => {
+test("2026-12-08: a published product without prices saves, stays off the storefront, and appears once priced", async () => {
+  const { createCatalogService } = await import("../../src/server/catalog/service.ts");
+  const shop = createCatalogService({ pool: f.database.pool, publicMarkets: ["default"] });
   const n = nextSerial();
-  const draft = await f.catalog.saveProduct(f.admin, simpleCommand(n, { status: "draft", price: null }));
-  assert.equal(draft.price, null);
-  assert.deepEqual(await rows("SELECT p.id FROM prices p JOIN product_variants v ON v.id=p.variant_id WHERE v.product_id=$1", [await internal(draft.id)]), []);
-  await assert.rejects(f.catalog.saveProduct(f.admin, { ...draft, status: "published" }), e => e.status === 400 && /needs a price/.test(e.message));
-  const published = await f.catalog.saveProduct(f.admin, { ...draft, status: "published", price: 2499.5 });
-  assert.equal(published.price, 2499.5);
+  // Simple product: published with no price (and with a typed 0) — no price row, not listed, no product page.
+  const simple = await f.catalog.saveProduct(f.admin, simpleCommand(n, { price: null, stock: 0 }));
+  assert.equal(simple.status, "published");
+  assert.equal(simple.price, null);
+  const zero = await f.catalog.saveProduct(f.admin, { ...simple, price: 0 });
+  assert.equal(zero.price, null);
+  assert.deepEqual(await rows("SELECT p.id FROM prices p JOIN product_variants v ON v.id=p.variant_id WHERE v.product_id=$1", [await internal(simple.id)]), []);
+  assert.equal(await shop.getProductByPublicKey(simple.id, "default", "KZT"), null);
+  const listed = async key => (await shop.getProductsByKeys([key], { market: "default", locale: "en", displayCurrency: "KZT" })).items.map(i => i.publicKey);
+  assert.deepEqual(await listed(simple.id), []);
+  const priced = await f.catalog.saveProduct(f.admin, { ...zero, price: 2499.5 });
+  assert.equal(priced.price, 2499.5);
+  assert.deepEqual(await listed(simple.id), [simple.id]);
+  // Variant product: only the priced variant is offered.
+  const base = deviceCommand(`${n}u`);
+  const device = await f.catalog.saveProduct(f.admin, { ...base, variants: base.variants.map(v => v.isDefault ? v : { ...v, price: null, originalPrice: undefined }) });
+  const detail = await shop.getProductByPublicKey(device.id, "default", "KZT");
+  assert.ok(detail, "the product with one priced variant is on the shop");
+  assert.deepEqual(detail.variants.map(v => v.sku), [`DEV-${n}u-43-B`]);
+});
+
+test("2026-12-08: saving deactivates a stale 0 KZT price row of a variant that is not request-only", async () => {
+  const n = nextSerial();
+  const draft = await f.catalog.saveProduct(f.admin, simpleCommand(n, { status: "draft", price: 1000 }));
+  const productId = await internal(draft.id);
+  await f.q("UPDATE prices SET amount_minor=0,compare_at_minor=NULL WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id=$1)", [productId]);
+  const read = await f.catalog.getProduct(f.admin, draft.id);
+  assert.equal(read.price, 0, "the stale row reads back as 0");
+  const published = await f.catalog.saveProduct(f.admin, { ...read, status: "published" });
+  assert.equal(published.price, null);
+  assert.deepEqual(await rows("SELECT p.id FROM prices p JOIN product_variants v ON v.id=p.variant_id WHERE v.product_id=$1 AND p.is_active", [productId]), []);
 });
 
 // Owner 2026-11-22: the General tab's Series dropdown stores the series as a category; the model name stays in family.

@@ -44,7 +44,7 @@ export function parseSpecsTable(html: string): SpecGroup[] {
 
 export function parseGarminProduct(
   html: string,
-  opts: { sourceUrl: string; rateKztPerUsd: number; now?: string },
+  opts: { sourceUrl: string; now?: string },
 ): GarminParseResult {
   return js.parseGarminProduct(html, opts) as GarminParseResult;
 }
