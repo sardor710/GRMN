@@ -9,7 +9,7 @@
     "downloads": {
       "current": {
         "label": "Current stock",
-        "hint": "every SKU with its qty and price now"
+        "hint": "every SKU with its qty and current price; the price column is empty, type a price only to change it"
       },
       "template": {
         "label": "Empty template",
@@ -34,7 +34,7 @@
     "step1": "Get a file",
     "step1Hint": "Current stock lists every SKU with its qty today. The template is empty: type only the SKUs you want to change.",
     "step2": "Change the qty and price columns",
-    "step2Hint": "qty is the new amount on hand (7 sets that SKU to 7). price is the selling price in ₸ (for example 129990). Leave a price cell empty to keep the current price, or a qty cell empty to keep the stock. Don't change the SKU. SKUs you delete or leave out stay as they are. The product column is ignored.",
+    "step2Hint": "qty is the new amount on hand (7 sets that SKU to 7). price is the new selling price in ₸ (for example 129990): type it only where the price should change; an empty price cell keeps the current price, an empty qty cell keeps the stock. Don't change the SKU. SKUs you delete or leave out stay as they are. The current price and product columns are for reading only.",
     "step3": "Upload it here",
     "checking": "Checking the file…",
     "drop": "Drop the file here, or click to choose",

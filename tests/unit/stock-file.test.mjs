@@ -81,8 +81,9 @@ test("xlsx: formula results and rich text cells are read by value", async () => 
   assert.deepEqual(pick(parsed.rows), [{ line: 2, sku: "AB-9", qty: 5 }]);
 });
 
+// The sku/qty/price layout (template, or a file staff write themselves); the download's own layout is tested below.
 test("round trip: build then parse gives the same rows (qty and price), in both formats", async () => {
-  const rows = [{ sku: "0123", qty: 4, price: 129990.5, product: "Watch, \"Pro\"" }, { sku: "-DASH", qty: 0, price: null, product: "=cmd()" }, { sku: "Ёж-1", qty: 12, price: 5000, product: "Кириллица" }];
+  const rows = [{ sku: "0123", qty: 4, price: 129990.5 }, { sku: "-DASH", qty: 0, price: null }, { sku: "Ёж-1", qty: 12, price: 5000 }];
   for (const format of ["csv", "xlsx"]) {
     const bytes = await buildStockWorkbook(rows, format);
     assert.ok(bytes instanceof Uint8Array);
@@ -93,11 +94,11 @@ test("round trip: build then parse gives the same rows (qty and price), in both 
   }
 });
 
-test("csv download neutralises formulas and has a BOM; columns are sku, qty, price (+ product); the template has sku, qty, price", async () => {
+test("csv download neutralises formulas and has a BOM; columns are sku, qty, price (empty), current price, product; the template has sku, qty, price", async () => {
   const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await buildStockWorkbook([{ sku: "A", qty: 1, price: 2500, product: "=HYPERLINK(1)" }], "csv"));
-  assert.ok(text.startsWith("﻿\"sku\",\"qty\",\"price\",\"product\"\r\n"));
+  assert.ok(text.startsWith("﻿\"sku\",\"qty\",\"price\",\"current price (not imported)\",\"product\"\r\n"), text.slice(0, 80));
   assert.ok(text.includes("\"'=HYPERLINK(1)\""));
-  assert.ok(text.includes("\"A\",\"1\",\"2500\","));
+  assert.ok(text.includes("\"A\",\"1\",\"\",\"2500\","), text);
   const template = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await buildStockWorkbook([{ sku: "EXAMPLE-SKU", qty: 7, price: 12990 }], "csv"));
   assert.equal(template, "﻿\"sku\",\"qty\",\"price\"\r\n\"EXAMPLE-SKU\",\"7\",\"12990\"\r\n");
   const workbook = new ExcelJS.Workbook();
@@ -151,4 +152,23 @@ test("xlsx with more rows than the limit is an error even when some rows are bla
   const data = [["sku", "qty"], ...Array.from({ length: 5 }, () => [" ", " "])];
   for (let i = 0; i < MAX_STOCK_FILE_ROWS + 1; i++) data.push([`S${i}`, 1]);
   assert.match((await parseStockFile(await xlsx(data), "a.xlsx")).error, /5[ ,]?000/);
+});
+
+// Review 2026-12-08: float prices with tiyn (19.99 * 100 is not an integer in floating point) are valid.
+test("xlsx number prices with 2 decimals parse (19.99, 4.35, 0.29)", async () => {
+  const workbook = new ExcelJS.Workbook(), sheet = workbook.addWorksheet("Stock");
+  sheet.addRow(["sku", "qty", "price"]); sheet.addRow(["A", 1, 19.99]); sheet.addRow(["B", 2, 4.35]); sheet.addRow(["C", 3, 0.29]);
+  const parsed = await parseStockFile(new Uint8Array(await workbook.xlsx.writeBuffer()), "stock.xlsx");
+  assert.deepEqual(parsed.rows.map(row => row.price), [19.99, 4.35, 0.29]);
+});
+
+// Review 2026-12-08: the download must not carry prices back in. Its `price` column is empty; the current price is
+// shown in a column the upload ignores, so download → edit qty → upload changes qty only.
+test("the downloaded file round-trips as qty-only rows; its current price column is ignored", async () => {
+  const file = await buildStockWorkbook([{ sku: "A", qty: 5, price: 12990.5, product: "Watch" }, { sku: "B", qty: 1, price: null, product: "Band" }], "xlsx");
+  const parsed = await parseStockFile(file, "stock.xlsx");
+  assert.deepEqual(parsed.rows.map(row => [row.sku, row.qty, row.price ?? null]), [["A", 5, null], ["B", 1, null]]);
+  const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(file);
+  const values = workbook.worksheets[0].getRow(2).values.slice(1);
+  assert.deepEqual(values.slice(0, 2), ["A", 5]); assert.equal(values[3], 12990.5);
 });

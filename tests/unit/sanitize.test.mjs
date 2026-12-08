@@ -86,3 +86,11 @@ test("sanitizeBlogHtml stays linear on hostile input", async () => {
   sanitizeBlogHtml("<figure class=\"".repeat(20000));
   assert.ok(performance.now() - started < 500);
 });
+
+test("sanitizeBlogHtml keeps a link's query string intact across saves (entities decoded once)",async()=>{
+  const { sanitizeBlogHtml } = await import("../../src/server/content/sanitize.ts");
+  const once=sanitizeBlogHtml('<p><a href="https://example.com/?a=1&amp;b=2">x</a></p>');
+  assert.equal(once,'<p><a href="https://example.com/?a=1&amp;b=2" rel="noopener noreferrer">x</a></p>');
+  assert.equal(sanitizeBlogHtml(once),once);
+  assert.equal(sanitizeBlogHtml('<a href="javascript&#58;alert(1)">x</a>'),"<a>x</a>");
+});

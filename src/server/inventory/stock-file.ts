@@ -65,7 +65,8 @@ function parseQty(value: string | number | null): { qty: number | null; raw: str
 // 12 990, 12,990, 12990.0, "12 990 ₸" or 12 990,50; 0, a negative, 3 decimals or text is invalid (null). A comma
 // followed by groups of exactly 3 digits is a thousands separator; any other comma is a decimal mark.
 function parsePrice(value: string | number): number | null {
-  if (typeof value === "number") return Number.isFinite(value) && value > 0 && value <= MAX_PRICE_TENGE && Math.round(value * 100) === value * 100 ? value : null;
+  // Floats: 19.99 * 100 is 1998.9999…, so compare with a tolerance instead of exact equality.
+  if (typeof value === "number") return Number.isFinite(value) && value > 0 && value <= MAX_PRICE_TENGE && Math.abs(Math.round(value * 100) - value * 100) < 1e-6 ? Math.round(value * 100) / 100 : null;
   let text = value.replace(/[\s\u00a0\u202f]/g, "").replace(/(₸|kzt|тг|тенге|теңге)$/iu, "");
   if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(text)) text = text.replace(/,/g, "");
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(text);
@@ -175,13 +176,19 @@ export async function parseStockFile(bytes: Uint8Array, filename: string): Promi
   return { rows: [], error: "Upload a .csv or .xlsx file." };
 }
 
-/** Builds the download (sku, qty, price, product) or template (sku, qty, price) file. CSV cells go through csvCell. */
+/**
+ * Builds the download (sku, qty, price, current price, product) or template (sku, qty, price) file. CSV cells go
+ * through csvCell. In the download the `price` column is left empty on purpose: a downloaded file that is edited
+ * for qty and uploaded later must not write back prices that someone changed in the editor meanwhile. The
+ * `current price` column is for reading only (the upload ignores it); type a price into `price` to change it.
+ */
+export const CURRENT_PRICE_HEADER = "current price (not imported)";
 export async function buildStockWorkbook(rows: StockWorkbookRow[], format: StockFileFormat): Promise<Uint8Array> {
   const withProduct = rows.some(row => row.product !== undefined);
-  const header = withProduct ? ["sku", "qty", "price", "product"] : ["sku", "qty", "price"];
+  const header = withProduct ? ["sku", "qty", "price", CURRENT_PRICE_HEADER, "product"] : ["sku", "qty", "price"];
   const values = rows.map(row => {
     const price = row.price ?? null;
-    return withProduct ? [row.sku, row.qty, price, row.product ?? ""] : [row.sku, row.qty, price];
+    return withProduct ? [row.sku, row.qty, null, price, row.product ?? ""] : [row.sku, row.qty, price];
   });
   if (format === "csv") {
     const text = "﻿" + [header, ...values].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
@@ -189,7 +196,7 @@ export async function buildStockWorkbook(rows: StockWorkbookRow[], format: Stock
   }
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Stock");
-  sheet.columns = [{ key: "sku", width: 24 }, { key: "qty", width: 10 }, { key: "price", width: 14 }, ...(withProduct ? [{ key: "product", width: 48 }] : [])];
+  sheet.columns = [{ key: "sku", width: 24 }, { key: "qty", width: 10 }, { key: "price", width: 14 }, ...(withProduct ? [{ key: "current", width: 26 }, { key: "product", width: 48 }] : [])];
   sheet.getColumn(1).numFmt = "@"; // SKUs stay text in Excel: 0123 is not turned into 123
   sheet.addRow(header).font = { bold: true };
   for (const row of values) sheet.addRow(row);
@@ -317,13 +324,15 @@ export async function applyStockFile(pool: Pool, rows: StockFileRow[], actorUser
       let broken = false;
       try {
         await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        // Same lock order as the product editor (product, then variant, then price), so the two cannot deadlock.
+        await client.query("SELECT p.id FROM products p JOIN product_variants v ON v.product_id=p.id WHERE v.id=$1 FOR UPDATE OF p", [change.variantId]);
         await client.query("SELECT id FROM product_variants WHERE id=$1 FOR UPDATE", [change.variantId]);
         const current = (await client.query<{ id: string; amount: string; compare: string | null }>("SELECT id,amount_minor::text AS amount,compare_at_minor::text AS compare FROM prices WHERE variant_id=$1 AND market='default' AND currency='KZT' AND is_active FOR UPDATE", [change.variantId])).rows[0];
         if ((current?.amount ?? null) !== baseline) { await client.query("ROLLBACK"); result.conflicts.push(change.sku); continue; }
         const clears = current?.compare != null && BigInt(current.compare) < BigInt(change.toMinor);
         if (current) await client.query("UPDATE prices SET amount_minor=$2,compare_at_minor=$3,version=version+1,updated_at=clock_timestamp() WHERE id=$1", [current.id, change.toMinor, clears ? null : current.compare]);
         else await client.query("INSERT INTO prices(id,variant_id,market,amount_minor) VALUES($1,$2,'default',$3)", [randomUUID(), change.variantId, change.toMinor]);
-        await client.query("UPDATE products SET version=version+1 WHERE id=(SELECT product_id FROM product_variants WHERE id=$1)", [change.variantId]);
+        await client.query("UPDATE products SET version=version+1,updated_at=now() WHERE id=(SELECT product_id FROM product_variants WHERE id=$1)", [change.variantId]);
         await client.query("COMMIT");
         result.pricesApplied++;
         pricesApplied.push({ sku: change.sku, fromMinor: change.fromMinor, toMinor: change.toMinor, clearedCompareAt: clears });

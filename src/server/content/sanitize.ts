@@ -107,8 +107,9 @@ export function sanitizeBlogHtml(input: string): string {
     }
     if (name === "a") {
       if (open.includes("a")) continue;
-      const href = attribute(attributes, "href")?.trim();
-      out += href && SAFE_HREF.test(href) ? `<a href="${escapeAttribute(href)}" rel="noopener noreferrer">` : "<a>";
+      // Decoded once and re-escaped (like img/oembed), so `&amp;` in a query string stays one `&` across saves.
+      const raw = attribute(attributes, "href"), href = raw === null ? null : decodeEntities(raw).trim();
+      out += href && SAFE_HREF.test(href) ? `<a href="${blogAttribute(href)}" rel="noopener noreferrer">` : "<a>";
       open.push(name);
       continue;
     }

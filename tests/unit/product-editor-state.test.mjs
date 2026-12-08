@@ -226,3 +226,11 @@ test("2026-12-08: re-importing over a priced product keeps prices of matching SK
   assert.deepEqual(form.variants.map(v => [v.sku, v.price, v.originalPrice ?? null]), [["010-1", 300000, 350000], ["010-2", null, null]]);
   assert.equal(form.price, 5000, "a simple-product price already set is kept too");
 });
+
+// Review 2026-12-08: imports carry no price; re-importing a simple product keeps its price and compare-at.
+test("re-import of a simple product keeps the price and compare-at", () => {
+  const form = { ...blankForm(), price: 250000, originalPrice: 300000 };
+  const next = applyImportedDraft(form, { name: "Imported", price: null, originalPrice: null }, null);
+  assert.equal(next.price, 250000);
+  assert.equal(next.originalPrice, 300000);
+});

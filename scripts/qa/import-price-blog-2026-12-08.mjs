@@ -1,0 +1,148 @@
+// Browser QA for plan docs/plans/2026-12-08-import-price-stockfile-blog-editor-xl.md against the local QA server
+// (scripts/qa/qa-server-2026-12-08.mjs, temporary DB). Usage:
+//   PLAYWRIGHT=<path to playwright index.mjs> node <this> <qa.json> <outDir> [only]
+// Steps: shop (unpriced hidden), import (no rate field), stock (price column), blog (cover, CKEditor, article).
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright");
+const qa = JSON.parse(readFileSync(process.argv[2], "utf8")), out = process.argv[3], only = process.argv[4] ?? "";
+mkdirSync(out, { recursive: true });
+const results = [], consoleErrors = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? " — " + detail : ""}`); };
+const browser = await chromium.launch({ args: ["--no-sandbox"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
+const context = async (staff = false) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL: qa.origin });
+  if (staff) await ctx.addCookies([{ name: "grmn-auth.session_token", value: qa.staffCookie, domain: "localhost", path: "/" }]);
+  return ctx;
+};
+const watch = (page, label) => {
+  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource.*(404|favicon)|Download the React DevTools|\[HMR\]|webpack-hmr/.test(m.text())) consoleErrors.push(`${label}: ${m.text().slice(0, 300)}`); });
+  page.on("pageerror", e => consoleErrors.push(`${label}: pageerror ${String(e.message).slice(0, 300)}`));
+  return page;
+};
+const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: false });
+let current = null;
+async function step(name, fn) {
+  if (only && !name.includes(only)) return;
+  try { await fn(); } catch (error) { if (current) await current.screenshot({ path: `${out}/fail-${name}.png` }).catch(() => {}); check(`${name} (threw)`, false, String(error.message).split("\n")[0]); }
+}
+const productStatus = async (page, code) => (await page.goto(`/en/p/${code}`, { waitUntil: "domcontentloaded", timeout: 180000 }))?.status();
+
+await step("shop", async () => {
+  const page = current = watch(await (await context()).newPage(), "shop");
+  check("priced product page opens", (await productStatus(page, qa.priced.code)) === 200);
+  check("unpriced published product is hidden (404)", (await productStatus(page, qa.unpriced.code)) === 404);
+  await page.goto("/en/search?q=QA", { waitUntil: "networkidle", timeout: 180000 });
+  const text = await page.locator("main").innerText();
+  check("search lists the priced product, not the unpriced one", text.includes("QA Forerunner Priced") && !text.includes("QA Venu Unpriced"));
+  check("no $ on the shop", !/\$/.test(text));
+});
+
+await step("import", async () => {
+  const page = current = watch(await (await context(true)).newPage(), "import");
+  await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
+  await page.getByRole("button", { name: /^Add product$/i }).first().click();
+  await page.getByRole("button", { name: /Import from garmin\.com/i }).click();
+  const dialog = page.getByRole("dialog").last();
+  await dialog.getByLabel(/link/i).first().waitFor({ timeout: 60000 });
+  const text = await dialog.innerText();
+  check("import dialog has no exchange-rate field", !/rate|KZT per|курс|бағам/i.test(text), text.replace(/\s+/g, " ").slice(0, 160));
+  await shot(page, "01-import-dialog");
+});
+
+await step("stock", async () => {
+  const page = current = watch(await (await context(true)).newPage(), "stock");
+  const file = `${out}/stock-qa.csv`;
+  // QA-PRICED: qty only (price kept); QA-UNPRICED: qty and a first price (becomes visible).
+  writeFileSync(file, "sku,qty,price\nQA-PRICED,4,\nQA-UNPRICED,2,199990\n");
+  await page.goto("/admin/products", { waitUntil: "networkidle", timeout: 240000 });
+  await page.getByRole("button", { name: /^Upload stock file$/i }).first().click();
+  const dialog = page.getByRole("dialog").last();
+  await dialog.locator("input[type=file]").setInputFiles(file);
+  await dialog.getByText(/^Price changes/).first().waitFor({ timeout: 60000 });
+  const preview = await dialog.innerText();
+  check("preview lists one price change (QA-UNPRICED → 199 990)", /QA-UNPRICED/.test(preview) && /199[\s  ]?990/.test(preview), preview.replace(/\s+/g, " ").slice(0, 300));
+  await shot(page, "02-stock-preview");
+  await dialog.getByRole("button", { name: /^Apply \d+ change/ }).click();
+  await dialog.getByText(/price updated/i).first().waitFor({ timeout: 60000 });
+  await shot(page, "03-stock-applied");
+  const shop = watch(await (await context()).newPage(), "shop-after");
+  check("unpriced product is visible once priced", (await productStatus(shop, qa.unpriced.code)) === 200);
+  const priced = await shop.locator("main").innerText();
+  check("its price shows in ₸", /199[\s  ]?990/.test(priced) && /₸/.test(priced) && !/\$/.test(priced));
+  await productStatus(shop, qa.priced.code);
+  check("qty-only row kept the old price (250 000 ₸)", /250[\s  ]?000/.test(await shop.locator("main").innerText()));
+});
+
+await step("blog", async () => {
+  const page = current = watch(await (await context(true)).newPage(), "blog-admin");
+  await page.goto("/admin/blogs", { waitUntil: "networkidle", timeout: 240000 });
+  await page.getByRole("button", { name: /Write New Article/i }).click();
+  const dialog = page.getByRole("dialog").last();
+  await dialog.getByPlaceholder(/How to Train/).fill("QA CKEditor article");
+  await dialog.getByPlaceholder("train-for-first-marathon").fill("qa-ckeditor-article");
+  await dialog.getByPlaceholder(/Short teaser/).fill("QA excerpt");
+  // Cover upload (the field's own file input, outside the editor).
+  await dialog.locator("input[type=file]:not(.ck input)").first().setInputFiles("public/images/products/1228429.jpg");
+  await dialog.getByRole("button", { name: /Replace picture/ }).waitFor({ timeout: 60000 });
+  const cover = await dialog.getByLabel("Cover picture path or URL").inputValue();
+  check("cover uploads to /uploads/blog/", /^\/uploads\/blog\/\d{4}\/[\w-]+\.jpg$/.test(cover), cover);
+  // Body: text, a picture uploaded into the editor, a YouTube link.
+  const editable = dialog.locator(".ck-editor__editable").first();
+  await editable.waitFor({ timeout: 120000 });
+  await editable.click();
+  await page.keyboard.type("Training with intervals.");
+  await page.keyboard.press("Enter");
+  await dialog.locator(".ck input[type=file]").first().setInputFiles("public/images/blog/garmin-for-truck-drivers.jpg");
+  await editable.locator('img[src^="/uploads/blog/"]').first().waitFor({ timeout: 60000 });
+  await dialog.getByRole("button", { name: /Insert media/i }).click();
+  const url = page.locator(".ck-media-form input, .ck-dialog input, .ck-balloon-panel input").last();
+  await url.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await url.press("Enter");
+  await editable.locator(".ck-media__wrapper").first().waitFor({ timeout: 30000 });
+  check("editor holds text, picture and video", (await editable.locator("p").count()) >= 1 && (await editable.locator("img").count()) >= 1);
+  await shot(page, "04-blog-editor-en");
+  // RU tab: the translation body uses the same editor.
+  await dialog.getByRole("tab", { name: /RU|Рус/ }).click();
+  const ruEditable = dialog.locator(".ck-editor__editable").first();
+  await ruEditable.waitFor({ timeout: 60000 });
+  await dialog.getByLabel(/^Title/).first().fill("QA статья").catch(async () => { await dialog.locator("input[aria-label]").first().fill("QA статья"); });
+  await ruEditable.click();
+  await page.keyboard.type("Интервальные тренировки.");
+  await page.waitForTimeout(500);
+  await shot(page, "05-blog-editor-ru");
+  await dialog.getByRole("tab", { name: /EN|Eng/ }).click();
+  await page.waitForTimeout(800);
+  await dialog.locator('button[type="submit"]').click();
+  await dialog.waitFor({ state: "detached", timeout: 60000 }).catch(() => {});
+  check("article saved (modal closed)", !(await page.getByRole("dialog").count()));
+
+  const reader = watch(await (await context()).newPage(), "article");
+  current = reader;
+  const response = await reader.goto("/en/blog/qa-ckeditor-article", { waitUntil: "networkidle", timeout: 180000 });
+  check("article EN opens", response?.status() === 200);
+  const html = await reader.locator("article, main").first().innerHTML();
+  check("article shows the uploaded cover", html.includes(encodeURIComponent(cover)) || html.includes(cover));
+  check("article body shows the editor picture", (await reader.locator('img[src^="/uploads/blog/"]').count()) >= 1 || /%2Fuploads%2Fblog%2F/.test(html));
+  const poster = reader.locator("[data-yt-id]").first();
+  check("article shows a YouTube poster", (await poster.count()) === 1);
+  await reader.screenshot({ path: `${out}/06-article-en.png`, fullPage: true });
+  await poster.click();
+  await reader.locator('iframe[src*="youtube-nocookie.com/embed/dQw4w9WgXcQ"]').waitFor({ timeout: 15000 });
+  check("poster click plays the video inline", true);
+  await reader.goto("/ru/blog/qa-ckeditor-article", { waitUntil: "networkidle", timeout: 180000 });
+  const ru = await reader.locator("main").innerText();
+  check("article RU shows the RU title and body", ru.includes("QA статья") && ru.includes("Интервальные тренировки."));
+  await reader.screenshot({ path: `${out}/07-article-ru.png`, fullPage: true });
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: qa.origin });
+  const phone = watch(await mobile.newPage(), "article-mobile");
+  await phone.goto("/en/blog/qa-ckeditor-article", { waitUntil: "networkidle", timeout: 180000 });
+  const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check("mobile article has no horizontal overflow", overflow <= 1, `overflow ${overflow}px`);
+  await phone.screenshot({ path: `${out}/08-article-mobile.png`, fullPage: true });
+});
+
+check("no console errors", consoleErrors.length === 0, consoleErrors.slice(0, 5).join(" | "));
+await browser.close();
+const failed = results.filter(r => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);
