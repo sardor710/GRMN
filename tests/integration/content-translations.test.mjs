@@ -133,3 +133,15 @@ test("admin HTTP: the SEO screen's PATCH merges a ru SEO overlay without losing 
   const after=(await patched.json()).product;
   assert.equal(after.seoTitle,"English SEO"); assert.equal(after.translations.ru.seoTitle,"Русский SEO"); assert.equal(after.translations.kk.name,"Қазақша");
 });
+
+// 2026-12-08 (owner): blog bodies come from CKEditor (pictures, YouTube, tables) in every language.
+test("a CKEditor blog body keeps pictures, tables and YouTube blocks in EN and RU; scripts and handlers are removed; plain RU text stays as typed",async()=>{
+  const cms=await service(),slug=`ckeditor-${++serial}`;
+  const body='<h2>Run</h2><p onclick="x()">Go <strong>fast</strong></p><figure class="image"><img src="/uploads/blog/run.jpg" alt="Run" onerror="x()"><figcaption>Morning</figcaption></figure><figure class="media"><oembed url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></oembed></figure><script>alert(1)</script><figure class="table"><table><tbody><tr><td>1</td></tr></tbody></table></figure>';
+  const clean='<h2>Run</h2><p>Go <strong>fast</strong></p><figure class="image"><img src="/uploads/blog/run.jpg" alt="Run"><figcaption>Morning</figcaption></figure><figure class="media"><oembed url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></oembed></figure><figure class="table"><table><tbody><tr><td>1</td></tr></tbody></table></figure>';
+  const saved=await cms.save("blogs",admin,{title:"CK",slug,content:body,coverImage:"/uploads/blog/cover.jpg",status:"published",translations:{ru:{title:"СК",content:body},kk:{title:"ҚК",content:"Қашықтық < 5 км және жылдамдық > 3"}}});
+  assert.equal(saved.content,clean);
+  assert.equal(saved.translations.ru.content,clean);
+  assert.equal(saved.translations.kk.content,"Қашықтық < 5 км және жылдамдық > 3","plain-text translations are lossless");
+  assert.equal(saved.coverImage,"/uploads/blog/cover.jpg");
+});

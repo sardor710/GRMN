@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Permission, Principal } from "../context.ts";
 import { AuthFailure } from "../auth/config.ts";
 import { adminDTO, blogInput, bannerInput, homepageInput } from "../auth/admin-schemas.ts";
-import { plainText, sanitizeRichText } from "../content/sanitize.ts";
+import { plainText, sanitizeBlogHtml } from "../content/sanitize.ts";
 import { writeProduct } from "./catalog-write.ts";
 import { assertPurgeable, deleteVariantReferences, purgeVariantStock } from "./catalog-purge.ts";
 import { CONTENT_INVALIDATE_KIND } from "../content/events.ts";
@@ -162,7 +162,7 @@ export function createCMSService({pool,authorize}:Options) {
     const {translations:sentHomepage,...homepageConfig}=homepage?record(rest.config):{} as Record<string,unknown>;
     const fields=homepage?{...rest,config:homepageConfig}:rest,incoming=homepage?sentHomepage:sentTranslations;
     // Task 18A: editor rich text is sanitized before it is stored; the excerpt is shown as text, so it is plain text.
-    const data=kind==="blog"?{...fields,content:sanitizeRichText(String(fields.content??"")),...(typeof fields.excerpt==="string"?{excerpt:plainText(fields.excerpt)}:{})}:fields;
+    const data=kind==="blog"?{...fields,content:sanitizeBlogHtml(String(fields.content??"")),...(typeof fields.excerpt==="string"?{excerpt:plainText(fields.excerpt)}:{})}:fields;
     if(homepage)await client.query("SELECT pg_advisory_xact_lock(hashtextextended('cms:homepage',0))");
     const old=homepage?(await client.query("SELECT * FROM pages WHERE kind='homepage' ORDER BY id LIMIT 1 FOR UPDATE")).rows[0]:data.id?(await client.query("SELECT * FROM pages WHERE id=$1 AND kind=$2 FOR UPDATE",[data.id,kind])).rows[0]:undefined;
     if(data.id&&!old)return fail("NOT_FOUND",404,"Content was not found");
@@ -173,6 +173,9 @@ export function createCMSService({pool,authorize}:Options) {
     // The new version carries the previous version's overlays, with any sent locale replaced.
     const previous=old?(await client.query("SELECT jsonb_object_agg(t.locale,t.content) AS translations FROM page_version_translations t JOIN page_versions pv ON pv.id=t.version_id WHERE pv.page_id=$1 AND pv.version=$2",[id,oldVersion])).rows[0]?.translations:undefined;
     const translations=mergedTranslations(previous,incoming,kind==="blog"?BLOG_SPEC:kind==="banner"?BANNER_SPEC:HOMEPAGE_SPEC,kind==="blog"?BLOG_HTML_FIELDS:undefined);
+    // 2026-12-08: translated blog bodies come from the same CKEditor; HTML ones are sanitized like the base body
+    // (plain-text translations stay lossless: the article renders them as text).
+    if(kind==="blog")for(const locale of LOCALES){const overlay=translations[locale] as Record<string,unknown>|undefined;if(overlay&&typeof overlay.content==="string"&&/<[a-z][\s\S]*>/i.test(overlay.content))overlay.content=sanitizeBlogHtml(overlay.content);}
     const slug=kind==="blog"?String(data.slug||String(data.title).toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,"-").replace(/^-|-$/g,"")||id):null;
     if(old?.slug&&slug!==old.slug)return fail("CONFLICT",409,"Changing a public URL requires a redirect workflow");
     if(old)await client.query("UPDATE pages SET version=$2 WHERE id=$1",[id,next]);

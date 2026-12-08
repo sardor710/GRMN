@@ -46,6 +46,81 @@ export function sanitizeRichText(input: string): string {
   return out;
 }
 
+// 2026-12-08 (owner): blog bodies are written in CKEditor 5. The same tokenizer as sanitizeRichText (linear,
+// balanced), with what the editor produces for text, headings, lists, links, quotes, tables, pictures and
+// YouTube media blocks. Pictures: /uploads/… or https only (CKEditor uploads go to /uploads/blog). Media: YouTube
+// only, kept as the editor's <figure class="media"><oembed url> block, which the article page turns into a
+// click-to-play poster. Attribute values are decoded once and re-escaped, so the result is idempotent.
+const BLOG_TAGS = new Set([...ALLOWED, "h2", "h3", "h4", "s", "hr", "figure", "figcaption", "img", "oembed", "table", "thead", "tbody", "tr", "th", "td"]);
+const BLOG_VOID = new Set(["br", "hr", "img"]);
+const FIGURE_CLASSES = new Set(["image", "image-style-side", "image-style-align-left", "image-style-align-right", "image-style-align-center", "image-style-block-align-left", "image-style-block-align-right", "media", "table"]);
+const BLOG_IMAGE_SRC = /^(https:\/\/[^\s"'<>\\]+|\/uploads\/(?!.*\.\.)[^\s"'<>\\?#]+)$/i;
+const YOUTUBE_URL = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}([?&#][^\s"'<>\\]*)?$/;
+const decodeEntities = (value: string) => value
+  .replace(/&#(\d{1,7});/g, (_, code: string) => { const n = Number(code); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ""; })
+  .replace(/&#x([0-9a-f]{1,6});/gi, (_, code: string) => { const n = parseInt(code, 16); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ""; })
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const blogAttribute = (value: string) => decodeEntities(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function blogOpenTag(name: string, attributes: string): string | null {
+  const get = (key: string) => { const value = attribute(attributes, key); return value === null ? null : decodeEntities(value).trim(); };
+  if (name === "img") {
+    const src = get("src");
+    if (!src || !BLOG_IMAGE_SRC.test(src)) return null;
+    const alt = get("alt");
+    return `<img src="${blogAttribute(src)}"${alt !== null ? ` alt="${blogAttribute(alt)}"` : ""}>`;
+  }
+  if (name === "figure") {
+    const classes = (get("class") ?? "").split(/\s+/).filter(token => FIGURE_CLASSES.has(token));
+    return classes.length ? `<figure class="${[...new Set(classes)].join(" ")}">` : "<figure>";
+  }
+  if (name === "oembed") {
+    const url = get("url");
+    return url && YOUTUBE_URL.test(url) ? `<oembed url="${blogAttribute(url)}">` : null;
+  }
+  if (name === "td" || name === "th") {
+    const span = (key: string) => { const value = get(key); return value && /^([1-9]|1[0-9]|20)$/.test(value) ? ` ${key}="${value}"` : ""; };
+    return `<${name}${span("colspan")}${span("rowspan")}>`;
+  }
+  return `<${name}>`;
+}
+
+/** Sanitized blog body HTML (CKEditor output). Used on save (base and translations) and again when rendering. */
+export function sanitizeBlogHtml(input: string): string {
+  const cleaned = String(input ?? "").replace(/<!--[\s\S]*?(-->|$)/g, "").replace(DROP_WITH_CONTENT, "");
+  const open: string[] = [];
+  let out = "";
+  for (const token of cleaned.match(/<\/?[A-Za-z][^<>]*>|<|>|[^<>]+/g) ?? []) {
+    if (token === "<") { out += "&lt;"; continue; }
+    if (token === ">") { out += "&gt;"; continue; }
+    if (!token.startsWith("<")) { out += token; continue; }
+    const tag = /^<(\/?)([A-Za-z][A-Za-z0-9]*)([^<>]*?)\/?>$/.exec(token);
+    if (!tag) continue;
+    const [, closing, rawName, attributes] = tag, name = rawName.toLowerCase();
+    if (!BLOG_TAGS.has(name)) continue;
+    if (BLOG_VOID.has(name)) { if (!closing) { const html = blogOpenTag(name, attributes); if (html) out += html; } continue; }
+    if (closing) {
+      const at = open.lastIndexOf(name);
+      if (at < 0) continue;
+      while (open.length > at) out += `</${open.pop()}>`;
+      continue;
+    }
+    if (name === "a") {
+      if (open.includes("a")) continue;
+      const href = attribute(attributes, "href")?.trim();
+      out += href && SAFE_HREF.test(href) ? `<a href="${escapeAttribute(href)}" rel="noopener noreferrer">` : "<a>";
+      open.push(name);
+      continue;
+    }
+    const html = blogOpenTag(name, attributes);
+    if (!html) continue;
+    out += html;
+    open.push(name);
+  }
+  while (open.length) out += `</${open.pop()}>`;
+  return out;
+}
+
 /** Plain text for fields shown as text (excerpts, meta descriptions): every tag is removed. */
 export function plainText(input: string): string {
   return input.replace(/<!--[\s\S]*?(-->|$)/g, "").replace(DROP_WITH_CONTENT, "").replace(/<\/?[A-Za-z][^<>]*>/g, "").replace(/\s+/g, " ").trim();
