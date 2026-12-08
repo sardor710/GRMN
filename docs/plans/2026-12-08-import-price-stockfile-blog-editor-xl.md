@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | W1 | 0/21 | 2026-12-08 | Task 1 import without rate |
+| Executing | W4 | 21/26 | 2026-12-08 | Task 9 verify and package |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -67,54 +67,54 @@ Gaps: none. Waves run **serially by me in one worktree** (shared messages files 
 ---
 
 ## 5. Tasks
-- [ ] **S1** `git switch -c import-price-blog-editor 18447a5` — verify `git log -1 --oneline` shows 18447a5.
+- [x] **S1** branch `import-price-blog-editor` created at 18447a5. `git switch -c import-price-blog-editor 18447a5` — verify `git log -1 --oneline` shows 18447a5.
 
 ### Task 1 (M1): Import without rate
 **Files:** `src/lib/import/garmin-parse.js` (`parseGarminProduct`, lines ~394–520), `src/lib/import/garmin-parse.ts` (`GarminDraft.price: number | null`), `src/app/api/admin/import/garmin/route.ts:160-195`, `src/components/admin/product-editor/GarminImportDialog.tsx`, `tests/garmin-import.test.mjs`.
 **Produces:** `parseGarminProduct(html, { sourceUrl, now? })` → draft with `price: null`, variants `price: null`, no `originalPrice`, no `sourcePrice`, `stock: 0`.
-- [ ] 1.1 Update test `parses without a rate and leaves prices empty`: assert the above on the existing fixture; remove rate cases. Run `node --test tests/garmin-import.test.mjs` → FAIL.
-- [ ] 1.2 Implement in parser + types; route drops `rateKztPerUsd` validation and `saveSettings`; dialog drops rate input/prefill/`DEFAULT_RATE`, preview shows "Price: not set". Check the draft→editor mapping keeps `null` (not 0). Run test → PASS. Commit.
+- [x] 1.1 (red: 4 tests failed on rate requirement) Update test `parses without a rate and leaves prices empty`: assert the above on the existing fixture; remove rate cases. Run `node --test tests/garmin-import.test.mjs` → FAIL.
+- [x] 1.2 (`node --test tests/garmin-import.test.mjs` 20/20; sourcePrice no longer stored on new imports; old products keep theirs) Implement in parser + types; route drops `rateKztPerUsd` validation and `saveSettings`; dialog drops rate input/prefill/`DEFAULT_RATE`, preview shows "Price: not set". Check the draft→editor mapping keeps `null` (not 0). Run test → PASS. Commit.
 
 ### Task 2 (M1): Save and publish without a price; refuse removing an existing price
 **Files:** `src/server/catalog/variant-sync.ts:134,288`, `src/app/admin/products/_components/ProductsScreen.tsx:535-560,1127`, `src/components/admin/product-editor/tabs/GeneralTab.tsx:124`, `src/components/admin/product-editor/LegacyVariantsTable.tsx:333`, product publish validation (find via `tests/publish-price.test.mjs`), `tests/publish-price.test.mjs`, `tests/integration/` catalog test (pick the file covering listing).
-- [ ] 2.1 Tests: `active variant without price saves` (variant-sync no longer throws at :134); `price 0 is stored as no price` (no prices row); `clearing an existing price is refused` (error text above); `unpriced published product is not in listing, search or sitemap; appears after price set`. Run → FAIL.
-- [ ] 2.2 Server: remove the :134 rule; before step 7, if price is null/0 and an active price row exists → `invalid("A price can't be removed — set the variant to Draft to hide it")`; treat 0 as null. Relax publish validation the same way.
-- [ ] 2.3 Client: drop the blocking `unpriced` guard and `required` on the price field; show a non-blocking note "N variant(s) without a price are hidden from the shop"; LegacyVariantsTable shows a hint instead of an error. `variants-state.ts` keeps the "noPrice" readiness label.
-- [ ] 2.4 Run tests → PASS; `npm run typecheck`. Commit.
+- [x] 2.1 (red 4/14 in cms-product-write) Tests: `active variant without price saves` (variant-sync no longer throws at :134); `price 0 is stored as no price` (no prices row); `clearing an existing price is refused` (error text above); `unpriced published product is not in listing, search or sitemap; appears after price set`. Run → FAIL.
+- [x] 2.2 (actual save path is `catalog-write.ts` → `variant-sync.ts`; `service.ts` setStatus no longer 409s without a price row; legacy `productDTO` returns null price instead of 503) Server: remove the :134 rule; before step 7, if price is null/0 and an active price row exists → `invalid("A price can't be removed — set the variant to Draft to hide it")`; treat 0 as null. Relax publish validation the same way.
+- [x] 2.3 (production editor is `ProductEditor` → `editor-state.ts validateForm`; `ProductsScreen` is the JSON-store fallback and keeps the old rule; GeneralTab hints `general.priceHiddenHint`/`variantsHiddenHint`; re-import keeps prices by SKU) Client: drop the blocking `unpriced` guard and `required` on the price field; show a non-blocking note "N variant(s) without a price are hidden from the shop"; LegacyVariantsTable shows a hint instead of an error. `variants-state.ts` keeps the "noPrice" readiness label.
+- [x] 2.4 (integration cms-product-write 14/14, admin-products-bulk 14/14, catalog-variants 14/14; unit 950/950 after fixing cms-product-command; legacy 363/363; tsc clean; i18n 0 findings; commit 6b8fbbe) Run tests → PASS; `npm run typecheck`. Commit.
 
 ### Task 3 (M2): Stock file parse/export with price
 **Files:** `src/server/inventory/stock-file.ts`, `tests/unit/stock-file.test.mjs`.
 **Produces:** `StockFileRow { line; sku; qty: number | null /*null=keep*/; price: number | null /*whole tenge, null=keep*/; raw; error?: string }`; `StockWorkbookRow { sku; qty; price: number | null; product? }`; headers price: `price`, `цена`, `баға`.
-- [ ] 3.1 Tests: header variants; no price column → `price: null` everywhere; `12990`, `"12 990"`, `"12990.0"`, number cell 12990 → 12990; `0`, `-5`, `12.5`, `abc` → row error "price must be a whole number above 0"; empty qty+price → skipped; workbook export writes 4 columns. Run `npm run test:unit` → FAIL.
-- [ ] 3.2 Implement. Run → PASS. Commit.
+- [x] 3.1 (red 5/16) Tests: header variants; no price column → `price: null` everywhere; `12990`, `"12 990"`, `"12990.0"`, number cell 12990 → 12990; `0`, `-5`, `12.5`, `abc` → row error "price must be a whole number above 0"; empty qty+price → skipped; workbook export writes 4 columns. Run `npm run test:unit` → FAIL.
+- [x] 3.2 (unit stock-file 16/16; revision: prices accept up to 2 decimals (tiyn) so an unchanged round trip of an editor price like 12500.5 stays unchanged) Implement. Run → PASS. Commit.
 
 ### Task 4 (M2): Preview and apply prices
 **Files:** `src/server/inventory/stock-file.ts` (preview/apply), `src/server/inventory/stock-file-http.ts`, `src/app/admin/products/_components/StockFileDialog.tsx`, `tests/integration/stock-file.test.mjs`.
 **Produces:** `StockFilePreview.priceChanges: { variantId; sku; product; fromMinor: string | null; toMinor: string; clearsCompareAt: boolean }[]`; apply result adds `pricesApplied`.
-- [ ] 4.1 Integration tests: round trip unchanged → 0 changes; qty-only row keeps price; price-only row keeps on-hand; both; compare-at cleared when new price > compare; price changed between preview and apply → reported conflict, not written; listing shows the new price after apply. Run → FAIL.
-- [ ] 4.2 Implement: export joins the active KZT `default`-market price (minor → tenge). Apply writes prices in the stock transaction with the same statements as `product-projection.ts:166-167` (update version+1 / insert), plus compare-at clearing, plus `audit(client, userId, "catalog.price_file", …)`; baseline = preview's `fromMinor`.
-- [ ] 4.3 Dialog: table columns qty from→to, price from→to (₸), "old price removed" badge, invalid rows with reasons; help text "Leave price empty to keep the current price". Run tests → PASS. Commit.
+- [x] 4.1 (red 6/11) Integration tests: round trip unchanged → 0 changes; qty-only row keeps price; price-only row keeps on-hand; both; compare-at cleared when new price > compare; price changed between preview and apply → reported conflict, not written; listing shows the new price after apply. Run → FAIL.
+- [x] 4.2 (integration stock-file 11/11 incl. storefront shows the new price; one tx per SKU, FOR UPDATE baseline check, product version bump) Implement: export joins the active KZT `default`-market price (minor → tenge). Apply writes prices in the stock transaction with the same statements as `product-projection.ts:166-167` (update version+1 / insert), plus compare-at clearing, plus `audit(client, userId, "catalog.price_file", …)`; baseline = preview's `fromMinor`.
+- [x] 4.3 (tsc clean, i18n 0 findings, commit a78adef; visual check in 9.2) Dialog: table columns qty from→to, price from→to (₸), "old price removed" badge, invalid rows with reasons; help text "Leave price empty to keep the current price". Run tests → PASS. Commit.
 
 ### Task 5 (M3): Blog content sanitizer accepts editor HTML
 **Files:** `src/server/content/sanitize.ts` (new `sanitizeBlogHtml(input: string): string`), `src/lib/cms/content-input.js` (`sanitizeBlogContent` → uses it), `src/server/cms/service.ts:169`, `tests/unit/sanitize.test.mjs`.
-- [ ] 5.1 Tests `sanitizeBlogHtml`: keeps `h2–h4, p, br, strong, em, u, a[href safe], ul/ol/li, blockquote, table/thead/tbody/tr/th/td, figure[class=image|media|table], img[src=/uploads/…|https://…][alt], figcaption, oembed[url=YouTube]`; drops `script, style, iframe, on*`, `javascript:` hrefs/srcs, non-YouTube oembed, all other classes/styles; Word paste sample → clean; idempotent. Run → FAIL.
-- [ ] 5.2 Implement by extending the existing tokenizer approach (per-tag attribute allowlist; YouTube check via `isAllowedOverviewMediaUrl`). Wire base + translated content through it. Run → PASS. Commit.
+- [x] 5.1 Tests `sanitizeBlogHtml`: keeps `h2–h4, p, br, strong, em, u, a[href safe], ul/ol/li, blockquote, table/thead/tbody/tr/th/td, figure[class=image|media|table], img[src=/uploads/…|https://…][alt], figcaption, oembed[url=YouTube]`; drops `script, style, iframe, on*`, `javascript:` hrefs/srcs, non-YouTube oembed, all other classes/styles; Word paste sample → clean; idempotent. Run → FAIL. *(4 new tests red, then green)*
+- [x] 5.2 Implement by extending the existing tokenizer approach (per-tag attribute allowlist; YouTube check via `isAllowedOverviewMediaUrl`). Wire base + translated content through it. Run → PASS. Commit. *(ad9ca48: sanitize.test 9/9; content-translations integration 7/7 incl. EN+RU CKEditor body kept, script/handlers removed, plain KK text lossless; blog content limit 50k→100k like translations)*
 
 ### Task 6 (M3): Blog admin — cover upload and CKEditor body
 **Files:** `src/app/api/admin/uploads/route.ts:9` (add `"blog"`), new `src/components/admin/blog-editor/BlogBodyEditor.tsx` (+ `.module.css`), `src/app/admin/blogs/_components/BlogsScreen.tsx` (cover ~383, body ~437, `BlogTranslationFields` ~585), `src/components/admin/product-editor/upload.ts` (accept folder param if missing).
 **Produces:** `<BlogBodyEditor value: string; onChange(html: string); label: string />`, loaded with `next/dynamic({ ssr: false })`.
-- [ ] 6.1 Editor config from `OverviewEditor.tsx` (same plugins minus overview-specific HTML support; upload adapter → folder `blog`; MediaEmbed YouTube-only; `licenseKey: "GPL"`). Plain-text old bodies are wrapped into `<p>` paragraphs on load.
-- [ ] 6.2 Cover: Upload button + thumbnail preview + Remove, path input kept.
-- [ ] 6.3 RU/KK translation body uses the same editor; check auto-translate keeps HTML (Review Focus 5).
-- [ ] 6.4 `npm run typecheck && npm run lint`. Commit.
+- [x] 6.1 Editor config from `OverviewEditor.tsx` (same plugins minus overview-specific HTML support; upload adapter → folder `blog`; MediaEmbed YouTube-only; `licenseKey: "GPL"`). Plain-text old bodies are wrapped into `<p>` paragraphs on load.
+- [x] 6.2 Cover: Upload button + thumbnail preview + Remove, path input kept.
+- [x] 6.3 RU/KK translation body uses the same editor; check auto-translate keeps HTML (Review Focus 5).
+- [x] 6.4 `npm run typecheck && npm run lint`. Commit. *(339971b: tsc + eslint clean; BlogBodyEditor/BlogBodyField/BlogCoverField/text-to-html; auto-translate already treats blog `content` as HTML (translate-runtime.ts:36, text nodes only); Escape in a CKEditor popup no longer closes AdminModal; empty body refused client-side; unit 960/960)*
 
 ### Task 7 (M3): Article page renders images and video
 **Files:** `src/app/[lang]/blog/[slug]/page.tsx:129-140`, new `src/components/blog/BlogBody.tsx` (client; `renderOverviewVideos` + click-to-play like `OverviewContent.tsx:18-41`), its CSS module (images full width, captions, tables scroll on mobile, 16:9 video).
-- [ ] 7.1 Render rich bodies through `sanitizeBlogHtml` then `BlogBody`; plain-text bodies keep `splitParagraphs`. No CSP header blocks youtube-nocookie frames (checked: only `/uploads` and content routes set CSP).
-- [ ] 7.2 Commit.
+- [x] 7.1 Render rich bodies through `sanitizeBlogHtml` then `BlogBody`; plain-text bodies keep `splitParagraphs`. No CSP header blocks youtube-nocookie frames (checked: only `/uploads` and content routes set CSP).
+- [x] 7.2 Commit. *(339971b: BlogBody + BlogBody.module.css; `playYoutubePoster` exported from OverviewContent)*
 
 ### Task 8 (M4): Admin messages
-- [ ] 8.1 Add/remove keys in `messages/admin/{en,ru,kk}/` for import, products, stock file, blogs; verify `node scripts/check-admin-i18n.mjs` clean. Commit.
+- [x] 8.1 Add/remove keys in `messages/admin/{en,ru,kk}/` for import, products, stock file, blogs; verify `node scripts/check-admin-i18n.mjs` clean. Commit. *(blog.json editor.*/cover.* in EN/RU/KK; blog-editor added to blog scope; `--all`: 0 findings)*
 
 ### Task 9 (M5): Verify and package
 - [ ] 9.1 `npm run typecheck`, `npm run lint`, `npm run test:legacy`, `npm run test:unit`, `npm run test:integration`, `npm run check:boundaries` — record results here.
@@ -141,4 +141,4 @@ No migration: `deploy/ops/switch-version.sh 18447a5`. Prices changed through the
 Delivered: · Checks run: · Gaps: · Follow-ups:
 
 ## Handoff
-Plan drafted 2026-12-08, awaiting approval. Work goes on new branch `import-price-blog-editor` off live 18447a5 in /home/nick/worktrees/grmn-discounts-photos. No code changed yet.
+Executing on branch `import-price-blog-editor` (off live 18447a5) in /home/nick/worktrees/grmn-discounts-photos. M1 done (6b8fbbe), M2 done (a78adef), M3+M4 done (ad9ca48, 339971b). Next: Task 9 full checks, browser QA, review, docker build. Integration tests run locally (temporary postgres, ~20 s per file).
