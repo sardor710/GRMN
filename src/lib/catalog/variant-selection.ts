@@ -77,3 +77,25 @@ export function resolvePageVariant<T extends SelectableVariant>(variants: readon
   const wanted = sku.trim().toLowerCase();
   return wanted ? variants.find((v) => v.sku.trim().toLowerCase() === wanted) ?? null : null;
 }
+
+/**
+ * Owner 2026-12-09: the product page heading names what the shopper picked. A variant's "Version" (or "Model")
+ * value wins when it is a fuller form of the model name, as garmin.com writes it: "fēnix 8 Pro – MicroLED" for the
+ * model "fēnix® 8 Pro". Short values that don't repeat the name ("Pro", "Bundle") would make a poor heading, so then
+ * the display name typed for the variant, or else the product name, stays.
+ */
+const comparable = (text: string) =>
+  text.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[®™©]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+const VERSION_KEYS = ["version", "model"];
+
+export function productHeading(title: string, variant?: { modelName?: string; options?: Readonly<Record<string, string>> }): string {
+  const name = variant?.modelName?.trim() || title;
+  for (const key of VERSION_KEYS) {
+    const version = variant?.options?.[key]?.trim();
+    if (!version) continue;
+    const full = comparable(version), base = comparable(name);
+    if (base && full.length > base.length && full.includes(base)) return version;
+  }
+  return name;
+}

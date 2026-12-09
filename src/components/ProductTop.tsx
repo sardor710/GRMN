@@ -13,7 +13,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { GarminBadge } from "@/components/GarminBadge";
 import { VariantPicker } from "@/components/product/VariantPicker";
 import { useProductVariant } from "@/components/product/ProductVariantContext";
-import { resolvePageVariant } from "@/lib/catalog/variant-selection";
+import { productHeading, resolvePageVariant } from "@/lib/catalog/variant-selection";
 import { parseProductPath, variantHref } from "@/lib/catalog/product-url";
 import { isPurchasable, selectValue } from "@/lib/cms/product-variants";
 import { commerceVariantModel } from "@/lib/cms/commerce-variant-model";
@@ -351,8 +351,8 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
             ))}
           </nav>
           <h1 className="g-heading g-h1 mb-1 text-black">
-            {/* Owner 2026-12-09: a page selling several models (Montana 710 / 710i / 760i) names the selected one. */}
-            {variant?.modelName || product.title}
+            {/* Owner 2026-12-09: the heading names the selected model / version (productHeading). */}
+            {productHeading(product.title, variant)}
           </h1>
           <p className="text-[14px] leading-[21px] text-black">{t("partNumber", { partNumber })}</p>
 
