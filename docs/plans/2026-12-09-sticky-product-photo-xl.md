@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done | W2 | 4/4 | 2026-12-09 | Owner says "Deploy" (switch-version.sh 1b5d2e6 + restart proxy; rollback 8c27067) |
+| Done | W2 | 4/4 | 2026-12-09 | Deployed live grmn:1b5d2e6 (rollback switch-version.sh 8c27067) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
