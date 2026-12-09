@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Draft – plan | – | 0/4 | 2026-12-09 | Await owner approval of requirement + plan |
+| Executing | W2 | 2/4 | 2026-12-09 | Task 2.1 build + staging |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -46,8 +46,8 @@ Gaps (no fitting skill): none. One wave each; no parallel work (tiny scope).
 
 ## 5. Tasks
 ### Wave 1 — M1
-- [ ] **1.1 Failing test** `tests/unit/product-top-sticky.test.mjs`: render `ProductTop` with the component fixture; the gallery column's className matches `/\blg:sticky\b/`, `/\blg:top-4\b/`, `/\blg:self-start\b/` and has no bare `sticky` (below 1024 unchanged). Run → FAIL.
-- [ ] **1.2 Implement**: add `lg:sticky lg:top-4 lg:self-start` to the gallery wrapper (`<div className="flex flex-col-reverse … lg:pr-[46px]">`, ProductTop.tsx:292). Run test → PASS; typecheck, lint, unit, legacy → pass. Commit.
+- [x] **1.1 Failing test** `tests/unit/product-top-sticky.test.mjs`: render `ProductTop` with the component fixture; the gallery column's className matches `/\blg:sticky\b/`, `/\blg:top-4\b/`, `/\blg:self-start\b/` and has no bare `sticky` (below 1024 unchanged). Run → FAIL. *(evidence: "AssertionError: gallery has lg:sticky")*
+- [x] **1.2 Implement**: add `lg:sticky lg:top-4 lg:self-start` to the gallery wrapper (`<div className="flex flex-col-reverse … lg:pr-[46px]">`, ProductTop.tsx:292). Run test → PASS; typecheck, lint, unit, legacy → pass. Commit. *(evidence: test 1/1; typecheck 0; eslint 0; unit 971 pass/0 fail; legacy 363/363)*
 ### Wave 2 — M2
 - [ ] **2.1** Build `grmn:<commit>` / `grmn-ops:<commit>`, run on staging (backup staging env first).
 - [ ] **2.2** Playwright on staging: A1–A4 on 553030 and one watch page; screenshots 1440 (top, mid-scroll, end) and 390. Record results here.

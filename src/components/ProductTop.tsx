@@ -288,8 +288,10 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
       {/* garmin.com layout (ProductBuyBox.spec.md, 1440): gallery column, then the buy box at x 743, 566px wide
           (max-width 720, margin 0 16 16, padding-right 115.2). Below 1024 the buy box follows the gallery. */}
       <div className="grid grid-cols-1 lg:grid-cols-[727px_minmax(0,1fr)]">
-        {/* Gallery: 80px thumbnails in a column (1.6px #ccc frame, black when shown) beside a square photo */}
-        <div className="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end lg:gap-[5px] lg:pr-[46px]">
+        {/* Gallery: 80px thumbnails in a column (1.6px #ccc frame, black when shown) beside a square photo.
+            Owner 2026-12-09: from 1024 the column stays on screen (CSS sticky, no JS) while a long variant list
+            scrolls in the buy box, and leaves with the page at the end of the row; phones are unchanged. */}
+        <div className="flex flex-col-reverse gap-2 lg:sticky lg:top-4 lg:flex-row lg:justify-end lg:gap-[5px] lg:self-start lg:pr-[46px]">
           <div className="flex items-center gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
             <button
               aria-label={t("previousImage")}
