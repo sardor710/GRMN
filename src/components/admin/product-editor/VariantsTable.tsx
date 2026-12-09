@@ -374,7 +374,7 @@ function MorePanel({ id, variant, name, images, onPatch, onAddImages }: {
   const ordered = [...variant.imageIds.map((imageId) => imageById.get(imageId)).filter((image): image is ProductImage => Boolean(image)), ...images.filter((image) => !variant.imageIds.includes(image.id))];
   return (
     <div id={id} className="border-t border-dashed border-[#d9d9d9] bg-[#fafafa] px-3 py-3 lg:pl-[88px]">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,140px)_minmax(0,1fr)_auto]">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,140px)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <div>
           <label htmlFor={`${fieldId}-cmp`} className="mb-0.5 block text-[12px] font-bold text-black">{t("fields.compareAt")}</label>
           <input
@@ -390,6 +390,10 @@ function MorePanel({ id, variant, name, images, onPatch, onAddImages }: {
         <div>
           <label htmlFor={`${fieldId}-title`} className="mb-0.5 block text-[12px] font-bold text-black">{t("variants.table.variantName")} <span className="font-normal text-[#666]">{t("variants.table.variantNameNote")}</span></label>
           <input id={`${fieldId}-title`} type="text" value={variant.title} onChange={(event) => onPatch(variant.id, { title: event.target.value })} className={smallInputClass} />
+        </div>
+        <div>
+          <label htmlFor={`${fieldId}-model`} className="mb-0.5 block text-[12px] font-bold text-black">{t("variants.table.modelName")} <span className="font-normal text-[#666]">{t("variants.table.modelNameNote")}</span></label>
+          <input id={`${fieldId}-model`} type="text" value={variant.modelName ?? ""} onChange={(event) => onPatch(variant.id, { modelName: event.target.value })} placeholder={t("variants.table.modelNamePlaceholder")} className={smallInputClass} />
         </div>
         <div className="text-[12px] text-[#595959] sm:col-span-2 lg:col-span-1">
           <span className="mb-0.5 block font-bold text-black">{t("variants.table.garminPrice")}</span>

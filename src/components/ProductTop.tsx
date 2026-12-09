@@ -351,7 +351,8 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
             ))}
           </nav>
           <h1 className="g-heading g-h1 mb-1 text-black">
-            {product.title}
+            {/* Owner 2026-12-09: a page selling several models (Montana 710 / 710i / 760i) names the selected one. */}
+            {variant?.modelName || product.title}
           </h1>
           <p className="text-[14px] leading-[21px] text-black">{t("partNumber", { partNumber })}</p>
 

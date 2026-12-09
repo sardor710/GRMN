@@ -63,3 +63,23 @@ test("admin: variant SEO per language is saved, kept when omitted, and shown on 
   const cleared = await f.catalog.saveProduct(f.admin, { ...again, variants: again.variants.map(v => ({ ...v, seo: {} })) });
   assert.equal(cleared.variants.find(v => v.sku === `DEV-${n}-47-B`).seo, undefined);
 });
+
+// Owner 2026-12-09: each variant's model name (0041) is saved, kept when omitted, cleared by "", and read by the page.
+test("admin: a variant's model name is saved, kept when omitted, cleared by an empty value, and on the product page", async () => {
+  const n = nextSerial(), base = deviceCommand(n);
+  const saved = await f.catalog.saveProduct(f.admin, { ...base, variants: base.variants.map(v => v.id === "v47b" ? { ...v, modelName: "  Montana® 760i " } : v) });
+  const sku = `DEV-${n}-47-B`;
+  assert.equal(saved.variants.find(v => v.sku === sku).modelName, "Montana® 760i");
+  assert.equal(saved.variants.find(v => v.sku === `DEV-${n}-43-B`).modelName, undefined);
+  const again = await f.catalog.saveProduct(f.admin, { ...saved, variants: saved.variants.map(({ modelName, ...v }) => v) });
+  assert.equal(again.variants.find(v => v.sku === sku).modelName, "Montana® 760i", "omitted keeps it");
+  for (const locale of ["en", "ru"]) {
+    const page = await api.getProductByCode(saved.productCode, "default", "KZT", locale);
+    assert.equal(page.variants.find(v => v.sku === sku).modelName, "Montana® 760i");
+    assert.equal("modelName" in page.variants.find(v => v.sku === `DEV-${n}-43-B`), false);
+  }
+  await assert.rejects(f.catalog.saveProduct(f.admin, { ...again, variants: again.variants.map(v => ({ ...v, modelName: "x".repeat(201) })) }), e => e.status === 400);
+  const cleared = await f.catalog.saveProduct(f.admin, { ...again, variants: again.variants.map(v => ({ ...v, modelName: "" })) });
+  assert.equal(cleared.variants.find(v => v.sku === sku).modelName, undefined);
+  assert.equal("modelName" in (await api.getProductByCode(saved.productCode, "default", "KZT", "en")).variants.find(v => v.sku === sku), false);
+});

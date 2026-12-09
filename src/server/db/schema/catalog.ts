@@ -93,6 +93,8 @@ export const productVariants = pgTable("product_variants", {
   productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
   sku: text("sku").notNull(),
   name: text("name"),
+  /** 0041: the model's own name (product page heading for this variant); null = the product name. */
+  modelName: text("model_name"),
   barcode: text("barcode"),
   status: text("status", { enum: ["draft", "active", "archived"] }).notNull().default("draft"),
   isDefault: boolean("is_default").notNull().default(false),

@@ -81,6 +81,8 @@ export interface VariantDTO {
   /** GTIN/EAN/UPC when the variant has one (structured data and the Merchant feed, owner 2026-11-23). */
   barcode?: string;
   name: string;
+  /** 0041 (owner 2026-12-09): the model's own name, the product page heading while this variant is selected. */
+  modelName?: string;
   options: Readonly<Record<string, string>>;
   price: PriceDTO;
   availability: Availability;

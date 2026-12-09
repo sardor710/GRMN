@@ -452,6 +452,11 @@ export function parseGarminProduct(html, { sourceUrl, now = new Date().toISOStri
     return remote.get(url).id;
   };
 
+  // Owner 2026-12-09: a page that sells several models (Montana® 710 / 710i / 760i) names each one; the product page
+  // heading shows the selected model's name. Pages whose skus share one name (sizes, colours) leave it empty.
+  const modelNameOf = (s) => String(s.simpleDisplayName || String(s.productName || '').split(/\s+[–-]\s+/)[0]).trim();
+  const severalModels = new Set(skus.map(modelNameOf).filter(Boolean)).size > 1;
+
   const variants = skus.map((s) => {
     const urls = [s.images?.defaultImage?.image, ...(s.images?.gallery || []).map((g) => g.image)].filter(Boolean);
     const imageIds = [...new Set(urls.map((u) => imageId(u, s.pvName || s.productName)))];
@@ -474,6 +479,7 @@ export function parseGarminProduct(html, { sourceUrl, now = new Date().toISOStri
       isDefault: s.partNumber === def.partNumber,
       imageIds,
       sourcePartNumber: s.partNumber,
+      ...(severalModels && modelNameOf(s) ? { modelName: modelNameOf(s) } : {}),
     };
   });
 

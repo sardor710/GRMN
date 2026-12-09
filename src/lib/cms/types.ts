@@ -126,6 +126,8 @@ export interface ProductVariant {
   content?: VariantContent;
   /** Owner 2026-11-23: this variant page's own SEO title/description per language (PostgreSQL only); blank = generated. */
   seo?: Partial<Record<"en" | "ru" | "kk", { title?: string; description?: string }>>;
+  /** Owner 2026-12-09: the model's own name, shown as the product page heading for this variant; blank = the product name. */
+  modelName?: string;
 }
 
 export interface SpecGroup {

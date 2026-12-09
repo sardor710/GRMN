@@ -115,3 +115,22 @@ test("variant stock and baselines are non-negative integers", () => {
 test("the schema object stays strict at the top level", () => {
   assert.equal(productCommandSchema.safeParse({ ...simple(), unknownKey: true }).success, false);
 });
+
+// Owner 2026-12-09: a garmin.com page that sells several models (Montana 710 / 710i / 760i) gives each variant its
+// model name; pages whose skus share one model name (Venu 4 sizes and colours) leave it empty.
+test("garmin.com import: each Montana model gets its own model name; shared names stay empty", () => {
+  const parse = (name) => parseGarminProduct(readFileSync(new URL(`../fixtures/garmin/${name}.html`, import.meta.url), "utf8"), { sourceUrl: "https://www.garmin.com/en-US/p/1" }).product;
+  const montana = parse("montana700");
+  assert.deepEqual(Object.fromEntries(montana.variants.map((v) => [v.sku, v.modelName])), {
+    "010-02963-00": "Montana® 710", "010-02964-00": "Montana® 710i", "010-02964-10": "Montana® 760i",
+  });
+  // The fēnix 9 page sells two models (fēnix® 9 and fēnix® 9 Pro); sizes and editions stay in the options.
+  assert.deepEqual([...new Set(parse("fenix9").variants.map((v) => v.modelName))].sort(), ["fēnix® 9", "fēnix® 9 Pro"]);
+  for (const name of ["venu4", "edge1060"]) {
+    for (const v of parse(name).variants) assert.equal(v.modelName, undefined, `${name} ${v.sku} has no model name`);
+  }
+  // The command keeps a variant's model name (trimmed; "" clears it, omitted keeps the stored one) and caps its length.
+  assert.equal(ok({ name: "Montana", variants: [{ id: "v", sku: "M-1", price: 1, modelName: "  Montana® 710i " }] }).variants[0].modelName, "Montana® 710i");
+  assert.equal(ok({ name: "Montana", variants: [{ id: "v", sku: "M-1", price: 1 }] }).variants[0].modelName, undefined);
+  bad({ name: "Montana", variants: [{ id: "v", sku: "M-1", price: 1, modelName: "x".repeat(201) }] }, /Model name/);
+});

@@ -51,6 +51,8 @@ const variant = z.object({
   content: variantContentInput.optional(),
   /** Owner 2026-11-23: this variant page's own SEO title/description per language. Omitted = keep the stored text. */
   seo: variantSeoInput.optional(),
+  /** Owner 2026-12-09: the model's own name, shown as the product page heading for this variant ("" = the product name). Omitted = keep. */
+  modelName: z.string().trim().max(200, "Model name is at most 200 characters").optional(),
   // Read-only echoes from the read API (ignored).
   stockReserved: z.unknown().optional(), stockAvailable: z.unknown().optional(), stockTracked: z.unknown().optional(), version: z.unknown().optional(), thumbnail: z.unknown().optional(), options: z.unknown().optional(),
 }).strict();

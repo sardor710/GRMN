@@ -253,6 +253,12 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
     if (!id || variant.seo === undefined) continue;
     await client.query("UPDATE product_variants SET seo=$2::jsonb,version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND seo IS DISTINCT FROM $2::jsonb", [id, json(cleanVariantSeo(variant.seo))]);
   }
+  // 6d. Owner 2026-12-09: each variant's own model name (product page heading); omitted keeps it, "" clears it.
+  for (const variant of variants) {
+    const id = storedBySku.get(variant.sku.toLowerCase());
+    if (!id || variant.modelName === undefined) continue;
+    await client.query("UPDATE product_variants SET model_name=NULLIF($2,''),version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND model_name IS DISTINCT FROM NULLIF($2,'')", [id, variant.modelName.trim()]);
+  }
 
   // 7. legacy_content = the stored editor shape (stored ids), without the relational extras, for readers
   //    that still project legacy_content (the legacy list DTO, cart image fallback, storefront category).

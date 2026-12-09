@@ -34,6 +34,8 @@ export interface EditorVariant {
   content?: VariantContent;
   /** Owner 2026-11-23: this variant page's own SEO text per language (product_variants.seo); absent = generated. */
   seo?: Partial<Record<"en" | "ru" | "kk", { title?: string; description?: string }>>;
+  /** Owner 2026-12-09: the model's own name (product page heading); absent = the product name. */
+  modelName?: string;
 }
 export interface EditorOption { id: string; key: string; name: string; display: "buttons" | "swatch" | "dropdown"; values: { id: string; key: string; label: string; swatchColor?: string; swatchImage?: string }[] }
 export interface EditorProduct extends Record<string, unknown> {
@@ -69,9 +71,10 @@ export async function loadEditorProduct(client: Query, productId: string, input:
     "SELECT DISTINCT ON (pm.variant_id) pm.variant_id,COALESCE(m.source_path,m.storage_key) AS path FROM product_media pm JOIN media_assets m ON m.id=pm.media_id AND m.status='ready' WHERE pm.product_id=$1 AND pm.variant_id IS NOT NULL ORDER BY pm.variant_id,pm.is_primary DESC,pm.position,pm.id", [productId])).rows.map(r => [r.variant_id, r.path]));
   const legacyVariants = Array.isArray(legacy.variants) ? legacy.variants as Record<string, unknown>[] : [];
   // beta5 merge: per-variant content (Task 2.1) and ru/kk overlays (Task 24), variant overlays keyed by stored id.
-  const overrideRows = (await client.query<{ id: string; content_overrides: unknown; seo: unknown }>("SELECT id::text AS id,content_overrides,seo FROM product_variants WHERE product_id=$1", [productId])).rows;
+  const overrideRows = (await client.query<{ id: string; content_overrides: unknown; seo: unknown; model_name: string | null }>("SELECT id::text AS id,content_overrides,seo,model_name FROM product_variants WHERE product_id=$1", [productId])).rows;
   const overrides = new Map(overrideRows.map(r => [r.id, parseVariantContent(r.content_overrides)]));
   const variantSeo = new Map(overrideRows.map(r => [r.id, parseVariantSeo(r.seo)]));
+  const modelNames = new Map(overrideRows.filter(r => r.model_name?.trim()).map(r => [r.id, String(r.model_name).trim()]));
   const storedTranslations = (await client.query<{ t: unknown }>("SELECT jsonb_object_agg(locale,content) AS t FROM product_translations WHERE product_id=$1", [productId])).rows[0]?.t;
   const translations = storedTranslations ? rekeyVariantTranslations(storedTranslations, row.legacy_content?.variants, config.variants.map(v => ({ id: v.id, sku: v.sku }))) : undefined;
   const extras = (id: string, sku: string) => legacyVariants.find(v => v.id === id) ?? legacyVariants.find(v => typeof v.sku === "string" && v.sku.toLowerCase() === sku.toLowerCase());
@@ -87,6 +90,7 @@ export async function loadEditorProduct(client: Query, productId: string, input:
       version: variant.version, thumbnail: thumbs.get(variant.id) ?? null,
       ...(Object.keys(overrides.get(variant.id) ?? {}).length ? { content: overrides.get(variant.id) } : {}),
       ...(Object.keys(variantSeo.get(variant.id) ?? {}).length ? { seo: variantSeo.get(variant.id) } : {}),
+      ...(modelNames.has(variant.id) ? { modelName: modelNames.get(variant.id) } : {}),
     };
   });
   // Keep the editor's variant order (legacy_content order), then any variant it does not know.
