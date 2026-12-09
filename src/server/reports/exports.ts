@@ -133,7 +133,7 @@ async function rowsFor(client: PoolClient, job: JobRow): Promise<unknown[][]> {
       `SELECT p.public_key,p.name,v.sku,p.status,pr.amount_minor::text AS amount FROM products p
        LEFT JOIN LATERAL (SELECT * FROM product_variants WHERE product_id=p.id AND is_default ORDER BY (status='archived'),created_at DESC,id DESC LIMIT 1) v ON true
        LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market='default'
-       ORDER BY p.public_key LIMIT $1`, [MAX_ROWS])).rows;
+       WHERE p.deleted_at IS NULL ORDER BY p.public_key LIMIT $1`, [MAX_ROWS])).rows;
     return [["product_key", "name", "sku", "status", "price_kzt"], ...rows.map(row => [row.public_key, row.name, row.sku, row.status, row.amount === null ? "" : major(row.amount)])];
   }
   const filters = job.filters, zone = filters.timeZone ?? "Asia/Almaty";

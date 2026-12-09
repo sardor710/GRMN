@@ -43,6 +43,8 @@ export const products = pgTable("products", {
   badge: text("badge"),
   priceSuffix: text("price_suffix"),
   status: text("status", { enum: ["draft", "published", "archived"] }).notNull().default("draft"),
+  /** 0042: a deleted product that had orders or a checkout (kept for them, hidden from the admin); null = live. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   isFeatured: boolean("is_featured").notNull().default(false),
   specs: jsonb("specs").$type<{ label: string; value: string }[]>().notNull().default([]),
   features: jsonb("features").$type<{ title: string; body: string; image?: string }[]>().notNull().default([]),

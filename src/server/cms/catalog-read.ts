@@ -56,7 +56,7 @@ export interface EditorProduct extends Record<string, unknown> {
 const thumbnailSQL = (alias: string) => `COALESCE((SELECT COALESCE(m.source_path,m.storage_key) FROM product_media pm JOIN media_assets m ON m.id=pm.media_id AND m.status='ready' WHERE pm.product_id=${alias}.id AND pm.variant_id IS NULL ORDER BY pm.is_primary DESC,pm.position,pm.id LIMIT 1),${alias}.thumbnail_source)`;
 
 export async function productIdForKey(client: Query, key: string): Promise<string> {
-  const row = (await client.query<{ id: string }>("SELECT id FROM products WHERE public_key=$1", [key])).rows[0];
+  const row = (await client.query<{ id: string }>("SELECT id FROM products WHERE public_key=$1 AND deleted_at IS NULL", [key])).rows[0];
   return row?.id ?? fail("NOT_FOUND", 404, "Product was not found");
 }
 
@@ -216,7 +216,8 @@ const productAggregates = `LEFT JOIN LATERAL (
 export async function listProducts(client: Query, raw: unknown, input: { withTotal?: boolean } = {}): Promise<ListPage<ProductListRow>> {
   const list = await parseList(client, "admin:catalog-products", raw, false), { filters } = list;
   const after = decodeCursor(list.cursor, list.binding, z.object({ u: stamp, id: z.uuid() }).strict());
-  const where = [...filters.sql];
+  // 0042: deleted products (kept only for their orders) are never listed.
+  const where = [...filters.sql, "p.deleted_at IS NULL"];
   if (filters.stockState) where.push(stockCondition(filters.stockState, "agg.available"));
   const countWhere = [...where];
   const countValues = [...filters.values];

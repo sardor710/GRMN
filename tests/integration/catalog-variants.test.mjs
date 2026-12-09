@@ -297,10 +297,31 @@ test("a product with compatibility links on either side is deleted and the links
   assert.equal((await rows("SELECT 1 FROM product_compatibility WHERE device_product_id=$1 OR accessory_product_id=$1",[did])).length,0);
   assert.ok((await rows("SELECT version FROM products WHERE id=$1",[aid]))[0].version>before,"the linked accessory is bumped");
 });
-test("a product that was in a checkout is refused and nothing is removed",async()=>{
+// Owner 2026-12-09: a product that was in a checkout is deleted too. Its rows stay for the checkout (the ledger is
+// immutable), but its catalog data goes, its SKUs and product code are freed, and it is hidden from the admin.
+test("a product that was in a checkout is retired: data gone, SKUs and code freed, ledger kept, hidden",async()=>{
   const cms=await service(),held=await cms.save("products",admin,variantProduct("DEL-F")),hid=await idOf(held.id),variant=await defaultVariant(hid);
+  await q("UPDATE products SET product_code='4400001' WHERE id=$1",[hid]);
   await ledgerFixture(variant,{reserve:true});
-  await assert.rejects(cms.deleteProduct(admin,held.id,held.version),e=>e.status===409&&e.code==="CONFLICT"&&e.message==="This product was in a checkout, so it cannot be deleted; archive it instead");
-  assert.equal((await rows("SELECT 1 FROM products WHERE id=$1",[hid])).length,1);
-  assert.equal((await rows("SELECT 1 FROM stock_movements WHERE variant_id=$1",[variant])).length,2);
+  const version=(await cms.get("products",admin,held.id)).version;
+  assert.deepEqual(await cms.deleteProduct(admin,held.id,version),{deleted:true});
+  const product=(await rows("SELECT status,deleted_at IS NOT NULL AS deleted,product_code FROM products WHERE id=$1",[hid]))[0];
+  assert.equal(product.status,"archived");assert.equal(product.deleted,true);assert.notEqual(product.product_code,"4400001","the code is freed");
+  const variants=await rows("SELECT sku,status FROM product_variants WHERE product_id=$1 ORDER BY sku",[hid]);
+  assert.equal(variants.length,4);
+  for(const v of variants){assert.match(v.sku,/^DEL-F-\d~deleted-[0-9a-f]{8}$/);assert.equal(v.status,"archived");}
+  for(const table of ["product_media","product_translations","product_categories"])assert.equal((await rows(`SELECT 1 FROM ${table} WHERE product_id=$1`,[hid])).length,0,table);
+  assert.equal((await rows("SELECT 1 FROM prices WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id=$1)",[hid])).length,0);
+  // Unreserved stock (3 on hand, 1 reserved) leaves through one adjust movement; the reservation stays.
+  assert.deepEqual((await rows("SELECT on_hand,reserved FROM inventory_balances WHERE variant_id=$1 ORDER BY on_hand",[variant])),[{on_hand:0,reserved:0},{on_hand:1,reserved:1}]);
+  assert.deepEqual((await rows("SELECT reason,delta_on_hand FROM stock_movements WHERE variant_id=$1 ORDER BY occurred_at,reason",[variant])).map(r=>r.reason).sort(),["adjust","opening","reserve"]);
+  assert.equal((await rows("SELECT 1 FROM audit_events WHERE action='cms.deleted' AND target_id=$1 AND redacted_changes->'fields' ? 'retired'",[hid])).length,1);
+  // Hidden from the admin: not listed, not openable, not deletable again.
+  assert.ok(!(await cms.list("products",admin,{search:"DEL-F"})).items.some(item=>item.id===held.id));
+  await assert.rejects(cms.get("products",admin,held.id),e=>e.status===404);
+  await assert.rejects(cms.deleteProduct(admin,held.id,version+1),e=>e.status===404);
+  // The same SKUs and product code can be used by a new product right away.
+  const again=await cms.save("products",admin,variantProduct("DEL-F",{productCode:"4400001"}));
+  assert.equal((await rows("SELECT product_code FROM products WHERE public_key=$1",[again.id]))[0].product_code,"4400001");
+  assert.deepEqual((await rows("SELECT sku FROM product_variants WHERE product_id=(SELECT id FROM products WHERE public_key=$1) ORDER BY sku",[again.id])).map(r=>r.sku),["DEL-F-0","DEL-F-1","DEL-F-2","DEL-F-3"]);
 });

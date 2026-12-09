@@ -308,7 +308,7 @@
     "archive": "Archive",
     "delete": "Delete…",
     "clear": "Clear selection",
-    "confirmDelete": "Delete {count, plural, one {# product} other {# products}} permanently? Their variants, prices, photos and translations are removed and this cannot be undone. Their stock is removed too. Products that were ordered or in a checkout are kept (archive them instead).",
+    "confirmDelete": "Delete {count, plural, one {# product} other {# products}} permanently? Their variants, prices, photos, translations and stock are removed and this cannot be undone. Products that were ordered stay only in their orders' history; their SKUs and codes can be used again right away.",
     "result": "{updated} updated · {unchanged} not changed",
     "dismiss": "Dismiss",
     "errorSuffix": "{error} The products it carried were not changed and stay selected.",

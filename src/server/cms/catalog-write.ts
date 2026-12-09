@@ -71,7 +71,7 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
   // beta5 merge: invalid ru/kk overlays are refused before any write (the merge below repeats it on the stored rows).
   if (raw !== null && typeof raw === "object" && !Array.isArray(raw) && (raw as { translations?: unknown }).translations !== undefined)
     mergedTranslations({}, (raw as { translations?: unknown }).translations, PRODUCT_SPEC, PRODUCT_HTML_FIELDS);
-  const old = data.id ? (await client.query<OldProduct>("SELECT * FROM products WHERE public_key=$1 FOR UPDATE", [data.id])).rows[0] : undefined;
+  const old = data.id ? (await client.query<OldProduct>("SELECT * FROM products WHERE public_key=$1 AND deleted_at IS NULL FOR UPDATE", [data.id])).rows[0] : undefined;
   if (data.id && !old) fail("NOT_FOUND", 404, "Product was not found");
   if (old ? data.version !== old.version : data.version !== undefined && data.version !== 0) fail("VERSION_CONFLICT", 409, "Product changed; reload before saving");
   if (!old) await context.requireInventory(); // creating a product creates its stock rows

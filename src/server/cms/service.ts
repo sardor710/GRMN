@@ -7,7 +7,7 @@ import { AuthFailure } from "../auth/config.ts";
 import { adminDTO, blogInput, bannerInput, homepageInput } from "../auth/admin-schemas.ts";
 import { plainText, sanitizeBlogHtml } from "../content/sanitize.ts";
 import { writeProduct } from "./catalog-write.ts";
-import { assertPurgeable, deleteVariantReferences, purgeVariantStock } from "./catalog-purge.ts";
+import { deleteVariantReferences, purgeBlocker, purgeVariantStock, retireProduct } from "./catalog-purge.ts";
 import { CONTENT_INVALIDATE_KIND } from "../content/events.ts";
 import { appendOutboxEvent } from "../operations/outbox.ts";
 import { LOCALES, mergedTranslations } from "./product-translations.ts";
@@ -87,7 +87,7 @@ export function createCMSService({pool,authorize}:Options) {
     finally{client.release(broken);}
   }
   async function setStatusIn(client:PoolClient,principal:Principal,data:{id:string;version:number;status:ProductStatus}){
-    const old=(await client.query(`${productSelect} WHERE p.public_key=$1 FOR UPDATE OF p`,[data.id])).rows[0];
+    const old=(await client.query(`${productSelect} WHERE p.public_key=$1 AND p.deleted_at IS NULL FOR UPDATE OF p`,[data.id])).rows[0];
     if(!old)return fail("NOT_FOUND",404,"Product was not found");
     if(data.version!==Number(old.version))return fail("VERSION_CONFLICT",409,"Product changed; reload before saving");
     // No default variant: only the editor can repair it (409), whatever the target status. 2026-12-08 (owner): a
@@ -100,11 +100,13 @@ export function createCMSService({pool,authorize}:Options) {
     return{id:data.id,version:saved.version,status:data.status};
   }
   async function deleteIn(client:PoolClient,principal:Principal,publicKey:string,expected:number){
-      const product=(await client.query("SELECT id,version,name FROM products WHERE public_key=$1 FOR UPDATE",[publicKey])).rows[0]??fail("NOT_FOUND",404,"Product was not found");
+      const product=(await client.query("SELECT id,version,name FROM products WHERE public_key=$1 AND deleted_at IS NULL FOR UPDATE",[publicKey])).rows[0]??fail("NOT_FOUND",404,"Product was not found");
       if(Number(product.version)!==expected)return fail("VERSION_CONFLICT",409,"Product changed; reload before deleting");
       const id=product.id,variants=(await client.query<{id:string}>("SELECT id FROM product_variants WHERE product_id=$1",[id])).rows.map(r=>r.id);
-      // Owner 2026-11-22 (admin bin): orders or checkout history keep a product; manual stock history is purged.
-      await assertPurgeable(client,variants,"product",id);
+      // Owner 2026-11-22 (admin bin): a product never ordered nor in a checkout is erased, manual stock history included.
+      // Owner 2026-12-09: one with orders or checkout history is retired instead (retireProduct): same catalog data
+      // removed, rows kept for the orders, SKUs and product code freed, hidden from the admin.
+      const blocker=await purgeBlocker(client,variants,"product",id);
       const del=(sql:string,args:unknown[])=>client.query(sql,args);
       await deleteVariantReferences(client,variants);
       await del("DELETE FROM wishlist_items WHERE product_id=$1",[id]);
@@ -119,6 +121,12 @@ export function createCMSService({pool,authorize}:Options) {
       await del("DELETE FROM collection_published_products WHERE product_id=$1",[id]);
       await del("DELETE FROM product_relations WHERE source_product_id=$1 OR target_product_id=$1",[id]);
       for(const table of ["product_categories","product_activities","product_attribute_values","product_translations","product_media"])await del(`DELETE FROM ${table} WHERE product_id=$1`,[id]);
+      if(blocker){
+        await del("DELETE FROM prices WHERE variant_id=ANY($1::uuid[])",[variants]);
+        await retireProduct(client,principal,id,variants);
+        await audit(client,principal,"cms.deleted",entityTypes.products,id,["retired"],expected,expected+1);
+        return{deleted:true as const};
+      }
       await purgeVariantStock(client,principal,{type:entityTypes.products,id},variants);
       await del("DELETE FROM variant_option_values WHERE product_id=$1",[id]);
       await del("DELETE FROM prices WHERE variant_id=ANY($1::uuid[])",[variants]);
@@ -148,6 +156,7 @@ export function createCMSService({pool,authorize}:Options) {
     if(query.category){if(resource!=="blogs")return fail("INVALID_INPUT",400,"Invalid category filter");conditions.push(`b.category=${param(query.category)}`);}
     if(query.status){const allowed=resource==="clients"?["active","vip","pending","suspended"]:["published","draft","archived"];if(!allowed.includes(query.status))return fail("INVALID_INPUT",400,"Invalid status");conditions.push(`${alias}.status=${param(query.status)}`);}
     if(resource==="blogs"||resource==="banners")conditions.push(`p.kind=${param(resource==="blogs"?"blog":"banner")}`);
+    if(resource==="products")conditions.push("p.deleted_at IS NULL"); // 0042: deleted products are kept only for their orders
     if(published){conditions.push("p.status='published'");if(resource==="products")conditions.push("v.status='active'","EXISTS(SELECT 1 FROM product_variants av JOIN prices ap ON ap.variant_id=av.id AND ap.is_active AND ap.currency='KZT' AND ap.market='default' WHERE av.product_id=p.id AND av.status='active')");}
     else if(!query.status&&(resource==="blogs"||resource==="banners"))conditions.push("p.status<>'archived'");
     const base=resource==="products"?productSelect:resource==="clients"?customerSelect:contentSelect(published);
@@ -200,7 +209,7 @@ export function createCMSService({pool,authorize}:Options) {
   return {
     async get(resource:CMSResource,headers:Headers,id:string):Promise<CMSItem>{
       const principal=await actor(headers,resource);let row;
-      if(resource==="products")row=(await pool.query(`${productSelect} WHERE p.public_key=$1`,[parse(identity,id)])).rows[0];
+      if(resource==="products")row=(await pool.query(`${productSelect} WHERE p.public_key=$1 AND p.deleted_at IS NULL`,[parse(identity,id)])).rows[0];
       else if(resource==="clients") {const row=(await pool.query(`${customerSelect} WHERE c.id=$1`,[parse(z.uuid(),id)])).rows[0];if(!row)return fail("NOT_FOUND",404,"Customer was not found");return customerDTO(row,principal);}
       else row=(await pool.query(`${contentSelect()} WHERE p.id=$1 AND p.kind=$2`,[parse(z.uuid(),id),resource==="blogs"?"blog":"banner"])).rows[0];
       if(!row)return fail("NOT_FOUND",404,"Record was not found");return resource==="products"?productDTO(row):contentDTO(row);

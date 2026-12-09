@@ -124,7 +124,7 @@ test("status change on a product without a default variant or price is a 409, no
   assert.equal((await q("SELECT status,version FROM products WHERE public_key=$1",[saved.id])).rows[0].status,"published");
 });
 
-test("bulk delete refuses an ordered product and deletes the other",async()=>{
+test("bulk delete deletes an ordered product (kept for its order, SKU freed) and erases the other",async()=>{
   const cms=await cmsService(),a=await cms.save("products",admin,product()),b=await cms.save("products",admin,product());
   const row=(await q("SELECT p.id AS product_id,v.id AS variant_id FROM products p JOIN product_variants v ON v.product_id=p.id WHERE p.public_key=$1",[a.id])).rows[0],order=randomUUID();
   const client=await database.pool.connect();
@@ -136,9 +136,16 @@ test("bulk delete refuses an ordered product and deletes the other",async()=>{
     await client.query("COMMIT");
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   const out=await cms.bulkProducts(admin,{action:"delete",items:[{id:a.id,version:a.version},{id:b.id,version:b.version}]});
-  assert.equal(out.results[0].ok,false);assert.equal(out.results[0].code,"CONFLICT");assert.equal(out.results[0].message,"This product has orders, so it cannot be deleted; archive it instead");
-  assert.equal(out.results[1].ok,true);
-  assert.equal((await q("SELECT count(*)::int AS n FROM products WHERE public_key=$1",[a.id])).rows[0].n,1);
+  assert.equal(out.results[0].ok,true);assert.equal(out.results[1].ok,true);
+  // Owner 2026-12-09: the ordered product's row stays for its order (which keeps its own name), hidden and archived,
+  // and its SKU is free for a new product; the other product is erased.
+  const kept=(await q("SELECT p.status,p.deleted_at IS NOT NULL AS deleted,v.sku FROM products p JOIN product_variants v ON v.product_id=p.id WHERE p.public_key=$1",[a.id])).rows[0];
+  assert.equal(kept.status,"archived");assert.equal(kept.deleted,true);assert.match(kept.sku,/~deleted-/);
+  assert.equal((await q("SELECT name FROM order_items WHERE order_id=$1",[order])).rows[0].name,"Ordered");
+  assert.equal((await q("SELECT count(*)::int AS n FROM products WHERE public_key=$1",[b.id])).rows[0].n,0);
+  const sku=(await q("SELECT sku FROM product_variants WHERE product_id=$1",[row.product_id])).rows[0].sku.replace(/~deleted-.*/,"");
+  const again=await cms.save("products",admin,product({sku}));
+  assert.ok(again.id);
 });
 
 // 2026-12-08 (owner) replaces Follow-up F-a / Final review I1: a product may be published without prices on every
