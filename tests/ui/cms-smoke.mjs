@@ -425,6 +425,8 @@ async function compareScenario({cms,headers,send,evaluate,navigate,text,receipt}
     assert.equal(await evaluate("document.getElementById('compare-size-0').value"),SKU51);
     assert.equal(await evaluate("window.__compareMarker"),"kept","the size change reloaded the document");
     assert.equal(await evaluate("performance.getEntriesByType('navigation').length"),1);
+    // Owner 2026-12-09: compare-page edits are the stored selection (the product page's View comparison link).
+    await until(async()=>JSON.stringify(await stored())===q([`${alpha.id}~${SKU51}`,bravoSaved.id]),"The size change did not update the stored selection");
     // d. Show only differences: the equal Lens row goes, the differing rows stay; kept on reload via diff=1; unticking restores.
     const onlyDiff=at51.filter(([label])=>label!=="Lens");
     await until(()=>hydrated(diffBox),"The differences checkbox did not hydrate");
@@ -454,6 +456,7 @@ async function compareScenario({cms,headers,send,evaluate,navigate,text,receipt}
     // g. Remove BRAVO with its ×: the column goes and the URL follows.
     await press(`document.querySelector(${q(`button[aria-label="Remove ${BRAVO}"]`)})`);
     await until(async()=>JSON.stringify(await columns())===q([ALPHA])&&JSON.stringify(await urlItems())===q([`${alpha.id}~${SKU51}`]),"Removing BRAVO did not drop its column and URL item");
+    await until(async()=>JSON.stringify(await stored())===q([`${alpha.id}~${SKU51}`]),"Removing BRAVO did not drop it from the stored selection");
     await until(()=>sameRows([["Lens","Sapphire crystal"],["Battery life","Up to 29 days"],["Heart rate","Elevate Gen5"],["Flashlight","LED"]]),"The rows did not follow the removed column");
     // h. Product page: choose 51 mm, Add to comparison; the comparison then holds that SKU. The shopper starts with BRAVO chosen.
     await evaluate(`(()=>{localStorage.setItem(${q(KEY)},${q(JSON.stringify([{productId:bravoSaved.id,name:BRAVO}]))});return true;})()`);

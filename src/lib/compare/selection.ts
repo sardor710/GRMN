@@ -183,6 +183,29 @@ export function reconcileSelection(
   return changed ? normalizeSelection(out) : items;
 }
 
+/**
+ * The compare page's own edits (remove a column, change a size, add with "+"): the columns after the edit, in order,
+ * become the stored selection, so the product page's "View comparison" link opens the edited comparison (owner
+ * 2026-12-09: it kept opening the first one, because reconcileSelection keeps entries the URL no longer asks for).
+ * Name and image come from the stored entry of the same product when there is one, else from the column. Stored
+ * entries of a product in `unavailable` (its read failed: not known to be gone) are kept after the columns.
+ */
+export function selectionForColumns(
+  stored: readonly CompareSelectionItem[],
+  columns: readonly CompareSelectionItem[],
+  unavailable: readonly string[] = [],
+): CompareSelectionItem[] {
+  const out = columns.map((column): CompareSelectionItem => {
+    const prior = stored.find((item) => sameItem(item, column)) ?? stored.find((item) => item.productId === column.productId);
+    const name = prior?.name ?? column.name;
+    const image = prior?.image ?? column.image;
+    return { productId: column.productId, ...(column.sku ? { sku: column.sku } : {}), ...(name ? { name } : {}), ...(image ? { image } : {}) };
+  });
+  const failed = new Set(unavailable);
+  for (const item of stored) if (failed.has(item.productId) && !out.some((other) => sameItem(other, item))) out.push(item);
+  return normalizeSelection(out);
+}
+
 /** The compare page link for the selection (no locale prefix), e.g. `/compare?item=fenix-8~F8-47&item=venu-4`. */
 export function selectionHref(items: readonly CompareSelectionItem[]): string {
   return compareHref(items.map(({ productId, sku }) => (sku ? { productId, sku } : { productId })));

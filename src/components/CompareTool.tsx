@@ -9,7 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { useAppLocale } from "@/i18n/useAppLocale";
 import { Price } from "@/components/ui/price";
 import { COMPARE_DIFF_PARAM, COMPARE_MAX_ITEMS, COMPARE_SEARCH_MAX_LENGTH, compareSearch, isDifferentRow, parseCompareItems, renderedQuery, type CompareGroup, type CompareItemRef } from "@/lib/compare/compare-items";
-import { reconcileSelection } from "@/lib/compare/selection";
+import { reconcileSelection, selectionForColumns, type CompareSelectionItem } from "@/lib/compare/selection";
 import { useCompareSelection } from "@/lib/compare/use-compare-selection";
 import type { CompareItem } from "@/lib/compare/resolve";
 
@@ -147,11 +147,20 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
     if (mode === "push") router.push(href, { scroll: false });
     else router.replace(href, { scroll: false });
   };
-  const remove = (index: number) => go(refs.filter((_, i) => i !== index), "push");
-  const add = (ref: CompareItemRef) => {
+  // An edit of the columns also becomes the stored selection, so the product page's "View comparison" link opens
+  // the edited comparison (owner 2026-12-09). Written on the edit, not on render: Back to an older compare URL on
+  // the way to the product page must not write the old columns back.
+  const edit = (next: readonly CompareSelectionItem[], mode: "push" | "replace") => {
+    updateSelection((stored) => selectionForColumns(stored, next, unavailable));
+    go(next, mode);
+  };
+  const columnEntry = (item: CompareColumn, ref: CompareItemRef): CompareSelectionItem => ({ ...ref, name: item.name, image: item.image });
+  const entries = items.map((item, i) => columnEntry(item, refs[i]));
+  const remove = (index: number) => edit(entries.filter((_, i) => i !== index), "push");
+  const add = (ref: CompareItemRef, hit?: { name: string; image: string }) => {
     setAdding(false);
     setQuery("");
-    go([...refs, ref], "push");
+    edit([...entries, { ...ref, ...(hit ? { name: hit.name, image: hit.image } : {}) }], "push");
   };
   // A product already compared is added in its first size not compared yet; with every size compared it is not offered.
   const addRefFor = (productId: string): CompareItemRef | null => {
@@ -164,7 +173,7 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
     const ref = addRefFor(result.id);
     return ref ? [{ ...result, ref }] : [];
   });
-  const changeSize = (index: number, sku: string) => go(refs.map((ref, i) => (i === index ? { productId: ref.productId, sku } : ref)), "replace");
+  const changeSize = (index: number, sku: string) => edit(entries.map((entry, i) => (i === index ? { ...entry, sku } : entry)), "replace");
   const toggleDiff = (checked: boolean) => {
     // Client-only: every row is already here, so only `diff` in the address changes (the rest of the query is kept
     // as is, so the columns are not refetched). Next.js syncs history.replaceState into useSearchParams, which
@@ -292,7 +301,7 @@ export function CompareTool({ items, groups, search, catalogueHref, renderedFor,
               <li key={result.id}>
                 <button
                   type="button"
-                  onClick={() => add(result.ref)}
+                  onClick={() => add(result.ref, result)}
                   aria-label={t("addLabel", { name: result.name })}
                   className="flex w-full items-center gap-2 py-2 text-left text-[14px] leading-[21px] text-black hover:underline"
                 >

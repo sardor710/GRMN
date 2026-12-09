@@ -192,3 +192,40 @@ test("reconcileSelection keeps entries of products whose read failed (unavailabl
   const only = [{ productId: "down", sku: "D1" }];
   assert.equal(reconcileSelection(only, [{ productId: "down", sku: "D1" }], [], ["down"]), only);
 });
+
+// Owner 2026-12-09: editing the comparison on the compare page (remove a column, change a size, add with "+") must
+// update the stored selection, or the product page's "View comparison" link keeps opening the first comparison.
+test("reconcileSelection alone keeps a column removed on the compare page (why the edit writes the store itself)", () => {
+  const { reconcileSelection } = selection;
+  const stored = [{ productId: "a" }, { productId: "b" }, { productId: "c" }];
+  const left = [{ productId: "a" }, { productId: "c" }];
+  assert.deepEqual(ids(reconcileSelection(stored, left, left)), ["a", "b", "c"]);
+});
+
+test("selectionForColumns makes the edited columns the stored selection", () => {
+  const { selectionForColumns } = selection;
+  const stored = [
+    { productId: "a", sku: "A1", name: "A stored", image: "/a.jpg" },
+    { productId: "b", name: "B", image: "/b.jpg" },
+    { productId: "c", sku: "C1", name: "C", image: "/c.jpg" },
+  ];
+  // Remove column b.
+  assert.deepEqual(selectionForColumns(stored, [{ productId: "a", sku: "A1", name: "A col" }, { productId: "c", sku: "C1" }]), [stored[0], stored[2]]);
+  // Change the size of c: the new SKU replaces the old one, name and image kept.
+  assert.deepEqual(selectionForColumns(stored, [{ productId: "a", sku: "A1" }, { productId: "b", sku: "B-D" }, { productId: "c", sku: "C2" }]), [
+    stored[0],
+    { productId: "b", sku: "B-D", name: "B", image: "/b.jpg" },
+    { productId: "c", sku: "C2", name: "C", image: "/c.jpg" },
+  ]);
+  // Add with "+": the new product takes the column's name and image.
+  assert.deepEqual(ids(selectionForColumns(stored, [{ productId: "a", sku: "A1" }, { productId: "c", sku: "C1" }, { productId: "d", name: "D", image: "/d.jpg" }])), ["a~A1", "c~C1", "d"]);
+  assert.deepEqual(selectionForColumns([], [{ productId: "d", name: "D", image: "/d.jpg" }]), [{ productId: "d", name: "D", image: "/d.jpg" }]);
+  // The last column removed empties the selection.
+  assert.deepEqual(selectionForColumns(stored, []), []);
+});
+
+test("selectionForColumns keeps stored entries of products whose read failed (unavailable)", () => {
+  const { selectionForColumns } = selection;
+  const stored = [{ productId: "down", sku: "D1", name: "Down" }, { productId: "a" }, { productId: "b" }];
+  assert.deepEqual(ids(selectionForColumns(stored, [{ productId: "a" }], ["down"])), ["a", "down~D1"]);
+});
