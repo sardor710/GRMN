@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | W2 | 2/4 | 2026-12-09 | Task 2.1 build + staging |
+| Done | W2 | 4/4 | 2026-12-09 | Owner says "Deploy" (switch-version.sh 1b5d2e6 + restart proxy; rollback 8c27067) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -49,8 +49,8 @@ Gaps (no fitting skill): none. One wave each; no parallel work (tiny scope).
 - [x] **1.1 Failing test** `tests/unit/product-top-sticky.test.mjs`: render `ProductTop` with the component fixture; the gallery column's className matches `/\blg:sticky\b/`, `/\blg:top-4\b/`, `/\blg:self-start\b/` and has no bare `sticky` (below 1024 unchanged). Run → FAIL. *(evidence: "AssertionError: gallery has lg:sticky")*
 - [x] **1.2 Implement**: add `lg:sticky lg:top-4 lg:self-start` to the gallery wrapper (`<div className="flex flex-col-reverse … lg:pr-[46px]">`, ProductTop.tsx:292). Run test → PASS; typecheck, lint, unit, legacy → pass. Commit. *(evidence: test 1/1; typecheck 0; eslint 0; unit 971 pass/0 fail; legacy 363/363)*
 ### Wave 2 — M2
-- [ ] **2.1** Build `grmn:<commit>` / `grmn-ops:<commit>`, run on staging (backup staging env first).
-- [ ] **2.2** Playwright on staging: A1–A4 on 553030 and one watch page; screenshots 1440 (top, mid-scroll, end) and 390. Record results here.
+- [x] **2.1** Build `grmn:<commit>` / `grmn-ops:<commit>`, run on staging (backup staging env first). *(grmn:1b5d2e6 / grmn-ops:1b5d2e6, app/ops exit 0; staging env.bak-8c27067-pre-sticky; staging /en/p/553030 200)*
+- [x] **2.2** Playwright on staging: A1–A4 on 553030 and one watch page; screenshots 1440 (top, mid-scroll, end) and 390. Record results here. *(band 553030, 84 swatches, buy box 1790 px: PASS A1 photo top 16 px after 800 px scroll; PASS A3 swatch #80 clicked while scrolled, photo src changed, photo top 16; PASS A2 end+0/+600/+2000 photo bottom 499/316/-213 vs tabs top 980/380/-149; PASS A4 phone gallery position static, photo scrolls away; PASS A5 watch 1989182 photo bottom 58 < tabs 122; 0 page errors. Screenshots looked at: mid-scroll photo beside the bottom swatch rows; end: photo leaves with the page above the tabs.)*
 
 ## 6. Verification, rollback, cleanup
 - Deploy (only on owner's "Deploy"): pg_dump + env backup, `switch-version.sh <commit>` + restart proxy. Rollback: `switch-version.sh 8c27067`. No migration.
@@ -60,7 +60,9 @@ Gaps (no fitting skill): none. One wave each; no parallel work (tiny scope).
 - 2026-12-09: owner chose option A (desktop only); option B (phone pinned strip) later.
 
 ## Result
-(pending)
+- Delivered: `src/components/ProductTop.tsx` gallery column `lg:sticky lg:top-4 lg:self-start` (CSS only); test `tests/unit/product-top-sticky.test.mjs`.
+- Checks: unit 971 pass/0 fail, legacy 363/363, typecheck 0, eslint 0; staging browser A1–A5 PASS.
+- Gaps: none. Follow-up: option B (phone pinned strip) when the owner asks. Note: swatches look pale on staging because the staging copy has no stock for most bands (not from this change).
 
 ## Handoff
-Branch `sticky-gallery` off `product-tabs-cleanup` (live 8c27067) in worktree /home/nick/worktrees/grmn-discounts-photos. Next: Task 1.1.
+Branch `sticky-gallery` off `product-tabs-cleanup` (live 8c27067) in worktree /home/nick/worktrees/grmn-discounts-photos. Code head 1b5d2e6; images grmn:1b5d2e6 / grmn-ops:1b5d2e6 on staging (running). Next: deploy on owner's "Deploy".
