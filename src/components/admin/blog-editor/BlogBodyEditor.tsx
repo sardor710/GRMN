@@ -23,6 +23,7 @@ import {
   ImageBlock,
   ImageCaption,
   ImageInsert,
+  ImageResize,
   ImageTextAlternative,
   ImageToolbar,
   ImageUpload,
@@ -126,7 +127,7 @@ export function BlogBodyEditor({ value, onChange, label, onFailure }: BlogBodyEd
       licenseKey: "GPL",
       plugins: [
         Essentials, Autoformat, Paragraph, Heading, Bold, Italic, Underline, Strikethrough, Link, List, BlockQuote, HorizontalLine, RemoveFormat,
-        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, BlogUploads,
+        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, BlogUploads,
         Table, TableToolbar, MediaEmbed, PasteFromOffice, WordCount,
       ],
       initialData,
@@ -147,7 +148,17 @@ export function BlogBodyEditor({ value, onChange, label, onFailure }: BlogBodyEd
       },
       link: { defaultProtocol: "https://", allowedProtocols: ["https", "mailto"] },
       image: {
-        toolbar: ["imageTextAlternative", "toggleImageCaption"],
+        toolbar: ["imageTextAlternative", "toggleImageCaption", "|", "resizeImage"],
+        // Owner 2026-12-09: drag a corner handle, or pick a size in the image toolbar. Percent of the text column,
+        // so a resized picture scales with the page; the server keeps only that width (resizedImageWidth).
+        resizeUnit: "%",
+        resizeOptions: [
+          { name: "resizeImage:original", value: null },
+          { name: "resizeImage:custom", value: "custom" },
+          { name: "resizeImage:25", value: "25" },
+          { name: "resizeImage:50", value: "50" },
+          { name: "resizeImage:75", value: "75" },
+        ],
         upload: { types: ["jpeg", "png", "webp", "avif"] },
         // Pictures by URL: the article keeps https links only (sanitizeBlogHtml).
         insert: { integrations: ["upload", "url"] },

@@ -135,3 +135,26 @@ test("legacy ov-video → media in the editor, then storefront posters, all thro
   assert.equal(edited, '<figure class="media"><oembed url="https://www.youtube.com/watch?v=bdOC8EBYs_E"></oembed></figure>');
   assert.match(renderOverviewVideos(edited), /<div class="ov-yt" data-yt-id="bdOC8EBYs_E">/);
 });
+
+// Owner 2026-12-09: images in the CKEditor are resizable. ImageResize writes the width as a percentage on the
+// image figure (`<figure class="image image_resized" style="width:42.53%;">`); only that survives the sanitizer.
+const resized = (style, cls = "image image_resized") => `<figure class="${cls}" style="${style}"><img src="/uploads/a.jpg" alt="A" width="800" height="600"></figure>`;
+const figureTag = (html) => /<figure[^>]*>/.exec(html)?.[0];
+test("an editor-resized image keeps its percentage width, in one canonical form", () => {
+  const once = sanitizeOverviewHtml(resized("width:42.53%;"));
+  assert.equal(figureTag(once), '<figure class="image image_resized" style="width:42.53%">');
+  assert.equal(sanitizeOverviewHtml(once), once, "idempotent");
+  assert.equal(figureTag(sanitizeOverviewHtml(resized("width: 50.00%"))), '<figure class="image image_resized" style="width:50%">');
+  assert.equal(figureTag(sanitizeOverviewHtml(resized("width:50&#37;"))), '<figure class="image image_resized" style="width:50%">', "entity-encoded value");
+  assert.equal(figureTag(sanitizeOverviewHtml(resized("width:50%;background:url(javascript:alert(1));height:9px"))), '<figure class="image image_resized" style="width:50%">', "only the width is kept");
+});
+test("any other style is dropped, and a figure without a valid width loses image_resized", () => {
+  for (const style of ["width:150%", "width:0%", "width:300px", "width:calc(50%)", "width:url(x)", "height:50%", "color:red", "width:50%%"]) {
+    assert.equal(figureTag(sanitizeOverviewHtml(resized(style))), '<figure class="image">', style);
+  }
+  for (const cls of ["media", "table", "ov-lifestyle"]) {
+    assert.ok(!/style=|image_resized/.test(sanitizeOverviewHtml(resized("width:50%", `${cls} image_resized`))), `no width on a ${cls} figure`);
+  }
+  const elsewhere = sanitizeOverviewHtml('<p style="width:50%">x</p><div class="ov-feature" style="width:50%">y</div><img src="/uploads/b.jpg" style="width:50%">');
+  assert.ok(!elsewhere.includes("style="), elsewhere);
+});

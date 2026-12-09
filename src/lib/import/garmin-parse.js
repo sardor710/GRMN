@@ -3,7 +3,7 @@ import sanitizeHtml from 'sanitize-html';
 import { parseDocument, DomUtils } from 'htmlparser2';
 import { extractBootstrap, extractJsonLdProduct, GarminParseError } from './garmin-bootstrap.js';
 import { ensureSingleDefault, syncLegacyFields } from '../cms/product-variants.js';
-import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, isAllowedOverviewImageSrc } from '../overview/allowlist.ts';
+import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, RESIZED_IMAGE_CLASS, isAllowedOverviewImageSrc, resizedImageWidth } from '../overview/allowlist.ts';
 import { mediaBlock } from '../overview/video.ts';
 import { watchUrl, youtubeIdFromUrl } from '../overview/youtube.ts';
 
@@ -73,7 +73,8 @@ const overviewClasses = () => {
 export function sanitizeOverviewHtml(html) {
   const out = sanitizeHtml(String(html || ''), {
     allowedTags: [...new Set([...OVERVIEW_TAGS, ...OV_EXTRA_TAGS])],
-    allowedAttributes: Object.fromEntries(Object.entries(OVERVIEW_ATTRIBUTES).map(([tag, attrs]) => [tag, [...attrs]])),
+    // figure style: only the canonical image width the figure transform below rebuilds.
+    allowedAttributes: { ...Object.fromEntries(Object.entries(OVERVIEW_ATTRIBUTES).map(([tag, attrs]) => [tag, [...attrs]])), figure: ['style'] },
     allowedClasses: { ...overviewClasses(), '*': [] },
     allowedSchemes: [...OVERVIEW_URL_SCHEMES],
     allowedSchemesAppliedToAttributes: ['href', 'src'],
@@ -87,6 +88,16 @@ export function sanitizeOverviewHtml(html) {
         tagName,
         attribs: definedOnly({ ...attribs, width: integerAttr(attribs.width), height: integerAttr(attribs.height), loading: 'lazy' }),
       }),
+      // An editor-resized image (owner 2026-12-09): an image figure keeps image_resized + its width; any other
+      // figure, or one without a valid width, loses both.
+      figure: (tagName, attribs) => {
+        const { style, ...rest } = attribs;
+        const classes = String(rest.class || '').split(/\s+/).filter(Boolean);
+        const width = classes.includes('image') ? resizedImageWidth(style) : null;
+        const kept = classes.filter((c) => c !== RESIZED_IMAGE_CLASS || width);
+        if (width && !kept.includes(RESIZED_IMAGE_CLASS)) kept.push(RESIZED_IMAGE_CLASS);
+        return { tagName, attribs: definedOnly({ ...rest, class: kept.length ? kept.join(' ') : undefined, style: width ?? undefined }) };
+      },
       // One canonical stored form for every YouTube link the owner pasted (watch, youtu.be, shorts, embed).
       oembed: (tagName, attribs) => {
         const id = youtubeIdFromUrl(attribs.url);

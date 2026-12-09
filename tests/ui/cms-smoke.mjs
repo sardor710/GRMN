@@ -739,6 +739,87 @@ async function deliverySettingsScenario({pool,send,evaluate,navigate,text,receip
   }finally{await pool.query("UPDATE store_settings SET free_shipping_threshold_minor=$1 WHERE id=1",[original]);}
 }
 
+// Owner 2026-12-09 (CMS_SMOKE_ONLY=image-resize): pictures in the CKEditor are resizable, in the product overview and
+// in blog articles. A real handle drag and the toolbar's 50% preset in the overview editor; the size survives save,
+// reopening the editor and the storefront; the blog article shows a resized picture centred at its width and its
+// editor reads and changes it.
+async function imageResizeScenario({cms,headers,send,evaluate,navigate,text,click,receipt}){
+  const dump=name=>async error=>{await writeFile(path.join(receipt,name),await text());throw error;};
+  await navigate("/admin/products");
+  await until(()=>evaluate("!!document.querySelector(\"input[aria-label='Search products']\")"),"Products list did not load");
+  const src=await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=1200;c.height=600;const g=c.getContext('2d');g.fillStyle='#6DCFF6';g.fillRect(0,0,1200,600);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const form=new FormData();form.append('files',new File([blob],'resize.png',{type:'image/png'}));form.append('folder','products');const res=await fetch('/api/admin/uploads',{method:'POST',body:form});return (await res.json()).images[0].src;})()`);
+  assert.match(src,/^\/uploads\//);
+  const product=await cms.save("products",headers,{name:"UI IMAGE RESIZE",sku:"UI-IR",price:"300.00",status:"published",image:"/images/products/1228429.jpg",overviewHtml:`<p>Resize intro</p><figure class="image"><img src="${src}" alt="Resize" width="1200" height="600"></figure><p>Resize outro</p>`});
+  const editorJs="document.querySelector('#product-editor-main .ck-editor__editable')?.ckeditorInstance";
+  const imageWidth=js=>evaluate(`(()=>{const e=${js};if(!e||e.state!=='ready')return null;const img=[...e.model.document.getRoot().getChildren()].find(n=>n.name==='imageBlock');return img?String(img.getAttribute('resizedWidth')??''):null;})()`);
+  const openOverview=async()=>{
+    await navigate("/admin/products");
+    await until(()=>evaluate(`(()=>{const input=document.querySelector("input[aria-label='Search products']");if(!input)return false;if(input.value!=="UI-IR"){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"UI-IR");input.dispatchEvent(new Event('input',{bubbles:true}));}return document.body.innerText.includes('UI IMAGE RESIZE')&&document.querySelectorAll('tbody tr').length===1;})()`),"Search did not find the fixture");
+    await click("Edit");await until(()=>evaluate("!!document.querySelector('#product-editor-main')"),"Editor did not open");
+    await evaluate("[...document.querySelectorAll('#product-editor-main button, [role=tab]')].find(b=>b.textContent.trim()==='Overview').click();true");
+    await until(async()=>(await imageWidth(editorJs))!==null,"The overview editor did not load the picture").catch(dump("image-resize-editor.txt"));
+    await delay(800);
+  };
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await openOverview();
+  assert.equal(await imageWidth(editorJs),"","the picture starts at its original size");
+  // A real drag of the bottom-right resize handle, diagonally inwards (CKEditor sizes a corner drag by its larger axis).
+  const box=await evaluate("(()=>{const img=document.querySelector('#product-editor-main .ck-editor__editable figure.image img');img.scrollIntoView({block:'center'});const r=img.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+  await delay(300);
+  for(const type of ["mouseMoved","mousePressed","mouseReleased"])await send("Input.dispatchMouseEvent",{type,x:box.x,y:box.y,button:"left",clickCount:1});
+  const handle=await until(()=>evaluate("(()=>{const h=document.querySelector('#product-editor-main .ck-widget__resizer__handle-bottom-right');if(!h)return null;const r=h.getBoundingClientRect();return r.width?{x:r.x+r.width/2,y:r.y+r.height/2}:null;})()"),"Selecting the picture did not show the resize handles");
+  await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:handle.x,y:handle.y,button:"none"});
+  await send("Input.dispatchMouseEvent",{type:"mousePressed",x:handle.x,y:handle.y,button:"left",clickCount:1});
+  // Paced like a hand: CKEditor throttles resize moves (16 ms).
+  for(let i=1;i<=10;i++){await send("Input.dispatchMouseEvent",{type:"mouseMoved",x:handle.x-30*i,y:handle.y-15*i,button:"left",buttons:1});await delay(40);}
+  await delay(200);
+  {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("image-resize-dragging.png",image.data);}
+  await send("Input.dispatchMouseEvent",{type:"mouseReleased",x:handle.x-300,y:handle.y-150,button:"left",clickCount:1});
+  const dragged=await until(async()=>{const w=await imageWidth(editorJs);return /^\d+(\.\d+)?%$/.test(w)?w:null;},"Dragging the handle did not resize the picture");
+  assert.ok(parseFloat(dragged)>5&&parseFloat(dragged)<95,`dragged width ${dragged}`);
+  {const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("image-resize-drag.png",image.data);}
+  // The image toolbar's size menu: 50%.
+  await until(()=>evaluate("(()=>{const b=[...document.querySelectorAll('.ck-balloon-panel_visible .ck-dropdown button')].find(x=>/Resize image/.test(x.getAttribute('data-cke-tooltip-text')||x.textContent));if(!b)return false;b.click();return true;})()"),"The image toolbar has no Resize image menu");
+  await until(()=>evaluate("(()=>{const b=[...document.querySelectorAll('.ck-dropdown__panel-visible button')].find(x=>x.textContent.trim()==='50%');if(!b)return false;b.click();return true;})()"),"The Resize image menu has no 50% option").catch(async error=>{await writeFile(path.join(receipt,"image-resize-menu.html"),await evaluate("document.querySelector('.ck-dropdown__panel-visible')?.outerHTML??'none'"));throw error;});
+  await until(async()=>(await imageWidth(editorJs))==="50%","The 50% option did not resize the picture");
+  await delay(800);
+  await click("Save changes");await until(async()=>/Saved · version \d/.test(await text()),"Product save failed").catch(dump("image-resize-save.txt"));
+  const stored=(await cms.get("products",headers,product.id)).overviewHtml;
+  assert.ok(stored.includes('<figure class="image image_resized" style="width:50%">'),stored);
+  // Reopened, the editor shows the same size.
+  await openOverview();
+  assert.equal(await imageWidth(editorJs),"50%","the reopened editor keeps 50%");
+  // The storefront lays the picture out at half the overview column, filling its figure.
+  await navigate(`/p/${product.productCode}`);
+  const ratio=async()=>evaluate("(()=>{const f=document.querySelector('figure.image_resized');if(!f)return null;const w=f.getBoundingClientRect().width,p=f.parentElement.getBoundingClientRect().width,i=f.querySelector('img').getBoundingClientRect().width;return w&&p?{ratio:w/p,img:i/w,left:f.getBoundingClientRect().left-f.parentElement.getBoundingClientRect().left,right:f.parentElement.getBoundingClientRect().right-f.getBoundingClientRect().right}:null;})()");
+  const shown=await until(async()=>{const r=await ratio();if(r)return r;await evaluate("[...document.querySelectorAll('button,[role=tab],a')].find(b=>b.textContent.trim()==='Overview')?.click();true");return null;},"The product page did not show the resized picture").catch(dump("image-resize-pdp.txt"));
+  assert.ok(Math.abs(shown.ratio-0.5)<0.02,`storefront width ratio ${shown.ratio}`);
+  assert.ok(Math.abs(shown.img-1)<0.01,`picture fills its figure (${shown.img})`);
+  {await evaluate("document.querySelector('figure.image_resized').scrollIntoView({block:'center'});true");await delay(400);const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("image-resize-pdp.png",image.data);}
+  // Blog: a picture resized to 40% is centred at that width on the article page.
+  const article=await cms.save("blogs",headers,{title:"UI RESIZE ARTICLE",excerpt:"Resize excerpt",coverImage:"/images/blog/train-for-triathlon.jpg",content:`<p>Resize body</p><figure class="image image_resized" style="width:40%;"><img src="${src}" alt="Resize"></figure><p>After</p>`,status:"published",category:"Fixture"});
+  assert.ok(article.content.includes('<figure class="image image_resized" style="width:40%">'),article.content);
+  await navigate("/blog/"+encodeURIComponent(article.slug));
+  const blogShown=await until(ratio,"The article did not show the resized picture").catch(dump("image-resize-blog.txt"));
+  assert.ok(Math.abs(blogShown.ratio-0.4)<0.02,`article width ratio ${blogShown.ratio}`);
+  assert.ok(Math.abs(blogShown.img-1)<0.01,`article picture fills its figure (${blogShown.img})`);
+  assert.ok(Math.abs(blogShown.left-blogShown.right)<2,`article picture centred (${blogShown.left} / ${blogShown.right})`);
+  {await evaluate("document.querySelector('figure.image_resized').scrollIntoView({block:'center'});true");await delay(400);const image=await send("Page.captureScreenshot",{format:"png"});await saveShot("image-resize-blog.png",image.data);}
+  // The blog editor reads 40% and saves a new size.
+  await navigate("/admin/blogs");
+  await until(()=>evaluate("(()=>{const row=[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('UI RESIZE ARTICLE'));const b=row?.querySelector('button[aria-label=\"Edit Article\"]');if(!b)return false;b.click();return true;})()"),"The article row has no Edit Article button").catch(dump("image-resize-blogs.txt"));
+  const blogEditor="document.querySelector('.ck-editor__editable')?.ckeditorInstance";
+  await until(async()=>(await imageWidth(blogEditor))==="40%","The blog editor did not read the 40% picture");
+  await delay(800);
+  await evaluate(`(()=>{const e=${blogEditor};const img=[...e.model.document.getRoot().getChildren()].find(n=>n.name==='imageBlock');e.model.change(w=>w.setSelection(img,'on'));e.execute('resizeImage',{width:'75%'});return true;})()`);
+  await until(async()=>(await imageWidth(blogEditor))==="75%","The blog editor did not resize to 75%");
+  await delay(800);
+  await evaluate("document.querySelector('form:not(.ck)').requestSubmit();true");await until(()=>evaluate("!document.querySelector('form:not(.ck)')"),"Blog save failed").catch(async error=>{await writeFile(path.join(receipt,"image-resize-blog-save.txt"),await evaluate("JSON.stringify([...document.querySelectorAll('form:not(.ck) :invalid')].map(e=>e.outerHTML.slice(0,200)))"));throw error;});
+  const saved=(await cms.list("blogs",headers,{search:"UI RESIZE ARTICLE"})).items[0];
+  assert.ok(saved.content.includes('<figure class="image image_resized" style="width:75%">'),saved.content);
+  await send("Emulation.clearDeviceMetricsOverride");
+}
+
 // Owner 2026-11-23 (CMS_SMOKE_ONLY=variant-delete): Products ▸ edit ▸ Variants. The bin next to a variant removes it;
 // saving deletes the SKU, and the colour that only that variant used leaves the product's options.
 async function variantDeleteScenario({cms,headers,send,evaluate,navigate,text,click,receipt}){
@@ -2010,6 +2091,7 @@ try{
   const onlyAdminShots=process.env.CMS_SMOKE_ONLY==="admin-shots",onlyVariantContent=process.env.CMS_SMOKE_ONLY==="variant-content",onlyVariantSwitch=process.env.CMS_SMOKE_ONLY==="variant-switch",onlyDashboard=process.env.CMS_SMOKE_ONLY==="dashboard"||onlyAdminShots,onlyCompare=process.env.CMS_SMOKE_ONLY==="compare",onlyCategories=process.env.CMS_SMOKE_ONLY==="categories";
   const onlyHomepageArchive=process.env.CMS_SMOKE_ONLY==="homepage-archive";
   const onlyVariantDelete=process.env.CMS_SMOKE_ONLY==="variant-delete";
+  const onlyImageResize=process.env.CMS_SMOKE_ONLY==="image-resize";
   const onlySearchWords=process.env.CMS_SMOKE_ONLY==="search-words";
   const onlyVariantPhotos=process.env.CMS_SMOKE_ONLY==="variant-photos";
   const onlyTraffic=process.env.CMS_SMOKE_ONLY==="traffic";
@@ -2042,6 +2124,10 @@ try{
     console.log("PASS traffic: campaign link built in admin, visitor click recorded under Instagram ▸ story ▸ smoke-test, product view with its id and a client-side navigation in the same visit, cookie notice once, staff browsing not counted; Traffic and Campaign links show it");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=traffic): only the traffic block ran.");
   }
+  if(onlyImageResize){
+    await imageResizeScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
+    console.log("PASS image-resize: overview editor handle drag + 50% preset, saved as figure width:50%, kept on reopening, storefront 50% of the column; blog article 40% centred, blog editor reads it and saves 75%");
+  }
   if(onlyVariantDelete){
     await variantDeleteScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
     console.log("PASS variant-delete: bin on every variant row, the Gray variant removed and saved, its colour pruned, default kept");
@@ -2064,9 +2150,9 @@ try{
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=categories): only the categories block ran.");
   }
-  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
+  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
 
-  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
   // Task 2.3: per-variant content in the product editor (independent blocks; staff session).
   await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
   await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -2081,22 +2167,22 @@ try{
   }
 
   // Task 2.4: the storefront variant switch (independent block: its own published product).
-  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
+  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
     await variantSwitchScenario({cms,headers,origin,send,evaluate,navigate,text,receipt});
     console.log("PASS Task2.4 variant switch: 47 -> 51 mm swaps Specs, In the box and Overview with no document navigation, address moves to /p/{code}/{sku}, reload and server render show 51 mm, own canonical, unknown SKU 404");
   }
 
   // Task C-e: the compare flow (an independent block: its own published products; CMS_SMOKE_ONLY=compare runs only this).
-  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
+  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
     await compareScenario({cms,headers,send,evaluate,navigate,text,receipt});
     console.log("PASS C-e compare: catalogue compare mode, 2 cards added (aria-pressed, 2 slots, Compare disabled at 1), kept on reload; comparison with grouped specs and an empty cell; 47 -> 51 mm changes specs, price and URL item with no document load; only differences with diff=1 across a reload; group collapse; compact bar on scroll; column removal; PDP adds the 51 mm SKU; /ru/compare Russian headings with no hydration warning; Z to A sort");
   }
 
   // Task 4.2: the PostgreSQL dashboard (an independent block; CMS_SMOKE_ONLY=dashboard runs only this).
-  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
+  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
   console.log("PASS Task4.2 dashboard: one demo order via checkout; Demo revenue > 0 and Revenue only real money, the order in Recent orders linking to its detail, its product under Best-sellers > Demo only, empty range says so; screenshot saved");}
   // Owner 2026-11-22: Admin ▸ Categories (also CMS_SMOKE_ONLY=categories, above).
-  if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await categoriesScenario({pool:database.pool,send,evaluate,navigate,text,click,receipt});
@@ -2105,14 +2191,14 @@ try{
   // Owner 2026-11-27: Settings ▸ Delivery (also CMS_SMOKE_ONLY=delivery).
   if(!process.env.CMS_SMOKE_ONLY)await deliverySettingsScenario({pool:database.pool,send,evaluate,navigate,text,receipt});
   // Owner 2026-11-23: homepage archive / delete / PC upload / merged card (also CMS_SMOKE_ONLY=homepage-archive).
-  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
+  if(!onlyImageResize&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await homepageArchiveScenario({cms,headers,origin,send,evaluate,navigate,text,click,receipt});
     console.log("PASS homepage-archive: banner and category tile archived, card deleted, banner image uploaded from the PC (non-image refused with an error), storefront hides archived entries and shows the merged card price and button, Restore brings the banner back; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-25: traffic analytics (also CMS_SMOKE_ONLY=traffic, above).
-  if(!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
+  if(!onlyImageResize&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
   }
@@ -2128,8 +2214,8 @@ try{
 
   assert.equal(hash(),before,"Task08 must not write the JSON source");
   if(onlyHomepageArchive)console.log("Browser smoke passed (CMS_SMOKE_ONLY=homepage-archive): only the homepage archive block ran.");
-  else if(onlyVariantDelete||onlyVariantPhotos||onlySearchWords){}
-  else if(!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
+  else if(onlyVariantDelete||onlyVariantPhotos||onlySearchWords||onlyImageResize){}
+  else if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
     ?"Browser smoke passed (CMS_SMOKE_ONLY=compare): only the C-e compare block ran; the rest of the suite was skipped."
     :onlyDashboard
     ?"Browser smoke passed (CMS_SMOKE_ONLY=dashboard): only the Task 4.2 dashboard block ran; the rest of the suite was skipped."

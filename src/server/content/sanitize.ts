@@ -4,6 +4,7 @@
 // Text outside tags is kept; a stray `<` is escaped. Tags are balanced (review I1): a close tag with
 // no matching open tag is dropped, anything left open is closed at the end, and links never nest.
 // Every scan stops at the next `<` or `>`, so the work stays linear in the input (review I2).
+import { RESIZED_IMAGE_CLASS, resizedImageWidth } from "../../lib/overview/allowlist.ts";
 
 const ALLOWED = new Set(["p", "br", "strong", "em", "b", "i", "u", "ul", "ol", "li", "a", "h2", "h3", "h4", "blockquote", "code", "pre"]);
 const VOID = new Set(["br"]);
@@ -53,7 +54,7 @@ export function sanitizeRichText(input: string): string {
 // click-to-play poster. Attribute values are decoded once and re-escaped, so the result is idempotent.
 const BLOG_TAGS = new Set([...ALLOWED, "h2", "h3", "h4", "s", "hr", "figure", "figcaption", "img", "oembed", "table", "thead", "tbody", "tr", "th", "td"]);
 const BLOG_VOID = new Set(["br", "hr", "img"]);
-const FIGURE_CLASSES = new Set(["image", "image-style-side", "image-style-align-left", "image-style-align-right", "image-style-align-center", "image-style-block-align-left", "image-style-block-align-right", "media", "table"]);
+const FIGURE_CLASSES = new Set([RESIZED_IMAGE_CLASS, "image", "image-style-side", "image-style-align-left", "image-style-align-right", "image-style-align-center", "image-style-block-align-left", "image-style-block-align-right", "media", "table"]);
 const BLOG_IMAGE_SRC = /^(https:\/\/[^\s"'<>\\]+|\/uploads\/(?!.*\.\.)[^\s"'<>\\?#]+)$/i;
 const YOUTUBE_URL = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}([?&#][^\s"'<>\\]*)?$/;
 const decodeEntities = (value: string) => value
@@ -71,8 +72,12 @@ function blogOpenTag(name: string, attributes: string): string | null {
     return `<img src="${blogAttribute(src)}"${alt !== null ? ` alt="${blogAttribute(alt)}"` : ""}>`;
   }
   if (name === "figure") {
-    const classes = (get("class") ?? "").split(/\s+/).filter(token => FIGURE_CLASSES.has(token));
-    return classes.length ? `<figure class="${[...new Set(classes)].join(" ")}">` : "<figure>";
+    const classes = [...new Set((get("class") ?? "").split(/\s+/).filter(token => FIGURE_CLASSES.has(token)))];
+    // An editor-resized picture (owner 2026-12-09): an image figure keeps image_resized + its percentage width,
+    // rebuilt from the parsed number; any other figure, or one without a valid width, loses both.
+    const width = classes.includes("image") ? resizedImageWidth(get("style")) : null;
+    const kept = [...classes.filter(token => token !== RESIZED_IMAGE_CLASS), ...(width ? [RESIZED_IMAGE_CLASS] : [])];
+    return `<figure${kept.length ? ` class="${kept.join(" ")}"` : ""}${width ? ` style="${width}"` : ""}>`;
   }
   if (name === "oembed") {
     const url = get("url");

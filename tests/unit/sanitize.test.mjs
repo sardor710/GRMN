@@ -94,3 +94,18 @@ test("sanitizeBlogHtml keeps a link's query string intact across saves (entities
   assert.equal(sanitizeBlogHtml(once),once);
   assert.equal(sanitizeBlogHtml('<a href="javascript&#58;alert(1)">x</a>'),"<a>x</a>");
 });
+
+// Owner 2026-12-09: blog pictures are resizable in CKEditor (ImageResize, percentage width on the image figure).
+test("sanitizeBlogHtml keeps an editor-resized picture's percentage width and nothing else", async () => {
+  const { sanitizeBlogHtml } = await import("../../src/server/content/sanitize.ts");
+  const pic = (style, cls = "image image_resized") => `<figure class="${cls}" style="${style}"><img src="/uploads/blog/a.jpg" alt="A"></figure>`;
+  const once = sanitizeBlogHtml(pic("width:42.53%;"));
+  assert.equal(once, '<figure class="image image_resized" style="width:42.53%"><img src="/uploads/blog/a.jpg" alt="A"></figure>');
+  assert.equal(sanitizeBlogHtml(once), once, "idempotent");
+  assert.equal(sanitizeBlogHtml(pic("width:50&#37;;background:url(x)")), '<figure class="image image_resized" style="width:50%"><img src="/uploads/blog/a.jpg" alt="A"></figure>');
+  for (const style of ["width:150%", "width:300px", "width:calc(50%)", "height:50%", "width:50&quot; onload=&quot;x"]) {
+    assert.equal(sanitizeBlogHtml(pic(style)), '<figure class="image"><img src="/uploads/blog/a.jpg" alt="A"></figure>', style);
+  }
+  assert.equal(sanitizeBlogHtml(pic("width:50%", "media image_resized")), '<figure class="media"><img src="/uploads/blog/a.jpg" alt="A"></figure>');
+  assert.ok(!sanitizeBlogHtml('<p style="width:50%">x</p>').includes("style"));
+});

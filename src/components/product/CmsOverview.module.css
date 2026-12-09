@@ -395,6 +395,16 @@
   margin: 0 auto;
 }
 
+/* Owner 2026-12-09: a picture resized in the editor (figure style="width:N%"); the picture fills that width,
+   so it can be made bigger as well as smaller. */
+.overview :global(figure.image.image_resized) {
+  max-width: 100%;
+}
+
+.overview :global(figure.image.image_resized img) {
+  width: 100%;
+}
+
 .overview :global(figure.image figcaption) {
   padding: 8px 0 0;
   font-size: 13px;

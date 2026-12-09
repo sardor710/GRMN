@@ -18,6 +18,9 @@
 .body :global(hr) { border: 0; border-top: 1px solid #d9d9d9; margin: 2em 0; }
 .body :global(figure) { margin-left: 0; margin-right: 0; }
 .body :global(figure.image) { display: block; }
+/* Owner 2026-12-09: a picture resized in the editor (figure style="width:N%") is centred, like in the editor, and fills that width. */
+.body :global(figure.image.image_resized) { max-width: 100%; margin-left: auto; margin-right: auto; }
+.body :global(figure.image.image_resized img) { width: 100%; }
 .body :global(img) { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .body :global(figcaption) { margin-top: 8px; color: #666; font-size: 14px; line-height: 1.4; text-align: center; }
 .body :global(figure.table) { overflow-x: auto; }

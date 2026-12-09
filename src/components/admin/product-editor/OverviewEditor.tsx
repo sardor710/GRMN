@@ -25,6 +25,7 @@ import {
   ImageBlock,
   ImageCaption,
   ImageInsert,
+  ImageResize,
   ImageTextAlternative,
   ImageToolbar,
   ImageUpload,
@@ -140,7 +141,7 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       licenseKey: "GPL",
       plugins: [
         Essentials, Autoformat, Paragraph, Heading, Bold, Italic, Link, List, BlockQuote, RemoveFormat,
-        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, LinkImage, AdminUploads,
+        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, LinkImage, AdminUploads,
         Table, TableToolbar, MediaEmbed, GeneralHtmlSupport, PasteFromOffice, SourceEditing, BlockToolbar, WordCount,
       ],
       initialData,
@@ -163,7 +164,17 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       },
       link: { defaultProtocol: "https://", allowedProtocols: ["https"] },
       image: {
-        toolbar: ["imageTextAlternative", "toggleImageCaption", "|", "linkImage"],
+        toolbar: ["imageTextAlternative", "toggleImageCaption", "|", "resizeImage", "|", "linkImage"],
+        // Owner 2026-12-09: drag a corner handle, or pick a size in the image toolbar. Percent of the text column,
+        // so a resized picture scales with the page; the server keeps only that width (resizedImageWidth).
+        resizeUnit: "%",
+        resizeOptions: [
+          { name: "resizeImage:original", value: null },
+          { name: "resizeImage:custom", value: "custom" },
+          { name: "resizeImage:25", value: "25" },
+          { name: "resizeImage:50", value: "50" },
+          { name: "resizeImage:75", value: "75" },
+        ],
         upload: { types: ["jpeg", "png", "webp", "avif"] },
       },
       table: { contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"] },

@@ -61,10 +61,31 @@ export const OVERVIEW_LAYOUT_CLASSES: Readonly<Record<string, readonly string[]>
   ]),
 );
 
+/** The class CKEditor ImageResize puts on a resized image's figure (see resizedImageWidth). */
+export const RESIZED_IMAGE_CLASS = "image_resized";
+
 /** Classes CKEditor's own plugins write (image, table and media blocks). */
 const EDITOR_PLUGIN_CLASSES: Readonly<Record<string, readonly string[]>> = {
-  figure: ["image", "table", "media"],
+  // image_resized is kept only together with a valid width (sanitizeOverviewHtml's figure transform).
+  figure: ["image", "table", "media", RESIZED_IMAGE_CLASS],
 };
+
+/**
+ * Owner 2026-12-09: CKEditor's ImageResize writes an image's size as `class="image image_resized"
+ * style="width:42.53%;"` on its figure (resizeUnit "%", so it scales with the column). Returns the canonical
+ * `width:N%` (0 < N <= 100, at most two decimals) found in a style attribute, or null. Every other declaration,
+ * unit or value is ignored; callers rebuild the style from this alone, never echo the input.
+ */
+export function resizedImageWidth(style: unknown): string | null {
+  if (typeof style !== "string" || style.length > 512) return null;
+  for (const declaration of style.split(";")) {
+    const match = /^\s*width\s*:\s*(\d{1,3}(?:\.\d{1,4})?)%\s*$/i.exec(declaration);
+    if (!match) continue;
+    const value = Math.round(Number(match[1]) * 100) / 100;
+    return value > 0 && value <= 100 ? `width:${value}%` : null;
+  }
+  return null;
+}
 
 /** Every class the sanitizer keeps, per element. Classes on any other element are dropped. */
 export const OVERVIEW_CLASSES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
