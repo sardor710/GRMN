@@ -190,12 +190,12 @@ test("ProductTabs: one body node, right after the open row; chrome is CSS-only (
   let tree = fixture.render(props);
   assert.match(bar(tree).props.className, /\bhidden\b.*\blg:block\b/, "the desktop nav is hidden below 1024");
   // A PostgreSQL product without compatibility links has no Accessories or Compatible Devices tab (M4.6).
-  assert.equal(rows(tree).length, 4);
+  assert.equal(rows(tree).length, 3);
   for (const r of rows(tree)) assert.match(r.props.className, /\blg:hidden\b/, "accordion rows are hidden from 1024");
   assert.ok(!/lg:hidden/.test(nodes(tree).find(n => /border-b border-\[#DCDCDC\]/.test(n.props?.className ?? "")).props.className), "the accordion wrapper stays visible at every width");
   assert.equal(panels(tree).length, 1, "exactly one panel, id unique");
   assert.equal(nodes(tree).filter(isOverviewBody).length, 1, "the body renders once");
-  assert.deepEqual(order(tree), ["product-tab-row-overview", "product-tab-panel", "product-tab-row-specs", "product-tab-row-inTheBox", "product-tab-row-maps"]);
+  assert.deepEqual(order(tree), ["product-tab-row-overview", "product-tab-panel", "product-tab-row-specs", "product-tab-row-inTheBox"]);
   const panel = panels(tree)[0];
   assert.equal(panel.props.role, "region");
   assert.equal(panel.props["aria-labelledby"], "product-tab-row-overview");
@@ -241,4 +241,40 @@ test("ProductTabs: the variant swap still changes the single body", async () => 
   assert.deepEqual(html(fixture.render(props)), ["<p>47</p>"]);
   selected = "v51";
   assert.deepEqual(html(fixture.render(props)), [], "51 mm owns an empty overview: nothing renders");
+});
+
+// Owner 2026-12-09: no Maps tab; tabs in the order Overview, Specs, In the box, Compatible devices, Accessories;
+// a tab with nothing to show is hidden, and a product with nothing at all renders no tab section.
+const tabIds = async (productProps, selected = "") => {
+  const { componentFixture, nodes } = await import("../helpers/component-fixture.mjs");
+  const tree = componentFixture("src/components/ProductTabs.tsx", { modules: {
+    "@/components/product/ProductVariantContext": { useProductVariant: () => ({ selectedVariantId: selected, setSelectedVariantId() {} }) },
+    "@/lib/catalog/variant-selection": { variantTabContent, ownsEmptyOverview }, "@/components/product/OverviewContent": { OverviewContent },
+  } }).render({ product: { id: "k", features: [], accessories: [], specs: [], inTheBox: [], ...productProps } });
+  return tree ? nodes(tree).filter(n => n.props?.id?.startsWith?.("product-tab-row-")).map(n => n.props.id.slice("product-tab-row-".length)) : null;
+};
+
+test("ProductTabs: every tab with content, in the owner's order, and never Maps", async () => {
+  const ids = await tabIds({
+    ...product,
+    commerce: { ...product.commerce, compatibleDevices: [{ code: "1", name: "Fenix" }], compatibleAccessories: [{ code: "2", name: "Band" }] },
+  }, "v47");
+  assert.deepEqual(ids, ["overview", "specs", "inTheBox", "compatible", "accessories"]);
+});
+
+test("ProductTabs: empty Overview, Specs, In the box, Compatible devices and Accessories are hidden", async () => {
+  assert.deepEqual(await tabIds({ specs: [{ label: "Lens", value: "Glass" }] }), ["specs"], "no overview, no features: no Overview tab");
+  assert.deepEqual(await tabIds({ overviewHtml: "<p>Hi</p>" }), ["overview"], "no specs: no Specs tab");
+  assert.deepEqual(await tabIds({ features: [{ title: "F", body: "B" }], specGroups: [{ title: "Empty", items: [] }] }), ["overview"], "spec groups without rows count as empty");
+  assert.deepEqual(await tabIds({ overviewHtml: "<p>Hi</p>", commerce: { variants: [], compatibleDevices: [], compatibleAccessories: [] } }), ["overview"]);
+  assert.deepEqual(await tabIds({ overviewHtml: "<p>Legacy</p>" }), ["overview"], "a legacy product without compatibility data has no Compatible devices text");
+});
+
+test("ProductTabs: a tab only a variant fills is kept, so switching variants never closes it", async () => {
+  const onlyVariant = { commerce: { specs: [], inTheBox: [], variants: [{ id: "v", sku: "S", content: content([{ label: "Size", value: "47 mm" }], [], "<p>v</p>") }] } };
+  assert.deepEqual(await tabIds(onlyVariant, "v"), ["overview", "specs"]);
+});
+
+test("ProductTabs: a product with nothing to show renders no tab section", async () => {
+  assert.equal(await tabIds({}), null);
 });

@@ -766,11 +766,8 @@
       "specs": "Specs",
       "inTheBox": "In the Box",
       "accessories": "Accessories",
-      "maps": "Maps",
       "compatible": "Compatible Devices"
     },
-    "mapsText": "Preloaded TopoActive maps plus support for downloadable outdoor, cycling and ski maps.",
-    "compatibleText": "Compatible with the Garmin Connect™ app and Connect IQ™ store on iPhone® and Android™ devices.",
     "label": "Product information"
   },
   "ProductTop": {

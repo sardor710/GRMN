@@ -11,8 +11,8 @@ import { OverviewContent } from "@/components/product/OverviewContent";
 import { useProductVariant } from "@/components/product/ProductVariantContext";
 import { ownsEmptyOverview, variantTabContent } from "@/lib/catalog/variant-selection";
 
-/** Tab ids in garmin.com's order (ProductTabs.spec.md); labels are `ProductTabs.tabs.<id>` messages. */
-const TABS = ["overview", "specs", "inTheBox", "maps", "accessories", "compatible"] as const;
+/** Tab ids in the owner's order (2026-12-09: no Maps tab); labels are `ProductTabs.tabs.<id>` messages. */
+const TABS = ["overview", "specs", "inTheBox", "compatible", "accessories"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Tab label type (ProductTabs.spec.md): 14/21, 600, uppercase, .28px tracking. */
@@ -32,19 +32,30 @@ export function ProductTabs({ product: base }: { product: ProductDetail }) {
     return { ...base, specs: content.specs, inTheBox: content.inTheBox, specGroups: content.specGroups, overviewHtml: content.overviewHtml };
   }, [base, selectedVariantId]);
 
-  // PostgreSQL products: Accessories and Compatible Devices come from product_compatibility and a tab without links
-  // is hidden. Legacy JSON products have no compatibility data: no Accessories tab, and the compatibility text.
+  // Owner 2026-12-09: a tab with nothing to show is hidden. Accessories and Compatible Devices come from
+  // product_compatibility (legacy JSON products have none, so neither tab shows).
   const commerce = product.commerce;
   const compatibleAccessories = commerce?.compatibleAccessories ?? [];
   const devices = commerce?.compatibleDevices ?? [];
   // No in-the-box list on the product or any variant hides its tab (no preset contents). A variant that owns an empty
   // list keeps the tab (it shows nothing), so a variant switch never closes the open tab.
   const hasBox = base.inTheBox.length > 0 || Boolean(base.commerce?.variants.some((v) => v.content?.inTheBox?.length));
-  const tabs = TABS.filter((id) =>
-    (id !== "accessories" || compatibleAccessories.length > 0) &&
-    (id !== "compatible" || !commerce || devices.length > 0) &&
-    (id !== "inTheBox" || hasBox));
-  const tab: Tab = tabs.includes(chosenTab) ? chosenTab : tabs[0];
+  // Overview and Specs follow the same rule: shown when the product or any variant has some (or the page has its
+  // product-features fallback), so a variant switch never closes the open tab.
+  const variantContent = base.commerce?.variants.map((v) => v.content).filter(Boolean) ?? [];
+  const hasOverview = base.id === "1228429" || Boolean(base.overviewHtml?.trim()) || base.features.length > 0 ||
+    variantContent.some((c) => Boolean(c?.overviewHtml?.trim()));
+  const hasSpecs = base.specs.length > 0 || Boolean(base.specGroups?.some((g) => g.items.length > 0)) ||
+    variantContent.some((c) => Boolean(c?.specs?.length || c?.specGroups?.some((g) => g.items.length > 0)));
+  const shown: Record<Tab, boolean> = {
+    overview: hasOverview,
+    specs: hasSpecs,
+    inTheBox: hasBox,
+    compatible: devices.length > 0,
+    accessories: compatibleAccessories.length > 0,
+  };
+  const tabs = TABS.filter((id) => shown[id]);
+  const tab: Tab | undefined = tabs.includes(chosenTab) ? chosenTab : tabs[0];
 
   // Overviews imported with garmin.com's layout blocks (banners, sections) run edge to edge like garmin.com;
   // older imports are plain flowing HTML and keep the narrow reading column.
@@ -88,18 +99,15 @@ export function ProductTabs({ product: base }: { product: ProductDetail }) {
           <ProductAccessories accessories={compatibleAccessories} variantId={selectedVariantId || commerce?.selectedVariantId} />
         </div>
       )}
-      {tab === "maps" && (
-        <div className="mx-auto max-w-[1080px]">
-          <Placeholder text={t("mapsText")} />
-        </div>
-      )}
       {tab === "compatible" && (
         <div className="mx-auto max-w-[1080px]">
-          {commerce && devices.length > 0 ? <CompatibleDevices devices={devices} /> : <Placeholder text={t("compatibleText")} />}
+          <CompatibleDevices devices={devices} />
         </div>
       )}
     </>
   );
+
+  if (!tab) return null;
 
   return (
     <section className="mt-8">
@@ -260,8 +268,4 @@ function InTheBox({ product }: { product: ProductDetail }) {
       </ul>
     </div>
   );
-}
-
-function Placeholder({ text }: { text: string }) {
-  return <p className="text-[16px] leading-[24px] text-black">{text}</p>;
 }
