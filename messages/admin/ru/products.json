@@ -754,6 +754,7 @@
     "headingSmall": "Малый заголовок",
     "editorPlaceholder": "Напишите обзор товара или импортируйте его с garmin.com…",
     "editorFailed": "Редактор не запустился.",
+    "moreText": "Другие стили текста",
     "statsCharacters": "Символов: {count}",
     "statsWords": "Слов: {count}"
   },

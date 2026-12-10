@@ -3,7 +3,7 @@ import sanitizeHtml from 'sanitize-html';
 import { parseDocument, DomUtils } from 'htmlparser2';
 import { extractBootstrap, extractJsonLdProduct, GarminParseError } from './garmin-bootstrap.js';
 import { ensureSingleDefault, syncLegacyFields } from '../cms/product-variants.js';
-import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_STYLE_PROPERTIES, OVERVIEW_STYLE_VALUE, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, HTML_EMBED_CLASS, RESIZED_IMAGE_CLASS, isAllowedOverviewFrameSrc, isAllowedOverviewImageSrc, resizedImageWidth } from '../overview/allowlist.ts';
+import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_STYLE_PROPERTIES, OVERVIEW_STYLE_VALUE, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, HTML_EMBED_CLASS, RESIZED_IMAGE_CLASS, OVERVIEW_TEXT_LANGUAGES, TABLE_STYLE_PROPERTIES, filterInlineStyle, isAllowedOverviewFrameSrc, isAllowedOverviewImageSrc, resizedImageWidth } from '../overview/allowlist.ts';
 import { mediaBlock } from '../overview/video.ts';
 import { watchUrl, youtubeIdFromUrl } from '../overview/youtube.ts';
 
@@ -58,6 +58,8 @@ const OV_EXTRA_TAGS = ['hr'];
 // (OVERVIEW_STYLE_PROPERTIES with plain values), a few text tags, and frames from OVERVIEW_IFRAME_HOSTS only.
 const EMBED_EXTRA_TAGS = ['iframe', 'u', 's', 'small', 'mark'];
 const IFRAME_ATTRIBUTES = ['src', 'width', 'height', 'title', 'allow', 'allowfullscreen', 'loading', 'referrerpolicy'];
+const TEXT_LANGUAGE_CODES = OVERVIEW_TEXT_LANGUAGES.map((l) => l.languageCode);
+const tableStyle = (tag, style) => filterInlineStyle(style, TABLE_STYLE_PROPERTIES[tag] ?? []) ?? undefined;
 const overviewStyles = () => ({ '*': Object.fromEntries(OVERVIEW_STYLE_PROPERTIES.map((prop) => [prop, [OVERVIEW_STYLE_VALUE]])) });
 // The layout classes (OV_CLASSES) are kept on the elements the converter writes them on, next to the shared
 // allowlist's classes (which the admin CKEditor also preserves).
@@ -108,7 +110,13 @@ function sanitizeOverviewPart(html, embed) {
       ...Object.fromEntries(Object.entries(OVERVIEW_ATTRIBUTES).map(([tag, attrs]) => [tag, [...attrs]])),
       ...(embed ? { '*': [...(OVERVIEW_ATTRIBUTES['*'] ?? []), 'style'], iframe: IFRAME_ATTRIBUTES } : {}),
       figure: ['style'],
-      table: ['role'],
+      // Owner 2026-12-10: table/cell properties and column widths; the transforms below rebuild each style from
+      // TABLE_STYLE_PROPERTIES only.
+      table: ['role', 'style'],
+      td: [...(OVERVIEW_ATTRIBUTES.td ?? []), 'style'],
+      th: [...(OVERVIEW_ATTRIBUTES.th ?? []), 'style'],
+      tr: ['style'],
+      col: ['style'],
     },
     ...(embed ? { allowedStyles: overviewStyles() } : {}),
     allowedClasses: { ...overviewClasses(), '*': [] },
@@ -125,17 +133,31 @@ function sanitizeOverviewPart(html, embed) {
         tagName,
         attribs: definedOnly({ ...attribs, width: integerAttr(attribs.width), height: integerAttr(attribs.height), loading: 'lazy' }),
       }),
-      table: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, role: attribs.role === 'presentation' ? 'presentation' : undefined }) }),
+      table: (tagName, attribs) => ({
+        tagName,
+        attribs: definedOnly({ ...attribs, role: attribs.role === 'presentation' ? 'presentation' : undefined, style: tableStyle('table', attribs.style) }),
+      }),
+      td: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, style: tableStyle('td', attribs.style) }) }),
+      th: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, style: tableStyle('th', attribs.style) }) }),
+      tr: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, style: tableStyle('tr', attribs.style) }) }),
+      col: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, style: tableStyle('col', attribs.style) }) }),
+      // TextPartLanguage (owner 2026-12-10): lang only from the editor's list, dir only ltr/rtl.
+      span: (tagName, attribs) => ({
+        tagName,
+        attribs: definedOnly({ ...attribs, lang: TEXT_LANGUAGE_CODES.includes(attribs.lang) ? attribs.lang : undefined, dir: attribs.dir === 'ltr' || attribs.dir === 'rtl' ? attribs.dir : undefined }),
+      }),
       iframe: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, loading: 'lazy', referrerpolicy: attribs.referrerpolicy ? 'strict-origin-when-cross-origin' : undefined }) }),
       // An editor-resized image (owner 2026-12-09): an image figure keeps image_resized + its width; any other
       // figure, or one without a valid width, loses both.
+      // A table figure (owner 2026-12-10) keeps its width/height from TableProperties.
       figure: (tagName, attribs) => {
         const { style, ...rest } = attribs;
         const classes = String(rest.class || '').split(/\s+/).filter(Boolean);
         const width = classes.includes('image') ? resizedImageWidth(style) : null;
         const kept = classes.filter((c) => c !== RESIZED_IMAGE_CLASS || width);
         if (width && !kept.includes(RESIZED_IMAGE_CLASS)) kept.push(RESIZED_IMAGE_CLASS);
-        return { tagName, attribs: definedOnly({ ...rest, class: kept.length ? kept.join(' ') : undefined, style: width ?? undefined }) };
+        const tableBox = !width && classes.includes('table') ? tableStyle('figure', style) : null;
+        return { tagName, attribs: definedOnly({ ...rest, class: kept.length ? kept.join(' ') : undefined, style: width ?? tableBox ?? undefined }) };
       },
       // One canonical stored form for every YouTube link the owner pasted (watch, youtu.be, shorts, embed).
       oembed: (tagName, attribs) => {

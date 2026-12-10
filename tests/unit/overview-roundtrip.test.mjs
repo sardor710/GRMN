@@ -152,9 +152,11 @@ test("any other style is dropped, and a figure without a valid width loses image
   for (const style of ["width:150%", "width:0%", "width:300px", "width:calc(50%)", "width:url(x)", "height:50%", "color:red", "width:50%%"]) {
     assert.equal(figureTag(sanitizeOverviewHtml(resized(style))), '<figure class="image">', style);
   }
-  for (const cls of ["media", "table", "ov-lifestyle"]) {
+  for (const cls of ["media", "ov-lifestyle"]) {
     assert.ok(!/style=|image_resized/.test(sanitizeOverviewHtml(resized("width:50%", `${cls} image_resized`))), `no width on a ${cls} figure`);
   }
+  // Owner 2026-12-10: a table figure keeps its TableProperties width, but never image_resized.
+  assert.equal(figureTag(sanitizeOverviewHtml(resized("width:50%", "table image_resized"))), '<figure class="table" style="width:50%">');
   const elsewhere = sanitizeOverviewHtml('<p style="width:50%">x</p><div class="ov-feature" style="width:50%">y</div><img src="/uploads/b.jpg" style="width:50%">');
   assert.ok(!elsewhere.includes("style="), elsewhere);
 });

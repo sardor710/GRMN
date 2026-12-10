@@ -8,18 +8,28 @@
 //  - The editing surface wears the storefront overview stylesheet (edit-in-preview).
 //  - Media Embed is YouTube-only; legacy imported `ov-video` links are converted to media blocks on load.
 //  - Blocks move by dragging the block handle (left of each block) or by cut and paste.
+//  - Owner 2026-12-10 plugin pack: Find and replace, Show blocks, Full screen, Style, Alignment and Indent (class
+//    output), underline/strikethrough/sub/sup/code, code blocks, table/cell properties, column resize, table
+//    caption, text-part language, "@" product links (Mention), pasted Markdown becomes formatted text, and a
+//    minimap beside the editor on wide screens. Stored data stays HTML (no Markdown data processor).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAdminFormat } from "@/lib/admin/format";
+import { isProductCode, productPath } from "@/lib/catalog/product-url";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
 import {
+  Alignment,
   Autoformat,
   BlockQuote,
   BlockToolbar,
   Bold,
   ClassicEditor,
+  Code,
+  CodeBlock,
   Essentials,
   FileRepository,
+  FindAndReplace,
+  Fullscreen,
   GeneralHtmlSupport,
   Heading,
   HtmlEmbed,
@@ -31,18 +41,34 @@ import {
   ImageTextAlternative,
   ImageToolbar,
   ImageUpload,
+  Indent,
+  IndentBlock,
   Italic,
   Link,
   LinkImage,
   List,
   MediaEmbed,
+  Mention,
+  Minimap,
   Paragraph,
+  PasteFromMarkdownExperimental,
   PasteFromOffice,
   RemoveFormat,
+  ShowBlocks,
   SourceEditing,
+  Strikethrough,
+  Style,
+  Subscript,
+  Superscript,
   Table,
+  TableCaption,
+  TableCellProperties,
+  TableColumnResize,
   TableLayout,
+  TableProperties,
   TableToolbar,
+  TextPartLanguage,
+  Underline,
   WordCount,
   type Editor,
   type EditorConfig,
@@ -52,7 +78,13 @@ import {
 } from "ckeditor5";
 import "ckeditor5/ckeditor5.css";
 import overviewStyles from "@/components/product/CmsOverview.module.css";
-import { overviewHtmlSupportRules } from "@/lib/overview/allowlist";
+import {
+  CODE_BLOCK_LANGUAGES,
+  INDENT_CLASSES,
+  OVERVIEW_STYLE_DEFINITIONS,
+  OVERVIEW_TEXT_LANGUAGES,
+  overviewHtmlSupportRules,
+} from "@/lib/overview/allowlist";
 import { previewSafeHtml } from "@/lib/admin/preview-html";
 import { legacyVideoToMedia } from "@/lib/overview/video";
 import { embedUrl } from "@/lib/overview/youtube";
@@ -75,6 +107,65 @@ class AdminUploadAdapter implements UploadAdapter {
 
 function AdminUploads(editor: Editor) {
   editor.plugins.get(FileRepository).createUploadAdapter = (loader) => new AdminUploadAdapter(loader);
+}
+
+interface ProductMentionItem {
+  id: string;
+  text: string;
+  link: string;
+}
+
+/** Published products for "@" mentions, fetched once per page load (the admin list is small). */
+let productListRequest: Promise<{ name: string; code: string }[]> | null = null;
+function productList(): Promise<{ name: string; code: string }[]> {
+  productListRequest ??= fetch("/api/admin/products", { credentials: "same-origin" })
+    .then((res) => (res.ok ? res.json() : { products: [] }))
+    .then((body: { products?: { name?: unknown; productCode?: unknown; status?: unknown }[] }) =>
+      (body.products ?? [])
+        .filter((p) => p.status === "published" && typeof p.productCode === "string" && isProductCode(p.productCode) && typeof p.name === "string")
+        .map((p) => ({ name: String(p.name), code: String(p.productCode) })),
+    )
+    .catch(() => {
+      productListRequest = null;
+      return [];
+    });
+  return productListRequest;
+}
+
+async function productMentionFeed(query: string): Promise<ProductMentionItem[]> {
+  const needle = query.trim().toLowerCase();
+  const products = await productList();
+  return products
+    .filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
+    .slice(0, 10)
+    .map((p) => ({ id: `@${p.code}`, text: p.name, link: productPath(p.code) }));
+}
+
+/** The "@" list shows the product name with its code (CKEditor's default shows only the id). */
+function productMentionItem(item: { id: string; text?: string }): HTMLElement {
+  const row = document.createElement("span");
+  row.style.display = "flex";
+  row.style.gap = "8px";
+  row.style.justifyContent = "space-between";
+  const name = document.createElement("span");
+  name.textContent = item.text ?? item.id;
+  const code = document.createElement("span");
+  code.style.color = "#888";
+  code.textContent = item.id.slice(1);
+  row.append(name, code);
+  return row;
+}
+
+/** A product picked after "@" is written as a plain link to its page (reloads as an ordinary link). */
+function ProductMentionLinks(editor: Editor) {
+  editor.conversion.for("downcast").attributeToElement({
+    model: "mention",
+    view: (value: ProductMentionItem | undefined, { writer }) => {
+      if (!value?.link) return null;
+      return writer.createAttributeElement("a", { href: value.link }, { priority: 20, id: (value as { uid?: string }).uid });
+    },
+    converterPriority: "high",
+  });
 }
 
 const YOUTUBE_URLS = [
@@ -106,6 +197,8 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
   const [initialData] = useState(() => legacyVideoToMedia(value));
   const [stats, setStats] = useState({ words: 0, characters: 0 });
   const editorRef = useRef<ClassicEditor | null>(null);
+  // The minimap needs its container before the editor starts, so the editor mounts once this element exists.
+  const [minimapEl, setMinimapEl] = useState<HTMLElement | null>(null);
   const pending = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChangeRef = useRef(onChange);
@@ -147,17 +240,40 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
         Essentials, Autoformat, Paragraph, Heading, Bold, Italic, Link, List, BlockQuote, RemoveFormat,
         ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, ImageStyle, LinkImage, AdminUploads,
         Table, TableLayout, TableToolbar, MediaEmbed, GeneralHtmlSupport, HtmlEmbed, PasteFromOffice, SourceEditing, BlockToolbar, WordCount,
+        // Owner 2026-12-10 plugin pack.
+        FindAndReplace, ShowBlocks, Fullscreen, Style, Alignment, Indent, IndentBlock,
+        Underline, Strikethrough, Subscript, Superscript, Code, CodeBlock,
+        TableProperties, TableCellProperties, TableColumnResize, TableCaption,
+        TextPartLanguage, Mention, ProductMentionLinks, PasteFromMarkdownExperimental,
+        ...(minimapEl ? [Minimap] : []),
       ],
       initialData,
       toolbar: {
         items: [
-          "undo", "redo", "|", "heading", "|", "bold", "italic", "link", "|", "bulletedList", "numberedList", "blockQuote", "|",
-          "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "htmlEmbed", "|", "removeFormat", "sourceEditing",
+          "undo", "redo", "findAndReplace", "|", "heading", "style", "|", "bold", "italic", "underline",
+          { label: t("blocks.moreText"), icon: "text", items: ["strikethrough", "subscript", "superscript", "code", "textPartLanguage"] },
+          "link", "|", "alignment", "bulletedList", "numberedList", "outdent", "indent", "blockQuote", "codeBlock", "|",
+          "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "htmlEmbed", "|", "removeFormat", "showBlocks", "sourceEditing", "fullscreen",
         ],
         shouldNotGroupWhenFull: false,
       },
       // The ⋮⋮ handle left of each block opens block actions and drags the block to a new place.
-      blockToolbar: ["heading", "|", "bulletedList", "numberedList", "blockQuote", "|", "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "htmlEmbed"],
+      blockToolbar: ["heading", "style", "|", "bulletedList", "numberedList", "blockQuote", "codeBlock", "|", "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "htmlEmbed"],
+      // Classes, not inline styles: the sanitizer keeps exactly these (TEXT_ALIGN_CLASSES / INDENT_CLASSES).
+      alignment: {
+        options: [
+          { name: "left", className: "ov-text-left" },
+          { name: "center", className: "ov-text-center" },
+          { name: "right", className: "ov-text-right" },
+          { name: "justify", className: "ov-text-justify" },
+        ],
+      },
+      indentBlock: { classes: [...INDENT_CLASSES] },
+      style: { definitions: OVERVIEW_STYLE_DEFINITIONS.map((d) => ({ ...d, classes: [...d.classes] })) },
+      codeBlock: { languages: CODE_BLOCK_LANGUAGES.map((l) => ({ ...l })) },
+      language: { textPartLanguage: OVERVIEW_TEXT_LANGUAGES.map((l) => ({ ...l })) },
+      mention: { feeds: [{ marker: "@", feed: productMentionFeed, itemRenderer: productMentionItem, minimumCharacters: 1 }] },
+      ...(minimapEl ? { minimap: { container: minimapEl, extraClasses: `${overviewStyles.overview} ${styles.surface}` } } : {}),
       heading: {
         options: [
           { model: "paragraph", title: t("blocks.headingParagraph"), class: "ck-heading_paragraph" },
@@ -189,7 +305,10 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       },
       // Owner 2026-12-10: "Insert layout" adds a borderless table used as a grid (picture beside text). Tables without
       // the layout-table class (earlier content, imports) stay ordinary tables.
-      table: { contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"], tableLayout: { preferredExternalTableType: "content" } },
+      table: {
+        contentToolbar: ["tableColumn", "tableRow", "mergeTableCells", "|", "tableProperties", "tableCellProperties", "toggleTableCaption"],
+        tableLayout: { preferredExternalTableType: "content" },
+      },
       mediaEmbed: {
         previewsInData: false,
         providers: [
@@ -217,12 +336,14 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       ui: { viewportOffset: { top: stickyOffset() } },
       placeholder: t("blocks.editorPlaceholder"),
     }),
-    [initialData, t],
+    [initialData, t, minimapEl],
   );
 
   return (
     <div className={styles.shell}>
-      <CKEditor
+      <div className={styles.frame}>
+      <div className={styles.main}>
+      {minimapEl ? <CKEditor
         editor={ClassicEditor}
         config={config}
         onReady={(editor) => {
@@ -242,7 +363,10 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
         onError={(error, details) => {
           if (details.phase === "initialization") onFailure?.(error.message || t("blocks.editorFailed"));
         }}
-      />
+      /> : null}
+      </div>
+      <aside className={styles.minimap} ref={setMinimapEl} aria-hidden="true" />
+      </div>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#666]" aria-live="polite">
         <span>{t("blocks.statsCharacters", { count: format.number(stats.characters) })}</span>
         <span>{t("blocks.statsWords", { count: format.number(stats.words) })}</span>

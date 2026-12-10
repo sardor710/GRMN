@@ -754,6 +754,7 @@
     "headingSmall": "Кіші тақырып",
     "editorPlaceholder": "Тауар шолуын жазыңыз немесе оны garmin.com-нан импорттаңыз…",
     "editorFailed": "Редактор іске қосылмады.",
+    "moreText": "Басқа мәтін стильдері",
     "statsCharacters": "Таңба: {count}",
     "statsWords": "Сөз: {count}"
   },

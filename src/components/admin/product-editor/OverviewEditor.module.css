@@ -64,3 +64,52 @@
 .surface :global(figure.media) {
   margin: 32px 0;
 }
+
+/* Owner 2026-12-10: editor beside a minimap (wide screens only; the minimap only reads the editor). */
+.frame {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.minimap {
+  position: sticky;
+  top: 72px;
+  flex: 0 0 120px;
+  width: 120px;
+  overflow: hidden;
+  border: 1px solid #e3e3e3;
+  background: #fff;
+}
+
+@media (max-width: 1279px) {
+  .minimap {
+    display: none;
+  }
+}
+
+/* CKEditor's minimap follows an editing area that scrolls inside its own box, so on wide screens (where the
+   minimap shows) the editor is a fixed-height scrolling box under its toolbar; narrower screens keep the
+   editor growing with its content. */
+@media (min-width: 1280px) {
+  .shell :global(.ck.ck-editor__main > .ck-editor__editable) {
+    height: max(480px, calc(100vh - 200px));
+    overflow-y: auto;
+  }
+
+  /* The minimap draws with absolute positioning, so its column needs a height of its own: the editor's
+     (toolbar + editing area). */
+  .minimap {
+    height: calc(max(480px, calc(100vh - 200px)) + 42px);
+  }
+}
+
+/* Show blocks / code blocks inside the surface keep CKEditor's own look. */
+.surface :global(pre) {
+  white-space: pre-wrap;
+}

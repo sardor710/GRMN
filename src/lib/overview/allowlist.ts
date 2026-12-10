@@ -14,6 +14,8 @@ export const OVERVIEW_TAGS: readonly string[] = [
   "table", "thead", "tbody", "tfoot", "tr", "th", "td",
   // CKEditor Media Embed (`<figure class="media"><oembed url="…">`), YouTube links only.
   "oembed",
+  // Owner 2026-12-10 (editor plugin pack): underline, strikethrough, inline code, code blocks, resized table columns.
+  "u", "s", "code", "pre", "colgroup", "col",
 ];
 
 /** Attributes kept per element (`*` = every element). Link rel/target and img loading are forced by the sanitizer. */
@@ -23,6 +25,8 @@ export const OVERVIEW_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = 
   td: ["colspan", "rowspan"],
   th: ["colspan", "rowspan", "scope"],
   oembed: ["url"],
+  // TextPartLanguage: a phrase in another language (values checked by the sanitizer, see OVERVIEW_TEXT_LANGUAGES).
+  span: ["lang", "dir"],
   "*": ["class"],
 };
 
@@ -76,13 +80,107 @@ export const LAYOUT_TABLE_CLASS = "layout-table";
 /** Owner 2026-12-10: CKEditor HtmlEmbed wraps a pasted HTML block in this element. */
 export const HTML_EMBED_CLASS = "raw-html-embed";
 
-/** Classes CKEditor's own plugins write (image, table, media and HTML blocks). */
+/** Owner 2026-12-10: CKEditor TableProperties alignment classes (on the table's figure). */
+export const TABLE_ALIGN_CLASSES: readonly string[] = [
+  "table-style-align-left", "table-style-align-center", "table-style-align-right",
+  "table-style-block-align-left", "table-style-block-align-right",
+];
+
+/** Owner 2026-12-10: CKEditor TableColumnResize marks a table with stored column widths (`<colgroup>`). */
+export const RESIZED_TABLE_CLASS = "ck-table-resized";
+
+/** Blocks the Alignment and IndentBlock plugins (configured with classes, not inline styles) may mark. */
+export const TEXT_BLOCK_TAGS: readonly string[] = ["p", "h1", "h2", "h3", "h4", "li", "blockquote"];
+/** Owner 2026-12-10: text alignment (Alignment plugin, class output). */
+export const TEXT_ALIGN_CLASSES: readonly string[] = ["left", "center", "right", "justify"].map((a) => `ov-text-${a}`);
+/** Owner 2026-12-10: paragraph indent (IndentBlock plugin, class output), up to 4 steps. */
+export const INDENT_CLASSES: readonly string[] = [1, 2, 3, 4].map((n) => `ov-indent-${n}`);
+
+/** Owner 2026-12-10: code block languages (CodeBlock writes `<pre><code class="language-…">`). */
+export const CODE_BLOCK_LANGUAGES: readonly { language: string; label: string }[] = [
+  { language: "plaintext", label: "Plain text" },
+  { language: "html", label: "HTML" },
+  { language: "css", label: "CSS" },
+  { language: "javascript", label: "JavaScript" },
+  { language: "json", label: "JSON" },
+];
+const CODE_CLASSES = CODE_BLOCK_LANGUAGES.map((l) => `language-${l.language}`);
+
+/** Owner 2026-12-10: TextPartLanguage choices (lang attribute on a span). */
+export const OVERVIEW_TEXT_LANGUAGES: readonly { languageCode: string; title: string }[] = [
+  { languageCode: "ru", title: "Русский" },
+  { languageCode: "kk", title: "Қазақша" },
+  { languageCode: "en", title: "English" },
+];
+
+/**
+ * Owner 2026-12-10: the Style dropdown. Each style is one class on one element; the storefront styles them in
+ * CmsOverview.module.css. Names are shown in the admin editor.
+ */
+export const OVERVIEW_STYLE_DEFINITIONS: readonly { name: string; element: string; classes: string[] }[] = [
+  { name: "Lead paragraph", element: "p", classes: ["ov-style-lead"] },
+  { name: "Note box", element: "p", classes: ["ov-style-note"] },
+  { name: "Warning box", element: "p", classes: ["ov-style-warning"] },
+  { name: "Small print", element: "p", classes: ["ov-style-small"] },
+  { name: "Accent heading", element: "h2", classes: ["ov-style-accent"] },
+  { name: "Accent subheading", element: "h3", classes: ["ov-style-accent"] },
+  { name: "Quote card", element: "blockquote", classes: ["ov-style-card"] },
+  { name: "Striped table", element: "table", classes: ["ov-style-striped"] },
+  { name: "Accent text", element: "span", classes: ["ov-style-accent-text"] },
+  { name: "Marker", element: "span", classes: ["ov-style-marker"] },
+];
+
+/** Classes CKEditor's own plugins write (image, table, media and HTML blocks, alignment, indent, code). */
 const EDITOR_PLUGIN_CLASSES: Readonly<Record<string, readonly string[]>> = {
   // image_resized is kept only together with a valid width (sanitizeOverviewHtml's figure transform).
-  figure: ["image", "table", "media", RESIZED_IMAGE_CLASS, ...IMAGE_STYLE_CLASSES],
-  table: [LAYOUT_TABLE_CLASS],
+  figure: ["image", "table", "media", RESIZED_IMAGE_CLASS, ...IMAGE_STYLE_CLASSES, ...TABLE_ALIGN_CLASSES],
+  table: [LAYOUT_TABLE_CLASS, RESIZED_TABLE_CLASS],
   div: [HTML_EMBED_CLASS],
+  code: CODE_CLASSES,
+  ...Object.fromEntries(TEXT_BLOCK_TAGS.map((tag) => [tag, [...TEXT_ALIGN_CLASSES, ...INDENT_CLASSES]])),
 };
+
+/** The Style dropdown's classes per element. */
+const STYLE_CLASSES: Readonly<Record<string, readonly string[]>> = OVERVIEW_STYLE_DEFINITIONS.reduce<Record<string, string[]>>((acc, d) => {
+  acc[d.element] = [...new Set([...(acc[d.element] ?? []), ...d.classes])];
+  return acc;
+}, {});
+
+/**
+ * Owner 2026-12-10 (table and cell properties, column widths): the inline style properties kept on each table
+ * element, outside HTML blocks too. Values must match OVERVIEW_STYLE_VALUE (no url(), var(), quotes, comments).
+ */
+const BORDER_PROPERTIES = [
+  "border", "border-top", "border-right", "border-bottom", "border-left",
+  "border-color", "border-style", "border-width",
+  ...["top", "right", "bottom", "left"].flatMap((side) => ["color", "style", "width"].map((p) => `border-${side}-${p}`)),
+];
+export const TABLE_STYLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
+  figure: ["width", "height"],
+  table: ["width", "height", "background-color", ...BORDER_PROPERTIES],
+  td: ["width", "height", "padding", "background-color", "text-align", "vertical-align", ...BORDER_PROPERTIES],
+  th: ["width", "height", "padding", "background-color", "text-align", "vertical-align", ...BORDER_PROPERTIES],
+  tr: ["height"],
+  col: ["width"],
+};
+
+/**
+ * Rebuilds a style attribute from the allowed declarations only (lower-cased property, trimmed value that passes
+ * OVERVIEW_STYLE_VALUE). Returns null when nothing is left. Never echoes anything else of the input.
+ */
+export function filterInlineStyle(style: unknown, properties: readonly string[]): string | null {
+  if (typeof style !== "string" || style.length > 2000) return null;
+  const kept: string[] = [];
+  for (const declaration of style.split(";")) {
+    const colon = declaration.indexOf(":");
+    if (colon < 1) continue;
+    const property = declaration.slice(0, colon).trim().toLowerCase();
+    const value = declaration.slice(colon + 1).trim();
+    if (!properties.includes(property) || !value || !OVERVIEW_STYLE_VALUE.test(value)) continue;
+    kept.push(`${property}:${value}`);
+  }
+  return kept.length ? `${kept.join(";")};` : null;
+}
 
 /**
  * Owner 2026-12-10 (HTML block): pasted HTML may carry inline styles, but only these properties, and only with
@@ -144,9 +242,9 @@ export function resizedImageWidth(style: unknown): string | null {
 
 /** Every class the sanitizer keeps, per element. Classes on any other element are dropped. */
 export const OVERVIEW_CLASSES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  [...new Set([...Object.keys(OVERVIEW_LAYOUT_CLASSES), ...Object.keys(EDITOR_PLUGIN_CLASSES)])].map((tag) => [
+  [...new Set([...Object.keys(OVERVIEW_LAYOUT_CLASSES), ...Object.keys(EDITOR_PLUGIN_CLASSES), ...Object.keys(STYLE_CLASSES)])].map((tag) => [
     tag,
-    [...(OVERVIEW_LAYOUT_CLASSES[tag] ?? []), ...(EDITOR_PLUGIN_CLASSES[tag] ?? [])],
+    [...new Set([...(OVERVIEW_LAYOUT_CLASSES[tag] ?? []), ...(EDITOR_PLUGIN_CLASSES[tag] ?? []), ...(STYLE_CLASSES[tag] ?? [])])],
   ]),
 );
 
@@ -177,14 +275,14 @@ export interface OverviewHtmlSupportRule {
 
 /**
  * CKEditor General HTML Support `allow` rules derived from the allowlist: the Garmin layout containers with
- * their ov-* classes, figcaption inside those figures, and sup/sub. Everything the editor's own plugins
+ * their ov-* classes, figcaption inside those figures, and the Style dropdown classes. Everything the editor's own plugins
  * handle (headings, lists, links, images, tables, media) is not listed here.
  */
 export function overviewHtmlSupportRules(): OverviewHtmlSupportRule[] {
   return [
     ...Object.entries(OVERVIEW_LAYOUT_CLASSES).map(([name, classes]) => ({ name, classes: [...classes] })),
     { name: "figcaption" },
-    { name: "sup" },
-    { name: "sub" },
+    // Owner 2026-12-10: the Style dropdown's classes (Style needs General HTML Support to accept them).
+    ...Object.entries(STYLE_CLASSES).map(([name, classes]) => ({ name, classes: [...classes] })),
   ];
 }

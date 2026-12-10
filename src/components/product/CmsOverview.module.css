@@ -607,3 +607,77 @@
   .overview :global(table.layout-table td) { display: block; width: 100% !important; padding: 0; }
   .overview :global(table.layout-table td + td) { margin-top: 16px; }
 }
+
+/* ---- Owner 2026-12-10 editor plugin pack: alignment, indent, text styles, code, Style dropdown, tables ---- */
+.overview :global(.ov-text-left) { text-align: left; }
+.overview :global(.ov-text-center) { text-align: center; }
+.overview :global(.ov-text-right) { text-align: right; }
+.overview :global(.ov-text-justify) { text-align: justify; }
+.overview :global(.ov-indent-1) { margin-left: 40px; }
+.overview :global(.ov-indent-2) { margin-left: 80px; }
+.overview :global(.ov-indent-3) { margin-left: 120px; }
+.overview :global(.ov-indent-4) { margin-left: 160px; }
+
+.overview :global(u) { text-decoration: underline; }
+.overview :global(s) { text-decoration: line-through; }
+.overview :global(sub),
+.overview :global(sup) { font-size: 0.75em; line-height: 0; position: relative; }
+.overview :global(sup) { top: -0.5em; }
+.overview :global(sub) { bottom: -0.25em; }
+.overview :global(code) {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #f2f2f2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.overview :global(pre) {
+  margin: 24px 0;
+  padding: 16px 20px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: #222;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+.overview :global(pre code) { padding: 0; background: none; font-size: inherit; }
+
+/* Style dropdown (OVERVIEW_STYLE_DEFINITIONS in src/lib/overview/allowlist.ts). */
+.overview :global(p.ov-style-lead) { font-size: 20px; line-height: 30px; color: #000; }
+.overview :global(p.ov-style-note),
+.overview :global(p.ov-style-warning) { margin: 24px 0; padding: 16px 20px; border-left: 4px solid #6dcff6; background: #f1fafe; color: #222; }
+.overview :global(p.ov-style-warning) { border-left-color: #e8a317; background: #fff7e6; }
+.overview :global(p.ov-style-small) { font-size: 12px; line-height: 18px; color: #666; }
+.overview :global(h2.ov-style-accent),
+.overview :global(h3.ov-style-accent) { color: #007cc3; }
+.overview :global(blockquote.ov-style-card) { padding: 20px 24px; border-left: 0; border-radius: 8px; background: #f5f5f5; font-style: normal; }
+.overview :global(table.ov-style-striped tbody tr:nth-child(odd)) { background: #f7f7f7; }
+.overview :global(table.ov-style-striped td),
+.overview :global(table.ov-style-striped th) { padding-left: 12px; }
+.overview :global(span.ov-style-accent-text) { color: #007cc3; font-weight: 700; }
+.overview :global(span.ov-style-marker) { background: linear-gradient(transparent 55%, #ffe36e 55%); }
+
+/* Tables: caption, column widths (TableColumnResize), alignment (TableProperties). */
+/* The caption sits above the table, as in the editor. */
+.overview :global(figure.table:has(> figcaption)) { display: flex; flex-direction: column; }
+.overview :global(figure.table > figcaption) { order: -1; padding: 0 0 8px; font-size: 13px; color: #666; text-align: left; }
+.overview :global(table.ck-table-resized) { table-layout: fixed; }
+.overview :global(figure.table.table-style-align-left) { float: left; margin-right: 24px; }
+.overview :global(figure.table.table-style-align-right) { float: right; margin-left: 24px; }
+.overview :global(figure.table.table-style-align-center) { margin-left: auto; margin-right: auto; }
+.overview :global(figure.table.table-style-block-align-left) { margin-left: 0; margin-right: auto; }
+.overview :global(figure.table.table-style-block-align-right) { margin-left: auto; margin-right: 0; }
+.overview :global(figure.table[style*="width"] > table) { width: 100%; }
+
+@media (max-width: 767px) {
+  .overview :global(.ov-indent-1),
+  .overview :global(.ov-indent-2),
+  .overview :global(.ov-indent-3),
+  .overview :global(.ov-indent-4) { margin-left: 20px; }
+  .overview :global(figure.table.table-style-align-left),
+  .overview :global(figure.table.table-style-align-right) { float: none; margin: 24px 0; }
+  .overview :global(figure.table[style*="width"]) { width: 100% !important; }
+}

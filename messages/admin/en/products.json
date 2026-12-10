@@ -754,6 +754,7 @@
     "headingSmall": "Small heading",
     "editorPlaceholder": "Write the product overview, or import it from garmin.com…",
     "editorFailed": "The editor could not start.",
+    "moreText": "More text styles",
     "statsCharacters": "{count} characters",
     "statsWords": "{count} words"
   },
