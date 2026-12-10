@@ -24,6 +24,7 @@ import {
   ImageCaption,
   ImageInsert,
   ImageResize,
+  ImageStyle,
   ImageTextAlternative,
   ImageToolbar,
   ImageUpload,
@@ -36,6 +37,7 @@ import {
   RemoveFormat,
   Strikethrough,
   Table,
+  TableLayout,
   TableToolbar,
   Underline,
   WordCount,
@@ -127,14 +129,14 @@ export function BlogBodyEditor({ value, onChange, label, onFailure }: BlogBodyEd
       licenseKey: "GPL",
       plugins: [
         Essentials, Autoformat, Paragraph, Heading, Bold, Italic, Underline, Strikethrough, Link, List, BlockQuote, HorizontalLine, RemoveFormat,
-        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, BlogUploads,
-        Table, TableToolbar, MediaEmbed, PasteFromOffice, WordCount,
+        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, ImageStyle, BlogUploads,
+        Table, TableLayout, TableToolbar, MediaEmbed, PasteFromOffice, WordCount,
       ],
       initialData,
       toolbar: {
         items: [
           "undo", "redo", "|", "heading", "|", "bold", "italic", "underline", "strikethrough", "link", "|",
-          "bulletedList", "numberedList", "blockQuote", "horizontalLine", "|", "insertImage", "mediaEmbed", "insertTable", "|", "removeFormat",
+          "bulletedList", "numberedList", "blockQuote", "horizontalLine", "|", "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "|", "removeFormat",
         ],
         shouldNotGroupWhenFull: false,
       },
@@ -148,7 +150,14 @@ export function BlogBodyEditor({ value, onChange, label, onFailure }: BlogBodyEd
       },
       link: { defaultProtocol: "https://", allowedProtocols: ["https", "mailto"] },
       image: {
-        toolbar: ["imageTextAlternative", "toggleImageCaption", "|", "resizeImage"],
+        toolbar: [
+          "imageTextAlternative", "toggleImageCaption", "|",
+          // Owner 2026-12-10: picture left/right with text around it, or on its own line left/centre/right.
+          { name: "imageStyle:wrapText", title: "Wrap text", items: ["imageStyle:alignLeft", "imageStyle:alignRight"], defaultItem: "imageStyle:alignLeft" },
+          { name: "imageStyle:breakText", title: "Break text", items: ["imageStyle:alignBlockLeft", "imageStyle:block", "imageStyle:alignBlockRight"], defaultItem: "imageStyle:block" },
+          "|", "resizeImage",
+        ],
+        styles: { options: ["alignLeft", "alignRight", "alignBlockLeft", "block", "alignBlockRight"] },
         // Owner 2026-12-09: drag a corner handle, or pick a size in the image toolbar. Percent of the text column,
         // so a resized picture scales with the page; the server keeps only that width (resizedImageWidth).
         resizeUnit: "%",
@@ -163,7 +172,9 @@ export function BlogBodyEditor({ value, onChange, label, onFailure }: BlogBodyEd
         // Pictures by URL: the article keeps https links only (sanitizeBlogHtml).
         insert: { integrations: ["upload", "url"] },
       },
-      table: { contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"] },
+      // Owner 2026-12-10: "Insert layout" adds a borderless table used as a grid (picture beside text). Tables without
+      // the layout-table class (earlier content, imports) stay ordinary tables.
+      table: { contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"], tableLayout: { preferredExternalTableType: "content" } },
       mediaEmbed: {
         previewsInData: false,
         providers: [

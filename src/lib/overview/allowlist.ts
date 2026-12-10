@@ -64,11 +64,66 @@ export const OVERVIEW_LAYOUT_CLASSES: Readonly<Record<string, readonly string[]>
 /** The class CKEditor ImageResize puts on a resized image's figure (see resizedImageWidth). */
 export const RESIZED_IMAGE_CLASS = "image_resized";
 
-/** Classes CKEditor's own plugins write (image, table and media blocks). */
+/** Owner 2026-12-10: CKEditor ImageStyle classes (picture left/right with text around it, centred, side). */
+export const IMAGE_STYLE_CLASSES: readonly string[] = [
+  "image-style-align-left", "image-style-align-right", "image-style-align-center",
+  "image-style-block-align-left", "image-style-block-align-right", "image-style-side",
+];
+
+/** Owner 2026-12-10: CKEditor TableLayout marks a table used as a page grid (no borders) with this class. */
+export const LAYOUT_TABLE_CLASS = "layout-table";
+
+/** Owner 2026-12-10: CKEditor HtmlEmbed wraps a pasted HTML block in this element. */
+export const HTML_EMBED_CLASS = "raw-html-embed";
+
+/** Classes CKEditor's own plugins write (image, table, media and HTML blocks). */
 const EDITOR_PLUGIN_CLASSES: Readonly<Record<string, readonly string[]>> = {
   // image_resized is kept only together with a valid width (sanitizeOverviewHtml's figure transform).
-  figure: ["image", "table", "media", RESIZED_IMAGE_CLASS],
+  figure: ["image", "table", "media", RESIZED_IMAGE_CLASS, ...IMAGE_STYLE_CLASSES],
+  table: [LAYOUT_TABLE_CLASS],
+  div: [HTML_EMBED_CLASS],
 };
+
+/**
+ * Owner 2026-12-10 (HTML block): pasted HTML may carry inline styles, but only these properties, and only with
+ * plain values (no url(), expression(), var(), quotes, backslashes or comments). No position/z-index, so a block
+ * can never cover the rest of the page.
+ */
+export const OVERVIEW_STYLE_PROPERTIES: readonly string[] = [
+  "color", "background-color", "opacity",
+  "font-size", "font-weight", "font-style", "text-align", "text-transform", "text-decoration", "letter-spacing", "line-height", "white-space",
+  "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+  "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+  "width", "max-width", "min-width", "height", "max-height", "min-height", "aspect-ratio", "object-fit", "object-position",
+  "display", "flex", "flex-direction", "flex-wrap", "flex-basis", "flex-grow", "flex-shrink", "gap", "row-gap", "column-gap",
+  "justify-content", "align-items", "align-self", "grid-template-columns", "grid-column", "vertical-align",
+  "border", "border-top", "border-right", "border-bottom", "border-left", "border-color", "border-width", "border-style", "border-radius",
+  "box-shadow", "overflow",
+];
+export const OVERVIEW_STYLE_VALUE = /^(?!.*(?:url|expression|var|image-set|attr)\s*\()(?!.*\/\*)[#\w\s.,%()+\-/!]{1,200}$/i;
+
+/**
+ * Owner 2026-12-10 (HTML block): frames from these sites only, over https (video players and maps).
+ * Anything else, including foreign widgets, is removed.
+ */
+export const OVERVIEW_IFRAME_HOSTS: readonly string[] = [
+  "www.youtube.com", "www.youtube-nocookie.com", "player.vimeo.com",
+  "yandex.ru", "yandex.kz", "yandex.com", "www.google.com", "maps.google.com",
+];
+const IFRAME_PATHS: Readonly<Record<string, RegExp>> = {
+  "www.youtube.com": /^\/embed\//, "www.youtube-nocookie.com": /^\/embed\//, "player.vimeo.com": /^\/video\//,
+  "yandex.ru": /^\/map-widget\//, "yandex.kz": /^\/map-widget\//, "yandex.com": /^\/map-widget\//,
+  "www.google.com": /^\/maps\/embed/, "maps.google.com": /^\/maps/,
+};
+
+export function isAllowedOverviewFrameSrc(src: unknown): boolean {
+  if (typeof src !== "string" || src.length > 2048 || /[\s"'<>\\]/.test(src)) return false;
+  let url: URL;
+  try { url = new URL(src); } catch { return false; }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+  const path = IFRAME_PATHS[url.hostname];
+  return Boolean(path && path.test(url.pathname));
+}
 
 /**
  * Owner 2026-12-09: CKEditor's ImageResize writes an image's size as `class="image image_resized"

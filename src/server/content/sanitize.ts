@@ -4,7 +4,7 @@
 // Text outside tags is kept; a stray `<` is escaped. Tags are balanced (review I1): a close tag with
 // no matching open tag is dropped, anything left open is closed at the end, and links never nest.
 // Every scan stops at the next `<` or `>`, so the work stays linear in the input (review I2).
-import { RESIZED_IMAGE_CLASS, resizedImageWidth } from "../../lib/overview/allowlist.ts";
+import { LAYOUT_TABLE_CLASS, RESIZED_IMAGE_CLASS, resizedImageWidth } from "../../lib/overview/allowlist.ts";
 
 const ALLOWED = new Set(["p", "br", "strong", "em", "b", "i", "u", "ul", "ol", "li", "a", "h2", "h3", "h4", "blockquote", "code", "pre"]);
 const VOID = new Set(["br"]);
@@ -82,6 +82,11 @@ function blogOpenTag(name: string, attributes: string): string | null {
   if (name === "oembed") {
     const url = get("url");
     return url && YOUTUBE_URL.test(url) ? `<oembed url="${blogAttribute(url)}">` : null;
+  }
+  if (name === "table") {
+    // Owner 2026-12-10: a CKEditor layout table (a grid for pictures and text, no borders) keeps its class and role.
+    const layout = (get("class") ?? "").split(/\s+/).includes(LAYOUT_TABLE_CLASS);
+    return layout ? `<table class="${LAYOUT_TABLE_CLASS}" role="presentation">` : "<table>";
   }
   if (name === "td" || name === "th") {
     const span = (key: string) => { const value = get(key); return value && /^([1-9]|1[0-9]|20)$/.test(value) ? ` ${key}="${value}"` : ""; };

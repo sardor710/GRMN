@@ -49,3 +49,32 @@
   .body :global(h2) { font-size: 24px; }
   .body :global(h3) { font-size: 20px; }
 }
+
+/* Owner 2026-12-10: picture alignment (CKEditor ImageStyle) and layout tables (TableLayout). */
+.body { display: flow-root; }
+.body :global(figure.image.image-style-align-left),
+.body :global(figure.image.image-style-align-right),
+.body :global(figure.image.image-style-side) { max-width: 50%; margin-top: 0.3em; margin-bottom: 1em; }
+.body :global(figure.image.image-style-align-left) { float: left; margin-right: 1.5em; }
+.body :global(figure.image.image-style-align-right),
+.body :global(figure.image.image-style-side) { float: right; margin-left: 1.5em; }
+.body :global(figure.image.image_resized.image-style-align-left),
+.body :global(figure.image.image_resized.image-style-align-right),
+.body :global(figure.image.image_resized.image-style-side) { max-width: 100%; }
+.body :global(figure.image.image-style-block-align-left) { margin-left: 0; margin-right: auto; }
+.body :global(figure.image.image-style-block-align-right) { margin-left: auto; margin-right: 0; }
+.body :global(figure.image.image-style-block-align-left img) { margin-left: 0; }
+.body :global(figure.image.image-style-block-align-right img) { margin-right: 0; }
+.body :global(h2), .body :global(h3), .body :global(figure.table), .body :global(table.layout-table) { clear: both; }
+.body :global(table.layout-table) { table-layout: fixed; }
+.body :global(table.layout-table td), .body :global(table.layout-table th) { border: 0; padding: 0 0.75em; background: none; font-weight: inherit; }
+.body :global(table.layout-table td:first-child) { padding-left: 0; }
+.body :global(table.layout-table td:last-child) { padding-right: 0; }
+@media (max-width: 767px) {
+  .body :global(figure.image.image-style-align-left),
+  .body :global(figure.image.image-style-align-right),
+  .body :global(figure.image.image-style-side) { float: none; max-width: 100%; margin-left: auto; margin-right: auto; }
+  .body :global(table.layout-table), .body :global(table.layout-table tbody),
+  .body :global(table.layout-table tr), .body :global(table.layout-table td) { display: block; width: 100% !important; padding: 0; }
+  .body :global(table.layout-table td + td) { margin-top: 1em; }
+}

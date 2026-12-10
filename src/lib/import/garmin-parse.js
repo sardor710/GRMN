@@ -3,7 +3,7 @@ import sanitizeHtml from 'sanitize-html';
 import { parseDocument, DomUtils } from 'htmlparser2';
 import { extractBootstrap, extractJsonLdProduct, GarminParseError } from './garmin-bootstrap.js';
 import { ensureSingleDefault, syncLegacyFields } from '../cms/product-variants.js';
-import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, RESIZED_IMAGE_CLASS, isAllowedOverviewImageSrc, resizedImageWidth } from '../overview/allowlist.ts';
+import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_STYLE_PROPERTIES, OVERVIEW_STYLE_VALUE, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, HTML_EMBED_CLASS, RESIZED_IMAGE_CLASS, isAllowedOverviewFrameSrc, isAllowedOverviewImageSrc, resizedImageWidth } from '../overview/allowlist.ts';
 import { mediaBlock } from '../overview/video.ts';
 import { watchUrl, youtubeIdFromUrl } from '../overview/youtube.ts';
 
@@ -54,6 +54,11 @@ const OV_CLASSES = [
 
 // Tags the layout converter emits beyond the shared allowlist (pc-line-divider → <hr>).
 const OV_EXTRA_TAGS = ['hr'];
+// Owner 2026-12-10 (CKEditor HTML block): what pasted HTML may add beyond the editor's own blocks — inline styles
+// (OVERVIEW_STYLE_PROPERTIES with plain values), a few text tags, and frames from OVERVIEW_IFRAME_HOSTS only.
+const EMBED_EXTRA_TAGS = ['iframe', 'u', 's', 'small', 'mark'];
+const IFRAME_ATTRIBUTES = ['src', 'width', 'height', 'title', 'allow', 'allowfullscreen', 'loading', 'referrerpolicy'];
+const overviewStyles = () => ({ '*': Object.fromEntries(OVERVIEW_STYLE_PROPERTIES.map((prop) => [prop, [OVERVIEW_STYLE_VALUE]])) });
 // The layout classes (OV_CLASSES) are kept on the elements the converter writes them on, next to the shared
 // allowlist's classes (which the admin CKEditor also preserves).
 const OV_CLASS_TAGS = ['div', 'p', 'figure', 'section', 'img', 'a', 'span'];
@@ -71,23 +76,54 @@ const overviewClasses = () => {
  * the allowlist lists them.
  */
 export function sanitizeOverviewHtml(html) {
+  const source = String(html || '');
+  if (!source.includes(HTML_EMBED_CLASS)) return sanitizeOverviewPart(source, false);
+  // Owner 2026-12-10: the inside of each CKEditor HTML block is cleaned with the embed rules (safe inline styles,
+  // frames from video/map sites); everything around it with the strict rules. The blocks are cut out first and put
+  // back after the strict pass through a per-call random marker, so text elsewhere cannot pose as a block.
+  const marker = `grmn-embed-${globalThis.crypto.randomUUID()}-`;
+  const embeds = [];
+  const doc = parseDocument(source, { decodeEntities: true });
+  for (const el of DomUtils.findAll((n) => n.name === 'div' && String(n.attribs?.class || '').split(/\s+/).includes(HTML_EMBED_CLASS), doc.children)) {
+    if (embeds.some((outer) => DomUtils.contains(outer.el, el))) continue;
+    embeds.push({ el, inner: DomUtils.getInnerHTML(el) });
+    const [token] = parseDocument(`${marker}${embeds.length - 1}.`).children;
+    el.children = [token];
+    token.parent = el;
+  }
+  let out = sanitizeOverviewPart(DomUtils.getOuterHTML(doc.children), false);
+  out = out.replace(new RegExp(`${marker}(\\d+)\\.`, 'g'), (_, i) => sanitizeOverviewPart(embeds[Number(i)]?.inner ?? '', true));
+  return out;
+}
+
+function sanitizeOverviewPart(html, embed) {
   const out = sanitizeHtml(String(html || ''), {
-    allowedTags: [...new Set([...OVERVIEW_TAGS, ...OV_EXTRA_TAGS])],
-    // figure style: only the canonical image width the figure transform below rebuilds.
-    allowedAttributes: { ...Object.fromEntries(Object.entries(OVERVIEW_ATTRIBUTES).map(([tag, attrs]) => [tag, [...attrs]])), figure: ['style'] },
+    allowedTags: [...new Set([...OVERVIEW_TAGS, ...OV_EXTRA_TAGS, ...(embed ? EMBED_EXTRA_TAGS : [])])],
+    // figure style: only the canonical image width the figure transform below rebuilds. Layout tables keep role.
+    // Inside an HTML block every element may also keep a style attribute, filtered declaration by declaration.
+    allowedAttributes: {
+      ...Object.fromEntries(Object.entries(OVERVIEW_ATTRIBUTES).map(([tag, attrs]) => [tag, [...attrs]])),
+      ...(embed ? { '*': [...(OVERVIEW_ATTRIBUTES['*'] ?? []), 'style'], iframe: IFRAME_ATTRIBUTES } : {}),
+      figure: ['style'],
+      table: ['role'],
+    },
+    ...(embed ? { allowedStyles: overviewStyles() } : {}),
     allowedClasses: { ...overviewClasses(), '*': [] },
     allowedSchemes: [...OVERVIEW_URL_SCHEMES],
     allowedSchemesAppliedToAttributes: ['href', 'src'],
     allowProtocolRelative: false,
     exclusiveFilter: (frame) =>
       (frame.tag === 'img' && !isAllowedOverviewImageSrc(frame.attribs.src || '')) ||
-      (frame.tag === 'oembed' && !youtubeIdFromUrl(frame.attribs.url)),
+      (frame.tag === 'oembed' && !youtubeIdFromUrl(frame.attribs.url)) ||
+      (frame.tag === 'iframe' && !isAllowedOverviewFrameSrc(frame.attribs.src || '')),
     transformTags: {
       a: (tagName, attribs) => ({ tagName, attribs: { ...attribs, rel: 'noopener noreferrer', target: '_blank' } }),
       img: (tagName, attribs) => ({
         tagName,
         attribs: definedOnly({ ...attribs, width: integerAttr(attribs.width), height: integerAttr(attribs.height), loading: 'lazy' }),
       }),
+      table: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, role: attribs.role === 'presentation' ? 'presentation' : undefined }) }),
+      iframe: (tagName, attribs) => ({ tagName, attribs: definedOnly({ ...attribs, loading: 'lazy', referrerpolicy: attribs.referrerpolicy ? 'strict-origin-when-cross-origin' : undefined }) }),
       // An editor-resized image (owner 2026-12-09): an image figure keeps image_resized + its width; any other
       // figure, or one without a valid width, loses both.
       figure: (tagName, attribs) => {

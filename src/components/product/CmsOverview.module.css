@@ -553,3 +553,52 @@
     transition: none;
   }
 }
+
+/* ---- Owner 2026-12-10: picture alignment (CKEditor ImageStyle), layout tables (TableLayout), HTML blocks ---- */
+.overview { display: flow-root; }
+
+.overview :global(figure.image.image-style-align-left),
+.overview :global(figure.image.image-style-align-right),
+.overview :global(figure.image.image-style-side) {
+  max-width: 50%;
+  margin-top: 6px;
+  margin-bottom: 16px;
+}
+
+.overview :global(figure.image.image-style-align-left) { float: left; margin-right: 24px; margin-left: 0; }
+.overview :global(figure.image.image-style-align-right),
+.overview :global(figure.image.image-style-side) { float: right; margin-left: 24px; margin-right: 0; }
+.overview :global(figure.image.image_resized.image-style-align-left),
+.overview :global(figure.image.image_resized.image-style-align-right),
+.overview :global(figure.image.image_resized.image-style-side) { max-width: 100%; }
+.overview :global(figure.image.image-style-block-align-left) { margin-left: 0; margin-right: auto; }
+.overview :global(figure.image.image-style-block-align-right) { margin-left: auto; margin-right: 0; }
+.overview :global(figure.image.image-style-block-align-left img),
+.overview :global(figure.image.image-style-block-align-right img) { margin: 0; }
+.overview :global(h2),
+.overview :global(h3),
+.overview :global(figure.table),
+.overview :global(table.layout-table),
+.overview :global(.raw-html-embed) { clear: both; }
+
+/* A layout table is a grid, not data: no lines, columns side by side, stacked on phones. */
+.overview :global(table.layout-table) { margin: 24px 0; table-layout: fixed; }
+.overview :global(table.layout-table td),
+.overview :global(table.layout-table th) { padding: 0 12px; border: 0; font-weight: inherit; vertical-align: top; }
+.overview :global(table.layout-table td:first-child) { padding-left: 0; }
+.overview :global(table.layout-table td:last-child) { padding-right: 0; }
+.overview :global(table.layout-table figure.image) { margin: 0 0 12px; }
+
+.overview :global(.raw-html-embed) { margin: 24px 0; }
+.overview :global(.raw-html-embed iframe) { display: block; max-width: 100%; border: 0; }
+
+@media (max-width: 767px) {
+  .overview :global(figure.image.image-style-align-left),
+  .overview :global(figure.image.image-style-align-right),
+  .overview :global(figure.image.image-style-side) { float: none; max-width: 100%; margin: 24px auto; }
+  .overview :global(table.layout-table),
+  .overview :global(table.layout-table tbody),
+  .overview :global(table.layout-table tr),
+  .overview :global(table.layout-table td) { display: block; width: 100% !important; padding: 0; }
+  .overview :global(table.layout-table td + td) { margin-top: 16px; }
+}

@@ -22,10 +22,12 @@ import {
   FileRepository,
   GeneralHtmlSupport,
   Heading,
+  HtmlEmbed,
   ImageBlock,
   ImageCaption,
   ImageInsert,
   ImageResize,
+  ImageStyle,
   ImageTextAlternative,
   ImageToolbar,
   ImageUpload,
@@ -39,6 +41,7 @@ import {
   RemoveFormat,
   SourceEditing,
   Table,
+  TableLayout,
   TableToolbar,
   WordCount,
   type Editor,
@@ -50,6 +53,7 @@ import {
 import "ckeditor5/ckeditor5.css";
 import overviewStyles from "@/components/product/CmsOverview.module.css";
 import { overviewHtmlSupportRules } from "@/lib/overview/allowlist";
+import { previewSafeHtml } from "@/lib/admin/preview-html";
 import { legacyVideoToMedia } from "@/lib/overview/video";
 import { embedUrl } from "@/lib/overview/youtube";
 import { uploadImageFile } from "./upload";
@@ -141,19 +145,19 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       licenseKey: "GPL",
       plugins: [
         Essentials, Autoformat, Paragraph, Heading, Bold, Italic, Link, List, BlockQuote, RemoveFormat,
-        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, LinkImage, AdminUploads,
-        Table, TableToolbar, MediaEmbed, GeneralHtmlSupport, PasteFromOffice, SourceEditing, BlockToolbar, WordCount,
+        ImageBlock, ImageToolbar, ImageCaption, ImageTextAlternative, ImageUpload, ImageInsert, ImageResize, ImageStyle, LinkImage, AdminUploads,
+        Table, TableLayout, TableToolbar, MediaEmbed, GeneralHtmlSupport, HtmlEmbed, PasteFromOffice, SourceEditing, BlockToolbar, WordCount,
       ],
       initialData,
       toolbar: {
         items: [
           "undo", "redo", "|", "heading", "|", "bold", "italic", "link", "|", "bulletedList", "numberedList", "blockQuote", "|",
-          "insertImage", "mediaEmbed", "insertTable", "|", "removeFormat", "sourceEditing",
+          "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "htmlEmbed", "|", "removeFormat", "sourceEditing",
         ],
         shouldNotGroupWhenFull: false,
       },
       // The ⋮⋮ handle left of each block opens block actions and drags the block to a new place.
-      blockToolbar: ["heading", "|", "bulletedList", "numberedList", "blockQuote", "|", "insertImage", "mediaEmbed", "insertTable"],
+      blockToolbar: ["heading", "|", "bulletedList", "numberedList", "blockQuote", "|", "insertImage", "mediaEmbed", "insertTable", "insertTableLayout", "htmlEmbed"],
       heading: {
         options: [
           { model: "paragraph", title: t("blocks.headingParagraph"), class: "ck-heading_paragraph" },
@@ -164,7 +168,13 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
       },
       link: { defaultProtocol: "https://", allowedProtocols: ["https"] },
       image: {
-        toolbar: ["imageTextAlternative", "toggleImageCaption", "|", "resizeImage", "|", "linkImage"],
+        toolbar: [
+          "imageTextAlternative", "toggleImageCaption", "|",
+          // Owner 2026-12-10: picture left/right with text around it, or on its own line left/centre/right.
+          { name: "imageStyle:wrapText", title: "Wrap text", items: ["imageStyle:alignLeft", "imageStyle:alignRight"], defaultItem: "imageStyle:alignLeft" },
+          { name: "imageStyle:breakText", title: "Break text", items: ["imageStyle:alignBlockLeft", "imageStyle:block", "imageStyle:alignBlockRight"], defaultItem: "imageStyle:block" },
+          "|", "resizeImage", "|", "linkImage"],
+        styles: { options: ["alignLeft", "alignRight", "alignBlockLeft", "block", "alignBlockRight"] },
         // Owner 2026-12-09: drag a corner handle, or pick a size in the image toolbar. Percent of the text column,
         // so a resized picture scales with the page; the server keeps only that width (resizedImageWidth).
         resizeUnit: "%",
@@ -177,7 +187,9 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
         ],
         upload: { types: ["jpeg", "png", "webp", "avif"] },
       },
-      table: { contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"] },
+      // Owner 2026-12-10: "Insert layout" adds a borderless table used as a grid (picture beside text). Tables without
+      // the layout-table class (earlier content, imports) stay ordinary tables.
+      table: { contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"], tableLayout: { preferredExternalTableType: "content" } },
       mediaEmbed: {
         previewsInData: false,
         providers: [
@@ -192,6 +204,15 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
         ],
       },
       htmlSupport: { allow: overviewHtmlSupportRules() },
+      // Owner 2026-12-10: "Insert HTML" block. The preview is cleaned in the browser; on save the server keeps only
+      // the overview allowlist (safe inline styles, pictures from /uploads or Garmin, frames from video/map sites).
+      htmlEmbed: {
+        showPreviews: true,
+        sanitizeHtml: (html: string) => {
+          const clean = previewSafeHtml(html);
+          return { html: clean, hasChanged: clean !== html };
+        },
+      },
       wordCount: { onUpdate: (next: { words: number; characters: number }) => setStats({ words: next.words, characters: next.characters }) },
       ui: { viewportOffset: { top: stickyOffset() } },
       placeholder: t("blocks.editorPlaceholder"),
