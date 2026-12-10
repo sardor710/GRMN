@@ -85,7 +85,10 @@ export function sanitizeOverviewHtml(html) {
   const embeds = [];
   const doc = parseDocument(source, { decodeEntities: true });
   for (const el of DomUtils.findAll((n) => n.name === 'div' && String(n.attribs?.class || '').split(/\s+/).includes(HTML_EMBED_CLASS), doc.children)) {
-    if (embeds.some((outer) => DomUtils.contains(outer.el, el))) continue;
+    // A block nested inside another block is cleaned with its outer block.
+    let nested = false;
+    for (let up = el.parent; up && !nested; up = up.parent) nested = embeds.some((outer) => outer.el === up);
+    if (nested) continue;
     embeds.push({ el, inner: DomUtils.getInnerHTML(el) });
     const [token] = parseDocument(`${marker}${embeds.length - 1}.`).children;
     el.children = [token];

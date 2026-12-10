@@ -54,7 +54,8 @@
 .body { display: flow-root; }
 .body :global(figure.image.image-style-align-left),
 .body :global(figure.image.image-style-align-right),
-.body :global(figure.image.image-style-side) { max-width: 50%; margin-top: 0.3em; margin-bottom: 1em; }
+.body :global(figure.image.image-style-side) { width: 50%; max-width: 50%; margin-top: 0.3em; margin-bottom: 1em; }
+.body :global(figure.image[class*="image-style-"] img) { width: 100%; }
 .body :global(figure.image.image-style-align-left) { float: left; margin-right: 1.5em; }
 .body :global(figure.image.image-style-align-right),
 .body :global(figure.image.image-style-side) { float: right; margin-left: 1.5em; }
@@ -73,7 +74,7 @@
 @media (max-width: 767px) {
   .body :global(figure.image.image-style-align-left),
   .body :global(figure.image.image-style-align-right),
-  .body :global(figure.image.image-style-side) { float: none; max-width: 100%; margin-left: auto; margin-right: auto; }
+  .body :global(figure.image.image-style-side) { float: none; width: 100% !important; max-width: 100%; margin-left: auto; margin-right: auto; }
   .body :global(table.layout-table), .body :global(table.layout-table tbody),
   .body :global(table.layout-table tr), .body :global(table.layout-table td) { display: block; width: 100% !important; padding: 0; }
   .body :global(table.layout-table td + td) { margin-top: 1em; }

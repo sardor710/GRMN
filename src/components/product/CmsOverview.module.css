@@ -560,10 +560,13 @@
 .overview :global(figure.image.image-style-align-left),
 .overview :global(figure.image.image-style-align-right),
 .overview :global(figure.image.image-style-side) {
+  width: 50%;
   max-width: 50%;
   margin-top: 6px;
   margin-bottom: 16px;
 }
+/* A floated figure has no width of its own: the picture fills the figure (50% unless resized in the editor). */
+.overview :global(figure.image[class*="image-style-"] img) { width: 100%; }
 
 .overview :global(figure.image.image-style-align-left) { float: left; margin-right: 24px; margin-left: 0; }
 .overview :global(figure.image.image-style-align-right),
@@ -590,12 +593,14 @@
 .overview :global(table.layout-table figure.image) { margin: 0 0 12px; }
 
 .overview :global(.raw-html-embed) { margin: 24px 0; }
+/* Text in an HTML block takes the colour the block sets (the page's own text colours would override it). */
+.overview :global(.raw-html-embed :is(p, h1, h2, h3, h4, li, span, strong, em)) { color: inherit; }
 .overview :global(.raw-html-embed iframe) { display: block; max-width: 100%; border: 0; }
 
 @media (max-width: 767px) {
   .overview :global(figure.image.image-style-align-left),
   .overview :global(figure.image.image-style-align-right),
-  .overview :global(figure.image.image-style-side) { float: none; max-width: 100%; margin: 24px auto; }
+  .overview :global(figure.image.image-style-side) { float: none; width: 100% !important; max-width: 100%; margin: 24px auto; }
   .overview :global(table.layout-table),
   .overview :global(table.layout-table tbody),
   .overview :global(table.layout-table tr),

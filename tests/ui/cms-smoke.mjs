@@ -820,6 +820,86 @@ async function imageResizeScenario({cms,headers,send,evaluate,navigate,text,clic
   await send("Emulation.clearDeviceMetricsOverride");
 }
 
+// Owner 2026-12-10 (CMS_SMOKE_ONLY=embed-layout): the product overview editor has an HTML block, picture alignment
+// (text wraps around a left/right picture) and layout tables; the blog editor has alignment and layout tables.
+// Each is read by the editor, changed with its command, saved through the UI, and laid out on the storefront on a
+// computer and a phone. Inside the HTML block safe styles and a YouTube frame survive; a script does not.
+async function embedLayoutScenario({cms,headers,send,evaluate,navigate,text,click,receipt}){
+  const dump=name=>async error=>{await writeFile(path.join(receipt,name),await text());throw error;};
+  const shot=async name=>{await delay(400);const image=await send("Page.captureScreenshot",{format:"png"});await saveShot(name,image.data);};
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await navigate("/admin/products");
+  await until(()=>evaluate("!!document.querySelector(\"input[aria-label='Search products']\")"),"Products list did not load");
+  const src=await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');g.fillStyle='#1d3557';g.fillRect(0,0,800,600);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const form=new FormData();form.append('files',new File([blob],'align.png',{type:'image/png'}));form.append('folder','products');const res=await fetch('/api/admin/uploads',{method:'POST',body:form});return (await res.json()).images[0].src;})()`);
+  assert.match(src,/^\/uploads\//);
+  const words="Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(12);
+  const overview=`<p>Embed intro</p><figure class="image image-style-align-left"><img src="${src}" alt="Aligned"></figure><p>${words}</p>`
+    +`<table class="layout-table" role="presentation"><tbody><tr><td><p>Left column</p></td><td><p>Right column</p></td></tr></tbody></table>`
+    +`<div class="raw-html-embed"><div class="banner" style="display:flex;gap:16px;background-color:#0a1f44;color:#fff;padding:24px;position:fixed" onclick="alert(1)"><p style="font-size:28px">MARQ banner</p></div></div>`;
+  const product=await cms.save("products",headers,{name:"UI EMBED LAYOUT",sku:"UI-EL",price:"300.00",status:"published",image:"/images/products/1228429.jpg",overviewHtml:overview});
+  const first=(await cms.get("products",headers,product.id)).overviewHtml;
+  assert.ok(first.includes('<figure class="image image-style-align-left">'),first);
+  assert.ok(first.includes('<table class="layout-table" role="presentation">'),first);
+  assert.ok(first.includes('<div class="raw-html-embed"><div style="display:flex;gap:16px;background-color:#0a1f44;color:#fff;padding:24px"><p style="font-size:28px">MARQ banner</p></div></div>'),first);
+  const editorJs="document.querySelector('#product-editor-main .ck-editor__editable')?.ckeditorInstance";
+  const model=js=>evaluate(`(()=>{const e=${js};if(!e||e.state!=='ready')return null;const kids=[...e.model.document.getRoot().getChildren()];const img=kids.find(n=>n.name==='imageBlock');const table=kids.find(n=>n.name==='table');const raws=kids.filter(n=>n.name==='rawHtml');return {style:img?String(img.getAttribute('imageStyle')??''):null,table:table?String(table.getAttribute('tableType')??''):null,raw:raws.map(n=>String(n.getAttribute('value')))};})()`);
+  await navigate("/admin/products");
+  await until(()=>evaluate(`(()=>{const input=document.querySelector("input[aria-label='Search products']");if(!input)return false;if(input.value!=="UI-EL"){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"UI-EL");input.dispatchEvent(new Event('input',{bubbles:true}));}return document.body.innerText.includes('UI EMBED LAYOUT')&&document.querySelectorAll('tbody tr').length===1;})()`),"Search did not find the fixture");
+  await click("Edit");await until(()=>evaluate("!!document.querySelector('#product-editor-main')"),"Editor did not open");
+  await evaluate("[...document.querySelectorAll('#product-editor-main button, [role=tab]')].find(b=>b.textContent.trim()==='Overview').click();true");
+  const read=await until(async()=>{const m=await model(editorJs);return m&&m.style!==null?m:null;},"The overview editor did not load").catch(dump("embed-layout-editor.txt"));
+  assert.equal(read.style,"alignLeft","picture alignment read by the editor");
+  assert.equal(read.table,"layout","layout table read by the editor");
+  assert.equal(read.raw.length,1);assert.ok(read.raw[0].includes("MARQ banner"),read.raw[0]);
+  const buttons=await evaluate("[...document.querySelectorAll('#product-editor-main .ck-toolbar__items > *')].map(b=>b.innerText||b.querySelector('.ck-tooltip,.ck-button__label')?.textContent||b.getAttribute('data-cke-tooltip-text')||'').join('|')+'||'+[...document.querySelectorAll('#product-editor-main [data-cke-tooltip-text]')].map(b=>b.getAttribute('data-cke-tooltip-text')).join('|')");
+  assert.match(buttons,/Insert HTML/,buttons);assert.match(buttons,/Insert table layout/,buttons);
+  await evaluate("document.querySelector('#product-editor-main .raw-html-embed')?.scrollIntoView({block:'center'});true");await shot("embed-layout-editor.png");
+  // The aligned picture is visible in the editor, at half the column.
+  const editorPicture=await until(()=>evaluate("(()=>{const f=document.querySelector('#product-editor-main figure.image-style-align-left');const i=f?.querySelector('img');if(!i||!i.complete)return null;const r=i.getBoundingClientRect(),p=f.parentElement.getBoundingClientRect();return {w:r.width/p.width,h:r.height,natural:i.naturalWidth,figure:f.outerHTML.slice(0,400),css:getComputedStyle(i).width+' '+getComputedStyle(i).height+' '+getComputedStyle(i).display+' '+getComputedStyle(f).display+' '+getComputedStyle(f).width};})()"),"The aligned picture did not load in the editor");
+  await writeFile(path.join(receipt,"embed-layout-editor-picture.json"),JSON.stringify(editorPicture,null,1));
+  assert.ok(editorPicture.h>100&&Math.abs(editorPicture.w-0.5)<0.05,JSON.stringify(editorPicture));
+  // Picture to the right; a new HTML block with a YouTube frame and a script at the end.
+  const applied=await evaluate(`(()=>{try{const e=${editorJs};const root=e.model.document.getRoot();const img=[...root.getChildren()].find(n=>n.name==='imageBlock');e.model.change(w=>w.setSelection(img,'on'));e.execute('imageStyle',{value:'alignRight'});e.model.change(w=>{const p=w.createElement('paragraph');w.append(p,root);w.setSelection(p,'in');});e.execute('htmlEmbed','<iframe src="https://www.youtube.com/embed/G9LZgkrKj7U" width="560" height="315" allowfullscreen></iframe><script>window.__pwned=1</script>');return 'ok';}catch(error){return 'error: '+error.message;}})()`);
+  assert.equal(applied,"ok",applied);
+  await until(async()=>{const m=await model(editorJs);return m.style==="alignRight"&&m.raw.length===2;},"The editor commands did not apply").catch(async error=>{await writeFile(path.join(receipt,"embed-layout-model.json"),JSON.stringify(await model(editorJs)));throw error;});
+  await delay(800);
+  await click("Save changes");await until(async()=>/Saved · version \d/.test(await text()),"Product save failed").catch(dump("embed-layout-save.txt"));
+  const stored=(await cms.get("products",headers,product.id)).overviewHtml;
+  assert.ok(stored.includes('<figure class="image image-style-align-right">'),stored);
+  assert.ok(stored.includes('<table class="layout-table" role="presentation">'),stored);
+  assert.ok(/<div class="raw-html-embed"><iframe src="https:\/\/www\.youtube\.com\/embed\/G9LZgkrKj7U" width="560" height="315" allowfullscreen(="")? loading="lazy"><\/iframe><\/div>/.test(stored),stored);
+  assert.ok(!/script|pwned|position|onclick/.test(stored),stored);
+  // Storefront, computer: the picture floats right with text beside it, the layout columns sit side by side, the HTML block is styled.
+  await navigate(`/p/${product.productCode}`);
+  const layout=()=>evaluate("(()=>{const f=document.querySelector('figure.image-style-align-right');const tds=[...document.querySelectorAll('table.layout-table td')];const b=[...document.querySelectorAll('.raw-html-embed > div')].find(d=>d.textContent.includes('MARQ banner'));if(!f||tds.length<2||!b)return null;const fr=f.getBoundingClientRect(),pr=f.parentElement.getBoundingClientRect();const cs=getComputedStyle(b);return {float:getComputedStyle(f).float,fw:fr.width/pr.width,right:pr.right-fr.right,sameRow:Math.abs(tds[0].getBoundingClientRect().top-tds[1].getBoundingClientRect().top)<2,border:getComputedStyle(tds[0]).borderBottomWidth,display:cs.display,bg:cs.backgroundColor,pos:cs.position,frame:!!document.querySelector('.raw-html-embed iframe[src*=\"youtube.com/embed\"]'),pwned:!!window.__pwned};})()");
+  const desk=await until(async()=>{const r=await layout();if(r)return r;await evaluate("[...document.querySelectorAll('button,[role=tab],a')].find(b=>b.textContent.trim()==='Overview')?.click();true");return null;},"The product page did not show the blocks").catch(dump("embed-layout-pdp.txt"));
+  assert.equal(desk.float,"right");assert.ok(desk.fw<=0.51,`picture width ${desk.fw}`);assert.ok(Math.abs(desk.right)<2,`picture at the right edge (${desk.right})`);
+  assert.ok(desk.sameRow,"layout columns side by side");assert.equal(desk.border,"0px");
+  assert.equal(desk.display,"flex");assert.equal(desk.bg,"rgb(10, 31, 68)");assert.equal(desk.pos,"static");
+  assert.ok(desk.frame,"YouTube frame shown");assert.equal(desk.pwned,false);
+  await evaluate("document.querySelector('figure.image-style-align-right').scrollIntoView({block:'start'});window.scrollBy(0,-120);true");await shot("embed-layout-pdp.png");
+  await evaluate("document.querySelector('.raw-html-embed').scrollIntoView({block:'center'});true");await shot("embed-layout-pdp-embed.png");
+  // Phone: the picture is full width, not floated, and the layout columns stack.
+  await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await navigate(`/p/${product.productCode}`);
+  const phone=await until(async()=>{const r=await evaluate("(()=>{const f=document.querySelector('figure.image-style-align-right');const tds=[...document.querySelectorAll('table.layout-table td')];if(!f||tds.length<2||!f.getBoundingClientRect().width)return null;return {float:getComputedStyle(f).float,stacked:tds[1].getBoundingClientRect().top>tds[0].getBoundingClientRect().bottom-1,wide:tds[0].getBoundingClientRect().width>300,overflow:document.documentElement.scrollWidth>window.innerWidth+1};})()");if(r)return r;await evaluate("[...document.querySelectorAll('button,[role=tab],a')].find(b=>b.textContent.trim()==='Overview')?.click();true");return null;},"The phone product page did not show the blocks").catch(dump("embed-layout-phone.txt"));
+  assert.equal(phone.float,"none");assert.ok(phone.stacked,"layout columns stacked on a phone");assert.ok(phone.wide);assert.equal(phone.overflow,false,"no sideways scroll on a phone");
+  await evaluate("document.querySelector('table.layout-table').scrollIntoView({block:'center'});true");await shot("embed-layout-phone.png");
+  await send("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  // Blog: a picture aligned left with text wrapping, and a layout table, on the article page; the blog editor reads both.
+  const article=await cms.save("blogs",headers,{title:"UI EMBED LAYOUT ARTICLE",excerpt:"Layout excerpt",coverImage:"/images/blog/train-for-triathlon.jpg",content:`<figure class="image image-style-align-left"><img src="${src}" alt="Left"></figure><p>${words}</p><table class="layout-table" role="presentation"><tbody><tr><td><p>Col A</p></td><td><p>Col B</p></td></tr></tbody></table>`,status:"published",category:"Fixture"});
+  assert.ok(article.content.includes('<figure class="image image-style-align-left">')&&article.content.includes('<table class="layout-table" role="presentation">'),article.content);
+  await navigate("/blog/"+encodeURIComponent(article.slug));
+  const blog=await until(()=>evaluate("(()=>{const f=document.querySelector('figure.image-style-align-left');const tds=[...document.querySelectorAll('table.layout-table td')];if(!f||tds.length<2)return null;return {float:getComputedStyle(f).float,sameRow:Math.abs(tds[0].getBoundingClientRect().top-tds[1].getBoundingClientRect().top)<2,border:getComputedStyle(tds[0]).borderTopWidth};})()"),"The article did not show the blocks").catch(dump("embed-layout-blog.txt"));
+  assert.equal(blog.float,"left");assert.ok(blog.sameRow);assert.equal(blog.border,"0px");
+  await evaluate("document.querySelector('figure.image-style-align-left').scrollIntoView({block:'start'});window.scrollBy(0,-120);true");await shot("embed-layout-blog.png");
+  await navigate("/admin/blogs");
+  await until(()=>evaluate("(()=>{const row=[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('UI EMBED LAYOUT ARTICLE'));const b=row?.querySelector('button[aria-label=\"Edit Article\"]');if(!b)return false;b.click();return true;})()"),"The article row has no Edit Article button").catch(dump("embed-layout-blogs.txt"));
+  const blogModel=await until(async()=>{const m=await model("document.querySelector('.ck-editor__editable')?.ckeditorInstance");return m&&m.style!==null?m:null;},"The blog editor did not load");
+  assert.equal(blogModel.style,"alignLeft");assert.equal(blogModel.table,"layout");
+  await send("Emulation.clearDeviceMetricsOverride");
+}
+
 // Owner 2026-11-23 (CMS_SMOKE_ONLY=variant-delete): Products ▸ edit ▸ Variants. The bin next to a variant removes it;
 // saving deletes the SKU, and the colour that only that variant used leaves the product's options.
 async function variantDeleteScenario({cms,headers,send,evaluate,navigate,text,click,receipt}){
@@ -2092,6 +2172,7 @@ try{
   const onlyHomepageArchive=process.env.CMS_SMOKE_ONLY==="homepage-archive";
   const onlyVariantDelete=process.env.CMS_SMOKE_ONLY==="variant-delete";
   const onlyImageResize=process.env.CMS_SMOKE_ONLY==="image-resize";
+  const onlyEmbedLayout=process.env.CMS_SMOKE_ONLY==="embed-layout";
   const onlySearchWords=process.env.CMS_SMOKE_ONLY==="search-words";
   const onlyVariantPhotos=process.env.CMS_SMOKE_ONLY==="variant-photos";
   const onlyTraffic=process.env.CMS_SMOKE_ONLY==="traffic";
@@ -2128,6 +2209,10 @@ try{
     await imageResizeScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
     console.log("PASS image-resize: overview editor handle drag + 50% preset, saved as figure width:50%, kept on reopening, storefront 50% of the column; blog article 40% centred, blog editor reads it and saves 75%");
   }
+  if(onlyEmbedLayout){
+    await embedLayoutScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
+    console.log("PASS embed-layout: overview editor reads alignment, layout table and HTML block; alignRight + new YouTube HTML block saved (script, position and handlers dropped); storefront float right, columns side by side, styled block, phone stacked; blog article float left + layout table, blog editor reads both");
+  }
   if(onlyVariantDelete){
     await variantDeleteScenario({cms,headers,send,evaluate,navigate,text,click,receipt});
     console.log("PASS variant-delete: bin on every variant row, the Gray variant removed and saved, its colour pruned, default kept");
@@ -2150,9 +2235,9 @@ try{
     console.log("PASS categories: subcategory created with a Russian name shows in the /ru menu, hidden and gone from the menu, deleted with the bin; square status badge; no horizontal scroll at 390 px");
     console.log("Browser smoke passed (CMS_SMOKE_ONLY=categories): only the categories block ran.");
   }
-  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare)await fullSuite();
 
-  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
   // Task 2.3: per-variant content in the product editor (independent blocks; staff session).
   await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
   await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
@@ -2167,22 +2252,22 @@ try{
   }
 
   // Task 2.4: the storefront variant switch (independent block: its own published product).
-  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyDashboard&&!onlyCompare){
     await variantSwitchScenario({cms,headers,origin,send,evaluate,navigate,text,receipt});
     console.log("PASS Task2.4 variant switch: 47 -> 51 mm swaps Specs, In the box and Overview with no document navigation, address moves to /p/{code}/{sku}, reload and server render show 51 mm, own canonical, unknown SKU 404");
   }
 
   // Task C-e: the compare flow (an independent block: its own published products; CMS_SMOKE_ONLY=compare runs only this).
-  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard){
     await compareScenario({cms,headers,send,evaluate,navigate,text,receipt});
     console.log("PASS C-e compare: catalogue compare mode, 2 cards added (aria-pressed, 2 slots, Compare disabled at 1), kept on reload; comparison with grouped specs and an empty cell; 47 -> 51 mm changes specs, price and URL item with no document load; only differences with diff=1 across a reload; group collapse; compact bar on scroll; column removal; PDP adds the 51 mm SKU; /ru/compare Russian headings with no hydration warning; Z to A sort");
   }
 
   // Task 4.2: the PostgreSQL dashboard (an independent block; CMS_SMOKE_ONLY=dashboard runs only this).
-  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyCompare){await dashboardScenario({pool:database.pool,runtime,secret,origin,send,evaluate,navigate,text,click,staffCookieValue:cookie,receipt,alone:onlyDashboard});
   console.log("PASS Task4.2 dashboard: one demo order via checkout; Demo revenue > 0 and Revenue only real money, the order in Recent orders linking to its detail, its product under Best-sellers > Demo only, empty range says so; screenshot saved");}
   // Owner 2026-11-22: Admin ▸ Categories (also CMS_SMOKE_ONLY=categories, above).
-  if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyHomepageArchive&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await categoriesScenario({pool:database.pool,send,evaluate,navigate,text,click,receipt});
@@ -2191,14 +2276,14 @@ try{
   // Owner 2026-11-27: Settings ▸ Delivery (also CMS_SMOKE_ONLY=delivery).
   if(!process.env.CMS_SMOKE_ONLY)await deliverySettingsScenario({pool:database.pool,send,evaluate,navigate,text,receipt});
   // Owner 2026-11-23: homepage archive / delete / PC upload / merged card (also CMS_SMOKE_ONLY=homepage-archive).
-  if(!onlyImageResize&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&(onlyHomepageArchive||(!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots))){
     await send("Network.deleteCookies",{name:"grmn-auth.session_token",url:origin});
     await send("Network.setCookie",{name:"grmn-auth.session_token",value:cookie,url:origin,httpOnly:true,sameSite:"Lax"});
     await homepageArchiveScenario({cms,headers,origin,send,evaluate,navigate,text,click,receipt});
     console.log("PASS homepage-archive: banner and category tile archived, card deleted, banner image uploaded from the PC (non-image refused with an error), storefront hides archived entries and shows the merged card price and button, Restore brings the banner back; no horizontal scroll at 390 px");
   }
   // Owner 2026-11-25: traffic analytics (also CMS_SMOKE_ONLY=traffic, above).
-  if(!onlyImageResize&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
+  if(!onlyImageResize&&!onlyEmbedLayout&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout&&!onlyVariantDelete&&!onlySearchWords&&!onlyVariantPhotos&&!onlyCategories&&!onlyDelivery&&!onlyHomepageArchive&&!onlyVariantContent&&!onlyVariantSwitch&&!onlyDashboard&&!onlyCompare&&!onlyAdminShots){
     await trafficScenario({pool:database.pool,origin,send,evaluate,navigate,text,staffCookieValue:cookie,receipt});
     console.log("PASS traffic: campaign link click attributed to Instagram ▸ story ▸ smoke-test, product view and client-side navigation in one visit, staff excluded");
   }
@@ -2215,7 +2300,7 @@ try{
   assert.equal(hash(),before,"Task08 must not write the JSON source");
   if(onlyHomepageArchive)console.log("Browser smoke passed (CMS_SMOKE_ONLY=homepage-archive): only the homepage archive block ran.");
   else if(onlyVariantDelete||onlyVariantPhotos||onlySearchWords||onlyImageResize){}
-  else if(!onlyImageResize&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
+  else if(!onlyImageResize&&!onlyEmbedLayout&&!onlyCategories&&!onlyDelivery&&!onlyTraffic&&!onlyOrders&&!onlyDiscountsAdmin&&!onlyDiscountsCheckout)console.log(onlyCompare
     ?"Browser smoke passed (CMS_SMOKE_ONLY=compare): only the C-e compare block ran; the rest of the suite was skipped."
     :onlyDashboard
     ?"Browser smoke passed (CMS_SMOKE_ONLY=dashboard): only the Task 4.2 dashboard block ran; the rest of the suite was skipped."

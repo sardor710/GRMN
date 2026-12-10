@@ -64,3 +64,9 @@ test("embed rules apply inside an HTML block only; text cannot pose as a block",
   assert.match(out, /<p>grmn-embed-0{8}-/);
   assert.equal(sanitizeOverviewHtml('<div class="raw-html-embed">a &lt;b&gt; &amp; c</div>'), '<div class="raw-html-embed">a &lt;b&gt; &amp; c</div>');
 });
+
+test("several HTML blocks, and a block inside a block, are each cleaned once", () => {
+  const out = sanitizeOverviewHtml('<div class="raw-html-embed"><p style="color:#111">one</p></div><p>between</p>'
+    + '<div class="raw-html-embed"><div class="raw-html-embed"><p style="color:#222">inner</p></div><script>x()</script></div>');
+  assert.equal(out, '<div class="raw-html-embed"><p style="color:#111">one</p></div><p>between</p><div class="raw-html-embed"><div class="raw-html-embed"><p style="color:#222">inner</p></div></div>');
+});
