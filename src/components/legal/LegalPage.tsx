@@ -39,10 +39,11 @@ function Phones() {
   );
 }
 
-function Contacts({ locale, t }: { locale: LegalLocale; t: Labels }) {
+function Contacts({ locale, t, bin }: { locale: LegalLocale; t: Labels; bin?: boolean }) {
   return (
     <dl className="m-0 mt-6 border-t border-neutral-200" data-legal="contacts">
       <Row label={t("company")}>{SELLER.legalName[locale]}</Row>
+      {bin && <Row label={t("bin")}>{SELLER.bin}</Row>}
       <Row label={t("officeAddress")}>{SELLER.office.address[locale]}</Row>
       <Row label={t("hours")}>{SELLER.office.hours[locale]}</Row>
       <Row label={t("phone")}><Phones /></Row>
@@ -64,7 +65,7 @@ function Block({ block, locale, t }: { block: LegalBlock; locale: LegalLocale; t
       );
     }
     case "contacts":
-      return <Contacts locale={locale} t={t} />;
+      return <Contacts locale={locale} t={t} bin={block.bin} />;
     case "cards":
       return <PaymentLogos className="mt-5" />;
   }

@@ -1277,6 +1277,7 @@
   },
   "Legal": {
     "company": "Company",
+    "bin": "BIN",
     "officeAddress": "Store address",
     "phone": "Phone",
     "email": "E-mail",
