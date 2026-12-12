@@ -29,7 +29,7 @@ test("AdminLayoutShell renders bare chrome for /admin/preview/hero", () => {
   const Sidebar = function AdminSidebar() {};
   const Header = function AdminHeader() {};
   const make = (pathname) => componentFixture("src/components/admin/AdminLayoutShell.tsx", {
-    modules: { "next/navigation": { usePathname: () => pathname }, "@/components/admin/AdminSidebar": { AdminSidebar: Sidebar }, "@/components/admin/AdminHeader": { AdminHeader: Header } },
+    modules: { "next/navigation": { usePathname: () => pathname }, "@/components/admin/AdminSidebar": { AdminSidebar: Sidebar }, "@/components/admin/AdminHeader": { AdminHeader: Header }, "@/components/admin/AdminLanguageSwitch": { AdminLanguageSwitch: function Switch() {} }, "@/components/admin/sidebar-state": { useSidebarCollapsed: () => false } },
   });
   const user = { name: "A", email: "a@b.c", role: "admin", permissions: [] };
   const kid = { type: "section", props: { children: "embed" } };
