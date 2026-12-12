@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { productPath } from "@/lib/catalog/product-url";
 import { MobilePreviewFrame } from "@/components/admin/preview/MobilePreviewFrame";
 import { PreviewLinkPanel } from "@/components/admin/preview/PreviewLinkPanel";
 
@@ -41,7 +42,7 @@ export function ProductMobilePreview({ productKey, status, productCode, savedCou
   else if (status === "draft") {
     src = link ? sameOriginPath(link) : null;
     emptyMessage = "Loading the preview link...";
-  } else if (productCode.trim()) src = `/${lang}/p/${encodeURIComponent(productCode.trim())}`;
+  } else if (productCode.trim()) src = `/${lang}${productPath(productCode.trim())}`;
   else emptyMessage = "Product code missing";
 
   return (
