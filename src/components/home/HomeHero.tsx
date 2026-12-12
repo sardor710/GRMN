@@ -11,6 +11,16 @@ import { useLocalizeHref } from "@/i18n/useLocalizeHref";
 
 const duration = 6000; // live hero__slideshow animation: 6000ms
 
+/** Saved crops are already normalized by sanitizeHomepageInput; this only guards against malformed data. */
+function cropOf(image: string, crop: HeroBanner["mobileCrop"]) {
+  // Seeded /homepage/hero/ slides swap to their own -3-M.jpg on phones and ignore the crop.
+  if (!crop || image.includes("/homepage/hero/")) return undefined;
+  const { x, y, zoom } = crop;
+  if (![x, y, zoom].every((n) => typeof n === "number" && Number.isFinite(n))) return undefined;
+  const limit = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+  return { x: limit(x, 0, 100), y: limit(y, 0, 100), zoom: limit(zoom, 0.5, 3) };
+}
+
 interface HomeHeroProps {
   banners?: HeroBanner[];
 }
@@ -27,8 +37,9 @@ export function HomeHero({ banners }: HomeHeroProps) {
         disclaimer: b.disclaimer,
         href: b.href,
         image: b.image || `/homepage/hero/${b.key}-1-D.jpg`,
+        mobileCrop: b.mobileCrop,
       }))
-    : homeHeroSlides.map((s) => ({ ...s, disclaimer: undefined as string | undefined, image: `/homepage/hero/${s.key}-1-D.jpg` }));
+    : homeHeroSlides.map((s) => ({ ...s, disclaimer: undefined as string | undefined, image: `/homepage/hero/${s.key}-1-D.jpg`, mobileCrop: undefined as HeroBanner["mobileCrop"] }));
 
   // Every active slide rotates (owner 2026-11-23); the track position is the --hero-index CSS variable.
   const slides = activeSlides;
@@ -88,8 +99,16 @@ export function HomeHero({ banners }: HomeHeroProps) {
       onTouchCancel={() => { touchStart.current = null; }}
     >
       <div className={styles.track} style={{ ["--hero-index" as string]: index }}>
-        {slides.map((slide, slideIndex) => (
-          <div key={slide.key} className={styles.slide} aria-hidden={slideIndex !== index}>
+        {slides.map((slide, slideIndex) => {
+          const crop = cropOf(slide.image, slide.mobileCrop);
+          return (
+          <div
+            key={slide.key}
+            className={styles.slide}
+            aria-hidden={slideIndex !== index}
+            data-mobile-crop={crop ? "" : undefined}
+            style={crop ? { ["--crop-x" as string]: `${crop.x}%`, ["--crop-y" as string]: `${crop.y}%`, ["--crop-zoom" as string]: String(crop.zoom) } : undefined}
+          >
             <picture className={styles.picture}>
               <source media="(max-width: 640px)" srcSet={slide.image.includes("/homepage/hero/") ? `/homepage/hero/${slide.key}-3-M.jpg` : slide.image} />
               <source media="(max-width: 990px)" srcSet={slide.image.includes("/homepage/hero/") ? `/homepage/hero/${slide.key}-2-T.jpg` : slide.image} />
@@ -110,7 +129,8 @@ export function HomeHero({ banners }: HomeHeroProps) {
               <a href={localize(slide.href)} className={styles.shop} tabIndex={slideIndex === index ? 0 : -1}>{t("shop")}</a>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <button type="button" aria-label={t("previous")} className={`${styles.arrow} ${styles.previous}`} onClick={() => goTo(index - 1)}>
