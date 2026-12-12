@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { isFramed, trackingSuppressed } from "@/lib/preview-path";
 
 // Owner 2026-11-25: one beacon to /api/t per storefront page view, on the first load and on every client-side
 // navigation (plan docs/plans/2026-11-25-traffic-analytics-xl.md). The server decides visits and sources and
@@ -27,6 +28,9 @@ export function PageViewTracker() {
     const key = pathname;
     if (last.current === key) return; // React strict mode runs effects twice in development
     last.current = key;
+    // So no traffic row, beacon or server log ever contains the token (the preview page also sends no Referer).
+    // The admin's phone-frame iframe is not a visitor either.
+    if (trackingSuppressed(pathname, isFramed())) return;
     const url = window.location.href;
     const productId = document.querySelector<HTMLElement>("[data-grmn-product]")?.dataset.grmnProduct;
     const lang = document.documentElement.lang;

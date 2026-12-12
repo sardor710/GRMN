@@ -78,6 +78,25 @@
   .slide:nth-child(n+4) .caption p { margin-bottom: 24px; font-size: 16px; line-height: 24px; }
   .shop { padding: 8px 24px; font-size: 14px; }
   .playPause { top: 10px; right: 10px; }
+
+  /* Editor crop (only slides with a mobileCrop carry data-mobile-crop). The image box is zoom x the picture
+     height with its natural ratio (min-width keeps tall images covering), pinned so the x%/y% point of the
+     image sits at the x%/y% point of the picture. zoom 1 = cover; >1 tighter; <1 shows more of the source. */
+  .slide[data-mobile-crop] .picture { overflow: hidden; }
+  .slide[data-mobile-crop] .image {
+    position: absolute !important;
+    inset: auto !important;
+    left: var(--crop-x) !important;
+    top: var(--crop-y) !important;
+    width: auto !important;
+    height: calc(100% * var(--crop-zoom)) !important;
+    min-width: calc(100% * var(--crop-zoom)) !important;
+    max-width: none !important;
+    max-height: none !important;
+    transform: translate(calc(-1 * var(--crop-x)), calc(-1 * var(--crop-y)));
+    object-fit: cover;
+    object-position: var(--crop-x) var(--crop-y);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -13,6 +13,7 @@ import { appendOutboxEvent } from "../operations/outbox.ts";
 import { LOCALES, mergedTranslations } from "./product-translations.ts";
 import { BLOG_HTML_FIELDS } from "../../lib/cms/content-input.ts";
 import { BANNER_SPEC, BLOG_SPEC, HOMEPAGE_SPEC } from "../../i18n/translate-record.ts";
+import type { CMSBlog } from "../../lib/cms/types";
 
 export type CMSResource = "products" | "blogs" | "banners" | "clients";
 export interface CMSItem extends Record<string, unknown> { id: string; version: number }
@@ -309,6 +310,14 @@ export function createCMSService({pool,authorize}:Options) {
     async publicContent(kind:"blog"|"banner"|"homepage",input:{slug?:string;limit?:number;cursor?:string;search?:string;category?:string}={}):Promise<CMSPage>{
       if(kind==="homepage"||input.slug){const row=(await pool.query(`${contentSelect(true)} WHERE p.kind=$1 AND p.status='published'${input.slug?" AND p.slug=$2":""} ORDER BY p.id LIMIT 1`,input.slug?[kind,input.slug]:[kind])).rows[0];return{items:row?[contentDTO(row)]:[],nextCursor:null};}
       return listing(kind==="blog"?"blogs":"banners",{limit:input.limit??24,cursor:input.cursor,search:input.search,category:input.category},undefined,true);
+    },
+    /**
+     * Draft preview (preview links, M2): a blog post by page id in any status, at its latest saved version (draft edits
+     * included). Only the preview route calls it, behind a token that resolves to an unpublished post.
+     */
+    async previewContent(kind:"blog",pageId:string):Promise<CMSBlog|undefined>{
+      const row=(await pool.query(`${contentSelect(false)} WHERE p.id=$1 AND p.kind=$2`,[parse(z.uuid(),pageId),kind])).rows[0];
+      return row?contentDTO(row) as unknown as CMSBlog:undefined;
     },
   };
 }

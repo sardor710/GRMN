@@ -26,6 +26,10 @@ export function AdminLayoutShell({ children, user }: AdminLayoutShellProps) {
   const isLoginPage = pathname === "/admin/login";
   const collapsed = useSidebarCollapsed();
 
+  // Embeds shown inside the phone preview frame render bare: no sidebar, header or padding.
+  if (pathname?.startsWith("/admin/preview/")) {
+    return <div className="min-h-screen max-w-full overflow-x-hidden bg-white font-sans text-black antialiased">{children}</div>;
+  }
   if (isLoginPage) {
     return <div className="min-h-screen bg-white font-sans text-black antialiased">{children}</div>;
   }

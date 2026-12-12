@@ -306,6 +306,20 @@ export function normalizeCarouselItem(type, item) {
   };
 }
 
+const round2 = (n) => Math.round(n * 100) / 100;
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * Mobile (<=640px) crop of a hero banner: x/y focal point in percent (0-100), zoom 0.5-3.
+ * Returns undefined for anything that is not an object with three finite numbers.
+ */
+export function normalizeMobileCrop(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return undefined;
+  const { x, y, zoom } = input;
+  if (![x, y, zoom].every((n) => typeof n === "number" && Number.isFinite(n))) return undefined;
+  return { x: round2(clamp(x, 0, 100)), y: round2(clamp(y, 0, 100)), zoom: round2(clamp(zoom, 0.5, 3)) };
+}
+
 /**
  * Validates a homepage configuration object
  */
@@ -318,6 +332,12 @@ export function validateHomepageConfig(config) {
 
   if (!Array.isArray(config.heroBanners)) {
     errors.push("heroBanners must be an array");
+  } else {
+    config.heroBanners.forEach((banner, index) => {
+      if (banner && banner.mobileCrop != null && !normalizeMobileCrop(banner.mobileCrop)) {
+        errors.push(`Hero banner at index ${index} has an invalid mobileCrop`);
+      }
+    });
   }
 
   if (!Array.isArray(config.carousels)) {

@@ -27,6 +27,7 @@ import { BlogCoverField } from "@/components/admin/blog-editor/BlogCoverField";
 
 /** RU/KK tab is "complete" once title and body are translated (storefront indexing rule). */
 const BLOG_REQUIRED_FIELDS = ["title", "content"] as const;
+import { BlogPreviewPanel } from "./BlogPreviewPanel";
 /** Storefront article path and the default cover: technical values, shown as they are in every admin language. */
 const blogPath = (slug: string) => `/blog/${slug}`;
 const DEFAULT_COVER = "/images/blog/triathlon.jpg";
@@ -50,6 +51,7 @@ export default function AdminBlogsPage() {
   // Remount keys for the CKEditor bodies: a new modal session or an auto-translation loads fresh content.
   const [session, setSession] = useState(0);
   const [translatedAt, setTranslatedAt] = useState(0);
+  const [savedCount, setSavedCount] = useState(0);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -153,6 +155,7 @@ export default function AdminBlogsPage() {
       };
 
       await writeAdminRecord(fetch,"blogs",payload);
+      setSavedCount((count) => count + 1);
       setIsModalOpen(false);
       fetchBlogs();
     } catch (err) {
@@ -463,6 +466,12 @@ export default function AdminBlogsPage() {
             />
           </div>
           </>
+          )}
+
+          {editingBlog ? (
+            <BlogPreviewPanel blogId={editingBlog.id} status={editingBlog.status} slug={editingBlog.slug} savedCount={savedCount} />
+          ) : (
+            <BlogPreviewPanel blogId={null} status="draft" slug="" savedCount={savedCount} />
           )}
 
           {saveError && (

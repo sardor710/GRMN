@@ -443,6 +443,8 @@ export interface HeroBanner {
   order: number;
   /** Hidden on the storefront, kept in admin (Restore / Delete forever). */
   archived?: boolean;
+  /** Phone (<=640px) crop: focal point x/y in percent (0-100) and zoom (0.5-3). Unset keeps the default cover crop. */
+  mobileCrop?: { x: number; y: number; zoom: number };
 }
 
 export interface ProductCarouselItem {

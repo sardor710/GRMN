@@ -20,12 +20,15 @@ export default function robots(): MetadataRoute.Robots {
           "/*/account",
           // Plan 2026-12-01: the comparison PDF download (seconds of CPU per hit, no search value).
           "/*/compare/pdf",
+          // Draft preview links carry a secret token in the path.
+          "/preview/",
+          "/*/preview/",
         ],
       },
       {
         userAgent: "Googlebot",
         allow: "/",
-        disallow: ["/admin/", "/api/admin/", "/*/compare/pdf"],
+        disallow: ["/admin/", "/api/admin/", "/*/compare/pdf", "/preview/", "/*/preview/"],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

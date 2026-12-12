@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, CheckCircle2, Download, Eye, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Eye, Smartphone, X } from "lucide-react";
 import type { CMSProduct } from "@/lib/cms/types";
 import { Button, StatusBadge } from "@/components/admin/ui";
 import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
@@ -10,6 +10,8 @@ import { loadTaxonomy } from "@/components/admin/catalog/useTaxonomy";
 import { cn } from "@/lib/utils";
 import { defaultImageSrc, validateForm } from "./editor-state";
 import { GarminImportDialog } from "./GarminImportDialog";
+import { EditorDialog } from "./EditorDialog";
+import { ProductMobilePreview } from "./ProductMobilePreview";
 import { ProductPreviewModal } from "./ProductPreviewModal";
 import { useProductEditorState, type EditorTab } from "./useProductEditorState";
 import { compatibilityCount, fineAccessoryLinks } from "./compatibility-state";
@@ -50,6 +52,8 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   const [contentLocale, setContentLocale] = useState<ContentLocale>("en");
   const [importOpen, setImportOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
   const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const titleId = useId();
 
@@ -94,7 +98,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
       return;
     }
     const saved = await editor.save();
-    if (saved) onSaved?.(saved);
+    if (saved) { setSavedCount((count) => count + 1); onSaved?.(saved); }
   };
 
   // After a SKU conflict, jump to where the clashing SKU is edited.
@@ -138,6 +142,8 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
   if (contentLocale !== "en" && load.status === "ready") for (const item of tabs) { const window = TEXT_WINDOWS[item.id]; if (window) item.gap = windowMissing(form, contentLocale, window); }
   const localeProps = { locale: contentLocale, onLocale: setContentLocale };
 
+  // The SAVED status (the stored payload), not the unsaved form value.
+  const savedStatus = editor.base.status === "published" || editor.base.status === "archived" ? editor.base.status : "draft";
   const title = form.name.trim() || (editor.isNew ? t("editor.newProduct") : t("editor.untitled"));
   // M6: a known save error reads in the admin language; a server message inside it stays as sent.
   const saveErrorText = (error: NonNullable<typeof saveError>) => (error.code ? t(`editor.saveError.${error.code}`, error.values ?? {}) : error.message);
@@ -177,6 +183,10 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
           <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)} disabled={load.status !== "ready"} aria-label={t("editor.preview")}>
             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">{t("editor.preview")}</span>
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setMobileOpen(true)} disabled={load.status !== "ready"} aria-label="Mobile preview">
+            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">Mobile</span>
           </Button>
         </div>
       </header>
@@ -290,6 +300,14 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
         formHasData={Boolean(form.name.trim() || form.description.trim() || form.images.length || form.variants.length)}
         onApply={(draft) => { void applyImport(draft); }}
       />
+      <EditorDialog open={mobileOpen} onClose={() => setMobileOpen(false)} title="Mobile preview" subtitle="How the saved product looks on a phone">
+        <ProductMobilePreview
+          productKey={editor.productKey}
+          status={savedStatus}
+          productCode={typeof editor.base.productCode === "string" ? editor.base.productCode : ""}
+          savedCount={savedCount}
+        />
+      </EditorDialog>
       <ProductPreviewModal
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
