@@ -209,3 +209,11 @@ Delivered: (1) private preview links for draft products and blogs (token table +
 
 ## Handoff
 All 15 tasks done on branch `draft-preview-links` (from `traffic-dashboard-v2` HEAD 4bc964e, so it includes the Traffic v2 commits rolled back in production; owner chose this). Nothing pushed, merged into another branch or deployed. Before any deploy: (1) migration 0033 has a new `when` timestamp (1797092575126) and adds triggers; production reported 35 migrations on the traffic handoff while this branch has 34 and other branches reach 0042, so check the migration list on production first; (2) the dev database `storage/devdb` (gitignored) already applied an earlier 0033 without the triggers and holds test staff and test content (not for production). Worktrees and wave branches were removed; the three older `.claude/worktrees/agent-*` trees are not ours.
+
+## Deploy (2026-12-12, owner: "port it onto live and deploy")
+The feature branch was forked from `traffic-dashboard-v2` (278 commits behind live), so it was NOT deployed as is. It was ported onto live `7d591c0` as branch `draft-preview-live` (head `abf1ba2`; migration renumbered `0043_preview-links`; conflicts in blog page, robots, editors and homepage screen resolved; preview variant query updated to live's stock/pre-order columns after an integration failure).
+- Checks on the port: typecheck 0 errors; lint 0 errors; unit 1052/1053 (1 skipped); legacy 367; boundaries pass; integration 844/844; Docker build compiled with the new routes.
+- Deploy: dump `predeploy-preview-links-abf1ba2.dump` (22 MB, 1265 entries), env backup `production.env.bak-7d591c0-pre-preview-links`, migrate (46 applied; `preview_links` + 2 triggers exist), `switch-version.sh abf1ba2`. Live is grmn:abf1ba2 / grmn-ops:abf1ba2.
+- Live checks: /en /ru /kz /en/blog, a product page, sitemap and robots 200; unknown preview token 404 with no-store, noindex, no-referrer; robots disallows /preview/; preview-link API without login 401; no app errors in the first minutes.
+- NOT checked live: creating a draft and opening its link as staff (no staff session used; no test data written to production). Please try once in the admin.
+- Rollback: `switch-version.sh 7d591c0` (the new table is ignored by old code; no DB change to undo).
