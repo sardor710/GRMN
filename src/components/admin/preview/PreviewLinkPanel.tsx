@@ -20,31 +20,32 @@ export interface PreviewLinkPanelProps {
 const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");
 
 export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: PreviewLinkPanelProps) {
-  const [url, setUrl] = useState<string | null>(null);
+  const [link, setLink] = useState<PreviewLink | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const active = status === "draft" && id !== null;
 
-  const toUrl = (link: PreviewLink | null) => (link ? `${window.location.origin}/${lang}/preview/${link.token}` : null);
+  // The token does not depend on the language, so a language switch only rebuilds the URL (no refetch, no race with Regenerate).
+  const url = link ? `${window.location.origin}/${lang}/preview/${link.token}` : null;
 
   useEffect(() => {
     setError(null);
     setCopied(false);
     if (!active || id === null) {
-      setUrl(null);
+      setLink(null);
       setBusy(null);
       return;
     }
     let cancelled = false;
     setBusy("loading");
     getPreviewLink(kind, id).then(
-      (link) => { if (!cancelled) { setUrl(toUrl(link)); setBusy(null); } },
-      (failure) => { if (!cancelled) { setUrl(null); setError(message(failure)); setBusy(null); } },
+      (found) => { if (!cancelled) { setLink(found); setBusy(null); } },
+      (failure) => { if (!cancelled) { setLink(null); setError(message(failure)); setBusy(null); } },
     );
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, active, lang]);
+  }, [kind, id, active]);
 
   useEffect(() => { onLink?.(url); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -52,7 +53,7 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
     setBusy(mode);
     setError(null);
     setCopied(false);
-    try { setUrl(toUrl(await action())); } catch (failure) { setError(message(failure)); }
+    try { setLink(await action()); } catch (failure) { setError(message(failure)); }
     setBusy(null);
   }
 

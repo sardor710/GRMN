@@ -106,6 +106,25 @@ test("publishing the blog makes resolve null",async()=>{
   assert.equal(await previews.resolve(link.token),null);
 });
 
+test("a product that is published and then set back to draft does not revive its old link",async()=>{
+  const p=await draftProduct(),old=await previews.ensure(admin,product(p.id));
+  await q("UPDATE products SET status='published' WHERE public_key=$1",[p.id]);
+  await q("UPDATE products SET status='draft' WHERE public_key=$1",[p.id]);
+  assert.equal(await previews.resolve(old.token),null,"the link that may already have been shared stays dead");
+  const fresh=await previews.ensure(admin,product(p.id));
+  assert.notEqual(fresh.token,old.token);
+  assert.deepEqual(await previews.resolve(fresh.token),{kind:"product",id:p.id});
+});
+
+test("a blog that is published and then unpublished does not revive its old link",async()=>{
+  const b=await draftBlog(),old=await previews.ensure(admin,post(b.id));
+  await publishBlog(b);
+  await q("UPDATE pages SET status='draft' WHERE id=$1",[b.id]);
+  assert.equal(await previews.resolve(old.token),null);
+  const fresh=await previews.ensure(admin,post(b.id));
+  assert.notEqual(fresh.token,old.token);
+});
+
 test("resolve of an empty or unknown string is null",async()=>{
   for(const value of ["","x","nope".repeat(30),"A".repeat(43),null,undefined,42])assert.equal(await previews.resolve(value),null);
 });

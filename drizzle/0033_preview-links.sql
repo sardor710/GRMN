@@ -26,3 +26,25 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "preview_links_product_live_unique" ON "preview_links" USING btree ("product_id") WHERE "preview_links"."revoked_at" IS NULL AND "preview_links"."product_id" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "preview_links_page_live_unique" ON "preview_links" USING btree ("page_id") WHERE "preview_links"."revoked_at" IS NULL AND "preview_links"."page_id" IS NOT NULL;
+
+--> statement-breakpoint
+-- A link must not outlive the draft state it was made for: whenever a product or page leaves 'draft' (publish, archive,
+-- any code path), its live links are revoked. Setting it back to draft later therefore never revives a link that may
+-- already have been shared; the editor simply gets a new one.
+CREATE OR REPLACE FUNCTION "grmn_revoke_preview_links"() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF TG_TABLE_NAME = 'products' THEN
+    UPDATE preview_links SET revoked_at = now() WHERE product_id = NEW.id AND revoked_at IS NULL;
+  ELSE
+    UPDATE preview_links SET revoked_at = now() WHERE page_id = NEW.id AND revoked_at IS NULL;
+  END IF;
+  RETURN NEW;
+END $fn$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "products_revoke_preview_links" ON "products";
+--> statement-breakpoint
+CREATE TRIGGER "products_revoke_preview_links" AFTER UPDATE OF "status" ON "products" FOR EACH ROW WHEN (OLD."status" IS DISTINCT FROM NEW."status" AND NEW."status" <> 'draft') EXECUTE FUNCTION "grmn_revoke_preview_links"();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "pages_revoke_preview_links" ON "pages";
+--> statement-breakpoint
+CREATE TRIGGER "pages_revoke_preview_links" AFTER UPDATE OF "status" ON "pages" FOR EACH ROW WHEN (OLD."status" IS DISTINCT FROM NEW."status" AND NEW."status" <> 'draft') EXECUTE FUNCTION "grmn_revoke_preview_links"();

@@ -40,7 +40,7 @@ export function BlogPreviewPanel({ blogId, status, slug, savedCount }: BlogPrevi
   else if (status === "archived") emptyMessage = "Archived posts are not visible.";
   else if (status === "draft") {
     src = link ? sameOriginPath(link) : null;
-    emptyMessage = "Loading the preview link...";
+    emptyMessage = "No preview link yet. Create one in the panel above.";
   } else if (slug.trim()) src = `/${lang}/blog/${encodeURIComponent(slug.trim())}`;
   else emptyMessage = "Post slug missing";
 

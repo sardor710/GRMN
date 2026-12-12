@@ -121,3 +121,11 @@ test("client returns null for a non-draft and throws a readable error on 409", a
   globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ error: { message: "Boom" } }) });
   await assert.rejects(client.revokePreviewLink("product", "p"), /Boom/);
 });
+
+test("a language switch only rebuilds the URL: the link is not refetched (no race with Regenerate)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("src/components/admin/preview/PreviewLinkPanel.tsx", "utf8");
+  assert.match(source, /\}, \[kind, id, active\]\);/, "the load effect depends on the target only");
+  assert.doesNotMatch(source, /\[kind, id, active, lang\]/);
+  assert.match(source, /const url = link \? `\$\{window\.location\.origin\}\/\$\{lang\}\/preview\/\$\{link\.token\}`/);
+});

@@ -41,7 +41,7 @@ export function ProductMobilePreview({ productKey, status, productCode, savedCou
   else if (status === "archived") emptyMessage = "Archived products are not visible.";
   else if (status === "draft") {
     src = link ? sameOriginPath(link) : null;
-    emptyMessage = "Loading the preview link...";
+    emptyMessage = "No preview link yet. Create one in the panel above.";
   } else if (productCode.trim()) src = `/${lang}${productPath(productCode.trim())}`;
   else emptyMessage = "Product code missing";
 
