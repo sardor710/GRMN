@@ -808,7 +808,7 @@
     "title": "Overview",
     "titleLanguage": "Overview — {language, select, ru {Russian} kk {Kazakh} other {English}}",
     "descriptionLanguage": "The {language, select, ru {Russian} kk {Kazakh} other {English}} Overview tab of the product page. Empty = the store shows the English overview.",
-    "description": "The Overview tab of the product page, edited as it will look. Click any text to change it (any language), drag the ⋮⋮ handle beside a block to move it, or cut and paste blocks. Select a video and use the video button to paste another YouTube link.",
+    "description": "The Overview tab of the product page, edited as it will look. Click any text to change it (any language), drag the ⋮⋮ handle beside a block to move it, or cut and paste blocks. Select a video and use the video button to paste another YouTube link. Move the text on a picture: drag the ✥ handle that appears on it (double-click the handle to put it back).",
     "preview": "Preview",
     "startFromEnglish": "Start from the English text",
     "confirmClearLanguage": "Clear the {language, select, ru {Russian} kk {Kazakh} other {English}} overview? The store will show the English one.",

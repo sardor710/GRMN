@@ -3,7 +3,7 @@ import sanitizeHtml from 'sanitize-html';
 import { parseDocument, DomUtils } from 'htmlparser2';
 import { extractBootstrap, extractJsonLdProduct, GarminParseError } from './garmin-bootstrap.js';
 import { ensureSingleDefault, syncLegacyFields } from '../cms/product-variants.js';
-import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_STYLE_PROPERTIES, OVERVIEW_STYLE_VALUE, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, HTML_EMBED_CLASS, RESIZED_IMAGE_CLASS, OVERVIEW_TEXT_LANGUAGES, TABLE_STYLE_PROPERTIES, filterInlineStyle, isAllowedOverviewFrameSrc, isAllowedOverviewImageSrc, resizedImageWidth } from '../overview/allowlist.ts';
+import { OVERVIEW_ATTRIBUTES, OVERVIEW_CLASSES, OVERVIEW_STYLE_PROPERTIES, OVERVIEW_STYLE_VALUE, OVERVIEW_TAGS, OVERVIEW_URL_SCHEMES, HTML_EMBED_CLASS, RESIZED_IMAGE_CLASS, OVERVIEW_TEXT_LANGUAGES, TABLE_STYLE_PROPERTIES, filterInlineStyle, isAllowedOverviewFrameSrc, isAllowedOverviewImageSrc, resizedImageWidth, bannerTextPosition, BANNER_TEXT_FREE_CLASS } from '../overview/allowlist.ts';
 import { mediaBlock } from '../overview/video.ts';
 import { watchUrl, youtubeIdFromUrl } from '../overview/youtube.ts';
 
@@ -44,7 +44,7 @@ const OV_CLASSES = [
   // classes from earlier imports stay renderable
   'ov-features', 'ov-feature', 'ov-highlight', 'ov-video', 'ov-intro', 'ov-lifestyle', 'ov-disclaimer',
   'ov-banner', 'ov-banner-text', 'ov-desktop', 'ov-mobile', 'ov-section', 'ov-headline', 'ov-copy', 'ov-cols',
-  'ov-card', 'ov-card-icon', 'ov-highlights', 'ov-disclaimers', 'ov-play',
+  'ov-card', 'ov-card-icon', 'ov-highlights', 'ov-disclaimers', 'ov-play', 'ov-free',
   ...OV_THEMES.map((t) => `ov-theme-${t}`),
   ...OV_ALIGNS.map((a) => `ov-align-${a}`),
   ...OV_POSITIONS.map((p) => `ov-pos-${p}`),
@@ -110,6 +110,7 @@ function sanitizeOverviewPart(html, embed) {
       ...Object.fromEntries(Object.entries(OVERVIEW_ATTRIBUTES).map(([tag, attrs]) => [tag, [...attrs]])),
       ...(embed ? { '*': [...(OVERVIEW_ATTRIBUTES['*'] ?? []), 'style'], iframe: IFRAME_ATTRIBUTES } : {}),
       figure: ['style'],
+      div: [...(OVERVIEW_ATTRIBUTES.div ?? []), 'style'],
       // Owner 2026-12-10: table/cell properties and column widths; the transforms below rebuild each style from
       // TABLE_STYLE_PROPERTIES only.
       table: ['role', 'style'],
@@ -159,6 +160,17 @@ function sanitizeOverviewPart(html, embed) {
         const tableBox = !width && classes.includes('table') ? tableStyle('figure', style) : null;
         return { tagName, attribs: definedOnly({ ...rest, class: kept.length ? kept.join(' ') : undefined, style: width ?? tableBox ?? undefined }) };
       },
+      // Owner 2026-12-12: banner text dragged anywhere on its picture keeps ov-free + left/top percentages (rebuilt from
+      // the parsed numbers). Any other div loses its style; a banner text without a valid position loses ov-free.
+      // (Inside an HTML block, embed rules apply: every div keeps its filtered style.)
+      ...(embed ? {} : { div: (tagName, attribs) => {
+        const { style, ...rest } = attribs;
+        const classes = String(rest.class || '').split(/\s+/).filter(Boolean);
+        const position = classes.includes('ov-banner-text') ? bannerTextPosition(style) : null;
+        const kept = classes.filter((c) => c !== BANNER_TEXT_FREE_CLASS || position);
+        if (position && !kept.includes(BANNER_TEXT_FREE_CLASS)) kept.push(BANNER_TEXT_FREE_CLASS);
+        return { tagName, attribs: definedOnly({ ...rest, class: kept.length ? kept.join(' ') : undefined, style: position ?? undefined }) };
+      } }),
       // One canonical stored form for every YouTube link the owner pasted (watch, youtu.be, shorts, embed).
       oembed: (tagName, attribs) => {
         const id = youtubeIdFromUrl(attribs.url);

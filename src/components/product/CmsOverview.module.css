@@ -177,6 +177,16 @@
   text-align: center;
 }
 
+/* Owner 2026-12-12: text dragged to any spot on the picture in the admin editor. The block keeps its width and sits
+   at left/top (percent of the banner, written inline by the editor and rebuilt by the sanitizer); the alignment
+   and position presets no longer apply. Phones keep their own layout (see the 767px block). */
+.overview :global(.ov-banner .ov-banner-text.ov-free) {
+  inset: auto;
+  width: 35%;
+  padding: 0;
+  justify-content: flex-start;
+}
+
 .overview :global(.ov-banner.ov-pos-top .ov-banner-text) { justify-content: flex-start; }
 .overview :global(.ov-banner.ov-pos-bottom .ov-banner-text) { justify-content: flex-end; }
 .overview :global(.ov-banner.ov-theme-dark) { color: #fff; background: transparent; }
@@ -186,7 +196,7 @@
 .overview :global(.ov-headline h2) {
   margin: 0;
   font-family: var(--garmin-display);
-  font-size: calc(var(--ts) * 1.6vw);
+  font-size: calc(var(--ts) * 1.6 * var(--ov-vw, 1vw));
   font-weight: 400;
   line-height: 1.25;
   letter-spacing: 0.8px;
@@ -198,7 +208,7 @@
 .overview :global(.ov-headline p) {
   margin: 0;
   color: inherit;
-  font-size: calc(var(--ts) * 1.6vw / 3);
+  font-size: calc(var(--ts) * 1.6 * var(--ov-vw, 1vw) / 3);
   line-height: 1.5;
   text-transform: uppercase;
 }
@@ -539,6 +549,7 @@
     padding: 24px 16px;
     text-align: center;
   }
+  .overview :global(.ov-banner .ov-banner-text.ov-free) { top: 0 !important; left: 0 !important; width: 100%; padding: 24px 16px; }
   .overview :global(.ov-banner h2),
   .overview :global(.ov-headline h2) { font-size: calc(var(--ts) * 10px); }
   .overview :global(.ov-banner p),

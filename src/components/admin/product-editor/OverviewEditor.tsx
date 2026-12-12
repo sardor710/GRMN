@@ -89,6 +89,7 @@ import { previewSafeHtml } from "@/lib/admin/preview-html";
 import { legacyVideoToMedia } from "@/lib/overview/video";
 import { embedUrl } from "@/lib/overview/youtube";
 import { uploadImageFile } from "./upload";
+import { BannerTextDrag } from "./banner-text-drag";
 import styles from "./OverviewEditor.module.css";
 
 /** Sends images dropped, pasted or picked in the editor to /api/admin/uploads (same endpoint as Photos). */
@@ -245,6 +246,7 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
         Underline, Strikethrough, Subscript, Superscript, Code, CodeBlock,
         TableProperties, TableCellProperties, TableColumnResize, TableCaption,
         TextPartLanguage, Mention, ProductMentionLinks, PasteFromMarkdownExperimental,
+        BannerTextDrag,
         ...(minimapEl ? [Minimap] : []),
       ],
       initialData,

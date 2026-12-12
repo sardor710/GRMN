@@ -109,6 +109,7 @@ test("the CKEditor GHS rules and the sanitizer read the same allowlist", () => {
     assert.deepEqual(rule.classes, [...classes]);
     for (const cls of classes) {
       assert.ok(OVERVIEW_CLASSES[tag].includes(cls), `sanitizer keeps ${tag}.${cls}`);
+      if (cls === "ov-free") continue; // kept only together with a valid position (see the banner text tests)
       // <img> is void and needs an allowed source (beta5: the garmin.com layout classes also sit on images).
       const html = tag === "img" ? `<img src="/uploads/a.jpg" alt="" class="${cls}">` : `<${tag} class="${cls}">x</${tag}>`;
       assert.match(sanitizeOverviewHtml(html), new RegExp(`class="${cls}"`));
@@ -159,4 +160,25 @@ test("any other style is dropped, and a figure without a valid width loses image
   assert.equal(figureTag(sanitizeOverviewHtml(resized("width:50%", "table image_resized"))), '<figure class="table" style="width:50%">');
   const elsewhere = sanitizeOverviewHtml('<p style="width:50%">x</p><div class="ov-feature" style="width:50%">y</div><img src="/uploads/b.jpg" style="width:50%">');
   assert.ok(!elsewhere.includes("style="), elsewhere);
+});
+
+// Owner 2026-12-12: banner text dragged anywhere on its picture.
+test("a banner text keeps ov-free and its left/top percentages, rebuilt from the numbers", () => {
+  const out = sanitizeOverviewHtml('<div class="ov-banner"><div class="ov-banner-text ov-free" style="left: 12.5%; top:40%; color:red; position:fixed"><h2>T</h2></div></div>');
+  assert.ok(out.includes('<div class="ov-banner-text ov-free" style="left:12.5%;top:40%">'), out);
+  assert.ok(!out.includes("color") && !out.includes("fixed"));
+});
+
+test("a banner text without a valid position loses ov-free; any other div loses its style", () => {
+  for (const style of ["left:12%", "left:-5%;top:10%", "left:96%;top:10%", "left:10px;top:10px", "left:1%;top:expression(alert(1))", ""]) {
+    const out = sanitizeOverviewHtml(`<div class="ov-banner"><div class="ov-banner-text ov-free" style="${style}"><p>x</p></div></div>`);
+    assert.ok(out.includes('<div class="ov-banner-text">'), `${style}: ${out}`);
+  }
+  assert.ok(!sanitizeOverviewHtml('<div class="ov-feature ov-free" style="left:10%;top:10%">x</div>').includes("style"));
+  assert.ok(!sanitizeOverviewHtml('<div class="ov-feature" style="left:10%;top:10%">x</div>').includes("left"));
+});
+
+test("an HTML block keeps its own styles (the banner text rule does not touch embed content)", () => {
+  const out = sanitizeOverviewHtml('<div class="raw-html-embed"><div style="position:relative;padding-bottom:56.25%">x</div></div>');
+  assert.ok(out.includes("padding-bottom"), out);
 });

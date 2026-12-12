@@ -50,6 +50,8 @@ const GARMIN_LAYOUT_CLASSES: readonly string[] = [
   "ov-features", "ov-feature", "ov-highlight", "ov-video", "ov-intro", "ov-lifestyle", "ov-disclaimer",
   "ov-banner", "ov-banner-text", "ov-desktop", "ov-mobile", "ov-section", "ov-headline", "ov-copy", "ov-cols",
   "ov-card", "ov-card-icon", "ov-highlights", "ov-disclaimers", "ov-play",
+  // Owner 2026-12-12: banner text dragged to any spot (class + left/top percentages, see bannerTextPosition).
+  "ov-free",
   ...["light", "dark", "neutral"].map((t) => `ov-theme-${t}`),
   ...["left", "center", "right"].map((a) => `ov-align-${a}`),
   ...["top", "middle", "bottom"].map((p) => `ov-pos-${p}`),
@@ -64,6 +66,26 @@ export const OVERVIEW_LAYOUT_CLASSES: Readonly<Record<string, readonly string[]>
     [...new Set([...(BASE_LAYOUT_CLASSES[tag] ?? []), ...(GARMIN_LAYOUT_TAGS.includes(tag) ? GARMIN_LAYOUT_CLASSES : [])])],
   ]),
 );
+
+/** Banner text moved by hand: the class that turns the preset alignment off, and the box the position may stay in. */
+export const BANNER_TEXT_FREE_CLASS = "ov-free";
+
+/**
+ * The one inline style a banner text block may keep (owner 2026-12-12, text dragged anywhere on the picture):
+ * `left` and `top` as percentages of the banner, rebuilt from the parsed numbers (0–95, two decimals).
+ * Anything else, or an out-of-range value, gives null and the block falls back to its alignment preset.
+ */
+export function bannerTextPosition(style: unknown): string | null {
+  if (typeof style !== "string" || style.length > 256) return null;
+  const found: Record<string, number> = {};
+  for (const declaration of style.split(";")) {
+    const match = /^\s*(left|top)\s*:\s*(\d{1,3}(?:\.\d{1,4})?)%\s*$/i.exec(declaration);
+    if (match) found[match[1].toLowerCase()] = Math.round(Number(match[2]) * 100) / 100;
+  }
+  const { left, top } = found;
+  if (left === undefined || top === undefined || left < 0 || left > 95 || top < 0 || top > 95) return null;
+  return `left:${left}%;top:${top}%`;
+}
 
 /** The class CKEditor ImageResize puts on a resized image's figure (see resizedImageWidth). */
 export const RESIZED_IMAGE_CLASS = "image_resized";
@@ -271,6 +293,7 @@ export function isAllowedOverviewMediaUrl(url: unknown): boolean {
 export interface OverviewHtmlSupportRule {
   name: string;
   classes?: string[];
+  styles?: string[];
 }
 
 /**
@@ -282,6 +305,8 @@ export function overviewHtmlSupportRules(): OverviewHtmlSupportRule[] {
   return [
     ...Object.entries(OVERVIEW_LAYOUT_CLASSES).map(([name, classes]) => ({ name, classes: [...classes] })),
     { name: "figcaption" },
+    // The dragged banner text keeps its left/top (bannerTextPosition is the server-side counterpart).
+    { name: "div", styles: ["left", "top"] },
     // Owner 2026-12-10: the Style dropdown's classes (Style needs General HTML Support to accept them).
     ...Object.entries(STYLE_CLASSES).map(([name, classes]) => ({ name, classes: [...classes] })),
   ];
