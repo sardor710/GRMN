@@ -18,7 +18,7 @@ export const pages = pgTable("pages", {
 }, t => [
   unique("pages_identity_kind_unique").on(t.id, t.kind), uniqueIndex("pages_key_unique").on(t.kind, t.key), uniqueIndex("pages_slug_unique").on(t.kind, t.slug).where(sql`${t.slug} IS NOT NULL`),
   index("pages_public_idx").on(t.kind, t.status, t.id),
-  check("pages_fields_valid", sql`length(btrim(${t.key}))>0 AND ${t.kind} IN ('page','blog','banner','homepage') AND ${t.status} IN ('draft','published','archived') AND ${t.version}>0 AND ${t.publicationEpoch}>=0 AND (${t.slug} IS NULL OR (length(btrim(${t.slug}))>0 AND ${t.slug}=btrim(${t.slug})))`),
+  check("pages_fields_valid", sql`length(btrim(${t.key}))>0 AND ${t.kind} IN ('page','blog','banner','homepage','info') AND ${t.status} IN ('draft','published','archived') AND ${t.version}>0 AND ${t.publicationEpoch}>=0 AND (${t.slug} IS NULL OR (length(btrim(${t.slug}))>0 AND ${t.slug}=btrim(${t.slug})))`),
 ]);
 
 export const pageVersions = pgTable("page_versions", {
