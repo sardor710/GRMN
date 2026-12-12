@@ -74,6 +74,8 @@ export function SEOEditor({
   const [socialPlatform, setSocialPlatform] = useState<"google" | "facebook" | "twitter">("google");
   const [devicePreview, setDevicePreview] = useState<"desktop" | "mobile">("desktop");
   const [keywordInput, setKeywordInput] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
 
   // Real-time Audit Report Calculation
   const report = useMemo(() => {
@@ -110,7 +112,29 @@ export function SEOEditor({
   const displayUrl = `${SITE_ORIGIN}${urlPath.startsWith("/") ? "" : "/"}${urlPath}`;
 
   // Auto Generate Action
-  const handleAutoGenerate = () => {
+  // Owner 2026-12-12: Claude Haiku writes the meta and keywords; the rule-based generator below is the fallback.
+  async function generateWithAI(): Promise<{ seoTitle: string; seoDescription: string; focusKeywords: string[] } | null> {
+    try {
+      const response = await fetch("/api/admin/seo-generate", {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: type, name: nameOrTitle, description: defaultDescription, category, specs: (specs ?? []).slice(0, 12).map((spec) => ({ label: String(spec.label), value: String(spec.value) })) }),
+      });
+      if (!response.ok) return null;
+      const data = await response.json() as { seoTitle?: string; seoDescription?: string; focusKeywords?: string[] };
+      return data.seoTitle && data.seoDescription && Array.isArray(data.focusKeywords) ? { seoTitle: data.seoTitle, seoDescription: data.seoDescription, focusKeywords: data.focusKeywords } : null;
+    } catch { return null; }
+  }
+
+  const handleAutoGenerate = async () => {
+    setGenerating(true);
+    setAiNote(null);
+    const ai = await generateWithAI();
+    setGenerating(false);
+    if (ai) {
+      onChange({ ...ai, canonicalUrl, noIndex, ogImage });
+      return;
+    }
+    setAiNote(t("aiFallback"));
     if (type === "product") {
       const gen = generateProductSEOMeta({
         name: nameOrTitle,
@@ -206,9 +230,11 @@ export function SEOEditor({
         <Button variant="primary" size="md" className="shrink-0"
           type="button"
           onClick={handleAutoGenerate}
+          disabled={generating}
         >
-          <span>{t("autoGenerate")}</span>
+          <span>{generating ? t("generating") : t("autoGenerate")}</span>
         </Button>
+        {aiNote ? <p role="status" className="text-xs text-muted-foreground">{aiNote}</p> : null}
       </div>
 
       {/* Main Grid: Inputs vs Live Simulator */}

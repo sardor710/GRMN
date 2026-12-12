@@ -95,6 +95,8 @@
     "grade": "Grade {grade}",
     "title": "SEO check",
     "intro": "Checks the title and description length, keywords and share image for this page.",
+    "generating": "Writing with AI…",
+    "aiFallback": "AI is unavailable, so the standard generator was used.",
     "autoGenerate": "Auto-Generate SEO Meta",
     "metaTitle": "SEO Meta Title",
     "charCount": "{count} / {max} chars{state, select, over { · over limit} short { · too short} other {}}",

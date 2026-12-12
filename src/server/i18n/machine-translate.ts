@@ -200,15 +200,15 @@ export function openRouterChatFromEnv(env: Readonly<Record<string, string | unde
   return { chat: messages => openRouterChat({ apiKey, model, service: "AI service" }, messages), model };
 }
 
-/** OpenRouter chat-completions model. Errors carry the HTTP status only, never the key. */
-export function openRouterModel(config: OpenRouterConfig): TranslationModel {
+/** Translation model on top of any chat function (OpenRouter or Anthropic). Errors carry the HTTP status only, never the key. */
+export function chatTranslationModel(chat: ChatFunction): TranslationModel {
   return {
     async complete({ locale, segments }) {
       const system = `You translate an online store's product and content text from English to ${LANGUAGE[locale]}. ` +
         "Keep brand and product names (Garmin, fēnix, MARQ, Venu, Forerunner, Instinct, inReach, Connect IQ, Garmin Pay), model and part numbers, units and numbers unchanged. " +
         "Translate naturally for shoppers. Answer with one JSON object only: the same keys, each value the translation of that key's text.";
       // (A timeout surfaces as AbortError/TimeoutError and is reported as a retryable 503.)
-      const content = await openRouterChat(config, [{ role: "system", content: system }, { role: "user", content: JSON.stringify(segments) }]);
+      const content = await chat([{ role: "system", content: system }, { role: "user", content: JSON.stringify(segments) }]);
       const json = content.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
       const start = json.indexOf("{"), end = json.lastIndexOf("}");
       try { const parsed = JSON.parse(json.slice(start, end + 1)); return isObject(parsed) ? Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === "string")) as Record<string, string> : {}; }
@@ -217,9 +217,58 @@ export function openRouterModel(config: OpenRouterConfig): TranslationModel {
   };
 }
 
+/** OpenRouter chat-completions model. */
+export function openRouterModel(config: OpenRouterConfig): TranslationModel {
+  return chatTranslationModel(messages => openRouterChat(config, messages));
+}
+
+export interface AnthropicConfig { apiKey: string; model: string; fetch?: typeof fetch; timeoutMs?: number; service?: string; maxTokens?: number }
+
+/**
+ * One Anthropic Messages API call: the system message goes in `system`, the rest are the turns; the answer's text comes back.
+ * Errors carry the HTTP status and Anthropic's own short message only, never the request or the key.
+ */
+export async function anthropicChat(config: AnthropicConfig, messages: ChatMessage[]): Promise<string> {
+  const request = config.fetch ?? fetch, service = config.service ?? "Translation service";
+  const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
+  const response = await request("https://api.anthropic.com/v1/messages", {
+    method: "POST", signal: AbortSignal.timeout(config.timeoutMs ?? 40_000),
+    headers: { "content-type": "application/json", "x-api-key": config.apiKey, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: config.model, max_tokens: config.maxTokens ?? 8192, ...(system ? { system } : {}), messages: messages.filter(m => m.role !== "system").map(m => ({ role: "user", content: m.content })) }),
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+    if (response.status === 429) throw new Error(`${service} daily limit reached: the Anthropic account is rate limited or out of credit`);
+    throw new Error(`${service} answered ${response.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : ""}`);
+  }
+  const data = await response.json() as { content?: { type?: string; text?: string }[] };
+  return (data.content ?? []).filter(part => part.type === "text").map(part => part.text ?? "").join("");
+}
+
+/** Owner 2026-12-12: Claude Haiku 5.5 is the default model for auto-translate, SEO and search-word generation. */
+export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
+
+/**
+ * The AI provider from the environment: ANTHROPIC_API_KEY wins (ANTHROPIC_MODEL, default Haiku 5.5); otherwise the
+ * OpenRouter key and model stay in use. `service` names the caller in error messages.
+ */
+export function aiChatFromEnv(env: Readonly<Record<string, string | undefined>> = process.env, service = "AI service"): { chat: ChatFunction; model: string; provider: "anthropic" | "openrouter" } | null {
+  const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
+  if (anthropicKey) {
+    const model = env.ANTHROPIC_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL;
+    return { chat: messages => anthropicChat({ apiKey: anthropicKey, model, service }, messages), model, provider: "anthropic" };
+  }
+  const openRouter = openRouterChatFromEnv(env);
+  return openRouter ? { chat: openRouter.chat, model: openRouter.model, provider: "openrouter" } : null;
+}
+
+/** The model name that answers (for the translation memory and the response). */
+export const aiModelName = (env: Readonly<Record<string, string | undefined>> = process.env): string =>
+  env.ANTHROPIC_API_KEY?.trim() ? (env.ANTHROPIC_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL) : openRouterModelName(env);
+
 export function translationModelFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): TranslationModel | null {
-  const apiKey = env.OPENROUTER_API_KEY?.trim();
-  return apiKey ? openRouterModel({ apiKey, model: openRouterModelName(env) }) : null;
+  const ai = aiChatFromEnv(env, "Translation service");
+  return ai ? chatTranslationModel(ai.chat) : null;
 }
 
 /**

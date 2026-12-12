@@ -6,7 +6,7 @@ import { authErrorResponse, type createAuthFoundation } from "../auth/http.ts";
 import { adminJSON, readAdminJSON } from "../auth/admin-service.ts";
 import { requirePermission, requireStaffPrincipal } from "../auth/principal.ts";
 import { requestURL } from "../auth/request-url.ts";
-import { isDailyLimitError, openRouterChatFromEnv, type ChatFunction } from "../i18n/machine-translate.ts";
+import { isDailyLimitError, aiChatFromEnv, type ChatFunction } from "../i18n/machine-translate.ts";
 import { generateSearchWords } from "./generate-words.ts";
 
 // POST /api/admin/search-words { name, family, categories, options } → { en, ru, kk, model } (smart search M2,
@@ -41,7 +41,7 @@ export function createSearchWordsHandler(deps: { runtime: AuthRuntime; baseURL: 
       await requirePermission(runtime, request.headers, "catalog:write");
       const parsed = body.safeParse(await readAdminJSON(request, false, MAX_SEARCH_WORDS_BODY_BYTES));
       if (!parsed.success) throw new AuthFailure("INVALID_INPUT", 400, "Send { name, family, categories, options }");
-      if (!generator) throw new AuthFailure("DEPENDENCY_UNAVAILABLE", 503, "AI search words are not configured (OPENROUTER_API_KEY)");
+      if (!generator) throw new AuthFailure("DEPENDENCY_UNAVAILABLE", 503, "AI search words are not configured (ANTHROPIC_API_KEY or OPENROUTER_API_KEY)");
       const { name, family, categories, options } = parsed.data;
       const chat: ChatFunction = async messages => {
         try { return await generator.chat(messages); }
@@ -64,7 +64,7 @@ export function createSearchWordsHandler(deps: { runtime: AuthRuntime; baseURL: 
 export async function handleSearchWordsRequest(request: Request): Promise<Response> {
   let handler: (request: Request) => Promise<Response>;
   try {
-    handler = createSearchWordsHandler({ runtime: getAuthRuntime(), baseURL: new URL(process.env.AUTH_BASE_URL!).origin, generator: openRouterChatFromEnv() });
+    handler = createSearchWordsHandler({ runtime: getAuthRuntime(), baseURL: new URL(process.env.AUTH_BASE_URL!).origin, generator: aiChatFromEnv() });
   } catch (error) { return authErrorResponse(error); }
   return handler(request);
 }

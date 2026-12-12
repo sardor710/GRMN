@@ -10,11 +10,11 @@ import { BANNER_SPEC, BLOG_SPEC, HOMEPAGE_SPEC, PRODUCT_SPEC } from "../../i18n/
 import { createHash } from "node:crypto";
 import { getDatabase } from "../db/client.ts";
 import { MAX_PRODUCT_BODY_BYTES } from "../cms/http.ts";
-import { translateRecord, translationModelFromEnv, withTranslationMemory, type MachineLocale, type TranslationModel } from "./machine-translate.ts";
+import { aiModelName, translateRecord, translationModelFromEnv, withTranslationMemory, type MachineLocale, type TranslationModel } from "./machine-translate.ts";
 
 /** The OpenRouter model behind the database translation memory (migration 0020). */
 function memoryModel(model: TranslationModel): TranslationModel {
-  const pool = getDatabase().pool, name = process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-super-vl:free";
+  const pool = getDatabase().pool, name = aiModelName();
   return withTranslationMemory(model, {
     hash: text => createHash("sha256").update(text, "utf8").digest("hex"),
     async read(locale: MachineLocale, hashes: string[]) {
@@ -51,10 +51,10 @@ export async function handleTranslateRequest(request: Request, model: Translatio
     const kind = kinds[parsed.data.kind];
     await requireStaffPrincipal(runtime, request.headers);
     await requirePermission(runtime, request.headers, kind.permission);
-    if (!model) throw new AuthFailure("DEPENDENCY_UNAVAILABLE", 503, "Automatic translation is not configured (OPENROUTER_API_KEY)");
+    if (!model) throw new AuthFailure("DEPENDENCY_UNAVAILABLE", 503, "Automatic translation is not configured (ANTHROPIC_API_KEY or OPENROUTER_API_KEY)");
     const { translations: existing, ...record } = parsed.data.record;
     const result = await translateRecord({ record, spec: kind.spec, htmlFields: kind.html, existing: existing as Record<string, unknown> | undefined, locales: parsed.data.locales ?? ["ru", "kk"], model: memoryModel(model), budgetMs: 15_000 });
-    return adminJSON({ success: true, ...result, model: process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-super-vl:free" });
+    return adminJSON({ success: true, ...result, model: aiModelName() });
   } catch (error) {
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) return adminJSON({ error: { code: "DEPENDENCY_UNAVAILABLE", message: "The translation service took too long. Press the button again: finished fields are kept." } }, 503);
     if (error instanceof Error && /^Translation service daily limit/.test(error.message)) return adminJSON({ error: { code: "RATE_LIMITED", message: `${error.message}.` } }, 429);
