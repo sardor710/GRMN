@@ -145,16 +145,17 @@ export function campaignPrice(campaigns:readonly Campaign[],line:{variantId:stri
 // Draft preview (preview links): the same display columns for ONE product whatever its status, with every variant that is
 // not archived (draft ones included), its price when an active one exists (0 otherwise) and no eligibility filter.
 // Only reachable through getProductPreview; every public read keeps `offersSQL`.
-const previewVariantsSQL = `JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',v.id,'sku',v.sku,'barcode',v.barcode,'name',v.name,'isDefault',v.is_default,'amount',COALESCE(pr.amount_minor,0)::text,'compare',pr.compare_at_minor::text,
+const previewVariantsSQL = `JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',v.id,'sku',v.sku,'barcode',v.barcode,'name',v.name,'modelName',NULLIF(btrim(v.model_name),''),'isDefault',v.is_default,'amount',COALESCE(pr.amount_minor,0)::text,'compare',pr.compare_at_minor::text,
  'options',COALESCE((SELECT jsonb_object_agg(po.key,ov.label) FROM variant_option_values vo JOIN product_options po ON po.id=vo.option_id JOIN option_values ov ON ov.id=vo.option_value_id WHERE vo.variant_id=v.id),'{}'),
  'optionValueIds',COALESCE((SELECT jsonb_agg(vo.option_value_id) FROM variant_option_values vo WHERE vo.variant_id=v.id),'[]'),
  'availability',${stateSQL},
+ 'preorderEta',CASE WHEN v.preorder_enabled THEN to_char(v.preorder_eta,'YYYY-MM-DD') END,
  'gallery',CASE WHEN EXISTS(SELECT 1 FROM product_media pm WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL)) THEN COALESCE((SELECT jsonb_agg(im.image) FROM (${imageSQL}) im),'[]') ELSE CASE WHEN p.legacy_content->>'image' IS NOT NULL THEN jsonb_build_array(jsonb_build_object('url',p.legacy_content->>'image','alt',p.name)) ELSE '[]' END END
  ) ORDER BY v.is_default DESC,v.id) AS variants
  FROM product_variants v LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$1
- CROSS JOIN LATERAL (SELECT count(*) AS known,COALESCE(sum(ib.on_hand-ib.reserved),0) AS free FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) balance
+ ${BALANCE_LATERAL}
  WHERE v.product_id=p.id AND v.status<>'archived') offers ON offers.variants IS NOT NULL
- CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
+ CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'availability'='preorder') DESC,(item->>'availability'='request'),(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
 
 // `listingLimit` (Task 21B follow-up) caps concurrent listings only: key, product and redirect reads stay
 // uncapped, so a burst of listings cannot starve product pages of pool connections.
