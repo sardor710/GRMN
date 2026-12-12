@@ -26,6 +26,67 @@ export function effectiveVariantContent(product: ProductContentDTO, variant: { c
   };
 }
 
+// ---- Content blocks and sources (Migration 0045) -------------------------------------------------------------
+/** The three editable blocks. Specs covers both the flat list and the grouped specs. */
+export type ContentBlock = "specs" | "overview" | "box";
+export const CONTENT_BLOCKS: readonly ContentBlock[] = ["specs", "overview", "box"];
+/** The VariantContent keys each block owns. */
+export const BLOCK_KEYS: Record<ContentBlock, (keyof VariantContent)[]> = {
+  specs: ["specs", "specGroups"],
+  overview: ["overviewHtml"],
+  box: ["inTheBox"],
+};
+/** product_variants.content_sources: block → source variant id. */
+export type VariantContentSources = Partial<Record<ContentBlock, string>>;
+
+/** True when the variant owns (Custom) the block: any of its keys is present in the override. */
+export function ownsBlock(content: VariantContent | undefined, block: ContentBlock): boolean {
+  return Boolean(content) && BLOCK_KEYS[block].some((key) => content?.[key] !== undefined);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isVariantId = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
+
+/** Reads stored content_sources defensively: unknown keys and non-uuid values are dropped. */
+export function parseContentSources(value: unknown): VariantContentSources {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>, out: VariantContentSources = {};
+  for (const block of CONTENT_BLOCKS) if (isVariantId(raw[block])) out[block] = (raw[block] as string).toLowerCase();
+  return out;
+}
+
+/** A source variant as the resolver needs it: its OWN override and its parent product's blocks (localized by the caller). */
+export interface SourceVariantContent { own: VariantContent; product: ProductContentDTO }
+/** Where a block of a variant comes from. `explicit` = the text was written for a variant (Custom, or a source's own override). */
+export interface BlockOrigin { kind: "main" | "custom" | "linked"; sourceId?: string; missing?: boolean; explicit: boolean }
+export interface ResolvedVariantBlocks { content: Required<VariantContent>; origins: Record<ContentBlock, BlockOrigin> }
+
+/**
+ * Per block: Custom (own override key present) > Linked (content_sources[block] names an existing variant: that variant's OWN
+ * override for the block, else ITS PRODUCT's block) > main (the parent product's block). A link is never followed through the
+ * source's own links (no chaining), so cycles cannot exist; a link to a missing variant (or to the variant itself) falls back to main.
+ */
+export function resolveVariantBlocks(
+  product: ProductContentDTO,
+  variant: { id?: string; content?: VariantContent; sources?: VariantContentSources },
+  lookup: (variantId: string) => SourceVariantContent | undefined,
+): ResolvedVariantBlocks {
+  const own = variant.content ?? {};
+  const content = effectiveVariantContent(product, { content: own });
+  const origins = {} as Record<ContentBlock, BlockOrigin>;
+  for (const block of CONTENT_BLOCKS) {
+    if (ownsBlock(own, block)) { origins[block] = { kind: "custom", explicit: true }; continue; }
+    const sourceId = variant.sources?.[block];
+    const source = sourceId && sourceId !== variant.id ? lookup(sourceId) : undefined;
+    if (!sourceId || !source) { origins[block] = { kind: "main", explicit: false, ...(sourceId ? { sourceId, missing: true } : {}) }; continue; }
+    const from = effectiveVariantContent(source.product, { content: source.own });
+    const picked = Object.fromEntries(BLOCK_KEYS[block].map((key) => [key, from[key]]));
+    Object.assign(content, picked);
+    origins[block] = { kind: "linked", sourceId, explicit: ownsBlock(source.own, block) };
+  }
+  return { content, origins };
+}
+
 /** Same merge rules as the product overlay (blank or missing rows fall back to the English row). */
 export const VARIANT_CONTENT_SPEC: FieldSpec = Object.freeze({
   scalars: ["overviewHtml"],

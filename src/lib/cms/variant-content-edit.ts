@@ -1,23 +1,13 @@
 // Task 2.3: pure editor helpers for per-variant content (inherit with override, Task 2.1). A key in
 // `variant.content` means the variant owns that block ("Own"); no key means "Same as product".
-import type { ProductContentDTO, VariantContent } from "../catalog/variant-content";
+import { BLOCK_KEYS, ownsBlock, type ContentBlock, type ProductContentDTO, type VariantContent, type VariantContentSources } from "../catalog/variant-content.ts";
 import type { ProductSpecItem, SpecGroup } from "./types";
 
-export type ContentBlock = "specs" | "overview" | "box";
-
-/** The VariantContent keys each block owns. Specs covers both the flat list and the grouped specs. */
-export const BLOCK_KEYS: Record<ContentBlock, (keyof VariantContent)[]> = {
-  specs: ["specs", "specGroups"],
-  overview: ["overviewHtml"],
-  box: ["inTheBox"],
-};
+export { BLOCK_KEYS, ownsBlock };
+export type { ContentBlock };
 
 const copySpecs = (rows: readonly ProductSpecItem[]): ProductSpecItem[] => rows.map((r) => ({ label: r.label, value: r.value }));
 const copyGroups = (groups: readonly SpecGroup[]): SpecGroup[] => groups.map((g) => ({ title: g.title, items: copySpecs(g.items) }));
-
-export function ownsBlock(content: VariantContent | undefined, block: ContentBlock): boolean {
-  return Boolean(content) && BLOCK_KEYS[block].some((key) => content?.[key] !== undefined);
-}
 
 /**
  * The product's block deep-copied as a new override. Specs copies both the flat list and the groups
@@ -27,6 +17,36 @@ export function copyProductBlock(product: ProductContentDTO, block: ContentBlock
   if (block === "specs") return { specs: copySpecs(product.specs), specGroups: copyGroups(product.specGroups ?? []) };
   if (block === "overview") return { overviewHtml: product.overviewHtml ?? "" };
   return { inTheBox: [...product.inTheBox] };
+}
+
+/** Generalized: deep-copies `block` out of ANY content (a product, a variant's effective or own content) as a new override. Missing keys become empty. */
+export function copyBlock(from: Partial<ProductContentDTO> | VariantContent, block: ContentBlock): VariantContent {
+  return copyProductBlock({ specs: from.specs ?? [], specGroups: from.specGroups ?? [], overviewHtml: from.overviewHtml ?? "", inTheBox: from.inTheBox ?? [] }, block);
+}
+
+/** Makes `block` Custom with a deep copy of `from`'s block; the link for that block is dropped (custom wins). */
+export function withCopiedBlock(content: VariantContent, sources: VariantContentSources, from: Partial<ProductContentDTO> | VariantContent, block: ContentBlock): { content: VariantContent; sources: VariantContentSources } {
+  return { content: { ...withoutBlock(content, block), ...copyBlock(from, block) }, sources: withoutSource(sources, block) };
+}
+
+export function withSource(sources: VariantContentSources, block: ContentBlock, sourceId: string): VariantContentSources {
+  return { ...sources, [block]: sourceId };
+}
+
+export function withoutSource(sources: VariantContentSources, block: ContentBlock): VariantContentSources {
+  const next = { ...sources };
+  delete next[block];
+  return next;
+}
+
+/** Links `block` to a source variant: the block stops being Custom (its override keys are removed). */
+export function withLinkedBlock(content: VariantContent, sources: VariantContentSources, block: ContentBlock, sourceId: string): { content: VariantContent; sources: VariantContentSources } {
+  return { content: withoutBlock(content, block), sources: withSource(sources, block, sourceId) };
+}
+
+/** Back to the main model for `block`: no override keys and no link. */
+export function withMainBlock(content: VariantContent, sources: VariantContentSources, block: ContentBlock): { content: VariantContent; sources: VariantContentSources } {
+  return { content: withoutBlock(content, block), sources: withoutSource(sources, block) };
 }
 
 export function withoutBlock(content: VariantContent, block: ContentBlock): VariantContent {
@@ -67,4 +87,18 @@ export function dropVariantTranslation<T extends object>(translations: T, varian
     next[locale] = localeOverlay;
   }
   return changed ? (next as T) : translations;
+}
+
+/** Trims every variant's Custom blocks before save (blank rows and groups dropped, flat specs rebuilt from the groups). */
+export function cleanVariantContent(content: VariantContent): VariantContent {
+  const out: VariantContent = { ...content };
+  if (content.specGroups !== undefined) {
+    const groups = content.specGroups
+      .map((group) => ({ title: group.title.trim(), items: group.items.map((item) => ({ label: item.label.trim(), value: item.value.trim() })).filter((item) => item.label || item.value) }))
+      .filter((group) => group.items.length > 0);
+    out.specGroups = groups;
+    out.specs = groups.flatMap((group) => group.items);
+  } else if (content.specs !== undefined) out.specs = content.specs.map((item) => ({ label: item.label.trim(), value: item.value.trim() })).filter((item) => item.label || item.value);
+  if (content.inTheBox !== undefined) out.inTheBox = content.inTheBox.map((item) => item.trim()).filter(Boolean);
+  return out;
 }

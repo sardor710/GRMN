@@ -36,6 +36,9 @@ const sourcePrice = z.object({ currency: z.literal("USD"), list: z.number().fini
 /** Owner 2026-11-23: a variant page's own SEO text per language; a blank field means "generate it". */
 const seoText = z.object({ title: z.string().trim().max(70, "SEO title is at most 70 characters").optional(), description: z.string().trim().max(200, "SEO description is at most 200 characters").optional() }).strict();
 export const variantSeoInput = z.object({ en: seoText.optional(), ru: seoText.optional(), kk: seoText.optional() }).strict();
+/** Migration 0045: block → source variant id (a stored variant uuid). Existence, self-links and custom-vs-linked are checked on write. */
+const sourceVariantId = z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "A content source must be a variant id").transform(value => value.toLowerCase());
+export const variantContentSourcesInput = z.object({ specs: sourceVariantId.optional(), overview: sourceVariantId.optional(), box: sourceVariantId.optional() }).strict();
 const variant = z.object({
   id: key, sku: z.string().trim().min(1, "Every variant needs a SKU").max(100), title: short.default(""),
   selections: z.record(key, key).default({}),
@@ -49,12 +52,14 @@ const variant = z.object({
   imageIds: z.array(key).max(200).default([]), sourcePartNumber: short.optional(), sourcePrice: sourcePrice.optional(),
   /** beta5 merge (Task 2.1): this variant's own Specs / Overview / In the box; a present key is "Own". Omitted = keep the stored overrides. */
   content: variantContentInput.optional(),
+  /** Migration 0045: blocks that follow another variant's content. Omitted = keep the stored links; a block that is also Custom in `content` loses its link. */
+  contentSources: variantContentSourcesInput.optional(),
   /** Owner 2026-11-23: this variant page's own SEO title/description per language. Omitted = keep the stored text. */
   seo: variantSeoInput.optional(),
   /** Owner 2026-12-09: the model's own name, shown as the product page heading for this variant ("" = the product name). Omitted = keep. */
   modelName: z.string().trim().max(200, "Model name is at most 200 characters").optional(),
   // Read-only echoes from the read API (ignored).
-  stockReserved: z.unknown().optional(), stockAvailable: z.unknown().optional(), stockTracked: z.unknown().optional(), version: z.unknown().optional(), thumbnail: z.unknown().optional(), options: z.unknown().optional(),
+  stockReserved: z.unknown().optional(), stockAvailable: z.unknown().optional(), stockTracked: z.unknown().optional(), version: z.unknown().optional(), thumbnail: z.unknown().optional(), options: z.unknown().optional(), linkedContent: z.unknown().optional(), linkedByCount: z.unknown().optional(),
 }).strict();
 const inTheBoxItem = z.union([short.trim().min(1), z.object({ label: short.trim().min(1), image: link.optional() }).strict()]);
 const categoryRef = z.object({ key: z.string().trim().min(1).max(200), primary: z.boolean().default(false) }).strict();
@@ -131,7 +136,7 @@ export type InTheBoxCommandItem = NonNullable<ProductCommand["inTheBox"]>[number
 
 /** Keys that are only ever echoed back from reads and never stored. */
 export const READ_ONLY_KEYS = ["currency", "stockManaged", "createdAt", "updatedAt", "backend", "compatibleDevices", "primaryCategory", "stockReserved", "stockAvailable", "stockTracked", "thumbnail"] as const;
-export const READ_ONLY_VARIANT_KEYS = ["stockReserved", "stockAvailable", "stockTracked", "version", "thumbnail", "options"] as const;
+export const READ_ONLY_VARIANT_KEYS = ["stockReserved", "stockAvailable", "stockTracked", "version", "thumbnail", "options", "linkedContent", "linkedByCount"] as const;
 
 /** Parses a command; the first issue becomes a readable message. */
 export function parseProductCommand(raw: unknown): { ok: true; command: ProductCommand } | { ok: false; message: string; path: string } {

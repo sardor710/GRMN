@@ -1,0 +1,42 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link as LinkIcon, X } from "lucide-react";
+import { Button } from "@/components/admin/ui";
+import { PreviewLinkPanel, type PreviewLinkPanelProps } from "./PreviewLinkPanel";
+
+export type ShareLinkButtonProps = Pick<PreviewLinkPanelProps, "kind" | "id" | "status" | "lang"> & { className?: string };
+
+/** Editor header button: opens a small dialog with the private link (create, copy, regenerate, revoke) for any status. */
+export function ShareLinkButton({ kind, id, status, lang, className }: ShareLinkButtonProps) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <>
+      <Button type="button" size="sm" variant="outline" className={className} onClick={() => setOpen(true)} aria-label="Share link" aria-haspopup="dialog">
+        <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="hidden md:inline">Share link</span>
+      </Button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 p-4 pt-24" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Share link" className="w-full max-w-[460px] border border-[#d9d9d9] bg-white p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="g-heading text-[18px] uppercase tracking-[0.02em]">Share link</h2>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="p-1 text-[#4d4d4d] hover:text-black"><X className="h-4 w-4" aria-hidden="true" /></button>
+            </div>
+            <PreviewLinkPanel kind={kind} id={id} status={status} lang={lang} />
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}

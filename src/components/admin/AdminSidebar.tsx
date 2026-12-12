@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BarChart3, ChevronsLeft, ChevronsRight, ExternalLink, FileText, FolderTree, Image as ImageIcon, LayoutDashboard, LayoutTemplate, Link2, Package, Percent, Search, Settings, ShieldCheck, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronsLeft, ChevronsRight, ExternalLink, FileText, FolderTree, Image as ImageIcon, LayoutDashboard, LayoutTemplate, Link2, Package, PanelBottom, Percent, Search, Settings, ShieldCheck, ShoppingBag, Users, type LucideIcon } from "lucide-react";
 import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-state";
 import { GarminLogo } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 // the admin messages (common.nav.*).
 
 type SectionKey = "overview" | "store" | "content" | "people" | "system";
-type ItemKey = "dashboard" | "traffic" | "campaignLinks" | "orders" | "products" | "categories" | "discounts" | "homepage" | "banners" | "blog" | "seo" | "clients" | "staff" | "settings";
+type ItemKey = "footer" | "dashboard" | "traffic" | "campaignLinks" | "orders" | "products" | "categories" | "discounts" | "homepage" | "banners" | "blog" | "seo" | "clients" | "staff" | "settings";
 
 interface NavItem {
   key: ItemKey;
@@ -28,7 +28,7 @@ interface NavItem {
 
 const ICONS: Record<string, LucideIcon> = {
   "/admin": LayoutDashboard, "/admin/traffic": BarChart3, "/admin/traffic/links": Link2, "/admin/orders": ShoppingBag, "/admin/products": Package,
-  "/admin/categories": FolderTree, "/admin/discounts": Percent, "/admin/homepage": LayoutTemplate, "/admin/banners": ImageIcon, "/admin/blogs": FileText,
+  "/admin/categories": FolderTree, "/admin/discounts": Percent, "/admin/homepage": LayoutTemplate, "/admin/banners": ImageIcon, "/admin/blogs": FileText, "/admin/footer": PanelBottom,
   "/admin/seo": Search, "/admin/clients": Users, "/admin/admins": ShieldCheck, "/admin/settings": Settings,
 };
 
@@ -49,6 +49,7 @@ const navSections: { key: SectionKey; items: NavItem[] }[] = [
       { key: "homepage", href: "/admin/homepage" },
       { key: "banners", href: "/admin/banners" },
       { key: "blog", href: "/admin/blogs" },
+      { key: "footer", href: "/admin/footer" },
       { key: "seo", href: "/admin/seo" },
     ],
   },
@@ -66,7 +67,7 @@ const navPermissions: Record<string, string> = {
   "/admin/products": "catalog:read", "/admin/categories": "catalog:read", "/admin/discounts": "catalog:read",
   "/admin/orders": "orders:read", "/admin/traffic": "orders:read", "/admin/traffic/links": "orders:read", "/admin/clients": "customers:read",
   "/admin/homepage": "content:write", "/admin/banners": "content:write",
-  "/admin/blogs": "content:write", "/admin/seo": "content:write",
+  "/admin/blogs": "content:write", "/admin/footer": "content:write", "/admin/seo": "content:write",
   "/admin/admins": "staff:manage", "/admin/settings": "settings:write",
 };
 

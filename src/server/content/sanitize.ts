@@ -6,6 +6,10 @@
 // Every scan stops at the next `<` or `>`, so the work stays linear in the input (review I2).
 import { LAYOUT_TABLE_CLASS, RESIZED_IMAGE_CLASS, resizedImageWidth } from "../../lib/overview/allowlist.ts";
 
+import { embedUrl, isYoutubeId, youtubeIdFromUrl } from "../../lib/overview/youtube.ts";
+
+export { looksLikeHtml } from "../../lib/rich-text/html.ts";
+
 const ALLOWED = new Set(["p", "br", "strong", "em", "b", "i", "u", "ul", "ol", "li", "a", "h2", "h3", "h4", "blockquote", "code", "pre"]);
 const VOID = new Set(["br"]);
 const DROP_WITH_CONTENT = /<(script|style|iframe|object|embed|noscript|template|svg|math|textarea|select)\b[\s\S]*?(<\/\1\s*>|$)/gi;
@@ -135,4 +139,126 @@ export function sanitizeBlogHtml(input: string): string {
 /** Plain text for fields shown as text (excerpts, meta descriptions): every tag is removed. */
 export function plainText(input: string): string {
   return input.replace(/<!--[\s\S]*?(-->|$)/g, "").replace(DROP_WITH_CONTENT, "").replace(/<\/?[A-Za-z][^<>]*>/g, "").replace(/\s+/g, " ").trim();
+}
+
+
+// ---------------------------------------------------------------------------------------------------------
+// Article HTML (info pages written in CKEditor; blog bodies use sanitizeBlogHtml above). Same tokenizer and balancing rules as
+// sanitizeRichText, plus: images (https or /uploads only), figures and captions, tables, hr, s/sub/sup and
+// YouTube players. Everything else is dropped: scripts, styles, handlers, `style`/`on*` attributes,
+// javascript:/data: URLs, other iframes. CKEditor's `<figure class="media"><oembed url>` becomes the iframe.
+// ---------------------------------------------------------------------------------------------------------
+
+const ARTICLE_ALLOWED = new Set([
+  ...ALLOWED, "s", "sub", "sup", "hr", "img", "figure", "figcaption", "table", "thead", "tbody", "tfoot", "tr", "th", "td",
+]);
+const ARTICLE_VOID = new Set(["br", "hr", "img"]);
+const ARTICLE_DROP_WITH_CONTENT = /<(script|style|object|embed|noscript|template|svg|math|textarea|select)\b[\s\S]*?(<\/\1\s*>|$)/gi;
+const ARTICLE_FIGURE_CLASSES = new Set(["image", "table", "media"]);
+const SAFE_IMAGE_SRC = /^(https:\/\/[^\s"'<>\\]+|\/uploads\/[^\s"'<>\\]*)$/i;
+const YOUTUBE_EMBED_SRC = /^https:\/\/www\.youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})(?:[?#][^\s"'<>\\]*)?$/;
+const DIGITS = /^\d{1,5}$/;
+const SPAN = /^\d{1,3}$/;
+
+/** Decodes the entities an editor writes into attribute values, so `&amp;` is not escaped twice. */
+function decodeAttribute(value: string): string {
+  return value.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|amp|lt|gt|quot|apos);/gi, (match, entity: string) => {
+    const lower = entity.toLowerCase();
+    if (lower === "amp") return "&";
+    if (lower === "lt") return "<";
+    if (lower === "gt") return ">";
+    if (lower === "quot") return '"';
+    if (lower === "apos") return "'";
+    const code = lower.startsWith("#x") ? parseInt(lower.slice(2), 16) : parseInt(lower.slice(1), 10);
+    return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+  });
+}
+const escapeArticleAttribute = (value: string) => escapeAttribute(value).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const decoded = (attributes: string, name: string) => {
+  const raw = attribute(attributes, name);
+  return raw === null ? null : decodeAttribute(raw).trim();
+};
+
+function articleTag(name: string, attributes: string): string | null {
+  switch (name) {
+    case "a": {
+      const href = decoded(attributes, "href");
+      return href && SAFE_HREF.test(href) ? `<a href="${escapeArticleAttribute(href)}" rel="noopener noreferrer">` : "<a>";
+    }
+    case "img": {
+      const src = decoded(attributes, "src");
+      if (!src || src.length > 2048 || !SAFE_IMAGE_SRC.test(src) || src.split(/[/?#]/).includes("..")) return null;
+      const alt = decoded(attributes, "alt");
+      const width = decoded(attributes, "width");
+      const height = decoded(attributes, "height");
+      return `<img src="${escapeArticleAttribute(src)}" alt="${escapeArticleAttribute(alt ?? "")}"` +
+        (width && DIGITS.test(width) ? ` width="${width}"` : "") +
+        (height && DIGITS.test(height) ? ` height="${height}"` : "") +
+        ' loading="lazy">';
+    }
+    case "figure": {
+      const classes = (decoded(attributes, "class") ?? "").split(/\s+/).filter((token) => ARTICLE_FIGURE_CLASSES.has(token));
+      return classes.length ? `<figure class="${[...new Set(classes)].join(" ")}">` : "<figure>";
+    }
+    case "td":
+    case "th": {
+      const colspan = decoded(attributes, "colspan");
+      const rowspan = decoded(attributes, "rowspan");
+      return `<${name}` + (colspan && SPAN.test(colspan) ? ` colspan="${colspan}"` : "") + (rowspan && SPAN.test(rowspan) ? ` rowspan="${rowspan}"` : "") + ">";
+    }
+    default:
+      return `<${name}>`;
+  }
+}
+
+const youtubeIframe = (id: string) =>
+  `<iframe src="${embedUrl(id)}" title="YouTube video" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+
+export function sanitizeArticleHtml(input: string): string {
+  const cleaned = input.replace(/<!--[\s\S]*?(-->|$)/g, "").replace(ARTICLE_DROP_WITH_CONTENT, "");
+  const open: string[] = [];
+  let out = "";
+  let inIframe = false; // inside an <iframe>…</iframe> that was replaced or dropped: its content is discarded
+  for (const token of cleaned.match(/<\/?[A-Za-z][^<>]*>|<|>|[^<>]+/g) ?? []) {
+    const tag = token.startsWith("<") && token.length > 1 ? /^<(\/?)([A-Za-z][A-Za-z0-9]*)([^<>]*?)\/?>$/.exec(token) : null;
+    if (inIframe) {
+      if (tag && tag[1] && tag[2].toLowerCase() === "iframe") inIframe = false;
+      continue;
+    }
+    if (token === "<") { out += "&lt;"; continue; }
+    if (token === ">") { out += "&gt;"; continue; }
+    if (!token.startsWith("<")) { out += token; continue; }
+    if (!tag) continue;
+    const [, closing, rawName, attributes] = tag, name = rawName.toLowerCase();
+    if (name === "iframe") {
+      if (closing) continue;
+      inIframe = !token.endsWith("/>");
+      const match = YOUTUBE_EMBED_SRC.exec(decoded(attributes, "src") ?? "");
+      if (match && isYoutubeId(match[1])) out += youtubeIframe(match[1]);
+      continue;
+    }
+    if (name === "oembed") {
+      const id = closing ? null : youtubeIdFromUrl(decoded(attributes, "url"));
+      if (id) out += youtubeIframe(id);
+      continue;
+    }
+    if (!ARTICLE_ALLOWED.has(name)) continue;
+    if (ARTICLE_VOID.has(name)) {
+      if (closing) continue;
+      const html = name === "img" ? articleTag(name, attributes) : `<${name}>`;
+      if (html) out += html;
+      continue;
+    }
+    if (closing) {
+      const at = open.lastIndexOf(name);
+      if (at < 0) continue;
+      while (open.length > at) out += `</${open.pop()}>`;
+      continue;
+    }
+    if (name === "a" && open.includes("a")) continue;
+    out += articleTag(name, attributes);
+    open.push(name);
+  }
+  while (open.length) out += `</${open.pop()}>`;
+  return out;
 }

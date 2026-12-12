@@ -35,6 +35,8 @@ export function useProductEditorState(productKey: string | null) {
   const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
+  // The variant whose Overview / Specs / In the box are edited (null = the main model), shared by the three tabs.
+  const [contentTarget, setContentTarget] = useState<string | null>(null);
   // The key a create just adopted from its response (no refetch for it), and a guard against a second
   // save request while one is in flight (the create API has no idempotency key).
   const adoptedKey = useRef<string | null>(null);
@@ -115,6 +117,8 @@ export function useProductEditorState(productKey: string | null) {
     base,
     form,
     update,
+    contentTarget,
+    setContentTarget,
     dirty,
     saving,
     saveError,

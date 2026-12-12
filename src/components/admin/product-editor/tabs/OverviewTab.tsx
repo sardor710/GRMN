@@ -6,8 +6,10 @@ import { useTranslations } from "next-intl";
 import { useAdminFormat } from "@/lib/admin/format";
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
+import { BlockScope } from "../BlockScope";
 import { Section } from "../Field";
 import { inputClass } from "../shared";
+import { editVariantBlock } from "../variant-content-state";
 import type { ProductEditorState } from "../useProductEditorState";
 import { TranslationBar, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
@@ -31,25 +33,8 @@ function OverviewLoading() {
 
 export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: ProductEditorState; onPreview: () => void } & LocaleProps) {
   const t = useTranslations("products");
-  const format = useAdminFormat();
   const { get, set } = useLocalizedFields(editor, locale);
   const field = get(["overviewHtml"]);
-  const html = field.value;
-  // The editor reads its content once on mount. `synced` is the HTML it last produced (or was mounted with);
-  // any other change (Clear, garmin.com import, reload, auto-translate) remounts it with the new content. Each
-  // language has its own editor instance (keyed by locale), so an empty RU overview is never seeded with English.
-  const [synced, setSynced] = useState({ locale, html });
-  const [generation, setGeneration] = useState(0);
-  const [failure, setFailure] = useState<string | null>(null);
-  if (synced.locale !== locale || synced.html !== html) {
-    setSynced({ locale, html });
-    setGeneration(generation + 1);
-  }
-  const fromEditor = (next: string) => {
-    setSynced({ locale, html: next });
-    set(["overviewHtml"], next);
-  };
-  const size = html.length;
   const translated = locale !== "en";
 
   return (
@@ -67,18 +52,70 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
           {translated && field.missing && (
             <Button size="sm" variant="secondary" onClick={() => set(["overviewHtml"], field.fallback)}>{t("overview.startFromEnglish")}</Button>
           )}
-          {html && (
-            <Button size="sm" variant="ghost" className="text-[#c20f2f]" onClick={() => { if (window.confirm(translated ? t("overview.confirmClearLanguage", { language: locale }) : t("overview.confirmClear"))) set(["overviewHtml"], ""); }}>
-              {t("overview.clear")}
-            </Button>
-          )}
         </>
       }
     >
-      {translated && field.missing && (
+      {translated ? (
+        // RU / KZ: the language overlay of the main model (variants only carry English text).
+        <OverviewBody
+          key={locale}
+          locale={locale}
+          value={field.value}
+          fallback={field.fallback}
+          missing={field.missing}
+          onChange={(html) => set(["overviewHtml"], html)}
+        />
+      ) : (
+        <BlockScope editor={editor} block="overview">
+          {(scope) => (
+            <OverviewBody
+              key={scope.scopeKey}
+              locale={locale}
+              value={scope.variant ? scope.shown.overviewHtml : editor.form.overviewHtml}
+              onChange={(html) => editor.update((previous) => (scope.variant ? editVariantBlock(previous, scope.variant.id, { overviewHtml: html }) : { ...previous, overviewHtml: html }))}
+            />
+          )}
+        </BlockScope>
+      )}
+    </Section>
+    </div>
+  );
+}
+
+// value/onChange so it edits the main model's overview (any language) or a variant's own. The parent remounts it (key)
+// when the target changes.
+function OverviewBody({ value, onChange, locale, fallback, missing }: { value: string; onChange: (html: string) => void; locale: string; fallback?: string; missing?: boolean }) {
+  const t = useTranslations("products");
+  const format = useAdminFormat();
+  const translated = locale !== "en";
+  // The editor reads its content once on mount. `synced` is the HTML it last produced (or was mounted with);
+  // any other change (Clear, garmin.com import, reload, auto-translate, Import from…) remounts it with the new content.
+  const [synced, setSynced] = useState(value);
+  const [generation, setGeneration] = useState(0);
+  const [failure, setFailure] = useState<string | null>(null);
+  if (value !== synced) {
+    setSynced(value);
+    setGeneration(generation + 1);
+  }
+  const fromEditor = (html: string) => {
+    setSynced(html);
+    onChange(html);
+  };
+  const size = value.length;
+
+  return (
+    <div>
+      {translated && missing && (
         <p className="mb-2 border border-[#f0b800] bg-[#fffbea] px-3 py-2 text-[13px] text-[#5c4300]">
           {t("overview.missing", { language: locale })}
         </p>
+      )}
+      {value && (
+        <div className="mb-2 flex justify-end">
+          <Button size="sm" variant="ghost" className="text-[#c20f2f]" onClick={() => { if (window.confirm(translated ? t("overview.confirmClearLanguage", { language: locale }) : t("overview.confirmClear"))) onChange(""); }}>
+            {t("overview.clear")}
+          </Button>
+        </div>
       )}
       {failure ? (
         <>
@@ -88,14 +125,14 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
             id="product-overview-html"
             rows={22}
             lang={locale}
-            value={html}
-            placeholder={field.fallback}
-            onChange={(event) => set(["overviewHtml"], event.target.value)}
+            value={value}
+            placeholder={fallback}
+            onChange={(event) => onChange(event.target.value)}
             className={cn(inputClass, "h-auto py-2 font-mono text-[12px] leading-relaxed")}
           />
         </>
       ) : (
-        <OverviewEditor key={`${locale}-${generation}`} value={html} onChange={fromEditor} onFailure={setFailure} />
+        <OverviewEditor key={`${locale}-${generation}`} value={value} onChange={fromEditor} onFailure={setFailure} />
       )}
       <p className="mt-1 text-[12px] text-[#666]">
         {t("overview.rules")}
@@ -104,7 +141,6 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
           {t("overview.htmlSize", { size: format.number(size), limit: format.number(OVERVIEW_LIMIT) })}
         </span>
       </p>
-    </Section>
     </div>
   );
 }

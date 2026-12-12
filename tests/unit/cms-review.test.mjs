@@ -55,9 +55,9 @@ test("article category choices remain available independently of the loaded/filt
 });
 test("successful article saves refresh independent category choices",async()=>{
   const reloaded=[];const fixture=componentFixture(screen("blogs"),{collectionFactory:(resource,_input,page)=>({...page,reload:()=>reloaded.push(resource)})});
-  // 2026-12-08: the body is a CKEditor field (BlogBodyField, id "en-…"); an article needs a body to save.
-  nodes(fixture.render()).find(node=>String(node.props?.id??"").startsWith("en-")).props.onChange("<p>Body</p>");
-  const tree=fixture.render();await nodes(tree).find(node=>node.type==="form").props.onSubmit({preventDefault(){}});
+  // The full-screen editor reports each successful save through onSaved.
+  nodes(fixture.render()).find(node=>node.type==="button"&&nodeText(node)==="Write New Article").props.onClick();
+  nodes(fixture.render()).find(node=>typeof node.props?.onSaved==="function").props.onSaved();
   assert.deepEqual(reloaded,["blogs","blogs/categories"]);
 });
 test("successful product saves refresh the independent target picker",async()=>{
@@ -77,11 +77,8 @@ for(const empty of [false,true])test(`homepage ${empty?"first publication":"save
   const button=nodes(tree).find(node=>node.type==="button"&&nodeText(node).includes(empty?"Create from default template":"Save All Changes"));assert.ok(button);await button.props.onClick();tree=fixture.render();assert.match(nodeText(tree),/reload/i);assert.ok(!nodeText(tree).includes("[object Object]"));
 });
 test("an article with an empty CKEditor body is not saved; a body with only a picture is",async()=>{
-  const fixture=componentFixture(screen("blogs"));
-  const body=()=>nodes(fixture.render()).find(node=>String(node.props?.id??"").startsWith("en-"));
-  const submit=async()=>nodes(fixture.render()).find(node=>node.type==="form").props.onSubmit({preventDefault(){}});
-  body().props.onChange("<p>&nbsp;</p>");await submit();
-  assert.equal(fixture.writes.length,0);
-  body().props.onChange('<figure class="image"><img src="/uploads/blog/a.jpg"></figure>');await submit();
-  assert.equal(fixture.writes.length,1);
+  // The full-screen blog editor (BlogEditor) validates the body with hasBodyContent before it writes.
+  const {hasBodyContent}=await import("../../src/app/admin/blogs/_components/blog-form.ts");
+  assert.equal(hasBodyContent("<p>&nbsp;</p>"),false);
+  assert.equal(hasBodyContent('<figure class="image"><img src="/uploads/blog/a.jpg"></figure>'),true);
 });

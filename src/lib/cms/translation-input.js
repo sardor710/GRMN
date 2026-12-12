@@ -33,7 +33,7 @@ export const FIELD_LIMITS = Object.freeze({
   seoDescription: 1000,
   inTheBox: 500,
   overviewHtml: 300000,
-  content: 100000,
+  content: 400000,
 });
 const DEFAULT_LIMIT = 2000;
 

@@ -49,20 +49,26 @@ test("draft shows a copyable URL", async () => {
   assert.ok(button(tree, "Copied"));
 });
 
-test("published shows no link", async () => {
-  const m = mount({ props: { status: "published" } });
-  const tree = m.render();
-  assert.match(nodeText(tree), /No preview link needed: this item is published, so it is visible on the site\./);
-  await m.fixture.effects[0]?.();
-  assert.deepEqual(m.calls, []);
-  assert.equal(input(tree), undefined);
-  assert.match(nodeText(mount({ props: { status: "archived" } }).render()), /Archived items have no preview link\./);
+test("published and archived show the private link and the any-status explanation", async () => {
+  for (const status of ["published", "archived"]) {
+    const m = mount({ props: { status } });
+    const tree = await load(m);
+    assert.deepEqual(m.calls, [["get", "product", "p-1"]]);
+    assert.equal(input(tree).props.value, "https://shop.test/en/preview/tok1");
+    assert.match(nodeText(tree), /Works for any status\. Anyone with the link can view this item; it is hidden from search, sitemap and lists\./);
+  }
+});
+
+test("page kind is passed to the client", async () => {
+  const m = mount({ props: { kind: "page", id: "pg-1", status: "published" } });
+  await load(m);
+  assert.deepEqual(m.calls, [["get", "page", "pg-1"]]);
 });
 
 test("id null shows save-first message", async () => {
   const m = mount({ props: { id: null } });
   const tree = m.render();
-  assert.match(nodeText(tree), /Save the draft first to get a preview link\./);
+  assert.match(nodeText(tree), /Save first to get a private link\./);
   await m.fixture.effects[0]?.();
   assert.deepEqual(m.calls, []);
 });
@@ -113,11 +119,11 @@ test("client sends the exact body {action:'preview_link',op,kind,id}", async () 
   assert.equal(sent[0].init.headers["Content-Type"], "application/json");
 });
 
-test("client returns null for a non-draft and throws a readable error on 409", async () => {
+test("client returns null when the server sends no token and throws a readable error", async () => {
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ token: null, path: null }) });
   assert.equal(await client.getPreviewLink("product", "p"), null);
   globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => null });
-  await assert.rejects(client.regeneratePreviewLink("product", "p"), /no longer a draft/);
+  await assert.rejects(client.regeneratePreviewLink("product", "p"), /HTTP 409/);
   globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ error: { message: "Boom" } }) });
   await assert.rejects(client.revokePreviewLink("product", "p"), /Boom/);
 });

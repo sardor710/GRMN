@@ -10,6 +10,7 @@ import { collapseRedundantCompatibility, writeAccessoryCompatibility, writeDevic
 import { parseProductCommand, READ_ONLY_KEYS, READ_ONLY_VARIANT_KEYS, type ProductCommand, type ProductCommandVariant } from "./product-command.ts";
 import { loadEditorProduct, type EditorProduct } from "./catalog-read.ts";
 import { PRODUCT_HTML_FIELDS } from "../../lib/cms/product-input.ts";
+import { CONTENT_BLOCKS, ownsBlock, parseContentSources, parseVariantContent, type VariantContentSources } from "../../lib/catalog/variant-content.ts";
 import { PRODUCT_SPEC } from "../../i18n/translate-record.ts";
 import { LOCALES, mergedTranslations, rekeyVariantTranslations, sortedJSON, variantTranslations } from "./product-translations.ts";
 
@@ -246,6 +247,34 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
       await client.query("UPDATE product_variants SET content_overrides=$2::jsonb,version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND content_overrides IS DISTINCT FROM $2::jsonb", [id, json(content)]);
     }
   }
+  // 6b2. Migration 0045: blocks that follow another variant (content_sources). Omitted `contentSources` keeps the stored
+  //      links; a link needs an existing source variant (any product) that is not the variant itself; a block that is
+  //      Custom (an override key present) never keeps a link (custom wins). A simple product has none.
+  {
+    const rows = (await client.query<{ id: string; sku: string; content_overrides: unknown; content_sources: unknown }>("SELECT id::text AS id,sku,content_overrides,content_sources FROM product_variants WHERE product_id=$1", [productId])).rows;
+    const sentBySku = new Map(variants.map(variant => [variant.sku.toLowerCase(), variant]));
+    const wanted = new Map<string, VariantContentSources>();
+    for (const row of rows) {
+      const sent = sentBySku.get(row.sku.toLowerCase())?.contentSources;
+      wanted.set(row.id, isSimple ? {} : sent !== undefined ? sent : parseContentSources(row.content_sources));
+    }
+    const sourceIds = [...new Set([...wanted.values()].flatMap(next => Object.values(next)))];
+    const existing = new Set(sourceIds.length ? (await client.query<{ id: string }>("SELECT id::text AS id FROM product_variants WHERE id=ANY($1::uuid[])", [sourceIds])).rows.map(row => row.id) : []);
+    for (const row of rows) {
+      const own = parseVariantContent(row.content_overrides), next: VariantContentSources = {}, stored = parseContentSources(row.content_sources);
+      for (const block of CONTENT_BLOCKS) {
+        const source = wanted.get(row.id)?.[block];
+        if (!source || ownsBlock(own, block)) continue;
+        if (source !== stored[block]) { // only new links are validated: a stale one (its source was deleted since) may round-trip and falls back to main
+          if (source === row.id) invalid(`Variant ${row.sku} cannot take its ${block} from itself`);
+          if (!existing.has(source)) invalid(`The source variant of ${row.sku} (${block}) was not found`);
+        }
+        next[block] = source;
+      }
+      if (JSON.stringify(next) !== JSON.stringify(parseContentSources(row.content_sources)) || (!Object.keys(next).length && Object.keys(record(row.content_sources)).length))
+        await client.query("UPDATE product_variants SET content_sources=$2::jsonb,version=version+1,updated_at=clock_timestamp() WHERE id=$1", [row.id, json(next)]);
+    }
+  }
   // 6c. Owner 2026-11-23: each variant page's own SEO text per language; a variant sent without `seo` keeps it.
   const storedBySku = new Map(storedRows.map(row => [row.sku.toLowerCase(), row.id]));
   for (const variant of variants) {
@@ -295,7 +324,7 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
 /** Product fields with no column of their own; they live in legacy_content. */
 const LEGACY_KEYS = ["category", "subCategory", "activities", "level", "caseSize", "compatibleAccessories", "overviewHtml", "specGroups", "source", "image", "images", "defaultImageId"] as const;
 const DISPLAY_ONLY = new Set(["searchWords", "translations", "stock", "categories", "relations", "compatibility", "primaryCategory", "stockBaseline", "stockReserved", "stockAvailable", "stockTracked", "thumbnail", "updatedAt", "version", "currency", "stockManaged"]);
-const VARIANT_DISPLAY_ONLY = new Set(["stock", "stockBaseline", "stockReserved", "stockAvailable", "stockTracked", "version", "thumbnail", "options"]);
+const VARIANT_DISPLAY_ONLY = new Set(["stock", "stockBaseline", "stockReserved", "stockAvailable", "stockTracked", "version", "thumbnail", "options", "contentSources", "linkedContent", "linkedByCount"]);
 
 /** The stored editor shape as the legacy CMSProduct JSON (stored ids), without relational/display extras. */
 function legacyContent(stored: EditorProduct): Record<string, unknown> {

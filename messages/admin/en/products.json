@@ -339,6 +339,7 @@
     "table": {
       "needOne": "A product needs at least one variant. To remove everything, delete the product in Admin ▸ Products.",
       "confirmDeleteOne": "Delete variant {name}? It is removed when you save the product. A variant that already has orders is archived instead.",
+      "followersWarning": "{count, plural, one {# other variant follows} other {# other variants follow}} its Overview, Specs or In the box text and will show their main model's instead.",
       "confirmDeleteMany": "Delete {count, plural, one {# selected variant} other {# selected variants}}? It is removed when you save the product. A variant that already has orders is archived instead.",
       "selectShown": "Select shown",
       "selectAll": "Select all",

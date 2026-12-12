@@ -1,4 +1,4 @@
-import type { VariantContent } from '../catalog/variant-content';
+import type { ContentBlock, VariantContent, VariantContentSources } from '../catalog/variant-content';
 
 export type AdminRole = 'super_admin' | 'editor' | 'product_manager' | 'support';
 export type AdminStatus = 'active' | 'inactive';
@@ -108,6 +108,19 @@ export interface SourcePrice {
 
 export type VariantStatus = "draft" | "active" | "archived";
 
+/** Read-only: where a Linked block of a variant comes from, and the English text it currently shows (admin read). */
+export interface LinkedBlockInfo {
+  sourceId: string;
+  sku: string;
+  title: string;
+  productKey: string;
+  productName: string;
+  /** The source variant no longer exists: the block shows the main model's. */
+  missing?: boolean;
+  /** The source's effective content for this block (its own override, else its product's); absent when missing. */
+  content?: VariantContent;
+}
+
 export interface ProductVariant {
   id: string;
   sku: string;
@@ -124,6 +137,12 @@ export interface ProductVariant {
   sourcePrice?: SourcePrice;
   /** Own Specs/Overview/In the box (PostgreSQL only); a missing key inherits the product's block. */
   content?: VariantContent;
+  /** Blocks that follow another variant's content (Migration 0045); a Custom block (key in `content`) wins over a link. Omitted on save = keep stored. */
+  contentSources?: VariantContentSources;
+  /** Read-only echoes from the admin read (ignored on save). */
+  linkedContent?: Partial<Record<ContentBlock, LinkedBlockInfo>>;
+  /** How many other variants link to this one (deleting or archiving it makes them show the main model's block). */
+  linkedByCount?: number;
   /** Owner 2026-11-23: this variant page's own SEO title/description per language (PostgreSQL only); blank = generated. */
   seo?: Partial<Record<"en" | "ru" | "kk", { title?: string; description?: string }>>;
   /** Owner 2026-12-09: the model's own name, shown as the product page heading for this variant; blank = the product name. */

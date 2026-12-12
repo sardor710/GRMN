@@ -62,7 +62,7 @@ export async function handleContentRequest(request: Request): Promise<Response> 
       case "publish_collection": return adminJSON(await publishing.publishCollection(request.headers, rest));
       case "preview_link": {
         const { op, ...target } = rest;
-        if (op === "get") return adminJSON((await previews.ensure(request.headers, target as never)) ?? { token: null, path: null });
+        if (op === "get") return adminJSON(await previews.ensure(request.headers, target as never));
         if (op === "regenerate") return adminJSON(await previews.regenerate(request.headers, target as never));
         if (op === "revoke") { await previews.revoke(request.headers, target as never); return adminJSON({ ok: true }); }
         return bad();
@@ -72,7 +72,7 @@ export async function handleContentRequest(request: Request): Promise<Response> 
   } catch (error) { return authErrorResponse(error); }
 }
 
-/** Public preview page: the token's target while it is still a draft, else null. Null on the legacy backend and for malformed input. */
+/** Public private-link page: the token's target in any status, else null. Null on the legacy backend and for malformed input. */
 export async function resolvePreviewLink(token: string): Promise<{ kind: PreviewKind; id: string } | null> {
   if (typeof token !== "string" || token.length < 1 || token.length > 100) return null;
   if (cmsBackend() !== "postgres") return null;

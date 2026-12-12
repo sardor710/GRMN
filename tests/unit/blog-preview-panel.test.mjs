@@ -37,10 +37,12 @@ test("unsaved post shows the save-first message and no iframe", () => {
   assert.equal(m.panel().props.id, null);
 });
 
-test("archived shows no iframe", () => {
+test("archived uses the private link like a draft", () => {
   const m = mount({ status: "archived" });
   assert.equal(m.frame().props.src, null);
-  assert.match(m.frame().props.emptyMessage, /Archived posts are not visible\./);
+  assert.match(m.frame().props.emptyMessage, /No private link yet/);
+  m.panel().props.onLink("https://shop.test/en/preview/tok9");
+  assert.equal(m.frame().props.src, "/en/preview/tok9");
 });
 
 test("changing savedCount changes the frame reloadKey", () => {

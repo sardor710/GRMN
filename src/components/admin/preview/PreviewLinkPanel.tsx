@@ -24,7 +24,7 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const active = status === "draft" && id !== null;
+  const active = id !== null;
 
   // The token does not depend on the language, so a language switch only rebuilds the URL (no refetch, no race with Regenerate).
   const url = link ? `${window.location.origin}/${lang}/preview/${link.token}` : null;
@@ -61,13 +61,13 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
 
   function regenerate() {
     if (id === null) return;
-    if (!confirm("Generate a new preview link? The old link will stop working for anyone who has it.")) return;
+    if (!confirm("Generate a new private link? The old link will stop working for anyone who has it.")) return;
     void run("regenerate", () => regeneratePreviewLink(kind, id));
   }
 
   function revoke() {
     if (id === null) return;
-    if (!confirm("Revoke the preview link? Anyone using it will lose access until you create a new one.")) return;
+    if (!confirm("Revoke the private link? Anyone using it will lose access until you create a new one.")) return;
     void run("revoke", async () => { await revokePreviewLink(kind, id); return null; });
   }
 
@@ -86,20 +86,22 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
     }
   }
 
+  const note = status === "draft"
+    ? "Only people with this link can see this draft. It is hidden from search, sitemap and lists."
+    : "Works for any status. Anyone with the link can view this item; it is hidden from search, sitemap and lists.";
   let body;
-  if (status === "published") body = <p className="text-[13px] text-[#4d4d4d]">No preview link needed: this item is published, so it is visible on the site.</p>;
-  else if (status === "archived") body = <p className="text-[13px] text-[#4d4d4d]">Archived items have no preview link.</p>;
-  else if (id === null) body = <p className="text-[13px] text-[#4d4d4d]">Save the draft first to get a preview link.</p>;
+  if (id === null) body = <p className="text-[13px] text-[#4d4d4d]">Save first to get a private link.</p>;
   else body = (
     <div className="flex flex-col gap-3">
-      {busy === "loading" && <p role="status" className="text-[13px] text-[#4d4d4d]">Loading preview link...</p>}
+      <p className="text-[13px] text-[#4d4d4d]">{note}</p>
+      {busy === "loading" && <p role="status" className="text-[13px] text-[#4d4d4d]">Loading private link...</p>}
       {url ? (
         <>
           <div className="flex gap-2">
             <input
               readOnly
               value={url}
-              aria-label="Preview link"
+              aria-label="Private link"
               onFocus={(event) => event.currentTarget.select()}
               className="h-10 min-w-0 flex-1 border border-[#d9d9d9] bg-[#f2f2f2] px-3 text-[13px] text-black"
             />
@@ -126,8 +128,8 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
   );
 
   return (
-    <section aria-label="Preview link" className="flex flex-col gap-2">
-      <h3 className="text-[13px] font-medium uppercase tracking-[0.04em] text-black">Preview link</h3>
+    <section aria-label="Private link" className="flex flex-col gap-2">
+      <h3 className="text-[13px] font-medium uppercase tracking-[0.04em] text-black">Private link</h3>
       {body}
     </section>
   );

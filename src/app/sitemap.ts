@@ -73,8 +73,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.75,
     }));
 
+  // Info pages (Admin ▸ Footer): published, live and not noindex only; drafts and private-link pages never appear.
+  const infoRoutes: SitemapRoute[] = cmsBackend() === "postgres"
+    ? (await (await import("@/server/cms/info-pages-read")).listIndexableInfoPages()).map((page) => ({
+        path: `/info/${page.slug}`, indexedLocales: page.indexedLocales, lastModified: page.updatedAt, changeFrequency: "monthly", priority: 0.4,
+      }))
+    : [];
+
   return [
-    ...buildSitemapEntries(SITE_URL, [...staticRoutes, ...categoryRoutes, ...normalizedRoutes, ...productRoutes, ...blogRoutes]),
+    ...buildSitemapEntries(SITE_URL, [...staticRoutes, ...categoryRoutes, ...normalizedRoutes, ...productRoutes, ...blogRoutes, ...infoRoutes]),
     ...canonicalEntries,
   ];
 }

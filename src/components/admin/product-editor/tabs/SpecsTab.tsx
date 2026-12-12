@@ -6,12 +6,13 @@ import { ArrowDown, ArrowUp, ClipboardPaste, Plus, Trash2 } from "lucide-react";
 import type { SpecGroup } from "@/lib/cms/types";
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
+import { BlockScope } from "../BlockScope";
 import { Section } from "../Field";
 import { SpecPasteDialog } from "../SpecPasteDialog";
 import { inputClass, smallInputClass } from "../shared";
+import { editVariantBlock, groupsOf, specsOverride } from "../variant-content-state";
 import type { ProductEditorState } from "../useProductEditorState";
-import type { EditorForm } from "../editor-state";
-import { clearOverlayList, moveOverlayRow, removeOverlayRow, type ProductTranslations } from "../localized-field";
+import { clearOverlayList, moveOverlayRow, removeOverlayRow, type ContentLocale, type LocalizedValue, type OverlayPath, type ProductTranslations } from "../localized-field";
 import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
 const move = <T,>(list: T[], from: number, to: number): T[] => {
@@ -29,27 +30,82 @@ const keepsRows = (current: SpecGroup[], next: SpecGroup[]) =>
 // Spec groups (plan M3.5): group title + label/value rows, all editable and reorderable. New products start
 // empty; "Paste specs" fills them from Excel, a website table or text. M4: the EN | RU | KZ switch shows the same
 // rows in each language; RU/KZ edit only the texts, and deleting or moving an English row does the same to RU/KZ.
+// English can also be edited per variant (BlockScope): a variant's own rows have no translations.
+type Patch = (fn: (groups: SpecGroup[]) => SpecGroup[], translations?: (t: ProductTranslations) => ProductTranslations) => void;
+
 export function SpecsTab({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
-  const tr = useTranslations("products");
   const { form, update } = editor;
-  const { get, set } = useLocalizedFields(editor, locale);
+  const main = useLocalizedFields(editor, locale);
+  const mainPatch: Patch = (fn, translations) =>
+    update((previous) => ({ ...previous, specGroups: fn(previous.specGroups), translations: translations ? translations(previous.translations) : previous.translations }));
+  const mainPaste = (next: SpecGroup[]) =>
+    update((previous) => ({ ...previous, specGroups: next, translations: keepsRows(previous.specGroups, next) ? previous.translations : clearOverlayList(previous.translations, ["specGroups", "specs"]) }));
+  return (
+    <div>
+      <TranslationBar editor={editor} window="specs" locale={locale} onLocale={onLocale} />
+      {locale === "en" ? (
+        <BlockScope editor={editor} block="specs">
+          {(scope) => {
+            const variantId = scope.variant?.id;
+            if (!variantId) return <SpecsSection key={scope.scopeKey} locale={locale} groups={form.specGroups} get={main.get} set={main.set} patch={mainPatch} onPaste={mainPaste} />;
+            const groups = groupsOf(scope.shown);
+            const write = (next: SpecGroup[]) => update((previous) => editVariantBlock(previous, variantId, specsOverride(next)));
+            return (
+              <SpecsSection
+                key={scope.scopeKey}
+                locale={locale}
+                groups={groups}
+                get={(path) => ({ value: readSpec(groups, path), fallback: "", missing: false })}
+                set={(path, value) => write(writeSpec(groups, path, value))}
+                patch={(fn) => write(fn(groups))}
+                onPaste={write}
+              />
+            );
+          }}
+        </BlockScope>
+      ) : (
+        <SpecsSection locale={locale} groups={form.specGroups} get={main.get} set={main.set} patch={mainPatch} onPaste={mainPaste} />
+      )}
+    </div>
+  );
+}
+
+const readSpec = (groups: SpecGroup[], path: OverlayPath): string => {
+  const [, g, key, r, field] = path as (string | number)[];
+  const group = groups[g as number];
+  if (!group) return "";
+  if (key === "title") return group.title;
+  return String((group.items[r as number] as unknown as Record<string, string> | undefined)?.[field as string] ?? "");
+};
+
+const writeSpec = (groups: SpecGroup[], path: OverlayPath, value: string): SpecGroup[] => {
+  const [, g, key, r, field] = path as (string | number)[];
+  return groups.map((group, i) => {
+    if (i !== g) return group;
+    if (key === "title") return { ...group, title: value };
+    return { ...group, items: group.items.map((item, j) => (j === r ? { ...item, [field as string]: value } : item)) };
+  });
+};
+
+interface SpecsSectionProps {
+  locale: ContentLocale;
+  groups: SpecGroup[];
+  get: (path: OverlayPath) => LocalizedValue;
+  set: (path: OverlayPath, value: string) => void;
+  patch: Patch;
+  onPaste: (next: SpecGroup[]) => void;
+}
+
+function SpecsSection({ locale, groups, get, set, patch: patchGroups, onPaste: applyPaste }: SpecsSectionProps) {
+  const tr = useTranslations("products");
   const [pasteOpen, setPasteOpen] = useState(false);
-  const groups = form.specGroups;
   const english = locale === "en";
   const structure = english ? undefined : tr("blocks.structureEnglish");
-  const change = (next: (previous: EditorForm) => { specGroups: SpecGroup[]; translations: ProductTranslations }) =>
-    update((previous) => ({ ...previous, ...next(previous) }));
-  const patchGroups = (fn: (groups: SpecGroup[]) => SpecGroup[], translations?: (t: ProductTranslations) => ProductTranslations) =>
-    change((previous) => ({ specGroups: fn(previous.specGroups), translations: translations ? translations(previous.translations) : previous.translations }));
   const patchItems = (groupIndex: number, fn: (items: SpecGroup["items"]) => SpecGroup["items"], translations?: (t: ProductTranslations) => ProductTranslations) =>
     patchGroups((list) => list.map((group, i) => (i === groupIndex ? { ...group, items: fn(group.items) } : group)), translations);
   const rows = groups.reduce((total, group) => total + group.items.length, 0);
-  const applyPaste = (next: SpecGroup[]) =>
-    change((previous) => ({ specGroups: next, translations: keepsRows(previous.specGroups, next) ? previous.translations : clearOverlayList(previous.translations, ["specGroups", "specs"]) }));
 
   return (
-    <div>
-    <TranslationBar editor={editor} window="specs" locale={locale} onLocale={onLocale} />
     <Section
       id="specs"
       title={tr("specs.title")}
@@ -152,6 +208,5 @@ export function SpecsTab({ editor, locale, onLocale }: { editor: ProductEditorSt
       )}
       <SpecPasteDialog open={pasteOpen} onClose={() => setPasteOpen(false)} existing={groups} onApply={applyPaste} />
     </Section>
-    </div>
   );
 }

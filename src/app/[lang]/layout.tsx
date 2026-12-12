@@ -8,6 +8,8 @@ import { connection } from "next/server";
 import { CartProvider } from "@/lib/cart";
 import { MegaNavProvider } from "@/components/home/MegaNavProvider";
 import { getMegaNav } from "@/server/catalog/mega-nav-runtime";
+import { FooterProvider } from "@/components/footer/FooterProvider";
+import { getStorefrontFooter } from "@/server/cms/footer-runtime";
 import { getPublicAnalyticsConfig } from "@/server/settings/public-analytics";
 import { Analytics } from "@/components/analytics/Analytics";
 import { LOCALES } from "@/i18n/config";
@@ -89,6 +91,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   await connection();
   const t = await getTranslations({ locale: lang });
   const menu = await getMegaNav(lang, (key) => t(key as Parameters<typeof t>[0]));
+  const footer = await getStorefrontFooter(lang);
   const messages = await getMessages();
   const clientMessages = Object.fromEntries(
     Object.entries(messages).filter(([namespace]) => CLIENT_NAMESPACES.includes(namespace)),
@@ -103,7 +106,9 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
         <Analytics ga4Id={ga4Id} gtmId={gtmId} />
         <NextIntlClientProvider locale={lang} messages={clientMessages}>
           <MegaNavProvider items={menu}>
-            <CartProvider>{children}</CartProvider>
+            <FooterProvider columns={footer}>
+              <CartProvider>{children}</CartProvider>
+            </FooterProvider>
             {/* Owner 2026-11-25: Admin ▸ Traffic page views. */}
             <PageViewTracker />
             <CookieNotice />

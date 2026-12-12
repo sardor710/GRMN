@@ -8,6 +8,7 @@ import { FooterChevronDownIcon } from "./footer-icons";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import styles from "./HomeFooter.module.css";
 import { useLocalizeHref } from "@/i18n/useLocalizeHref";
+import { useConfiguredFooter } from "@/components/footer/FooterProvider";
 
 // Owner 2026-11-25: only the entries in footerColumns (src/lib/content.ts); the For Business column, the social
 // icons and the garmin.com legal links are gone. An entry without href is plain text. Since 2026-11-27 the legal row
@@ -26,12 +27,42 @@ export function HomeFooter() {
   const t = useTranslations();
   const localize = useLocalizeHref();
   const [open, setOpen] = useState<string | null>(null);
+  // Admin ▸ Footer: when configured, its columns replace the built-in ones (same markup and styles).
+  const configured = useConfiguredFooter();
 
   return (
     <footer className={styles.footer} data-home="footer">
       <nav className={styles.nav} aria-label={t("Footer.navLabel")}>
         <ul className={styles.columns}>
-          {footerColumns.map((column) => {
+          {configured
+            ? configured.map((column) => {
+                const expanded = open === column.id;
+                const panelId = `gf-${column.id}`;
+                return (
+                  <li className={styles.column} key={column.id} data-open={expanded || undefined}>
+                    <button
+                      type="button"
+                      className={styles.heading}
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      onClick={() => setOpen(expanded ? null : column.id)}
+                    >
+                      <span>{column.title}</span>
+                      <FooterChevronDownIcon aria-hidden="true" className={styles.chevron} />
+                    </button>
+                    <ul className={styles.links} id={panelId}>
+                      {column.items.map((item) => (
+                        <li key={item.id}>
+                          {item.external
+                            ? <a href={item.href} {...(item.href.startsWith("https://") ? { target: "_blank" } : {})} rel="noopener noreferrer">{renderLabel(item.label)}</a>
+                            : <a href={localize(item.href)}>{renderLabel(item.label)}</a>}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })
+            : footerColumns.map((column) => {
             const expanded = open === column.id;
             const panelId = `gf-${column.id}`;
             return (

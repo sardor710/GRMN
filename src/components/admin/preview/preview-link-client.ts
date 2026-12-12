@@ -1,5 +1,5 @@
-// Client for the draft preview-link actions of POST /api/admin/content ({ action: "preview_link", op, kind, id }).
-export type PreviewKind = "product" | "blog";
+// Client for the private-link actions of POST /api/admin/content ({ action: "preview_link", op, kind, id }).
+export type PreviewKind = "product" | "blog" | "page";
 export interface PreviewLink { token: string; path: string }
 
 async function send(op: "get" | "regenerate" | "revoke", kind: PreviewKind, id: string): Promise<unknown> {
@@ -19,7 +19,6 @@ async function send(op: "get" | "regenerate" | "revoke", kind: PreviewKind, id: 
   if (!response.ok) {
     const fromServer = typeof body?.error === "string" ? body.error : body?.error?.message ?? body?.message;
     if (fromServer) throw new Error(fromServer);
-    if (response.status === 409) throw new Error("Only drafts have a preview link. This item is no longer a draft.");
     throw new Error(`The preview link request failed (HTTP ${response.status}).`);
   }
   return body;
@@ -30,7 +29,7 @@ function asLink(body: unknown): PreviewLink | null {
   return value && typeof value.token === "string" && typeof value.path === "string" ? { token: value.token, path: value.path } : null;
 }
 
-/** The current link of a draft, or null when the item is not a draft. */
+/** The current link of an item in any status (created on first use). */
 export async function getPreviewLink(kind: PreviewKind, id: string): Promise<PreviewLink | null> {
   return asLink(await send("get", kind, id));
 }

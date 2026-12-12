@@ -37,10 +37,9 @@ export function BlogPreviewPanel({ blogId, status, slug, savedCount }: BlogPrevi
   let src: string | null = null;
   let emptyMessage = "Nothing to preview yet";
   if (blogId === null) emptyMessage = "Save the post first to preview it on a phone.";
-  else if (status === "archived") emptyMessage = "Archived posts are not visible.";
-  else if (status === "draft") {
+  else if (status !== "published") {
     src = link ? sameOriginPath(link) : null;
-    emptyMessage = "No preview link yet. Create one in the panel above.";
+    emptyMessage = "No private link yet. Create one in the panel above.";
   } else if (slug.trim()) src = `/${lang}/blog/${encodeURIComponent(slug.trim())}`;
   else emptyMessage = "Post slug missing";
 

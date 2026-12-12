@@ -6,12 +6,14 @@ import { ArrowDown, ArrowUp, ImageIcon, Loader2, Plus, Trash2, UploadCloud, X } 
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { EditorDialog } from "../EditorDialog";
+import { BlockScope } from "../BlockScope";
 import { Section } from "../Field";
 import { inputClass } from "../shared";
 import { uploadImageFile } from "../upload";
 import type { InTheBoxItem } from "../editor-state";
+import { editVariantBlock } from "../variant-content-state";
 import type { ProductEditorState } from "../useProductEditorState";
-import { moveOverlayRow, removeOverlayRow, type ProductTranslations } from "../localized-field";
+import { moveOverlayRow, removeOverlayRow, type ContentLocale, type LocalizedValue, type OverlayPath, type ProductTranslations } from "../localized-field";
 import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
 
 const move = <T,>(list: T[], from: number, to: number): T[] => {
@@ -24,19 +26,65 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 
 // In the box (plan M3.6): starts empty everywhere; each item is {label, image?}. The photo comes from the
 // product's photos or a new upload. M4: the EN | RU | KZ switch shows the same items in each language; RU/KZ edit only
-// the names, and deleting or moving an English item does the same to RU/KZ.
+// the names, and deleting or moving an English item does the same to RU/KZ. English can also be edited per variant
+// (BlockScope): a variant's list is text only and has no translations.
+type Restructure = (fn: (list: InTheBoxItem[]) => InTheBoxItem[], translations?: (t: ProductTranslations) => ProductTranslations) => void;
+
 export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEditorState } & LocaleProps) {
   const { form, update } = editor;
-  const { get, set } = useLocalizedFields(editor, locale);
+  const main = useLocalizedFields(editor, locale);
+  const productImages = form.images.map((image) => image.src);
+  const mainRestructure: Restructure = (fn, translations) =>
+    update((previous) => ({ ...previous, inTheBox: fn(previous.inTheBox), translations: translations ? translations(previous.translations) : previous.translations }));
+  return (
+    <div>
+      <TranslationBar editor={editor} window="box" locale={locale} onLocale={onLocale} />
+      {locale === "en" ? (
+        <BlockScope editor={editor} block="box">
+          {(scope) => {
+            const variantId = scope.variant?.id;
+            if (!variantId) return <BoxSection key={scope.scopeKey} locale={locale} items={form.inTheBox} photos productImages={productImages} get={main.get} set={main.set} restructure={mainRestructure} />;
+            const items: InTheBoxItem[] = scope.shown.inTheBox.map((label) => ({ label }));
+            const write = (next: InTheBoxItem[]) => update((previous) => editVariantBlock(previous, variantId, { inTheBox: next.map((item) => item.label) }));
+            return (
+              <BoxSection
+                key={scope.scopeKey}
+                locale={locale}
+                items={items}
+                photos={false}
+                productImages={productImages}
+                get={(path) => ({ value: items[Number(path[1])]?.label ?? "", fallback: "", missing: false })}
+                set={(path, value) => write(items.map((item, i) => (i === Number(path[1]) ? { ...item, label: value } : item)))}
+                restructure={(fn) => write(fn(items))}
+              />
+            );
+          }}
+        </BlockScope>
+      ) : (
+        <BoxSection locale={locale} items={form.inTheBox} photos productImages={productImages} get={main.get} set={main.set} restructure={mainRestructure} />
+      )}
+    </div>
+  );
+}
+
+interface BoxSectionProps {
+  locale: ContentLocale;
+  items: InTheBoxItem[];
+  /** The main model's items can have a photo each; a variant's list is text only. */
+  photos: boolean;
+  productImages: string[];
+  get: (path: OverlayPath) => LocalizedValue;
+  set: (path: OverlayPath, value: string) => void;
+  restructure: Restructure;
+}
+
+function BoxSection({ locale, items, photos, productImages, get, set, restructure }: BoxSectionProps) {
   const tr = useTranslations("products");
   const english = locale === "en";
   const structure = english ? undefined : tr("blocks.structureEnglish");
-  const items = form.inTheBox;
-  const restructure = (fn: (list: InTheBoxItem[]) => InTheBoxItem[], translations: (t: ProductTranslations) => ProductTranslations) =>
-    update((previous) => ({ ...previous, inTheBox: fn(previous.inTheBox), translations: translations(previous.translations) }));
+  const setItems = (next: InTheBoxItem[]) => restructure(() => next);
   const [picking, setPicking] = useState<number | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
-  const setItems = (next: InTheBoxItem[]) => update({ inTheBox: next });
   const patch = (index: number, value: Partial<InTheBoxItem>) =>
     setItems(items.map((item, i) => {
       if (i !== index) return item;
@@ -49,8 +97,6 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
   };
 
   return (
-    <div>
-    <TranslationBar editor={editor} window="box" locale={locale} onLocale={onLocale} />
     <Section
       id="in-the-box"
       title={tr("inTheBox.title")}
@@ -68,7 +114,7 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
             const label = get(["inTheBox", index]);
             return (
             <li key={index} className="flex items-center gap-3 px-3 py-2">
-              <button
+              {photos && <button
                 type="button"
                 disabled={!english}
                 title={structure}
@@ -82,7 +128,7 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
                 ) : (
                   <ImageIcon className="h-5 w-5" aria-hidden="true" />
                 )}
-              </button>
+              </button>}
               <div className="min-w-0 flex-1">
                 <label className="sr-only" htmlFor={`box-item-${index}`}>{tr("inTheBox.item", { number: index + 1 })}</label>
                 <input
@@ -107,12 +153,11 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
       <ItemPhotoDialog
         open={picking !== null}
         item={picking !== null ? items[picking] : undefined}
-        images={form.images.map((image) => image.src)}
+        images={productImages}
         onClose={() => setPicking(null)}
         onChoose={(src) => { if (picking !== null) patch(picking, { image: src }); setPicking(null); }}
       />
     </Section>
-    </div>
   );
 }
 

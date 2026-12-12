@@ -138,7 +138,7 @@ test("valid draft token resolves to the draft that the route renders",async()=>{
   assert.deepEqual(btarget,{kind:"blog",id:b.id});assert.equal((await cms.previewContent("blog",btarget.id)).title,b.title);
 });
 
-test("unknown, revoked, regenerated-old and post-publish tokens resolve to null (the route 404s)",async()=>{
+test("unknown, revoked and regenerated-old tokens resolve to null (the route 404s); publishing does not revoke",async()=>{
   assert.equal(await previews.resolve("x".repeat(43)),null);assert.equal(await previews.resolve("../etc"),null);
   const d=await draftProduct(),old=await previews.ensure(admin,{kind:"product",id:d.key});
   const fresh=await previews.regenerate(admin,{kind:"product",id:d.key});
@@ -146,7 +146,39 @@ test("unknown, revoked, regenerated-old and post-publish tokens resolve to null 
   await previews.revoke(admin,{kind:"product",id:d.key});assert.equal(await previews.resolve(fresh.token),null);
   const b=await draftBlog(),link=await previews.ensure(admin,{kind:"blog",id:b.id});assert.ok(await previews.resolve(link.token));
   await cms.save("blogs",admin,{...blog({status:"published"}),id:b.id,version:b.version,slug:b.slug});
-  assert.equal(await previews.resolve(link.token),null,"a published blog's token stops working");
+  assert.deepEqual(await previews.resolve(link.token),{kind:"blog",id:b.id},"a published blog's token keeps working");
+});
+
+test("published and archived products and blogs render through the preview reads",async()=>{
+  for(const status of ["published","archived"]){
+    const d=await draftProduct();await q("UPDATE products SET status=$2 WHERE public_key=$1",[d.key,status]);
+    await q("UPDATE product_variants SET status='active' WHERE product_id=$1",[d.uuid]);
+    const link=await previews.ensure(admin,{kind:"product",id:d.key}),target=await previews.resolve(link.token);
+    assert.equal((await products.getProductDetailPreview(target.id,"en")).title,d.name,status);
+    const b=await cms.save("blogs",admin,blog({status:"published"}));
+    if(status==="archived")await q("UPDATE pages SET status='archived' WHERE id=$1",[b.id]);
+    const bt=await previews.resolve((await previews.ensure(admin,{kind:"blog",id:b.id})).token);
+    assert.equal((await cms.previewContent("blog",bt.id)).title,b.title,status);
+  }
+});
+
+test("info page read for the private-link route: latest version, ru overlay, null for non-info pages",async()=>{
+  const {getInfoPageForPreview}=await import("../../src/server/cms/info-pages-read.ts");
+  const id=randomUUID();
+  await q("INSERT INTO pages(id,key,kind,slug,status) VALUES($1,$2,'info',$2,'draft')",[id,"info-"+id]);
+  const v=(await q("INSERT INTO page_versions(id,page_id,page_kind,version,title,body) VALUES(gen_random_uuid(),$1,'info',1,'Offer','<p>EN</p>') RETURNING id",[id])).rows[0].id;
+  await q("INSERT INTO page_version_translations(version_id,locale,content) VALUES($1,'ru',$2)",[v,JSON.stringify({title:"Оферта",body:"<p>RU</p>"})]);
+  assert.deepEqual(await getInfoPageForPreview(id,"en",database.pool),{id,title:"Offer",body:"<p>EN</p>"});
+  assert.deepEqual(await getInfoPageForPreview(id,"ru",database.pool),{id,title:"Оферта",body:"<p>RU</p>"});
+  assert.equal((await getInfoPageForPreview(id,"kk",database.pool)).title,"Offer","no kk overlay: English");
+  const b=await draftBlog();
+  assert.equal(await getInfoPageForPreview(b.id,"en",database.pool),null);
+  assert.equal(await getInfoPageForPreview("nope","en",database.pool),null);
+});
+
+test("sitemap and feed routes never mention the private link path",async()=>{
+  const files=["src/app/sitemap.ts",...(await import("node:child_process")).execFileSync("grep",["-rlEi","merchant|feed","src/app","--include=route.ts"],{cwd:root,encoding:"utf8"}).split("\n").filter(Boolean)];
+  for(const file of files)assert.doesNotMatch(await source(file),/preview/i,file+" must not list preview URLs");
 });
 
 test("public product and blog URLs of the draft give not-found (read layer)",async()=>{

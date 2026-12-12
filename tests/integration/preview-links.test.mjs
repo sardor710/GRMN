@@ -1,4 +1,4 @@
-// M1: draft preview links (token store, service, admin API). Harness copied from content-publishing.
+// M1: private links for any status (token store, service, admin API). Harness copied from content-publishing.
 // Task 18A: scheduled publishing on Task 08's versioned CMS, draft isolation, restoring a prior
 // version, slug redirects, rich-text sanitization, product-referenced merchandising collections,
 // and authorized scoped media uploads (MIME, magic bytes, size, checksum, expiring grant, immutable
@@ -59,6 +59,12 @@ const draftProduct=async()=>cms.save("products",admin,{name:"Preview item "+(++s
 const draftBlog=()=>cms.save("blogs",admin,blog({status:"draft"}));
 const publishBlog=b=>cms.save("blogs",admin,{...blog({status:"published"}),id:b.id,version:b.version,slug:b.slug});
 const product=id=>({kind:"product",id}),post=id=>({kind:"blog",id});
+const infoPage=async()=>{
+  const id=randomUUID();
+  await q("INSERT INTO pages(id,key,kind,slug,status) VALUES($1,$2,'info',$2,'draft')",[id,"info-"+id]);
+  await q("INSERT INTO page_versions(id,page_id,page_kind,version,title,body) VALUES(gen_random_uuid(),$1,'info',1,'Info page','<p>Hello</p>')",[id]);
+  return id;
+};
 
 test("migration creates preview_links and rejects a row with both targets",async()=>{
   assert.equal((await q("SELECT to_regclass('public.preview_links') AS t")).rows[0].t,"preview_links");
@@ -82,7 +88,9 @@ test("regenerate invalidates the old token",async()=>{
   assert.deepEqual(await previews.resolve(fresh.token),{kind:"product",id:p.id});
   assert.deepEqual(await previews.ensure(admin,product(p.id)),fresh);
   const published=await draftBlog();await publishBlog(published);
-  await rejectsWith(previews.regenerate(admin,post(published.id)),409);
+  const was=await previews.ensure(admin,post(published.id)),now=await previews.regenerate(admin,post(published.id));
+  assert.notEqual(now.token,was.token,"a published post can be regenerated");
+  assert.equal(await previews.resolve(was.token),null);
 });
 
 test("revoke makes resolve null",async()=>{
@@ -94,35 +102,65 @@ test("revoke makes resolve null",async()=>{
   assert.notEqual((await previews.ensure(admin,post(b.id))).token,link.token,"a new link after revoking");
 });
 
-test("publishing the product makes resolve null",async()=>{
+test("the link of a product survives publishing, archiving and going back to draft (no revoke trigger)",async()=>{
   const p=await draftProduct(),link=await previews.ensure(admin,product(p.id));
-  await q("UPDATE products SET status='published' WHERE public_key=$1",[p.id]);
-  assert.equal(await previews.resolve(link.token),null);
+  for(const status of ["published","archived","draft","published"]){
+    await q("UPDATE products SET status=$2 WHERE public_key=$1",[p.id,status]);
+    assert.deepEqual(await previews.resolve(link.token),{kind:"product",id:p.id},status);
+    assert.deepEqual(await previews.ensure(admin,product(p.id)),link,"ensure keeps the same live token in "+status);
+  }
 });
 
-test("publishing the blog makes resolve null",async()=>{
+test("the link of a blog survives publishing, archiving and unpublishing",async()=>{
   const b=await draftBlog(),link=await previews.ensure(admin,post(b.id));
   await publishBlog(b);
-  assert.equal(await previews.resolve(link.token),null);
+  for(const status of ["published","archived","draft"]){
+    await q("UPDATE pages SET status=$2 WHERE id=$1",[b.id,status]);
+    assert.deepEqual(await previews.resolve(link.token),{kind:"blog",id:b.id},status);
+  }
 });
 
-test("a product that is published and then set back to draft does not revive its old link",async()=>{
-  const p=await draftProduct(),old=await previews.ensure(admin,product(p.id));
-  await q("UPDATE products SET status='published' WHERE public_key=$1",[p.id]);
-  await q("UPDATE products SET status='draft' WHERE public_key=$1",[p.id]);
-  assert.equal(await previews.resolve(old.token),null,"the link that may already have been shared stays dead");
-  const fresh=await previews.ensure(admin,product(p.id));
-  assert.notEqual(fresh.token,old.token);
-  assert.deepEqual(await previews.resolve(fresh.token),{kind:"product",id:p.id});
+test("migration 0044 dropped the revoke triggers and function and allows pages.kind='info'",async()=>{
+  assert.equal((await q("SELECT count(*)::int AS n FROM pg_trigger WHERE tgname IN ('products_revoke_preview_links','pages_revoke_preview_links')")).rows[0].n,0);
+  assert.equal((await q("SELECT count(*)::int AS n FROM pg_proc WHERE proname='grmn_revoke_preview_links'")).rows[0].n,0);
+  const page=await infoPage();
+  assert.equal((await q("SELECT kind FROM pages WHERE id=$1",[page])).rows[0].kind,"info");
+  await assert.rejects(q("INSERT INTO pages(id,key,kind,status) VALUES(gen_random_uuid(),'bad-kind','nope','draft')"),e=>e.code==="23514");
 });
 
-test("a blog that is published and then unpublished does not revive its old link",async()=>{
-  const b=await draftBlog(),old=await previews.ensure(admin,post(b.id));
-  await publishBlog(b);
-  await q("UPDATE pages SET status='draft' WHERE id=$1",[b.id]);
-  assert.equal(await previews.resolve(old.token),null);
-  const fresh=await previews.ensure(admin,post(b.id));
-  assert.notEqual(fresh.token,old.token);
+test("a link for a published, an archived and a draft product works; a wrong or revoked token gives null",async()=>{
+  for(const status of ["published","archived","draft"]){
+    const p=await draftProduct();await q("UPDATE products SET status=$2 WHERE public_key=$1",[p.id,status]);
+    const link=await previews.ensure(admin,product(p.id));
+    assert.ok(link,status);assert.deepEqual(await previews.resolve(link.token),{kind:"product",id:p.id},status);
+    assert.equal(await previews.resolve(link.token+"x"),null);
+    await previews.revoke(admin,product(p.id));assert.equal(await previews.resolve(link.token),null);
+  }
+});
+
+test("a link for a published and an archived blog works",async()=>{
+  for(const status of ["published","archived"]){
+    const b=await draftBlog();await publishBlog(b);await q("UPDATE pages SET status=$2 WHERE id=$1",[b.id,status]);
+    const link=await previews.ensure(admin,post(b.id));
+    assert.deepEqual(await previews.resolve(link.token),{kind:"blog",id:b.id},status);
+  }
+});
+
+test("kind 'page' links an info page in any status, only info pages, and needs content:write",async()=>{
+  const page=await infoPage(),link=await previews.ensure(admin,{kind:"page",id:page});
+  assert.match(link.token,/^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(await previews.resolve(link.token),{kind:"page",id:page});
+  await q("INSERT INTO page_publications(page_id,version_id) SELECT page_id,id FROM page_versions WHERE page_id=$1",[page]);
+  for(const status of ["published","archived","draft"]){await q("UPDATE pages SET status=$2 WHERE id=$1",[page,status]);assert.deepEqual(await previews.resolve(link.token),{kind:"page",id:page},status);}
+  const fresh=await previews.regenerate(admin,{kind:"page",id:page});
+  assert.equal(await previews.resolve(link.token),null);assert.deepEqual(await previews.resolve(fresh.token),{kind:"page",id:page});
+  await previews.revoke(admin,{kind:"page",id:page});assert.equal(await previews.resolve(fresh.token),null);
+  const b=await draftBlog();
+  await rejectsWith(previews.ensure(admin,{kind:"page",id:b.id}),404,"NOT_FOUND");
+  await rejectsWith(previews.ensure(admin,{kind:"blog",id:page}),404,"NOT_FOUND");
+  await rejectsWith(previews.ensure(admin,{kind:"page",id:"not-a-uuid"}),404,"NOT_FOUND");
+  const asked=[],spy=(await import("../../src/server/content/preview-links.ts")).createPreviewLinkService({pool:database.pool,authorize:async(h,permission)=>{asked.push(permission);return authorize(h,permission);}});
+  await spy.ensure(admin,{kind:"page",id:page});assert.deepEqual(asked,["content:write"]);
 });
 
 test("resolve of an empty or unknown string is null",async()=>{
@@ -134,9 +172,9 @@ test("token has 43 chars of base64url (256 bits)",async()=>{
   assert.match(link.token,/^[A-Za-z0-9_-]{43}$/);
 });
 
-test("ensure on a published target returns null",async()=>{
+test("ensure on a published target returns a link; a missing target is 404",async()=>{
   const b=await draftBlog();await publishBlog(b);
-  assert.equal(await previews.ensure(admin,post(b.id)),null);
+  assert.ok(await previews.ensure(admin,post(b.id)));
   await rejectsWith(previews.ensure(admin,post(randomUUID())),404,"NOT_FOUND");
 });
 

@@ -5,7 +5,9 @@ import { AuthFailure } from "../auth/config.ts";
 import { adminDTO } from "../auth/admin-schemas.ts";
 import { readVariantConfiguration } from "../catalog/variant-sync.ts";
 import type { ListPage, PickerRow, ProductListRow, SkuRow, TaxonomyNode } from "../../contracts/admin-catalog.ts";
-import { parseVariantContent, parseVariantSeo, type VariantContent } from "../../lib/catalog/variant-content.ts";
+import { parseContentSources, parseVariantContent, parseVariantSeo, type ContentBlock, type VariantContent, type VariantContentSources } from "../../lib/catalog/variant-content.ts";
+import type { LinkedBlockInfo } from "../../lib/cms/types.ts";
+import { readLinkedByCounts, readLinkedContent } from "./variant-sources.ts";
 import { rekeyVariantTranslations } from "./product-translations.ts";
 import { searchWordsFromStored, type SearchWords } from "../../lib/catalog/search-words.ts";
 import { readCompatibility, type AccessoryLinkInput, type CompatibleAccessoryView, type CompatibleDeviceView, type CompatibleTypeView, type DeviceLinkInput, type TypeLinkInput } from "./compatibility.ts";
@@ -32,6 +34,8 @@ export interface EditorVariant {
   version: number; thumbnail: string | null;
   /** beta5 merge (Task 2.1): this variant's own content blocks (content_overrides); a present key is "Own". Absent = inherits all. */
   content?: VariantContent;
+  /** Migration 0045: blocks that follow another variant (a Custom block wins). Read-only echoes: `linkedContent` (source name/SKU/text) and `linkedByCount`. */
+  contentSources?: VariantContentSources; linkedContent?: Partial<Record<ContentBlock, LinkedBlockInfo>>; linkedByCount?: number;
   /** Owner 2026-11-23: this variant page's own SEO text per language (product_variants.seo); absent = generated. */
   seo?: Partial<Record<"en" | "ru" | "kk", { title?: string; description?: string }>>;
   /** Owner 2026-12-09: the model's own name (product page heading); absent = the product name. */
@@ -71,8 +75,11 @@ export async function loadEditorProduct(client: Query, productId: string, input:
     "SELECT DISTINCT ON (pm.variant_id) pm.variant_id,COALESCE(m.source_path,m.storage_key) AS path FROM product_media pm JOIN media_assets m ON m.id=pm.media_id AND m.status='ready' WHERE pm.product_id=$1 AND pm.variant_id IS NOT NULL ORDER BY pm.variant_id,pm.is_primary DESC,pm.position,pm.id", [productId])).rows.map(r => [r.variant_id, r.path]));
   const legacyVariants = Array.isArray(legacy.variants) ? legacy.variants as Record<string, unknown>[] : [];
   // beta5 merge: per-variant content (Task 2.1) and ru/kk overlays (Task 24), variant overlays keyed by stored id.
-  const overrideRows = (await client.query<{ id: string; content_overrides: unknown; seo: unknown; model_name: string | null }>("SELECT id::text AS id,content_overrides,seo,model_name FROM product_variants WHERE product_id=$1", [productId])).rows;
+  const overrideRows = (await client.query<{ id: string; content_overrides: unknown; content_sources: unknown; seo: unknown; model_name: string | null }>("SELECT id::text AS id,content_overrides,content_sources,seo,model_name FROM product_variants WHERE product_id=$1", [productId])).rows;
   const overrides = new Map(overrideRows.map(r => [r.id, parseVariantContent(r.content_overrides)]));
+  const contentSources = new Map(overrideRows.map(r => [r.id, parseContentSources(r.content_sources)]));
+  const linked = await readLinkedContent(client, new Map([...contentSources].filter(([, own]) => Object.keys(own).length)));
+  const linkedBy = await readLinkedByCounts(client, overrideRows.map(r => r.id));
   const variantSeo = new Map(overrideRows.map(r => [r.id, parseVariantSeo(r.seo)]));
   const modelNames = new Map(overrideRows.filter(r => r.model_name?.trim()).map(r => [r.id, String(r.model_name).trim()]));
   const storedTranslations = (await client.query<{ t: unknown }>("SELECT jsonb_object_agg(locale,content) AS t FROM product_translations WHERE product_id=$1", [productId])).rows[0]?.t;
@@ -89,6 +96,8 @@ export async function loadEditorProduct(client: Query, productId: string, input:
       ...(extra?.sourcePrice && typeof extra.sourcePrice === "object" ? { sourcePrice: extra.sourcePrice as Record<string, unknown> } : {}),
       version: variant.version, thumbnail: thumbs.get(variant.id) ?? null,
       ...(Object.keys(overrides.get(variant.id) ?? {}).length ? { content: overrides.get(variant.id) } : {}),
+      ...(Object.keys(contentSources.get(variant.id) ?? {}).length ? { contentSources: contentSources.get(variant.id), linkedContent: linked.get(variant.id) } : {}),
+      ...(linkedBy.get(variant.id) ? { linkedByCount: linkedBy.get(variant.id) } : {}),
       ...(Object.keys(variantSeo.get(variant.id) ?? {}).length ? { seo: variantSeo.get(variant.id) } : {}),
       ...(modelNames.has(variant.id) ? { modelName: modelNames.get(variant.id) } : {}),
     };

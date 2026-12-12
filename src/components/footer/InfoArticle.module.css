@@ -1,0 +1,42 @@
+/* Typography for editor-authored rich HTML (info pages, plan M2): headings, lists, tables, images, embeds. */
+.article { max-width: 760px; margin: 0 auto; padding: 48px 16px; }
+.title { margin: 0 0 32px; font-size: 36px; line-height: 1.15; color: #000; }
+.body { font-size: 17px; line-height: 1.65; color: #333; overflow-wrap: anywhere; }
+.body > * + * { margin-top: 1.1em; }
+.body h2 { margin-top: 1.8em; font-size: 26px; line-height: 1.2; color: #000; }
+.body h3 { margin-top: 1.6em; font-size: 21px; line-height: 1.25; color: #000; }
+.body h4 { margin-top: 1.4em; font-size: 18px; line-height: 1.3; color: #000; }
+.body h2, .body h3, .body h4 { font-weight: 700; }
+.body a { color: #007cc3; text-decoration: underline; }
+.body strong { font-weight: 700; }
+.body ul, .body ol { padding-left: 1.5em; }
+.body ul { list-style: disc; }
+.body ol { list-style: decimal; }
+.body li + li { margin-top: 0.4em; }
+.body blockquote { margin-left: 0; padding: 4px 0 4px 16px; border-left: 3px solid #000; color: #4d4d4d; }
+.body hr { border: 0; border-top: 1px solid #d9d9d9; }
+.body img { max-width: 100%; height: auto; }
+.body figure { margin-left: 0; margin-right: 0; }
+.body figure img { display: block; }
+.body figcaption { margin-top: 8px; font-size: 13px; color: #666; }
+.body .table, .body figure.table { overflow-x: auto; }
+.body table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.body th, .body td { padding: 8px 12px; border: 1px solid #d9d9d9; text-align: left; vertical-align: top; }
+.body th { background: #f2f2f2; font-weight: 700; }
+.body figure.image { text-align: center; }
+.body figure.image img { margin: 0 auto; }
+.body figure.table table { min-width: 480px; }
+.body > table { display: block; overflow-x: auto; }
+.body h1 { margin-top: 1.8em; font-size: 26px; line-height: 1.2; font-weight: 700; color: #000; }
+.body h5, .body h6 { margin-top: 1.4em; font-size: 16px; font-weight: 700; color: #000; }
+/* YouTube embeds (the sanitizer keeps only youtube.com/embed iframes): a responsive 16:9 box. */
+.body figure.media { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+.body figure.media iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+.body > iframe { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.body iframe { max-width: 100%; border: 0; }
+.body code { padding: 1px 4px; background: #f2f2f2; font-size: 0.92em; }
+@media (max-width: 640px) {
+  .article { padding: 32px 16px; }
+  .title { font-size: 28px; }
+  .body h2 { font-size: 22px; }
+}

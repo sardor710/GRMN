@@ -38,10 +38,9 @@ export function ProductMobilePreview({ productKey, status, productCode, savedCou
   let src: string | null = null;
   let emptyMessage = "Nothing to preview yet";
   if (productKey === null) emptyMessage = "Save the product first to preview it on a phone.";
-  else if (status === "archived") emptyMessage = "Archived products are not visible.";
-  else if (status === "draft") {
+  else if (status !== "published") {
     src = link ? sameOriginPath(link) : null;
-    emptyMessage = "No preview link yet. Create one in the panel above.";
+    emptyMessage = "No private link yet. Create one in the panel above.";
   } else if (productCode.trim()) src = `/${lang}${productPath(productCode.trim())}`;
   else emptyMessage = "Product code missing";
 

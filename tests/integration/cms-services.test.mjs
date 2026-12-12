@@ -98,6 +98,24 @@ test("keyset pages have bounded payloads and reject malformed or cross-resource 
   await assert.rejects(cms.list("products",admin,{cursor:"not-a-cursor"}),error=>error.status===400);
 });
 
+test("blog editor round trip: rich HTML (image, table, video, RU body) is sanitized on save and renders the same on the storefront",async()=>{
+  const { sanitizeBlogHtml }=await import("../../src/server/content/sanitize.ts");
+  const cms=await service(), slug=`synthetic-rich-blog-${++serial}`;
+  const html='<h2>Heading</h2><p>Text <strong>bold</strong><script>alert(1)</script></p><figure class="image"><img src="/uploads/blog/pic.jpg" alt="Pic"><figcaption>Cap</figcaption></figure><figure class="table"><table><tbody><tr><th>A</th><td>1</td></tr></tbody></table></figure><figure class="media"><oembed url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></oembed></figure>';
+  const saved=await cms.save("blogs",admin,{title:"Rich blog",slug,excerpt:"E",content:html,status:"published",author:"Synthetic editor",category:"Fitness",readingTime:"1 min read",translations:{ru:{title:"Богатый",content:"<p>Русский <em>текст</em></p><script>x()</script>"},kk:{}}});
+  const stored=(await cms.publicContent("blog",{slug})).items[0];
+  for(const content of [saved.content,stored.content]){
+    assert.ok(!/<script/i.test(content),content);
+    assert.match(content,/<h2>Heading<\/h2>/);assert.match(content,/<img src="\/uploads\/blog\/pic\.jpg" alt="Pic"/);assert.match(content,/<figure class="table"><table>/);
+    assert.match(content,/<iframe src="https:\/\/www\.youtube[^"]*\/embed\/dQw4w9WgXcQ/);
+    assert.equal(sanitizeBlogHtml(content),content,"the storefront's second pass changes nothing");
+  }
+  assert.equal(stored.translations.ru.content,"<p>Русский <em>текст</em></p>");
+  assert.equal(stored.translations.ru.title,"Богатый");
+  // An editor re-save of the stored HTML (what the form sends back) keeps it byte for byte.
+  const again=await cms.save("blogs",admin,{id:saved.id,version:saved.version,title:"Rich blog",slug,excerpt:"E",content:stored.content,status:"published",author:"Synthetic editor",translations:{ru:{content:stored.translations.ru.content},kk:{}}});
+  assert.equal(again.content,stored.content);
+});
 test("published content appends sealed revisions with optimistic conflicts and safe public projection",async()=>{
   const cms=await service(), slug=`synthetic-cms-blog-${++serial}`;
   const blog=await cms.save("blogs",admin,{title:"Synthetic blog",slug,content:"Plain content",status:"published",author:"Synthetic editor"});

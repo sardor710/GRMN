@@ -9,6 +9,7 @@ import { matchBreadcrumbCategories } from "../../../lib/admin/category-breadcrum
 import type { TaxonomyNode } from "../../../contracts/admin-catalog.ts";
 import { normalizeCategories, type CategoryRef } from "../../../lib/admin/taxonomy-tree.ts";
 import { SEARCH_WORD_LOCALES, joinSearchWords, searchWordsFromStored, splitSearchWords, type SearchWordLocale, type SearchWords } from "../../../lib/catalog/search-words.ts";
+import { cleanVariantContent } from "../../../lib/cms/variant-content-edit.ts";
 import { compatibilityCommand, compatibilityFromPayload, emptyCompatibility, type CompatibilityForm } from "./compatibility-state.ts";
 import { adoptLegacySpecOverlay, removeOverlayRow, savedTranslations, translationsFromPayload, type ProductTranslations } from "./localized-field.ts";
 
@@ -258,7 +259,7 @@ export function buildCommand(base: RawPayload, form: EditorForm, isNew: boolean)
     images: form.images,
     defaultImageId: form.defaultImageId,
     options: form.options,
-    variants: form.variants,
+    variants: form.variants.map(variant => (variant.content ? { ...variant, content: cleanVariantContent(variant.content) } : variant)),
     overviewHtml: form.overviewHtml,
     specGroups,
     specs: specGroups.flatMap(group => group.items),

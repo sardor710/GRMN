@@ -8,7 +8,8 @@ import { AuthFailure } from "../auth/config.ts";
 import type { ConcurrencyLimit } from "./limit.ts";
 import { PRODUCT_SPEC, isRecordTranslated, localizeRecord, resolveSeoText } from "../../i18n/translate-record.ts";
 import type { Locale } from "../../i18n/config.ts";
-import { effectiveVariantContent, localizeVariantOverride, parseVariantContent, parseVariantSeo, type ProductContentDTO, type VariantContent } from "../../lib/catalog/variant-content.ts";
+import { localizeVariantOverride, parseContentSources, parseVariantContent, parseVariantSeo, resolveVariantBlocks, type ProductContentDTO, type SourceVariantContent, type VariantContent } from "../../lib/catalog/variant-content.ts";
+import { productContentFromRow } from "../cms/variant-sources.ts";
 import { PRODUCT_HTML_FIELDS } from "../../lib/cms/product-input.ts";
 import { cardColors } from "../../lib/catalog/card-colors.ts";
 import { stableUuid } from "../cms/product-projection.ts";
@@ -228,6 +229,23 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     for(let i=0;i<keys.length;i+=100){const result=await select(queryInput({market,displayCurrency,locale:"en"}),{limit:100},keys.slice(i,i+100),campaigns);out.push(...result.rows.map(row=>card(row,result.fx,result.campaigns)));}
     return out;
   }
+  /**
+   * Migration 0045: the source variants some variant blocks follow (any variant of the viewed product, or a non-archived variant of a published product; others fall back to main): each one's OWN override and its
+   * parent product's blocks, in the page language (the source's ru/kk overlay, English where it has none). Unknown ids are absent.
+   */
+  async function sourceVariants(ids:string[],locale:Locale,viewedProductId:string):Promise<Map<string,SourceVariantContent>>{
+    if(!ids.length)return new Map();
+    const rows=(await pool.query("SELECT v.id::text AS id,v.sku,v.content_overrides,p.id::text AS product_id,p.specs,p.in_the_box,p.legacy_content->'overviewHtml' AS overview_html,p.legacy_content->'specGroups' AS spec_groups,p.legacy_content->'variants' AS editor_variants FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id=ANY($1::uuid[]) AND (p.id=$2::uuid OR (p.status='published' AND v.status<>'archived'))",[ids,viewedProductId])).rows;
+    const translated=locale==="en"?new Map<string,Record<string,unknown>>():await translationsFor([...new Set(rows.map(r=>String(r.product_id)))]);
+    return new Map(rows.map(r=>{
+      const english=productContentFromRow(r as never),withHtml={...english,overviewHtml:english.overviewHtml?.trim()?overviewForStorefront(english.overviewHtml):""},translations=translated.get(String(r.product_id)),own=parseVariantContent(r.content_overrides);
+      if(locale==="en"||!translations)return[String(r.id),{own,product:withHtml}] as [string,SourceVariantContent];
+      const local=localizeRecord({inTheBox:withHtml.inTheBox,specs:withHtml.specs,overviewHtml:withHtml.overviewHtml,specGroups:withHtml.specGroups,translations},locale,PRODUCT_SPEC);
+      const overlays=obj(obj(obj(translations)[locale]).variants),editorId=array(r.editor_variants).map(obj).find(e=>typeof e.id==="string"&&typeof e.sku==="string"&&e.sku.trim().toLowerCase()===String(r.sku).trim().toLowerCase())?.id;
+      const local_own=localizeVariantOverride(own,obj(overlays[typeof editorId==="string"?editorId:String(r.id)]??overlays[String(r.id)]).content,locale);
+      return[String(r.id),{own:local_own.overviewHtml!==undefined&&local_own.overviewHtml!==own.overviewHtml?{...local_own,overviewHtml:PRODUCT_HTML_FIELDS.overviewHtml(local_own.overviewHtml)}:local_own,product:{specs:local.specs,specGroups:local.specGroups,overviewHtml:local.overviewHtml,inTheBox:local.inTheBox}}] as [string,SourceVariantContent];
+    }));
+  }
   /** M5.6: overview HTML and spec groups live in legacy_content; only these two projected fields leave it. */
   async function productContent(productId:string):Promise<Pick<ProductDetailDTO,"overviewHtml"|"specGroups">>{
     const row=(await pool.query("SELECT legacy_content->'overviewHtml' AS overview_html,legacy_content->'specGroups' AS spec_groups FROM products WHERE id=$1",[productId])).rows[0]??{};
@@ -322,10 +340,11 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
       const editorial=obj((await pool.query("SELECT jsonb_build_object('variants',(SELECT jsonb_agg(jsonb_build_object('id',e->'id','sku',e->'sku')) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(legacy_content->'variants')='array' THEN legacy_content->'variants' ELSE '[]'::jsonb END) e),'options',CASE WHEN jsonb_typeof(legacy_content->'options')='array' THEN legacy_content->'options' ELSE '[]'::jsonb END) AS doc FROM products WHERE id=$1",[found.id])).rows[0]?.doc);
       // Owner 2026-11-23: editor option/value ids, to read RU/KK option names and values (variant pages' SEO).
       const editorOptions:EditorOption[]=array(editorial.options).flatMap(value=>{const o=obj(value);return typeof o.id==="string"&&typeof o.key==="string"?[{id:o.id,key:o.key,values:array(o.values).flatMap(x=>{const v=obj(x);return typeof v.id==="string"&&typeof v.label==="string"?[{id:v.id,label:v.label}]:[];})}]:[];});
-      const overrideRows=(await pool.query("SELECT id::text AS id,content_overrides,seo FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[])",[found.id,found.variants.map(v=>v.id)])).rows;
+      const overrideRows=(await pool.query("SELECT id::text AS id,content_overrides,content_sources,seo FROM product_variants WHERE product_id=$1 AND id=ANY($2::uuid[])",[found.id,found.variants.map(v=>v.id)])).rows;
       // Owner 2026-11-23: each variant page's own SEO text in the page language (absent = generated).
       const variantSeo=new Map<string,{title?:string;description?:string}>(overrideRows.flatMap(r=>{const own=parseVariantSeo(r.seo)[locale];return own?[[String(r.id),own] as [string,{title?:string;description?:string}]]:[];}));
       const overrides=new Map<string,VariantContent>(overrideRows.map(r=>[String(r.id),parseVariantContent(r.content_overrides)]));
+      const linkSources=new Map(overrideRows.map(r=>[String(r.id),parseContentSources(r.content_sources)])),sourceMap=await sourceVariants([...new Set([...linkSources.values()].flatMap(own=>Object.values(own)))],locale,found.id);
       const editorIds=new Map<string,string>(array(editorial.variants).flatMap(e=>{const v=obj(e);return typeof v.id==="string"&&typeof v.sku==="string"?[[v.sku.trim().toLowerCase(),v.id] as [string,string]]:[];}));
       const optionNames=Object.fromEntries((await pool.query("SELECT key,name FROM product_options WHERE product_id=$1 ORDER BY position,key",[found.id])).rows.map(r=>[String(r.key),String(r.name)]));
       // beta5 merge: overview HTML and grouped specs come from productContent() inside englishDetail (sanitized for the storefront).
@@ -341,7 +360,7 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
       const translatedLocales:Locale[]=["en",...(["ru","kk"] as const).filter(l=>translations&&isRecordTranslated({translations},l,["name","description"]))];
       // Task 2.1: each variant's effective content (own blocks replace the product's, absent keys inherit).
       const optionOrder=Object.entries(optionNames).map(([key,name])=>({key,name}));
-      const withVariants=(product:ProductContentDTO,localize?:(english:VariantContent,variant:VariantDTO)=>VariantContent,labels?:OptionLabelOverlay)=>detail.variants.map(v=>{const english=overrides.get(v.id)??{};return{...v,content:effectiveVariantContent(product,{content:localize?localize(english,v):english}),ownsOverview:english.overviewHtml!==undefined,optionValues:variantOptionValues(v.options,optionOrder,labels),...(variantSeo.has(v.id)?{seo:variantSeo.get(v.id)}:{})};});
+      const withVariants=(product:ProductContentDTO,localize?:(english:VariantContent,variant:VariantDTO)=>VariantContent,labels?:OptionLabelOverlay)=>detail.variants.map(v=>{const english=overrides.get(v.id)??{},resolved=resolveVariantBlocks(product,{id:v.id,content:localize?localize(english,v):english,sources:linkSources.get(v.id)},id=>sourceMap.get(id));return{...v,content:resolved.content,ownsOverview:english.overviewHtml!==undefined||(resolved.origins.overview.kind==="linked"&&resolved.origins.overview.explicit),optionValues:variantOptionValues(v.options,optionOrder,labels),...(variantSeo.has(v.id)?{seo:variantSeo.get(v.id)}:{})};});
       if(locale==="en"||!translations)return{...detail,translatedLocales,variants:withVariants({specs:detail.specs,specGroups:detail.specGroups,overviewHtml:detail.overviewHtml,inTheBox:detail.inTheBox})};
       const local=localizeRecord({name:detail.name,description:detail.description,specs:detail.specs,features:detail.features.map(f=>({title:f.title,body:f.body})),inTheBox:detail.inTheBox,overviewHtml:detail.overviewHtml,specGroups:detail.specGroups,translations},locale,PRODUCT_SPEC);
       const seoTitle=resolveSeoText({seoTitle:detail.seo?.title,name:detail.name,translations} as {translations?:unknown},locale,["seoTitle","name"]);

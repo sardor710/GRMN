@@ -1,5 +1,6 @@
 "use client";
 
+import { BLOCK_LABELS, variantBlockBadges } from "./variant-content-state";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, Images, Loader2, Star, Trash2, UploadCloud, X } from "lucide-react";
@@ -94,7 +95,9 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
   // (archived instead when an order references them). A product keeps at least one variant.
   const removeIds = useCallback((ids: ReadonlySet<string>, question: string) => {
     if (ids.size >= variants.length) { window.alert(t("variants.table.needOne")); return; }
-    if (!window.confirm(question)) return;
+    // Migration 0045: other variants (anywhere) that follow a deleted variant fall back to the main model's text.
+    const followers = variants.filter((variant) => ids.has(variant.id)).reduce((total, variant) => total + (variant.linkedByCount ?? 0), 0);
+    if (!window.confirm(followers ? `${question} ${t("variants.table.followersWarning", { count: followers })}` : question)) return;
     const next = removeVariants(variants, ids);
     if (next === variants) return;
     onChange(() => next);
@@ -217,6 +220,9 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
       <p className="mt-2 text-[12px] text-[#666]">
         {t.rich("variants.table.footer", { star: () => <Star className="inline h-3 w-3 fill-black align-[-1px]" aria-hidden="true" /> })}
       </p>
+      <p className="mt-1 text-[12px] text-[#666]">
+        A variant&apos;s own Overview, Specs and In the box text is edited in those tabs (pick the variant at the top). Badges above show which blocks are custom or linked. Deleting or archiving a variant that others follow makes them show their main model&apos;s text.
+      </p>
 
       {selectedIds.size > 0 && (
         <BulkBar
@@ -301,6 +307,11 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
               <span aria-hidden="true" data-status-dot className={cn("h-2 w-2 rounded-none", ready ? "bg-[#9aa62a]" : blocker === "draft" || blocker === "archived" ? "border border-[#8c8c8c]" : "bg-[#c20f2f]")} />
               {ready ? readyLabel : t(`variants.blocker.${blocker}`)}
             </span>
+            {variantBlockBadges(variant).map((badge) => (
+              <span key={badge.block} title={badge.missing ? "The linked variant was removed; the main model's text is shown" : badge.kind === "linked" ? "Follows another variant's text" : "Has its own text"} className={cn("border px-1.5 py-px text-[11px] leading-[16px]", badge.missing ? "border-[#c20f2f] text-[#a30d28]" : "border-[#d9d9d9] text-[#333]")}>
+                {BLOCK_LABELS[badge.block]}: {badge.missing ? "link lost" : badge.kind}
+              </span>
+            ))}
           </div>
         </div>
         <div className="flex items-center justify-end lg:order-last">

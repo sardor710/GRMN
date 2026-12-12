@@ -12,8 +12,10 @@ import { defaultImageSrc, validateForm } from "./editor-state";
 import { GarminImportDialog } from "./GarminImportDialog";
 import { EditorDialog } from "./EditorDialog";
 import { ProductMobilePreview } from "./ProductMobilePreview";
+import { ShareLinkButton } from "@/components/admin/preview/ShareLinkButton";
 import { ProductPreviewModal } from "./ProductPreviewModal";
 import { useProductEditorState, type EditorTab } from "./useProductEditorState";
+import { activeTarget, contentCounts, groupsOf, shownContent } from "./variant-content-state";
 import { compatibilityCount, fineAccessoryLinks } from "./compatibility-state";
 import { CompatibilityTab } from "./tabs/CompatibilityTab";
 import { GeneralTab } from "./tabs/GeneralTab";
@@ -124,14 +126,16 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
     setNotice({ tone: "info", text: t("editor.imported") });
   };
 
-  const rows = form.specGroups.reduce((total, group) => total + group.items.length, 0);
+  const target = activeTarget(form, editor.contentTarget);
+  const { rows, box } = contentCounts(form, target);
+  const shown = shownContent(form, target);
   const tabs: { id: EditorTab; label: string; count?: number; gap?: boolean }[] = [
     { id: "general", label: t("tabs.general") },
     { id: "media", label: t("tabs.media"), count: form.images.length },
     { id: "variants", label: t("tabs.variants"), count: form.variants.length },
     { id: "specs", label: t("tabs.specs"), count: rows },
     { id: "overview", label: t("tabs.overview") },
-    { id: "box", label: t("tabs.box"), count: form.inTheBox.length },
+    { id: "box", label: t("tabs.box"), count: box },
     { id: "accessories", label: t("tabs.accessories"), count: compatibilityCount(form.compatibility, fineAccessoryLinks(editor.base)) + form.related.length },
     { id: "seo", label: t("tabs.seo") },
     { id: "search", label: t("tabs.search"), count: splitSearchWords(form.searchWords.en).length + splitSearchWords(form.searchWords.ru).length + splitSearchWords(form.searchWords.kk).length },
@@ -188,6 +192,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">Mobile</span>
           </Button>
+          <ShareLinkButton kind="product" id={editor.productKey} status={savedStatus} />
         </div>
       </header>
 
@@ -326,9 +331,10 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
           defaultImageId: form.defaultImageId,
           options: form.options,
           variants: form.variants,
-          overviewHtml: form.overviewHtml,
-          specGroups: form.specGroups,
-          inTheBox: form.inTheBox,
+          // The preview follows the variant chosen in the Overview / Specs / In the box tabs.
+          overviewHtml: shown.overviewHtml,
+          specGroups: target ? groupsOf(shown) : form.specGroups,
+          inTheBox: target ? shown.inTheBox.map((label) => ({ label })) : form.inTheBox,
         }}
       />
     </div>
