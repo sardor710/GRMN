@@ -139,6 +139,22 @@
 .overview :global(.ov-banner img) { width: 100%; }
 .overview :global(.ov-banner .ov-mobile) { display: none; }
 
+/* The admin CKEditor wraps every picture in <figure class="image"> when a product overview is saved, and drops the
+   .ov-banner wrapper of a banner that has no text. Both must look exactly like the imported markup: the figure
+   around a desktop/mobile banner picture takes no box (no 24px margin, no empty figure left behind where the other
+   picture is hidden), and a banner picture outside .ov-banner still fills the width and swaps on phones. */
+.overview :global(figure.image:has(> img.ov-desktop)),
+.overview :global(figure.image:has(> img.ov-mobile)),
+.overview :global(.ov-banner > figure.image) { display: contents; }
+
+.overview :global(img.ov-desktop),
+.overview :global(img.ov-mobile),
+.overview :global(figure.image img.ov-desktop),
+.overview :global(figure.image img.ov-mobile) { display: block; width: 100%; max-width: 100%; margin: 0; }
+
+.overview :global(img.ov-mobile),
+.overview :global(figure.image img.ov-mobile) { display: none; }
+
 .overview :global(.ov-banner-text) {
   position: absolute;
   inset: 0;
@@ -512,6 +528,10 @@
   .overview :global(.ov-headline) { padding: 32px 16px; }
   .overview :global(.ov-banner .ov-desktop) { display: none; }
   .overview :global(.ov-banner .ov-mobile) { display: block; }
+  .overview :global(img.ov-desktop),
+  .overview :global(figure.image img.ov-desktop) { display: none; }
+  .overview :global(img.ov-mobile),
+  .overview :global(figure.image img.ov-mobile) { display: block; }
   .overview :global(.ov-banner-text),
   .overview :global(.ov-banner.ov-align-right .ov-banner-text) {
     width: 100%;
