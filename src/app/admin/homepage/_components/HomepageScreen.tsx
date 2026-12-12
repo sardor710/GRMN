@@ -36,6 +36,7 @@ import type {
 import { IMAGE_DIMENSION_SPECS } from "@/lib/cms/homepage-schema";
 import { moveEntry, removeEntry, setEntryArchived, type HomepageEntryRef } from "@/lib/cms/homepage-archive";
 import { HomepageImageField } from "./HomepageImageField";
+import { HeroCropEditor } from "@/components/admin/homepage/HeroCropEditor";
 import { CAROUSEL_BADGES, badgeCode, type CarouselBadgeCode } from "@/lib/cms/carousel-badges";
 
 /** Admin preview chip: black like the storefront's garmin.ae starburst; SALE in Garmin cyan. */
@@ -996,7 +997,7 @@ export default function AdminHomepagePage() {
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>Use WebP.</li>
               <li>Product cards: 800 × 800 px, product centred on a plain background.</li>
-              <li>Hero slides: 1920 × 800 px, subject in the centre 60% so it is not cropped on phones.</li>
+              <li>Hero slides: 1920 × 800 px, subject in the centre 60% so it is not cropped on phones. The phone crop can be adjusted per banner in the banner editor.</li>
             </ul>
           </div>
         </div>
@@ -1059,6 +1060,19 @@ export default function AdminHomepagePage() {
               }}
               target="1920 × 800 px"
               aspect="banner"
+            />
+
+            <HeroCropEditor
+              banner={editingBanner.data}
+              onChange={(mobileCrop) =>
+                setEditingBanner((prev) => {
+                  if (!prev) return prev;
+                  // Reset removes the key instead of saving undefined/null.
+                  const data = { ...prev.data };
+                  delete data.mobileCrop;
+                  return { ...prev, data: mobileCrop ? { ...data, mobileCrop } : data };
+                })
+              }
             />
 
             <div>
