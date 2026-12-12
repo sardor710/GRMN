@@ -4,7 +4,7 @@ import { cmsBackend, readLegacyKztPerUsd, readProduct, readProductsPage } from "
 import { isLegacyUsdProduct, withStorefrontPrices } from "@/lib/legacy-prices";
 import { getCatalogService } from "@/server/catalog/runtime";
 import { catalogCardView } from "@/lib/public-catalog";
-import type { ProductQuery } from "@/contracts/commerce";
+import type { ProductDetailDTO, ProductQuery } from "@/contracts/commerce";
 import type { CMSProduct } from "@/lib/cms/types";
 import { usesCmsDetail } from "@/lib/cms/product-variants";
 import type { Locale } from "@/i18n/config";
@@ -479,6 +479,28 @@ export async function buildDetailFromCms(p: CMSProduct, locale: Locale = "en"): 
 }
 
 
+/** The storefront's ProductDetail of a PostgreSQL catalog DTO; `editorialId` is the id the page was opened with (the hand-built Fenix 8 copy). */
+function postgresProductDetail(detail:ProductDetailDTO,editorialId:string):ProductDetail{
+    const view=catalogCardView(detail),editorial=editorialId==="1228429"?fenix8Detail:undefined;
+    return {id:detail.publicKey,productCode:detail.productCode,title:detail.name,subtitle:detail.description,partNumber:detail.variants.find(v=>v.id===detail.selectedVariantId)?.sku??detail.variants[0]?.sku??"",price:view.price,priceLabel:view.priceLabel,currency:"KZT",purchasable:view.purchasable,badge:view.badge,commerce:detail,
+      // M4.7: the primary category path; products without a primary category keep the editorial or Smartwatches crumb.
+      breadcrumb:detail.breadcrumb?.length?detail.breadcrumb.map(c=>({label:c.name,href:`/c/${c.slug}`})):editorial?.breadcrumb??[{label:"Smartwatches",href:"/c/wearables-smartwatches"}],
+      gallery:detail.gallery.map(m=>({view:m.alt||detail.name,src:m.url})),
+      caseSizes:[],defaultCaseSize:"",versions:[],defaultVersion:"",colors:[],
+      features:detail.features.length?detail.features.map(f=>({title:f.title,body:f.body,image:f.image?.url})):editorial?.features??[],specs:detail.specs.length?detail.specs:editorial?.specs??[],inTheBox:detail.inTheBox.length?detail.inTheBox:editorial?.inTheBox??[],related:detail.relatedProductKeys??[],
+      // M5.6: overview, grouped specs and in-the-box photos from the Postgres catalog.
+      ...(detail.overviewHtml?{overviewHtml:detail.overviewHtml}:{}),...(detail.specGroups?.length?{specGroups:detail.specGroups}:{}),...(detail.inTheBoxItems?.length?{inTheBoxItems:detail.inTheBoxItems}:{})};
+}
+/**
+ * Draft preview (preview links): the same ProductDetail for a product in any status, by public key. PostgreSQL only; the
+ * legacy JSON CMS has no drafts to preview. Only the preview route calls it, behind a token that resolves to a draft.
+ */
+export async function getProductDetailPreview(publicKey:string,locale:Locale="en"):Promise<ProductDetail|undefined>{
+  if(cmsBackend()!=="postgres")return undefined;
+  const detail=await getCatalogService().getProductPreview(publicKey,"default","KZT",locale);
+  return detail?postgresProductDetail(detail,publicKey):undefined;
+}
+
 /**
  * The product page's read. PostgreSQL: `id` is a public key, or with `{ byCode: true }` a product code (/p/{code});
  * the two are never mixed (review fix: a numeric public key must not resolve as another product's code). Legacy
@@ -488,15 +510,7 @@ export async function getProductDetail(id: string, locale: Locale = "en", { byCo
   if(cmsBackend()==="postgres"){
     if(byCode&&!isProductCode(id))return undefined;
     const catalog=getCatalogService(),detail=byCode?await catalog.getProductByCode(id,"default","KZT",locale):await catalog.getProductByPublicKey(id,"default","KZT",locale);if(!detail)return undefined;
-    const view=catalogCardView(detail),editorial=id==="1228429"?fenix8Detail:undefined;
-    return {id:detail.publicKey,productCode:detail.productCode,title:detail.name,subtitle:detail.description,partNumber:detail.variants.find(v=>v.id===detail.selectedVariantId)?.sku??detail.variants[0]?.sku??"",price:view.price,priceLabel:view.priceLabel,currency:"KZT",purchasable:view.purchasable,badge:view.badge,commerce:detail,
-      // M4.7: the primary category path; products without a primary category keep the editorial or Smartwatches crumb.
-      breadcrumb:detail.breadcrumb?.length?detail.breadcrumb.map(c=>({label:c.name,href:`/c/${c.slug}`})):editorial?.breadcrumb??[{label:"Smartwatches",href:"/c/wearables-smartwatches"}],
-      gallery:detail.gallery.map(m=>({view:m.alt||detail.name,src:m.url})),
-      caseSizes:[],defaultCaseSize:"",versions:[],defaultVersion:"",colors:[],
-      features:detail.features.length?detail.features.map(f=>({title:f.title,body:f.body,image:f.image?.url})):editorial?.features??[],specs:detail.specs.length?detail.specs:editorial?.specs??[],inTheBox:detail.inTheBox.length?detail.inTheBox:editorial?.inTheBox??[],related:detail.relatedProductKeys??[],
-      // M5.6: overview, grouped specs and in-the-box photos from the Postgres catalog.
-      ...(detail.overviewHtml?{overviewHtml:detail.overviewHtml}:{}),...(detail.specGroups?.length?{specGroups:detail.specGroups}:{}),...(detail.inTheBoxItems?.length?{inTheBoxItems:detail.inTheBoxItems}:{})};
+    return postgresProductDetail(detail,id);
   }
   const cms = await getCMSProduct(id, locale);
   // Only products with variants or an overview get the CMS page; legacy products keep their hand-built page

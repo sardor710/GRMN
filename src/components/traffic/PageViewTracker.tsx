@@ -9,6 +9,8 @@ import { usePathname } from "next/navigation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCALES = new Set(["en", "ru", "kk"]);
+// Draft preview links carry a secret token in the path (/{lang}/preview/{token}): never counted, never sent.
+const PREVIEW_PATH = /^\/(?:[a-z]{2}\/)?preview\//;
 
 // Beacons go out one after another: the first one's response sets the visit cookies, and a quick second
 // page (a tap before that response on a slow phone) must carry them, or it would count as a new visitor.
@@ -27,6 +29,8 @@ export function PageViewTracker() {
     const key = pathname;
     if (last.current === key) return; // React strict mode runs effects twice in development
     last.current = key;
+    // So no traffic row, beacon or server log ever contains the token (the preview page also sends no Referer).
+    if (PREVIEW_PATH.test(pathname ?? "")) return;
     const url = window.location.href;
     const productId = document.querySelector<HTMLElement>("[data-grmn-product]")?.dataset.grmnProduct;
     const lang = document.documentElement.lang;

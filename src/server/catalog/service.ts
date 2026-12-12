@@ -123,6 +123,20 @@ const offersSQL = `JOIN products p ON p.id=selected.id
  ) ORDER BY v.is_default DESC,v.id) AS variants ${variantsFrom}) offers ON offers.variants IS NOT NULL
  CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
 
+// Draft preview (preview links): the same display columns for ONE product whatever its status, with every variant that is
+// not archived (draft ones included), its price when an active one exists (0 otherwise) and no eligibility filter.
+// Only reachable through getProductPreview; every public read keeps `offersSQL`.
+const previewVariantsSQL = `JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',v.id,'sku',v.sku,'barcode',v.barcode,'name',v.name,'isDefault',v.is_default,'amount',COALESCE(pr.amount_minor,0)::text,'compare',pr.compare_at_minor::text,
+ 'options',COALESCE((SELECT jsonb_object_agg(po.key,ov.label) FROM variant_option_values vo JOIN product_options po ON po.id=vo.option_id JOIN option_values ov ON ov.id=vo.option_value_id WHERE vo.variant_id=v.id),'{}'),
+ 'optionValueIds',COALESCE((SELECT jsonb_agg(vo.option_value_id) FROM variant_option_values vo WHERE vo.variant_id=v.id),'[]'),
+ 'availability',${stateSQL},
+ 'gallery',CASE WHEN EXISTS(SELECT 1 FROM product_media pm WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR pm.variant_id IS NULL)) THEN COALESCE((SELECT jsonb_agg(im.image) FROM (${imageSQL}) im),'[]') ELSE CASE WHEN p.legacy_content->>'image' IS NOT NULL THEN jsonb_build_array(jsonb_build_object('url',p.legacy_content->>'image','alt',p.name)) ELSE '[]' END END
+ ) ORDER BY v.is_default DESC,v.id) AS variants
+ FROM product_variants v LEFT JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$1
+ CROSS JOIN LATERAL (SELECT count(*) AS known,COALESCE(sum(ib.on_hand-ib.reserved),0) AS free FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) balance
+ WHERE v.product_id=p.id AND v.status<>'archived') offers ON offers.variants IS NOT NULL
+ CROSS JOIN LATERAL (SELECT item AS offer FROM jsonb_array_elements(offers.variants) item ORDER BY (item->>'availability'='available') DESC,(item->>'amount')::bigint,item->>'id' LIMIT 1) chosen`;
+
 // `listingLimit` (Task 21B follow-up) caps concurrent listings only: key, product and redirect reads stay
 // uncapped, so a burst of listings cannot starve product pages of pool connections.
 export function createCatalogService({pool,publicMarkets=["default"],listingLimit}:{pool:Pick<Pool,"query">;publicMarkets?:readonly string[];listingLimit?:ConcurrencyLimit}) {
@@ -198,8 +212,14 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
       FROM product_options po LEFT JOIN option_values ov ON ov.option_id=po.id WHERE po.product_id=$1 GROUP BY po.id ORDER BY po.position,po.key`,[productId])).rows;
     return rows.map(r=>({key:String(r.key),name:String(r.name),display:r.display==="swatch"||r.display==="dropdown"?r.display:"buttons",values:array(r.values).map(value=>{const v=obj(value);return{label:String(v.label),swatchColor:typeof v.swatchColor==="string"?v.swatchColor:null,swatchImage:swatchImage(v.swatchImage)};})}));
   }
-  async function englishDetail(publicKey:string,market:string,displayCurrency:DisplayCurrency):Promise<BaseDetail|null>{
-      parse(text,publicKey);const q=queryInput({market,displayCurrency,locale:"en"}),result=await select(q,{limit:1},[publicKey]),row=result.rows[0];if(!row)return null;
+  /** One product by public key for the draft preview: no status, offer or variant filters (see previewVariantsSQL). */
+  async function selectPreview(q:ReturnType<typeof queryInput>,publicKey:string):Promise<{rows:Row[];fx:ExchangeRateSnapshotDTO|null}>{
+    const fx=await rate(q.displayCurrency);
+    const rows=(await pool.query(`WITH selected AS (SELECT p.id,to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_key,NULL::bigint AS amount FROM products p WHERE p.public_key=$2) SELECT ${pageColumns} FROM selected JOIN products p ON p.id=selected.id ${previewVariantsSQL}`,[q.market,publicKey])).rows;
+    return{rows,fx};
+  }
+  async function englishDetail(publicKey:string,market:string,displayCurrency:DisplayCurrency,preview=false):Promise<BaseDetail|null>{
+      parse(text,publicKey);const q=queryInput({market,displayCurrency,locale:"en"}),result=preview?await selectPreview(q,publicKey):await select(q,{limit:1},[publicKey]),row=result.rows[0];if(!row)return null;
       const relations=(await pool.query(`SELECT p.public_key,r.relation_type FROM product_relations r JOIN products p ON p.id=r.target_product_id WHERE r.source_product_id=$1 AND p.status='published' AND EXISTS(SELECT 1 FROM product_variants v JOIN prices pr ON pr.variant_id=v.id AND pr.is_active AND pr.currency='KZT' AND pr.market=$2 WHERE v.product_id=p.id AND v.status='active') ORDER BY r.position,p.id LIMIT 100`,[row.id,market])).rows;
       const variants:VariantDTO[]=array(row.variants).map(value=>{const v=obj(value);return{id:String(v.id),sku:String(v.sku),...(typeof v.barcode==="string"&&v.barcode.trim()?{barcode:v.barcode.trim()}:{}),name:v.name==null?"":String(v.name),options:Object.fromEntries(Object.entries(obj(v.options)).filter((pair):pair is [string,string]=>typeof pair[1]==="string")),price:price(v,result.fx),availability:v.availability as Availability,gallery:array(v.gallery).map(media).filter((x):x is MediaDTO=>x!==null)};});
       const defaultVariantId=String(obj(array(row.variants).find(v=>obj(v).isDefault===true)??array(row.variants)[0]).id),selectedVariantId=initialVariantId(variants,{defaultId:defaultVariantId})??String(obj(row.offer).id);
@@ -252,6 +272,20 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     },
     async getProductByPublicKey(publicKey:string,market:string,displayCurrency:DisplayCurrency,locale:Locale="en"):Promise<ProductDetailDTO|null>{
       const english=await englishDetail(publicKey,market,displayCurrency);if(!english)return null;
+      return localizedDetail(english,locale);
+    },
+    /**
+     * Draft preview (preview links, M2): the product by public key in any status, with draft variants and without an active
+     * price. Never used by a public path: only the preview route reaches it, behind a token that resolves to a draft.
+     */
+    async getProductPreview(publicKey:string,market:string,displayCurrency:"KZT",locale:Locale="en"):Promise<ProductDetailDTO|undefined>{
+      const english=await englishDetail(publicKey,market,displayCurrency,true);if(!english||!english.variants.length)return undefined;
+      return localizedDetail(english,locale);
+    },
+  };
+  // The language overlay shared by the public detail read and the draft preview.
+  async function localizedDetail(english:BaseDetail,locale:Locale):Promise<ProductDetailDTO>{
+    {
       // Owner 2026-11-22: breadcrumb and Accessories tab headings use the category names of the page's language.
       const names=await localizedCategoryNames(pool,locale),localCrumb=(crumb:{slug:string;name:string})=>({...crumb,name:names.get(crumb.slug)??crumb.name});
       const found=names.size?{...english,breadcrumb:english.breadcrumb?.map(localCrumb),compatibleAccessories:english.compatibleAccessories?.map(a=>a.group?{...a,group:localCrumb(a.group)}:a)}:english;
@@ -292,7 +326,7 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
         ...(local.overviewHtml?{overviewHtml:local.overviewHtml}:{}),...(local.specGroups?{specGroups:local.specGroups}:{}),
         features:detail.features.map((f,i)=>({...f,title:local.features[i]?.title??f.title,body:local.features[i]?.body??f.body})),
         ...(detail.seo?{seo:{...detail.seo,title:seoTitle??local.name,description:resolveSeoText({seoDescription:detail.seo.description,description:detail.description,translations} as {translations?:unknown},locale,["seoDescription","description"])??local.description}}:{})};
-    },
-  };
+    }
+  }
   return api;
 }
