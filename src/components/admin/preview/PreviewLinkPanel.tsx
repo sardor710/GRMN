@@ -29,6 +29,8 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
   // The token does not depend on the language, so a language switch only rebuilds the URL (no refetch, no race with Regenerate).
   const url = link ? `${window.location.origin}/${lang}/preview/${link.token}` : null;
 
+  // Loading and resetting on a target change are the point of this effect.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setError(null);
     setCopied(false);
@@ -45,6 +47,7 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
     );
     return () => { cancelled = true; };
   }, [kind, id, active]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => { onLink?.(url); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
 
