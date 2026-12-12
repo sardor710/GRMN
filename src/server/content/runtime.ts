@@ -9,6 +9,7 @@ import { requirePermission, requireStaffPrincipal } from "../auth/principal.ts";
 import type { Permission } from "../context.ts";
 import { cmsBackend } from "../cms/source.ts";
 import { createPublishingService } from "./publishing.ts";
+import { createPreviewLinkService, type PreviewKind } from "./preview-links.ts";
 import { createMediaService, MAX_IMAGE_BYTES, readPublicMedia } from "./media.ts";
 import { requestURL } from "../auth/request-url.ts";
 
@@ -30,7 +31,7 @@ function ready() {
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw new AuthFailure("DEPENDENCY_UNAVAILABLE", 503, "Content services are not available");
   const authorize = async (headers: Headers, permission: Permission) => { await requireStaffPrincipal(runtime, headers); return requirePermission(runtime, headers, permission); };
   const pool = getDatabase().pool;
-  return { publishing: createPublishingService({ pool, authorize }), media: createMediaService({ pool, authorize, secret, storageDir: mediaStorageDir() }), baseURL: new URL(process.env.AUTH_BASE_URL!).origin };
+  return { publishing: createPublishingService({ pool, authorize }), previews: createPreviewLinkService({ pool, authorize }), media: createMediaService({ pool, authorize, secret, storageDir: mediaStorageDir() }), baseURL: new URL(process.env.AUTH_BASE_URL!).origin };
 }
 function sameOrigin(request: Request, baseURL: string) {
   const url = requestURL(request, baseURL);
@@ -41,7 +42,7 @@ function sameOrigin(request: Request, baseURL: string) {
 
 export async function handleContentRequest(request: Request): Promise<Response> {
   try {
-    const { publishing, baseURL } = ready(), url = sameOrigin(request, baseURL);
+    const { publishing, previews, baseURL } = ready(), url = sameOrigin(request, baseURL);
     const params = [...url.searchParams];
     if (request.method === "GET") {
       if (params.length !== 1 || params[0][0] !== "pageId") bad();
@@ -59,9 +60,24 @@ export async function handleContentRequest(request: Request): Promise<Response> 
       case "change_slug": return adminJSON(await publishing.changeSlug(request.headers, rest));
       case "save_collection": return adminJSON(await publishing.saveCollection(request.headers, rest));
       case "publish_collection": return adminJSON(await publishing.publishCollection(request.headers, rest));
+      case "preview_link": {
+        const { op, ...target } = rest;
+        if (op === "get") return adminJSON((await previews.ensure(request.headers, target as never)) ?? { token: null, path: null });
+        if (op === "regenerate") return adminJSON(await previews.regenerate(request.headers, target as never));
+        if (op === "revoke") { await previews.revoke(request.headers, target as never); return adminJSON({ ok: true }); }
+        return bad();
+      }
       default: return bad();
     }
   } catch (error) { return authErrorResponse(error); }
+}
+
+/** Public preview page: the token's target while it is still a draft, else null. Null on the legacy backend and for malformed input. */
+export async function resolvePreviewLink(token: string): Promise<{ kind: PreviewKind; id: string } | null> {
+  if (typeof token !== "string" || token.length < 1 || token.length > 100) return null;
+  if (cmsBackend() !== "postgres") return null;
+  const pool = getDatabase().pool;
+  return createPreviewLinkService({ pool, authorize: async () => { throw new AuthFailure("FORBIDDEN", 403, "Forbidden"); } }).resolve(token);
 }
 
 export async function handleMediaRequest(request: Request): Promise<Response> {

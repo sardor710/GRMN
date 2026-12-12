@@ -97,3 +97,13 @@ export const translationMemory = pgTable("translation_memory", {
   model: text("model").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.sourceSha256, t.locale] }),
   check("translation_memory_valid", sql`${t.locale} IN ('ru','kk') AND ${t.sourceSha256} ~ '^[0-9a-f]{64}$' AND length(btrim(${t.translated}))>0`)]);
+
+// Draft preview links (0033): one live token per draft product or blog post; the service resolves it only while the target is a draft.
+export const previewLinks = pgTable("preview_links", {
+  id: id(), productId: uuid("product_id").references(() => products.id, { onDelete: "cascade" }), pageId: uuid("page_id").references(() => pages.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(), createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }), createdAt: time("created_at").notNull().defaultNow(), revokedAt: time("revoked_at"),
+}, t => [
+  uniqueIndex("preview_links_product_live_unique").on(t.productId).where(sql`${t.revokedAt} IS NULL AND ${t.productId} IS NOT NULL`),
+  uniqueIndex("preview_links_page_live_unique").on(t.pageId).where(sql`${t.revokedAt} IS NULL AND ${t.pageId} IS NOT NULL`),
+  check("preview_links_one_target", sql`num_nonnulls(${t.productId},${t.pageId})=1`),
+]);
