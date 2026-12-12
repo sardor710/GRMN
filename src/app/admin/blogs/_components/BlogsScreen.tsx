@@ -25,6 +25,7 @@ import { BLOG_SPEC } from "@/i18n/translate-record";
 /** RU/KK tab is "complete" once title and body are translated (storefront indexing rule). */
 const BLOG_REQUIRED_FIELDS = ["title", "content"] as const;
 import { Button, Select } from "@/components/admin/ui";
+import { BlogPreviewPanel } from "./BlogPreviewPanel";
 
 export default function AdminBlogsPage() {
   const [search, setSearch] = useState("");
@@ -38,6 +39,7 @@ export default function AdminBlogsPage() {
   const [editingBlog, setEditingBlog] = useState<CMSBlog | null>(null);
   const [contentLocale, setContentLocale] = useState<ContentLocale>("en");
   const [saveError, setSaveError] = useState("");
+  const [savedCount, setSavedCount] = useState(0);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -133,6 +135,7 @@ export default function AdminBlogsPage() {
       };
 
       await writeAdminRecord(fetch,"blogs",payload);
+      setSavedCount((count) => count + 1);
       setIsModalOpen(false);
       fetchBlogs();
     } catch (err) {
@@ -464,6 +467,12 @@ export default function AdminBlogsPage() {
             />
           </div>
           </>
+          )}
+
+          {editingBlog ? (
+            <BlogPreviewPanel blogId={editingBlog.id} status={editingBlog.status} slug={editingBlog.slug} savedCount={savedCount} />
+          ) : (
+            <BlogPreviewPanel blogId={null} status="draft" slug="" savedCount={savedCount} />
           )}
 
           {saveError && (
