@@ -7,8 +7,7 @@ import { LocaleTabs, type ContentLocale } from "@/components/admin/LocaleTabs";
 import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
 import { SEOEditor } from "@/components/admin/SEOEditor";
 import { ShareLinkButton } from "@/components/admin/preview/ShareLinkButton";
-import { RichTextEditorLazy } from "@/components/admin/rich-text/RichTextEditorLazy";
-import { articleHtmlSupportRules } from "@/components/admin/rich-text/RichTextEditor";
+import { BlogBodyField } from "@/components/admin/blog-editor/BlogBodyField";
 import { plainTextToHtml } from "@/lib/rich-text/html";
 import { footerApi, type InfoPage, type InfoPageSave, type PageTranslation } from "./footer-api";
 
@@ -178,16 +177,11 @@ export function InfoPageEditor({ pageId, preset, onClose, onSaved }: {
                   {locale !== "en" && (
                     <Button size="sm" variant="outline" onClick={() => { setTr(locale, { body: form.body }); setBodyKey((k) => k + 1); }}>Copy from English</Button>
                   )}
-                  <RichTextEditorLazy
-                    key={`${form.id ?? "new"}-${locale}-${bodyKey}`}
+                  <BlogBodyField
+                    id={`${form.id ?? "new"}-${locale}-${bodyKey}`}
+                    label={locale === "en" ? "Page body" : `Page body (${locale === "kk" ? "KZ" : "RU"})`}
                     value={locale === "en" ? form.body : form[locale].body ?? ""}
                     onChange={(html) => locale === "en" ? set({ body: html }) : setTr(locale, { body: html })}
-                    allowlistRules={articleHtmlSupportRules()}
-                    uploadFolder="pages"
-                    placeholder={locale === "en" ? "Write the page…" : "Translated body (empty falls back to English)"}
-                    fallbackLabel="Body HTML"
-                    fallbackId="ip-body-html"
-                    minHeight={420}
                   />
                 </section>
               )}

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AuthFailure } from "../auth/config.ts";
 import type { Permission, Principal } from "../context.ts";
 import { CONTENT_INVALIDATE_KIND } from "../content/events.ts";
-import { sanitizeArticleHtml, plainText } from "../content/sanitize.ts";
+import { sanitizeBlogHtml, plainText } from "../content/sanitize.ts";
 import { plainTextToHtml } from "../../lib/rich-text/html.ts";
 import { appendOutboxEvent } from "../operations/outbox.ts";
 import { removePageItems, type FooterConfig } from "../../lib/footer/schema.ts";
@@ -39,8 +39,8 @@ export interface InfoPageDTO {
 export type InfoPageListItem = Pick<InfoPageDTO, "id" | "version" | "title" | "slug" | "status" | "updatedAt"> & { inFooter: number };
 
 const slugify = (title: string): string => title.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 100);
-/** Body to stored HTML: plain text becomes paragraphs, HTML goes through the article sanitizer. */
-const cleanBody = (value: string): string => sanitizeArticleHtml(plainTextToHtml(value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim())).trim();
+/** Body to stored HTML: plain text becomes paragraphs, HTML goes through the blog sanitizer (same editor and rules as blog bodies). */
+const cleanBody = (value: string): string => sanitizeBlogHtml(plainTextToHtml(value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim())).trim();
 function cleanTranslation(value: z.infer<typeof translation> | undefined): Record<string, string> | undefined {
   if (!value) return undefined;
   const out: Record<string, string> = {};
