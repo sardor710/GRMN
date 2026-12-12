@@ -202,12 +202,12 @@ test("preview does not insert a traffic view row",async()=>{
 });
 
 test("no traffic row or log contains the token: PageViewTracker skips /preview/ paths",async()=>{
+  const {isPreviewPath,trackingSuppressed}=await import("../../src/lib/preview-path.ts");
+  for(const p of ["/en/preview/abc","/ru/preview/abc","/kk/preview/abc","/preview/abc"])assert.ok(isPreviewPath(p),p+" is skipped");
+  for(const p of ["/en","/en/p/90000001","/en/c/preview/x","/en/blog/previews/x","/en/blog/preview"])assert.ok(!isPreviewPath(p),p+" is counted");
+  assert.ok(trackingSuppressed("/en/p/1",true),"inside the admin phone frame nothing is counted");
   const text=await source("src/components/traffic/PageViewTracker.tsx");
-  const literal=text.match(/const PREVIEW_PATH = (\/.*\/);/);assert.ok(literal,"the tracker declares PREVIEW_PATH");
-  const skip=new RegExp(literal[1].slice(1,-1));
-  for(const p of ["/en/preview/abc","/ru/preview/abc","/kk/preview/abc","/preview/abc"])assert.ok(skip.test(p),p+" is skipped");
-  for(const p of ["/en","/en/p/90000001","/en/c/preview/x","/en/blog/previews/x","/en/blog/preview"])assert.ok(!skip.test(p),p+" is counted");
-  const effect=text.slice(text.indexOf("useEffect(")),a=effect.indexOf("PREVIEW_PATH.test"),send=effect.indexOf("send(body)");
+  const effect=text.slice(text.indexOf("useEffect(")),a=effect.indexOf("trackingSuppressed("),send=effect.indexOf("send(body)");
   assert.ok(a>0&&send>a,"the check comes before the beacon is built and sent");
   assert.ok(effect.slice(a,send).includes("return"),"and returns early");
 });
