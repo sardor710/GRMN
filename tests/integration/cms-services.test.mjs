@@ -107,7 +107,7 @@ test("blog editor round trip: rich HTML (image, table, video, RU body) is saniti
   for(const content of [saved.content,stored.content]){
     assert.ok(!/<script/i.test(content),content);
     assert.match(content,/<h2>Heading<\/h2>/);assert.match(content,/<img src="\/uploads\/blog\/pic\.jpg" alt="Pic"/);assert.match(content,/<figure class="table"><table>/);
-    assert.match(content,/<iframe src="https:\/\/www\.youtube[^"]*\/embed\/dQw4w9WgXcQ/);
+    assert.match(content,/<oembed url="https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ">/);
     assert.equal(sanitizeBlogHtml(content),content,"the storefront's second pass changes nothing");
   }
   assert.equal(stored.translations.ru.content,"<p>Русский <em>текст</em></p>");
