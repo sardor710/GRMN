@@ -2,7 +2,7 @@
 // API routes and tests). Base values and their ru/kk translations share field limits and sanitizers.
 import { BLOG_SPEC, BANNER_SPEC, SETTINGS_SPEC, HOMEPAGE_SPEC } from '../../i18n/translate-record.js';
 import { findBaseLimitViolation, mergeTranslationsSafely } from './translation-input.js';
-import { validateHomepageConfig } from './homepage-schema.js';
+import { normalizeMobileCrop, validateHomepageConfig } from './homepage-schema.js';
 
 // C0 control characters except \t (09), \n (0A) and \r (0D), plus DEL.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -68,6 +68,12 @@ export function sanitizeHomepageInput(body, existing) {
     return { ok: false, error: 'Invalid homepage configuration', details: validation.errors };
   }
   const config = { ...body };
+  config.heroBanners = config.heroBanners.map((banner) => {
+    if (!banner || typeof banner !== 'object') return banner;
+    const { mobileCrop, ...rest } = banner;
+    const crop = normalizeMobileCrop(mobileCrop);
+    return crop ? { ...rest, mobileCrop: crop } : rest;
+  });
   const tooLong = findBaseLimitViolation(config, HOMEPAGE_SPEC);
   if (tooLong) return { ok: false, error: tooLong };
   if ('translations' in config) {
