@@ -44,7 +44,6 @@ export function PreviewLinkPanel({ kind, id, status, lang = "en", onLink }: Prev
       (failure) => { if (!cancelled) { setLink(null); setError(message(failure)); setBusy(null); } },
     );
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, id, active]);
 
   useEffect(() => { onLink?.(url); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
