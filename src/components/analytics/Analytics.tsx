@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { initAnalytics } from "@/lib/analytics/events";
@@ -14,20 +14,23 @@ import { isFramed, trackingSuppressed } from "@/lib/preview-path";
 // the first child of <body>, so its effect runs before any page effect: the first view_item always finds the
 // delivery mode set. The tag script itself loads afterInteractive and reads the queued entries.
 
+const subscribeNothing = () => () => {};
+
 // The tags stay off on a draft preview URL (its path holds a secret token that Google would receive as
-// page_location) and inside the admin's phone-frame iframe. The first render therefore loads nothing: the effect
-// decides, and only then are the queue set up and the tag script rendered.
+// page_location) and inside the admin's phone-frame iframe. The first render (server and hydration) therefore
+// renders nothing; the tag script is rendered once the browser has said the page is neither framed nor a preview.
 export function Analytics({ ga4Id, gtmId }: { ga4Id?: string; gtmId?: string }) {
   const pathname = usePathname();
-  const [allowed, setAllowed] = useState(false);
+  // Server and hydration snapshot: framed (so nothing renders); the browser snapshot is the real value.
+  const framed = useSyncExternalStore(subscribeNothing, isFramed, () => true);
+  const allowed = !trackingSuppressed(pathname, framed);
+  // The queue is set up in the first commit's effect (this is the first child of <body>, so it runs before any page
+  // effect and the first view_item finds the delivery mode set), decided from the real location, not from state.
   useEffect(() => {
-    const on = !trackingSuppressed(pathname, isFramed());
-    if (on) initAnalytics({ ga4Id, gtmId });
-    setAllowed(on);
-  }, [ga4Id, gtmId, pathname]);
+    if (!trackingSuppressed(window.location.pathname, isFramed())) initAnalytics({ ga4Id, gtmId });
+  }, [ga4Id, gtmId]);
 
   if (!allowed) return null;
-
   if (gtmId) {
     const id = encodeURIComponent(gtmId);
     return (

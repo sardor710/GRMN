@@ -20,7 +20,7 @@ test("Analytics loads no Google tag until the effect has decided; the beacon tra
   const analytics = readFileSync("src/components/analytics/Analytics.tsx", "utf8");
   assert.match(analytics, /trackingSuppressed\(/);
   assert.match(analytics, /usePathname/);
-  assert.match(analytics, /useState\(false\)/, "tags stay off on the first render so a framed or preview page never starts them");
+  assert.match(analytics, /useSyncExternalStore\(subscribeNothing, isFramed, \(\) => true\)/, "server and hydration render nothing, so a framed or preview page never starts the tags");
   const tracker = readFileSync("src/components/traffic/PageViewTracker.tsx", "utf8");
   assert.match(tracker, /trackingSuppressed\(/);
   assert.doesNotMatch(tracker, /const PREVIEW_PATH/, "one shared definition");
