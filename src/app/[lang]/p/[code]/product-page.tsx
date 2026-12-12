@@ -108,7 +108,15 @@ export async function productPageMetadata(params: Promise<{ lang: string }>, loc
 export async function ProductPageView({ locale, code, sku }: { locale: Locale; code: string; sku: string | null }) {
   const target = await loadTarget(code, locale, sku);
   if (!target) notFound();
-  const { detail, variant, path } = target;
+  return <ProductPageBody locale={locale} detail={target.detail} variant={target.variant} path={target.path} />;
+}
+
+/**
+ * The storefront product page for an already loaded product. The draft preview route renders this same body with
+ * `preview`: no traffic marker (no product view is counted) and no structured data (nothing for crawlers).
+ * Async because legacy JSON CMS records are read here.
+ */
+export async function ProductPageBody({ locale, detail, variant, path, preview = false }: { locale: Locale; detail: ProductDetail; variant?: ProductDetailVariantDTO; path: string; preview?: boolean }) {
   // The product page opens on the default variant when it is in stock, else on the first in-stock one; a variant
   // page opens on its own variant (even when it is out of stock).
   const initialVariantId = variant?.id ?? (detail.commerce
@@ -152,9 +160,9 @@ export async function ProductPageView({ locale, code, sku }: { locale: Locale; c
   return (
     <div className="flex min-h-screen flex-col bg-white">
       {/* Owner 2026-11-25: Admin ▸ Traffic counts product views by product id (all codes, SKUs and locales). */}
-      {detail.commerce && <ProductViewMarker productId={detail.commerce.id} />}
+      {!preview && detail.commerce && <ProductViewMarker productId={detail.commerce.id} />}
       {/* Google Structured Data: PostgreSQL products are a ProductGroup (product page) or one variant's Product. */}
-      {detail.commerce ? (
+      {preview ? null : detail.commerce ? (
         <JsonLdScript data={variant ? variantProductJsonLd(detail.commerce, variant, locale, SITE_URL) : productGroupJsonLd(detail.commerce, locale, SITE_URL)} />
       ) : (
       <ProductJsonLd
@@ -169,7 +177,7 @@ export async function ProductPageView({ locale, code, sku }: { locale: Locale; c
         }
       />
       )}
-      <BreadcrumbJsonLd items={breadcrumbs} />
+      {!preview && <BreadcrumbJsonLd items={breadcrumbs} />}
 
       <SiteHeader />
       <main className="flex-1">
