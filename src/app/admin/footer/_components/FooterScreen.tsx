@@ -43,6 +43,7 @@ function TextTriple({ value, onChange, idPrefix, name, onTranslate }: { value: {
 
 export function FooterScreen() {
   const [config, setConfig] = useState<FooterConfig | null>(null);
+  const [builtin, setBuiltin] = useState<FooterColumn[]>([]);
   const [draft, setDraft] = useState<FooterColumn[]>([]);
   const [pages, setPages] = useState<InfoPageListItem[]>([]);
   const [view, setView] = useState<"footer" | "pages">("footer");
@@ -54,13 +55,13 @@ export function FooterScreen() {
   const reload = useCallback(async () => {
     setLoadError("");
     try {
-      const [c, p] = await Promise.all([footerApi.load(), footerApi.pages()]);
-      setConfig(c); setDraft(c.columns ?? []); setPages(p);
+      const [{ config: c, builtin: seed }, p] = await Promise.all([footerApi.load(), footerApi.pages()]);
+      setConfig(c); setBuiltin(seed); setDraft(c.columns ?? seed); setPages(p);
     } catch (e) { setLoadError(e instanceof Error ? e.message : "The footer could not be loaded."); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
 
-  const dirty = config !== null && JSON.stringify(draft) !== JSON.stringify(config.columns ?? []);
+  const dirty = config !== null && JSON.stringify(draft) !== JSON.stringify(config.columns ?? builtin);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -87,7 +88,7 @@ export function FooterScreen() {
     setSaving(true); setMessage(null);
     try {
       const next = await footerApi.save(config.version, columns);
-      setConfig(next); setDraft(next.columns ?? []);
+      setConfig(next); setDraft(next.columns ?? builtin);
       setMessage({ tone: "ok", text: columns === null ? "Back to the built-in footer." : "Footer saved. The storefront shows it on the next page load." });
       setPages(await footerApi.pages());
     } catch (e) { setMessage({ tone: "error", text: e instanceof Error ? e.message : "The footer could not be saved." }); }
@@ -116,13 +117,13 @@ export function FooterScreen() {
   if (loadError) return <div role="alert" className="max-w-xl border-2 border-black bg-white p-5 text-[14px]"><p>{loadError}</p><Button className="mt-3" onClick={() => void reload()}>Try again</Button></div>;
   if (!config) return <p className="flex items-center gap-2 text-[14px]" aria-busy="true"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading the footer…</p>;
 
-  const builtIn = config.columns === null && draft.length === 0;
+  const builtIn = config.columns === null;
   return (
     <div className="font-sans text-black">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="g-heading text-[28px] uppercase tracking-[0.02em]">Footer</h1>
-          <p className="text-[13px] text-[#595959]">Columns and links at the bottom of every storefront page. {config.columns === null ? "Using the built-in footer until you save columns here." : "A custom footer is live."}</p>
+          <p className="text-[13px] text-[#595959]">Columns and links at the bottom of every storefront page. {config.columns === null ? "Showing the built-in footer until you save changes here." : "A custom footer is live."}</p>
         </div>
         <div role="tablist" aria-label="Footer sections" className="inline-flex border-2 border-black">
           {([["footer", "Footer columns"], ["pages", `Pages (${pages.length})`]] as const).map(([id, text]) => (
@@ -135,7 +136,7 @@ export function FooterScreen() {
       {view === "footer" && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-4">
-            {builtIn && <p className="border-2 border-dashed border-[#8c8c8c] bg-white p-4 text-[13px]">No custom footer yet: the storefront shows the built-in columns. Add a column to build your own.</p>}
+            {builtIn && <p className="border-2 border-dashed border-[#8c8c8c] bg-white p-4 text-[13px]">This is the footer your store shows right now. Change anything, add columns or links, point an entry at a page, then press Save footer to make it your own.</p>}
             {draft.map((column, ci) => (
               <section key={column.id} aria-label={`Column ${ci + 1}`} className="border-2 border-black bg-white p-4">
                 <div className="mb-3 flex items-start gap-2">
@@ -156,14 +157,16 @@ export function FooterScreen() {
                             <TextTriple idPrefix={`item-${item.id}`} name="Label" value={item.label} onChange={(label) => updateItem(column.id, item.id, { ...item, label })} onTranslate={() => void translate(item.label, (label) => updateItem(column.id, item.id, { ...item, label }))} />
                             <div className="flex flex-wrap items-center gap-2">
                               <div role="group" aria-label="Link type" className="inline-flex border-2 border-black">
-                                {(["link", "page"] as const).map((type) => (
+                                {(["link", "page", "text"] as const).map((type) => (
                                   <button key={type} type="button" aria-pressed={item.type === type}
-                                    onClick={() => { if (item.type !== type) updateItem(column.id, item.id, type === "link" ? { id: item.id, type: "link", label: item.label, href: "/" } : { id: item.id, type: "page", label: item.label, pageId: "" }); }}
-                                    className={`px-3 py-1 text-[11px] font-medium uppercase tracking-[0.06em] ${item.type === type ? "bg-black text-white" : "bg-white hover:bg-[#f2f2f2]"}`}>{type === "link" ? "Link" : "Page"}</button>
+                                    onClick={() => { if (item.type !== type) updateItem(column.id, item.id, type === "link" ? { id: item.id, type: "link", label: item.label, href: "/" } : type === "page" ? { id: item.id, type: "page", label: item.label, pageId: "" } : { id: item.id, type: "text", label: item.label }); }}
+                                    className={`px-3 py-1 text-[11px] font-medium uppercase tracking-[0.06em] ${item.type === type ? "bg-black text-white" : "bg-white hover:bg-[#f2f2f2]"}`}>{type === "link" ? "Link" : type === "page" ? "Page" : "Text only"}</button>
                                 ))}
                               </div>
                               {item.type === "link" ? (
                                 <input aria-label="Link address" className={`${inputClass} max-w-[22rem] flex-1`} placeholder="/blog or https://…" value={item.href} onChange={(e) => updateItem(column.id, item.id, { ...item, href: e.target.value })} />
+                              ) : item.type === "text" ? (
+                                <span className="text-[12px] text-[#595959]">Shown as plain text, no link. Choose Link or Page to make it clickable.</span>
                               ) : (
                                 <>
                                   <select aria-label="Page" className={`${inputClass} max-w-[18rem] flex-1`} value={item.pageId} onChange={(e) => {
@@ -207,7 +210,7 @@ export function FooterScreen() {
           <aside aria-label="Footer preview" className="xl:sticky xl:top-4 xl:self-start">
             <p className={`${smallLabel} mb-2`}>Preview (English)</p>
             <div className="space-y-4 bg-[#1a1a1a] p-5 text-white">
-              {draft.length === 0 ? <p className="text-[13px] text-[#bfbfbf]">Built-in footer</p> : draft.map((c) => (
+              {draft.length === 0 ? <p className="text-[13px] text-[#bfbfbf]">No columns</p> : draft.map((c) => (
                 <div key={c.id}>
                   <p className="border-b border-[#4d4d4d] pb-1 text-[14px] font-bold">{c.title.en || "Untitled column"}</p>
                   <ul className="mt-2 space-y-1">

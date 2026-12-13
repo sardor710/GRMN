@@ -49,3 +49,19 @@ test("removePageItems drops only the deleted page's items", () => {
   assert.equal(removed, 1);
   assert.deepEqual(columns[0].items.map(i => i.id), ["i2", "i3"]);
 });
+
+test("plain-text items are valid, resolve without a link, and the built-in footer seeds the editor", async () => {
+  const text = (id) => ({ id, type: "text", label: { en: "Support Center", ru: "Центр поддержки" } });
+  assert.ok(footerSaveSchema.safeParse({ version: 0, columns: [column("c1", [text("i1"), link("i2", "/blog")])] }).success);
+  assert.equal(footerSaveSchema.safeParse({ version: 0, columns: [column("c1", [{ ...text("i1"), href: "/x" }])] }).success, false);
+  const resolved = resolveFooterColumns({ version: 1, columns: [column("c1", [text("i1"), link("i2", "/blog")])] }, new Map(), "ru");
+  assert.deepEqual(resolved[0].items.map(i => [i.label, i.href]), [["Центр поддержки", ""], ["Blog", "/blog"]]);
+  const { builtinFooterColumns } = await import("../../src/server/cms/footer-builtin.ts");
+  const builtin = builtinFooterColumns();
+  assert.deepEqual(builtin.map(c => c.id), ["customer-service", "company", "platforms"]);
+  assert.ok(footerSaveSchema.safeParse({ version: 0, columns: builtin }).success, "the seed must be saveable as is");
+  const service = builtin[0];
+  assert.equal(service.title.en, "Customer Service"); assert.equal(service.title.ru, "Обслуживание клиентов");
+  assert.deepEqual(service.items.map(i => [i.type, i.label.en]), [["text", "Support Center"], ["link", "Contact Us"], ["link", "Shipping, Returns & Refunds"], ["text", "Order Support"], ["text", "Warranty Information"], ["text", "Find a Dealer"]]);
+  assert.equal(service.items[1].href, "/contact");
+});

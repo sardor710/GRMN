@@ -1,7 +1,8 @@
 // Footer builder config (plan M2). Pure, no DB, no server-only: shared by the admin editor (client), the HTTP
 // adapter and the storefront resolver. Stored at store_settings.presentation_config.footer:
 //   { version: n, columns: FooterColumn[] | null }   columns null = the built-in footer (src/lib/content.ts)
-// An item opens a link (`/path` or https://…) or an info page (pages.kind='info') by id.
+// An item opens a link (`/path` or https://…), an info page (pages.kind='info') by id, or is plain text (no link, like
+// the built-in "Support Center").
 import { z } from "zod";
 
 export type FooterLocale = "en" | "ru" | "kk";
@@ -21,6 +22,7 @@ const footerText = z.strictObject({ en: text.min(1, "The English title is requir
 export const footerItemSchema = z.discriminatedUnion("type", [
   z.strictObject({ id, type: z.literal("link"), label: footerText, href: z.string().trim().max(500).regex(FOOTER_HREF, "A link must start with / or https://") }),
   z.strictObject({ id, type: z.literal("page"), label: footerText, pageId: z.string().regex(UUID) }),
+  z.strictObject({ id, type: z.literal("text"), label: footerText }),
 ]);
 export const footerColumnSchema = z.strictObject({ id, title: footerText, items: z.array(footerItemSchema).max(FOOTER_MAX_ITEMS) });
 export const footerColumnsSchema = z.array(footerColumnSchema).max(FOOTER_MAX_COLUMNS).superRefine((columns, ctx) => {
@@ -55,6 +57,7 @@ export function parseStoredFooter(raw: unknown): FooterConfig {
 // ---- storefront resolution ---------------------------------------------------------------------------------
 
 export interface PublishedPageRef { slug: string }
+/** href "" = plain text (no link). */
 export interface ResolvedFooterItem { id: string; label: string; href: string; external: boolean }
 export interface ResolvedFooterColumn { id: string; title: string; items: ResolvedFooterItem[] }
 
@@ -75,6 +78,8 @@ export function resolveFooterColumns(config: FooterConfig, pages: ReadonlyMap<st
       if (item.type === "page") {
         const page = pages.get(item.pageId);
         if (page) items.push({ id: item.id, label, href: `/info/${encodeURIComponent(page.slug)}`, external: false });
+      } else if (item.type === "text") {
+        items.push({ id: item.id, label, href: "", external: false });
       } else if (FOOTER_HREF.test(item.href)) {
         items.push({ id: item.id, label, href: item.href, external: !item.href.startsWith("/") });
       }

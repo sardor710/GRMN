@@ -53,7 +53,9 @@ export function HomeFooter() {
                     <ul className={styles.links} id={panelId}>
                       {column.items.map((item) => (
                         <li key={item.id}>
-                          {item.external
+                          {!item.href
+                            ? <span className={styles.plain}>{renderLabel(item.label)}</span>
+                            : item.external
                             ? <a href={item.href} {...(item.href.startsWith("https://") ? { target: "_blank" } : {})} rel="noopener noreferrer">{renderLabel(item.label)}</a>
                             : <a href={localize(item.href)}>{renderLabel(item.label)}</a>}
                         </li>

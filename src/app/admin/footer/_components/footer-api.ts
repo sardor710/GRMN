@@ -25,7 +25,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const footerApi = {
-  load: async () => (await call<{ config: FooterConfig }>("/api/admin/footer")).config,
+  load: async () => { const body = await call<{ config: FooterConfig; builtin: FooterColumn[] }>("/api/admin/footer"); return { config: body.config, builtin: body.builtin }; },
   save: async (version: number, columns: FooterColumn[] | null) => (await call<{ config: FooterConfig }>("/api/admin/footer", { method: "PUT", body: JSON.stringify({ version, columns }) })).config,
   pages: async () => (await call<{ items: InfoPageListItem[] }>("/api/admin/info-pages")).items,
   page: async (id: string) => (await call<{ page: InfoPage }>(`/api/admin/info-pages?id=${encodeURIComponent(id)}`)).page,
