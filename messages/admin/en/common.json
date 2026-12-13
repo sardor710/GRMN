@@ -169,7 +169,20 @@
     "nothing": "Nothing to translate: every RU/KZ field is already filled.",
     "unavailable": "Automatic translation is unavailable right now.",
     "stalled": "The translation service is not answering right now; the fields done so far are kept.",
-    "failed": "Automatic translation failed."
+    "failed": "Automatic translation failed.",
+    "background": {
+      "button": "Auto-translate RU & KZ",
+      "starting": "Starting…",
+      "queued": "Queued — translating in the background. You can close this page and come back later.",
+      "running": "Translating in the background ({count, plural, one {# field} other {# fields}} done so far). You can close this page.",
+      "done": "Background translation finished: {count, plural, one {# field} other {# fields}} filled. Reload to review the RU and KZ tabs.",
+      "doneEarlier": "Background translation finished {time}: {count, plural, one {# field} other {# fields}} filled — review the RU and KZ tabs.",
+      "failed": "Background translation stopped: {error} Fields done so far are saved.",
+      "reload": "Reload product",
+      "confirmUnsaved": "Only the saved version of this product is translated; unsaved changes here are not. Continue?",
+      "confirmReload": "Reload the product? Unsaved changes will be lost.",
+      "unavailable": "Could not start the translation."
+    }
   },
   "localeTabs": {
     "label": "Content language",

@@ -13,6 +13,7 @@ import { pruneRateLimits } from "./rate-limit.ts";
 import { pruneTraffic } from "../traffic/collect.ts";
 import { ORDER_NOTIFY_KIND, notifyOrderEvents, notifyRequestEvents, telegramConfig, telegramSender } from "./order-notifications.ts";
 import { WHATSAPP_ORDER_ALERT_KIND, sendWhatsAppOrderAlert } from "../notifications/whatsapp.ts";
+import { TRANSLATE_PRODUCT_KIND, runProductTranslation } from "../i18n/translation-jobs.ts";
 import path from "node:path";
 import { JobError } from "./outbox.ts";
 import type { ClaimedJob, JobHandler, JobHandlers } from "./outbox.ts";
@@ -151,7 +152,14 @@ const notifyOrders: JobHandler = async (_job, ctx) => {
 
 export { ORDER_NOTIFY_KIND };
 export { PAYMENT_INBOX_KIND, CONTENT_INVALIDATE_KIND, EXPORT_EXPIRE_KIND, EXPORT_GENERATE_KIND };
+// Owner 2026-12-13: background auto-translate of a product. The job stores its own result and status; when the worker is
+// stopped mid-way the job is not completed, so its lease expires and the next worker continues (finished fields are kept).
+const translateProduct: JobHandler = async (job, ctx) => {
+  if (await runProductTranslation(ctx.pool, payloadId(job, "translationJobId"), ctx.signal)) await ctx.complete();
+};
+
 export const jobHandlers: JobHandlers = {
+  [TRANSLATE_PRODUCT_KIND]: translateProduct,
   [RESERVATION_EXPIRY_KIND]: expireReservations,
   [COUPON_EXPIRY_KIND]: expireCoupons,
   [PAYMENT_START_KIND]: startPayment,

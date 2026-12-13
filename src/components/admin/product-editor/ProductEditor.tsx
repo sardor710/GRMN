@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, Download, Eye, Smartphone, X } from "lucid
 import type { CMSProduct } from "@/lib/cms/types";
 import { Button, StatusBadge } from "@/components/admin/ui";
 import { AutoTranslateButton } from "@/components/admin/AutoTranslateButton";
+import { BackgroundTranslateButton } from "@/components/admin/BackgroundTranslateButton";
 import { loadTaxonomy } from "@/components/admin/catalog/useTaxonomy";
 import { cn } from "@/lib/utils";
 import { defaultImageSrc, validateForm } from "./editor-state";
@@ -177,7 +178,11 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
           {/* M4: RU + KZ for the whole product (incl. variants) into the form; staff review in the RU/KZ windows, then save. */}
           {load.status === "ready" && (
             <div className="hidden max-w-[360px] sm:block" data-auto-translate>
-              <AutoTranslateButton kind="product" record={() => toTranslatableRecord(form)} onTranslated={(translations) => update((previous) => ({ ...previous, translations: translationsFromPayload(translations) }))} />
+              {editor.isNew ? (
+                <AutoTranslateButton kind="product" record={() => toTranslatableRecord(form)} onTranslated={(translations) => update((previous) => ({ ...previous, translations: translationsFromPayload(translations) }))} />
+              ) : (
+                <BackgroundTranslateButton productKey={editor.productKey ?? ""} dirty={dirty} onReload={editor.reload} />
+              )}
             </div>
           )}
           <Button size="sm" variant="outline" onClick={() => setImportOpen(true)} disabled={load.status !== "ready"} aria-label={t("editor.importGarmin")}>

@@ -7,25 +7,9 @@ import { adminJSON, readAdminJSON } from "../auth/admin-service.ts";
 import { requirePermission, requireStaffPrincipal } from "../auth/principal.ts";
 import { requestURL } from "../auth/request-url.ts";
 import { BANNER_SPEC, BLOG_SPEC, HOMEPAGE_SPEC, PRODUCT_SPEC } from "../../i18n/translate-record.ts";
-import { createHash } from "node:crypto";
-import { getDatabase } from "../db/client.ts";
 import { MAX_PRODUCT_BODY_BYTES } from "../cms/http.ts";
-import { aiModelName, translateRecord, translationModelFromEnv, withTranslationMemory, type MachineLocale, type TranslationModel } from "./machine-translate.ts";
-
-/** The OpenRouter model behind the database translation memory (migration 0020). */
-function memoryModel(model: TranslationModel): TranslationModel {
-  const pool = getDatabase().pool, name = aiModelName();
-  return withTranslationMemory(model, {
-    hash: text => createHash("sha256").update(text, "utf8").digest("hex"),
-    async read(locale: MachineLocale, hashes: string[]) {
-      const rows = (await pool.query<{ source_sha256: string; translated: string }>("SELECT source_sha256,translated FROM translation_memory WHERE locale=$1 AND source_sha256=ANY($2::text[])", [locale, hashes])).rows;
-      return new Map(rows.map(r => [r.source_sha256, r.translated]));
-    },
-    async write(locale: MachineLocale, rows: { hash: string; text: string }[]) {
-      for (const row of rows) await pool.query("INSERT INTO translation_memory(source_sha256,locale,translated,model) VALUES($1,$2,$3,$4) ON CONFLICT (source_sha256,locale) DO NOTHING", [row.hash, locale, row.text, name]);
-    },
-  });
-}
+import { aiModelName, translateRecord, translationModelFromEnv, type TranslationModel } from "./machine-translate.ts";
+import { memoryModel } from "./translation-memory.ts";
 
 // POST /api/admin/translate { kind, record, locales? } → { translations, filled, model } (owner
 // 2026-11-19). The record is the editor's current form; nothing is saved here. Each call works for

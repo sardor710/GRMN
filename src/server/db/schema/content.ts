@@ -90,6 +90,16 @@ export const productTranslations = pgTable("product_translations", {
 }, t => [primaryKey({ columns: [t.productId, t.locale] }),
   check("product_translations_valid", sql`${t.locale} IN ('ru','kk') AND jsonb_typeof(${t.content})='object' AND ${t.content}<>'{}'::jsonb`)]);
 
+// Migration 0046: background auto-translate status shown in the editor (execution is the job_runs queue).
+export const translationJobs = pgTable("translation_jobs", {
+  id: id(), kind: text("kind").notNull(), targetId: uuid("target_id").notNull(),
+  status: text("status").notNull().default("queued"), filled: integer("filled").notNull().default(0), remaining: integer("remaining"), error: text("error"),
+  requestedBy: uuid("requested_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), startedAt: time("started_at"), finishedAt: time("finished_at"),
+}, t => [uniqueIndex("translation_jobs_one_active").on(t.kind, t.targetId).where(sql`${t.status} IN ('queued','running')`),
+  index("translation_jobs_target_idx").on(t.kind, t.targetId, t.createdAt),
+  check("translation_jobs_fields_valid", sql`${t.kind} IN ('product') AND ${t.status} IN ('queued','running','done','failed') AND ${t.filled}>=0`)]);
+
 // Owner 2026-11-19: machine-translation memory. Each distinct English text is translated once per
 // locale and reused across fields and products (spec labels, "Yes"/"No", variant names…).
 export const translationMemory = pgTable("translation_memory", {
