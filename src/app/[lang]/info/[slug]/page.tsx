@@ -1,4 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { isSystemSlug } from "@/lib/footer/schema";
+import { localizeHref } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { decodeRouteParam } from "@/lib/route-params";
 import { cmsBackend } from "@/server/cms/source";
@@ -34,7 +36,10 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 
 export default async function InfoPage({ params }: { params: Promise<{ lang: string; slug: string }> }) {
   const locale = await initPageLocale(params);
-  const page = await load(decodeRouteParam((await params).slug), locale);
+  const slug = decodeRouteParam((await params).slug);
+  // Built-in pages live at /<slug> (the footer links there); this address would only duplicate them.
+  if (isSystemSlug(slug)) permanentRedirect(localizeHref(`/${slug}`, locale));
+  const page = await load(slug, locale);
   if (!page) notFound();
   return (
     <div className="flex min-h-screen flex-col bg-white">

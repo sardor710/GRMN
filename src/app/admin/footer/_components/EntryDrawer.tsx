@@ -20,22 +20,21 @@ export interface EntryDrawerProps {
   onClose: () => void;
   onNewPage: () => void;
   onEditPage: (pageId: string) => void;
-  onMakeEditable: (slug: string) => Promise<void>;
 }
 
 /** Right-hand drawer (bottom sheet on phones) for ONE footer entry. Edits apply to the draft immediately. */
-export function EntryDrawer({ item, pages, onChange, onDelete, onClose, onNewPage, onEditPage, onMakeEditable }: EntryDrawerProps) {
+export function EntryDrawer({ item, pages, onChange, onDelete, onClose, onNewPage, onEditPage }: EntryDrawerProps) {
   const labelRef = useRef<HTMLInputElement>(null);
   const [showError, setShowError] = useState(false);
   const [note, setNote] = useState("");
   const [translating, setTranslating] = useState(false);
-  const [making, setMaking] = useState(false);
   useEffect(() => { labelRef.current?.focus(); }, []);
 
   const label = item.label;
   const setLabel = (next: FooterText) => onChange({ ...item, label: next });
   const missing = !label.en.trim();
   const slug = builtinSlugOf(item);
+  const builtinPage = slug ? pages.find((p) => p.slug === slug) : undefined;
   const linked = item.type === "page" ? pages.find((p) => p.id === item.pageId) : undefined;
 
   const done = () => { if (missing) { setShowError(true); labelRef.current?.focus(); return; } onClose(); };
@@ -49,12 +48,6 @@ export function EntryDrawer({ item, pages, onChange, onDelete, onClose, onNewPag
     try { const t = await translateName(label.en); setLabel({ ...label, ru: label.ru || t.ru, kk: label.kk || t.kk }); }
     catch { setNote("Automatic translation is unavailable right now."); }
     finally { setTranslating(false); }
-  };
-  const makeEditable = async () => {
-    if (!slug) return;
-    setMaking(true); setNote("");
-    try { await onMakeEditable(slug); } catch (e) { setNote(e instanceof Error ? e.message : "The built-in text could not be loaded."); }
-    finally { setMaking(false); }
   };
 
   return (
@@ -125,8 +118,8 @@ export function EntryDrawer({ item, pages, onChange, onDelete, onClose, onNewPag
 
           {slug && (
             <div className="border border-[#d9d9d9] bg-[#f7f7f7] p-3">
-              <Button size="sm" variant="secondary" loading={making} onClick={() => void makeEditable()}>Make this page editable</Button>
-              <p className="mt-2 text-[12px] text-[#595959]">Copies today&apos;s text into the page editor; after you publish, this link opens your page.</p>
+              <Button size="sm" variant="secondary" disabled={!builtinPage} onClick={() => builtinPage && onEditPage(builtinPage.id)}>Edit page text</Button>
+              <p className="mt-2 text-[12px] text-[#595959]">{builtinPage ? "Opens this page in the editor. It shows the original text until you publish your version." : "The page list is still loading."}</p>
             </div>
           )}
           {note && <p role="alert" className="text-[12px] text-[#a30d28]">{note}</p>}

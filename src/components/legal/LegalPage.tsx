@@ -5,14 +5,33 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PaymentLogos } from "@/components/legal/PaymentLogos";
 import { ROUTE_LOCALES, localizedSeo } from "@/i18n/seo";
 import { initPageLocale } from "@/i18n/page-locale";
+import { cmsBackend } from "@/server/cms/source";
+import { getDatabase } from "@/server/db/client";
+import { readLegalOverride, type PublicInfoPage } from "@/server/cms/info-pages-read";
+import { InfoArticle } from "@/components/footer/InfoArticle";
 import { SELLER, getLegalPage, telHref, type LegalBlock, type LegalLocale, type LegalSlug } from "@/lib/legal";
 
 // One layout for the seven legal pages (Freedom Pay approval 2026-11-27). Texts live in src/lib/legal; the
 // contacts / card blocks are drawn from SELLER so the facts exist in one place.
 
+/** The owner's text from Admin ▸ Footer ▸ Pages when that page is published and edited; null shows the built-in text. */
+async function ownerPage(slug: LegalSlug, locale: string): Promise<PublicInfoPage | null> {
+  if (cmsBackend() !== "postgres") return null;
+  try { return await readLegalOverride(slug, locale, getDatabase().pool); }
+  catch (error) { console.error("legal page: using the built-in text,", error instanceof Error ? error.message : error); return null; }
+}
+
 export async function legalMetadata(slug: LegalSlug, params: Promise<{ lang: string }>): Promise<Metadata> {
   const locale = await initPageLocale(params);
   const page = getLegalPage(slug, locale);
+  const own = await ownerPage(slug, locale);
+  if (own) {
+    return {
+      title: own.seoTitle || own.title,
+      description: own.seoDescription || undefined,
+      ...localizedSeo({ path: `/${slug}`, locale, indexedLocales: own.indexedLocales, canonicalOverride: own.canonicalUrl || undefined, noIndex: own.noIndex }),
+    };
+  }
   return {
     title: page.title,
     description: page.description,
@@ -74,6 +93,16 @@ function Block({ block, locale, t }: { block: LegalBlock; locale: LegalLocale; t
 export async function LegalPage({ slug, params }: { slug: LegalSlug; params: Promise<{ lang: string }> }) {
   const locale = await initPageLocale(params);
   const t = await getTranslations({ locale, namespace: "Legal" });
+  const own = await ownerPage(slug, locale);
+  if (own) {
+    return (
+      <div className="flex min-h-screen flex-col bg-white">
+        <SiteHeader />
+        <main className="flex-1 bg-white" data-legal-page={slug} data-legal-source="admin"><InfoArticle title={own.title} body={own.body} /></main>
+        <SiteFooter />
+      </div>
+    );
+  }
   const page = getLegalPage(slug, locale);
   return (
     <div className="flex min-h-screen flex-col bg-white">

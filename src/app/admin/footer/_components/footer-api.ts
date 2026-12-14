@@ -15,7 +15,7 @@ export interface InfoPage {
   id: string; version: number; title: string; slug: string; status: PageStatus; body: string; seoTitle: string; seoDescription: string;
   noIndex: boolean; canonicalUrl: string; ogImage: string; translations: { ru?: PageTranslation; kk?: PageTranslation }; createdAt: string; updatedAt: string;
 }
-export interface InfoPageListItem { id: string; version: number; title: string; slug: string; status: PageStatus; updatedAt: string; inFooter: number }
+export interface InfoPageListItem { id: string; version: number; title: string; slug: string; status: PageStatus; updatedAt: string; inFooter: number; system: boolean }
 export type InfoPageSave = Omit<InfoPage, "id" | "version" | "status" | "createdAt" | "updatedAt"> & { id?: string; version?: number; status: "draft" | "published" };
 
 export class FooterRequestError extends Error {

@@ -12,6 +12,12 @@ export type FooterText = { en: string; ru?: string; kk?: string };
 export const FOOTER_MAX_COLUMNS = 6;
 export const FOOTER_MAX_ITEMS = 20;
 export const FOOTER_MAX_LEGAL = 10;
+/**
+ * Built-in storefront pages (src/lib/legal). Each has an info page with the same slug in Admin ▸ Footer ▸ Pages: while
+ * that page is published and saved by the owner, /<slug> shows it instead of the built-in text.
+ */
+export const SYSTEM_PAGE_SLUGS: readonly string[] = ["terms", "privacy", "offer", "payment", "about", "contact", "shipping-returns"];
+export const isSystemSlug = (slug: string): boolean => SYSTEM_PAGE_SLUGS.includes(slug);
 /** Same rule as MENU_HREF in src/server/catalog/menu-layout.ts: an internal /path or an https/http address. */
 export const FOOTER_HREF = /^(\/(?![/\\])[^\s<>"\\]*|https?:\/\/[^\s<>"/\\]+[^\s<>"\\]*)$/;
 
@@ -113,7 +119,7 @@ export function resolveFooterColumns(config: FooterConfig, pages: ReadonlyMap<st
       const label = pick(item.label, locale);
       if (item.type === "page") {
         const page = pages.get(item.pageId);
-        if (page) items.push({ id: item.id, label, href: `/info/${encodeURIComponent(page.slug)}`, external: false });
+        if (page) items.push({ id: item.id, label, href: isSystemSlug(page.slug) ? `/${page.slug}` : `/info/${encodeURIComponent(page.slug)}`, external: false });
       } else if (item.type === "text") {
         items.push({ id: item.id, label, href: "", external: false });
       } else if (FOOTER_HREF.test(item.href)) {

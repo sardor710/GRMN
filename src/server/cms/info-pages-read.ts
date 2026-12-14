@@ -1,6 +1,7 @@
 import "server-only";
 import type { Pool } from "pg";
 import { getDatabase } from "../db/client.ts";
+import { isSystemSlug } from "../../lib/footer/schema.ts";
 
 // Read layer for info pages (pages.kind='info'): the private-link preview (any status, latest saved version) and the
 // public reads (published, inside the publication window only).
@@ -61,7 +62,7 @@ export async function readInfoPage(slug: string, locale: string, pool: Pool = ge
 
 /** Published, indexable info pages for the sitemap (noIndex pages, drafts, archived pages and private-link-only pages never appear). */
 export async function listIndexableInfoPages(pool: Pool = getDatabase().pool): Promise<{ slug: string; updatedAt: Date; indexedLocales: PublicInfoPage["indexedLocales"] }[]> {
-  const rows = (await pool.query<PublicRow>(`${SELECT} AND pv.no_index=false ORDER BY p.slug`)).rows;
+  const rows = (await pool.query<PublicRow>(`${SELECT} AND pv.no_index=false ORDER BY p.slug`)).rows.filter(row => !isSystemSlug(row.slug));
   return rows.map(row => { const page = publicPage(row, "en"); return { slug: page.slug, updatedAt: page.updatedAt, indexedLocales: page.indexedLocales }; });
 }
 
@@ -71,4 +72,14 @@ export async function getPublishedInfoPagesById(ids: readonly string[], pool: Po
   if (!valid.length) return new Map();
   const rows = (await pool.query<{ id: string; slug: string }>(`SELECT p.id::text AS id, p.slug FROM pages p ${LIVE} WHERE p.kind='info' AND p.status='published' AND p.slug IS NOT NULL AND p.id=ANY($1::uuid[])`, [valid])).rows;
   return new Map(rows.map(row => [row.id, { slug: row.slug }]));
+}
+
+/**
+ * The owner's text for a built-in page (/terms, /offer, …): the info page with that slug, when it is published and has
+ * been saved by the owner (version > 1; the seeded copy is version 1 and never replaces the built-in text). Null keeps the built-in page.
+ */
+export async function readLegalOverride(slug: string, locale: string, pool: Pool = getDatabase().pool): Promise<PublicInfoPage | null> {
+  if (!isSystemSlug(slug)) return null;
+  const row = (await pool.query<PublicRow & { page_version: number }>(`${SELECT.replace("p.slug,", "p.slug, p.version AS page_version,")} AND p.slug=$1`, [slug])).rows[0];
+  return row && row.page_version > 1 ? publicPage(row, locale) : null;
 }

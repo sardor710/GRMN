@@ -91,14 +91,6 @@ export function FooterScreen() {
     setEditing({ id: page.id });
   };
 
-  const makeEditable = async (slug: string) => {
-    if (!open) return;
-    const legal = await footerApi.legalDraft(slug);
-    setEditing({
-      id: null, target: open,
-      draft: { title: legal.title, slug: legal.slug, body: legal.body, ru: legal.translations.ru, kk: legal.translations.kk },
-    });
-  };
 
   const removePage = async (page: InfoPageListItem) => {
     const extra = page.inFooter ? ` ${page.inFooter} footer link(s) to it will be removed.` : "";
@@ -165,8 +157,7 @@ export function FooterScreen() {
           onDelete={() => { setDraft(removeEntry(draft, open)); setOpen(null); }}
           onClose={closeDrawer}
           onNewPage={() => setEditing({ id: null, target: open })}
-          onEditPage={(id) => setEditing({ id })}
-          onMakeEditable={makeEditable} />
+          onEditPage={(id) => setEditing({ id })} />
       )}
 
       {editing && <InfoPageEditor key={editing.id ?? "new"} pageId={editing.id} preset={editing.preset} draft={editing.draft}

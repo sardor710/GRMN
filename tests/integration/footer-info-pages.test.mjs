@@ -144,3 +144,30 @@ test("footer bottom row: legal links to a page, © line and card logos persist, 
   assert.deepEqual(reset,{version:removed.footer.version+1,columns:null});
   assert.deepEqual(await footer.resolveFooterWithBottom("en",database.pool),{columns:null,legal:null,copyright:null,showPayments:true});
 });
+
+test("built-in pages: listed as drafts with today's text, edit and publish replaces /<slug>, no delete, no URL change",async()=>{
+  const first=(await infoPages.list(admin)).items.filter(p=>p.system);
+  assert.deepEqual(first.map(p=>p.slug).sort(),["about","contact","offer","payment","privacy","shipping-returns","terms"]);
+  assert.ok(first.every(p=>p.status==="draft"&&p.version===1));
+  assert.equal((await infoPages.list(admin)).items.filter(p=>p.system).length,7,"listing again does not duplicate");
+  const terms=first.find(p=>p.slug==="terms");
+  const full=await infoPages.get(admin,terms.id);
+  assert.ok(full.body.length>200&&full.translations.ru.body.length>200&&full.translations.kk.title);
+  assert.equal(await reader.readLegalOverride("terms","en",database.pool),null,"a draft keeps the built-in text");
+  await rejectsWith(infoPages.remove(admin,terms.id,terms.version),409,"CONFLICT");
+  await rejectsWith(infoPages.save(admin,{id:terms.id,version:terms.version,title:full.title,slug:"other",status:"draft",body:full.body}),409,"CONFLICT");
+  const edited=await infoPages.save(admin,{id:terms.id,version:terms.version,title:"Our terms",status:"published",body:"<h2>Mine</h2><p>Custom terms</p>",translations:{ru:{title:"Наши условия",body:"<p>Свои</p>"}}});
+  assert.equal(edited.version,2);
+  const live=await reader.readLegalOverride("terms","ru",database.pool);
+  assert.equal(live.title,"Наши условия");assert.ok(live.body.includes("Свои"));
+  assert.equal((await reader.readLegalOverride("terms","en",database.pool)).title,"Our terms");
+  assert.equal(await reader.readLegalOverride("offer","en",database.pool),null,"other built-in pages stay untouched");
+  assert.ok(!(await reader.listIndexableInfoPages(database.pool)).some(p=>p.slug==="terms"),"built-in pages are not listed twice in the sitemap");
+  // a footer page item to a built-in page links to /<slug>
+  const { resolveFooterColumns } = await import("../../src/lib/footer/schema.ts");
+  const out=resolveFooterColumns({version:1,columns:[{id:"c",title:{en:"x"},items:[{id:"i",type:"page",label:{en:"T"},pageId:terms.id}]}]},new Map([[terms.id,{slug:"terms"}]]),"en");
+  assert.equal(out[0].items[0].href,"/terms");
+  // back to draft returns the original text
+  await infoPages.save(admin,{id:terms.id,version:edited.version,title:"Our terms",status:"draft",body:"<p>x</p>"});
+  assert.equal(await reader.readLegalOverride("terms","en",database.pool),null);
+});

@@ -63,13 +63,13 @@ export function PagesTable({ pages, onNew, onEdit, onDelete }: PagesTableProps) 
               {pages.map((p) => (
                 <tr key={p.id} className="border-t border-[#e5e5e5]">
                   <td className="px-3 py-2 font-medium">{p.title}{p.inFooter ? <span className="ml-2 text-[12px] font-normal text-[#6b6b6b]">in footer ({p.inFooter})</span> : null}</td>
-                  <td className="px-3 py-2 text-[#595959]">/info/{p.slug}</td>
-                  <td className="px-3 py-2"><StatusBadge status={p.status} /></td>
+                  <td className="px-3 py-2 text-[#595959]">{p.system ? <>/{p.slug} <span className="ml-1 border border-[#8c8c8c] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.06em]" title="A page of the store itself. Draft shows the original text; publish your version to replace it.">Built-in</span></> : <>/info/{p.slug}</>}</td>
+                  <td className="px-3 py-2"><StatusBadge status={p.status} />{p.system && <span className="ml-2 text-[12px] text-[#6b6b6b]">{p.status === "published" && p.version > 1 ? "your text is live" : "original text is live"}</span>}</td>
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-end gap-2">
                       <Button size="sm" variant="outline" onClick={() => onEdit(p.id)}><Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit</Button>
                       <ShareLinkButton kind="page" id={p.id} status={p.status} />
-                      <Button size="sm" variant="outline" aria-label={`Delete ${p.title}`} onClick={() => onDelete(p)}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete</Button>
+                      {!p.system && <Button size="sm" variant="outline" aria-label={`Delete ${p.title}`} onClick={() => onDelete(p)}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete</Button>}
                     </div>
                   </td>
                 </tr>

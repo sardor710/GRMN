@@ -9,6 +9,7 @@ import { SEOEditor } from "@/components/admin/SEOEditor";
 import { ShareLinkButton } from "@/components/admin/preview/ShareLinkButton";
 import { BlogBodyField } from "@/components/admin/blog-editor/BlogBodyField";
 import { plainTextToHtml } from "@/lib/rich-text/html";
+import { isSystemSlug } from "@/lib/footer/schema";
 import { footerApi, type InfoPage, type InfoPageSave, type PageTranslation } from "./footer-api";
 
 // Full-screen info page editor (plan M2): General / Body / SEO, EN-RU-KZ, Share link, dirty guard.
@@ -44,6 +45,7 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
   const [locale, setLocale] = useState<ContentLocale>("en");
   const [bodyKey, setBodyKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const system = form !== null && isSystemSlug(form.slug);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -158,20 +160,20 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
                   <div>
                     <label htmlFor="ip-slug" className={label}>URL</label>
                     <div className="flex items-center gap-2">
-                      <span className="text-[14px] text-[#595959]">/info/</span>
-                      <input id="ip-slug" className={input} value={form.slug} maxLength={120} disabled={form.id !== undefined && form.status === "published"}
+                      <span className="text-[14px] text-[#595959]">{system ? "/" : "/info/"}</span>
+                      <input id="ip-slug" className={input} value={form.slug} maxLength={120} disabled={system || (form.id !== undefined && form.status === "published")}
                         placeholder="made from the title" onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-") })} />
                     </div>
-                    <p className="mt-1 text-[12px] text-[#595959]">{form.id && form.status === "published" ? "The URL of a published page cannot change." : "Leave empty to build it from the title."}</p>
+                    <p className="mt-1 text-[12px] text-[#595959]">{system ? "This is a built-in page of the store; its URL cannot change." : form.id && form.status === "published" ? "The URL of a published page cannot change." : "Leave empty to build it from the title."}</p>
                   </div>
                   <fieldset>
                     <legend className={label}>Status</legend>
                     <div className="flex gap-4 text-[14px]">
                       {(["draft", "published"] as const).map((s) => (
-                        <label key={s} className="flex items-center gap-2"><input type="radio" name="ip-status" checked={form.status === s} onChange={() => set({ status: s })} className="accent-black" /> {s === "draft" ? "Draft (hidden)" : "Published"}</label>
+                        <label key={s} className="flex items-center gap-2"><input type="radio" name="ip-status" checked={form.status === s} onChange={() => set({ status: s })} className="accent-black" /> {s === "draft" ? (system ? "Draft (original text is shown)" : "Draft (hidden)") : (system ? "Published (your text replaces the original)" : "Published")}</label>
                       ))}
                     </div>
-                    <p className="mt-1 text-[12px] text-[#595959]">A footer link to a draft page stays hidden on the storefront until the page is published.</p>
+                    <p className="mt-1 text-[12px] text-[#595959]">{system ? `The store page /${form.slug} keeps its original text until you publish your version here. Set it back to Draft to return to the original.` : "A footer link to a draft page stays hidden on the storefront until the page is published."}</p>
                   </fieldset>
                 </section>
               )}
@@ -193,7 +195,7 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
               {tab === "seo" && (
                 <section className="border-2 border-black bg-white p-5">
                   <SEOEditor
-                    type="blog" nameOrTitle={form.title} defaultDescription={textOf(form.body).slice(0, 300)} urlPath={`/info/${form.slug || "page"}`}
+                    type="blog" nameOrTitle={form.title} defaultDescription={textOf(form.body).slice(0, 300)} urlPath={system ? `/${form.slug}` : `/info/${form.slug || "page"}`}
                     image={form.ogImage} seoTitle={form.seoTitle} seoDescription={form.seoDescription} focusKeywords={[]} canonicalUrl={form.canonicalUrl}
                     noIndex={form.noIndex} ogImage={form.ogImage}
                     onChange={(u) => set({ seoTitle: u.seoTitle, seoDescription: u.seoDescription, canonicalUrl: u.canonicalUrl ?? "", noIndex: u.noIndex ?? false, ogImage: u.ogImage ?? "" })}

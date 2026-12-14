@@ -8,7 +8,8 @@ import { CONTENT_INVALIDATE_KIND } from "../content/events.ts";
 import { sanitizeBlogHtml, plainText } from "../content/sanitize.ts";
 import { plainTextToHtml } from "../../lib/rich-text/html.ts";
 import { appendOutboxEvent } from "../operations/outbox.ts";
-import { removePageItems, removePageLegal, type FooterConfig } from "../../lib/footer/schema.ts";
+import { SYSTEM_PAGE_SLUGS, isSystemSlug, removePageItems, removePageLegal, type FooterConfig } from "../../lib/footer/schema.ts";
+import { legalPageDraft } from "./footer-builtin.ts";
 import { lockFooterConfig, writeFooterConfig } from "./footer.ts";
 
 // Info pages (plan M2): pages.kind='info', rich HTML body, SEO, ru/kk translations. Every save writes a new immutable
@@ -36,7 +37,7 @@ export interface InfoPageDTO {
   seoTitle: string; seoDescription: string; noIndex: boolean; canonicalUrl: string; ogImage: string;
   translations: { ru?: Record<string, string>; kk?: Record<string, string> }; createdAt: string; updatedAt: string;
 }
-export type InfoPageListItem = Pick<InfoPageDTO, "id" | "version" | "title" | "slug" | "status" | "updatedAt"> & { inFooter: number };
+export type InfoPageListItem = Pick<InfoPageDTO, "id" | "version" | "title" | "slug" | "status" | "updatedAt"> & { inFooter: number; system: boolean };
 
 const slugify = (title: string): string => title.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 100);
 /** Body to stored HTML: plain text becomes paragraphs, HTML goes through the blog sanitizer (same editor and rules as blog bodies). */
@@ -84,15 +85,43 @@ export function createInfoPageService({ pool, authorize }: Options) {
     for (let n = 1; ; n++) { const candidate = n === 1 ? base : `${base}-${n}`; if (!taken.has(candidate)) return candidate; }
   }
 
+  /**
+   * Makes sure every built-in page (/terms, /offer, …) has an info page with its current text as a DRAFT, in en/ru/kk,
+   * so the owner can open and edit it in Admin ▸ Footer ▸ Pages. A draft changes nothing on the storefront; once the
+   * owner saves and publishes it, /<slug> shows that text (src/server/cms/info-pages-read.ts readLegalOverride).
+   */
+  async function ensureSystemPages(userId: string): Promise<void> {
+    const have = new Set((await pool.query<{ slug: string }>("SELECT slug FROM pages WHERE kind='info' AND slug=ANY($1::text[])", [SYSTEM_PAGE_SLUGS])).rows.map(row => row.slug));
+    const missing = SYSTEM_PAGE_SLUGS.filter(slug => !have.has(slug));
+    if (!missing.length) return;
+    await tx(async client => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('info-system-pages'))");
+      for (const slug of missing) {
+        if ((await client.query("SELECT 1 FROM pages WHERE kind='info' AND slug=$1", [slug])).rowCount) continue;
+        const draft = legalPageDraft(slug);
+        if (!draft) continue;
+        const id = randomUUID(), versionId = randomUUID();
+        await client.query("INSERT INTO pages(id,key,kind,slug,status,version) VALUES($1,$3,'info',$2,'draft',1)", [id, slug, id]);
+        await client.query("INSERT INTO page_versions(id,page_id,page_kind,version,title,summary,body,author_user_id) VALUES($1,$2,'info',1,$3,'',$4,$5)", [versionId, id, plainText(draft.title), cleanBody(draft.body), userId]);
+        for (const locale of ["ru", "kk"] as const) {
+          const t = draft.translations[locale];
+          await client.query("INSERT INTO page_version_translations(version_id,locale,content) VALUES($1,$2,$3)", [versionId, locale, JSON.stringify({ title: plainText(t.title), body: cleanBody(t.body) })]);
+        }
+        await audit(client, userId, "info.seeded", id, { slug });
+      }
+    });
+  }
+
   return {
     /** Non-archived pages, newest first, with how many footer items point at each. */
     async list(headers: Headers): Promise<{ items: InfoPageListItem[] }> {
-      await authorize(headers, "content:write");
+      const principal = await authorize(headers, "content:write");
+      await ensureSystemPages(principal.userId);
       const rows = (await pool.query<Row>(`${SELECT} AND p.status<>'archived' ORDER BY pv.created_at DESC, p.id LIMIT 500`)).rows;
       const footer = (await pool.query<{ config: unknown }>("SELECT presentation_config->'footer' AS config FROM store_settings WHERE id=1")).rows[0]?.config as { columns?: { items?: { type?: string; pageId?: string }[] }[] | null; legal?: { type?: string; pageId?: string }[] } | undefined;
       const counts = new Map<string, number>();
       for (const item of [...(footer?.columns ?? []).flatMap(column => column.items ?? []), ...(footer?.legal ?? [])]) if (item.type === "page" && item.pageId) counts.set(item.pageId, (counts.get(item.pageId) ?? 0) + 1);
-      return { items: rows.map(row => { const d = dto(row); return { id: d.id, version: d.version, title: d.title, slug: d.slug, status: d.status, updatedAt: d.updatedAt, inFooter: counts.get(d.id) ?? 0 }; }) };
+      return { items: rows.map(row => { const d = dto(row); return { id: d.id, version: d.version, title: d.title, slug: d.slug, status: d.status, updatedAt: d.updatedAt, inFooter: counts.get(d.id) ?? 0, system: isSystemSlug(d.slug) }; }) };
     },
 
     async get(headers: Headers, id: unknown): Promise<InfoPageDTO> {
@@ -119,6 +148,7 @@ export function createInfoPageService({ pool, authorize }: Options) {
         const id = old?.id ?? randomUUID(), version = (old?.version ?? 0) + 1, versionId = randomUUID();
         let slug = old?.slug ?? null;
         if (!old) slug = await uniqueSlug(client, input.slug || slugify(input.title) || "page");
+        else if (input.slug && input.slug !== old.slug && old.slug && isSystemSlug(old.slug)) fail("CONFLICT", 409, "The URL of a built-in page cannot change");
         else if (input.slug && input.slug !== old.slug) {
           // The URL is public once published; changing it would break links, so only a never-published draft may move.
           const everLive = old.status === "published" || (await client.query("SELECT 1 FROM page_publications WHERE page_id=$1", [id])).rowCount;
@@ -154,6 +184,7 @@ export function createInfoPageService({ pool, authorize }: Options) {
       return tx(async client => {
         const page = (await client.query<{ slug: string | null; status: string; version: number }>("SELECT slug,status,version FROM pages WHERE id=$1 AND kind='info' FOR UPDATE", [id])).rows[0] ?? fail("NOT_FOUND", 404, "Page was not found");
         if (page.status === "archived") fail("NOT_FOUND", 404, "Page was not found");
+        if (page.slug && isSystemSlug(page.slug)) fail("CONFLICT", 409, "A built-in page cannot be deleted; keep it as a draft to show the original text");
         if (page.version !== expected) fail("VERSION_CONFLICT", 409, "The page changed; reload before deleting");
         await client.query("UPDATE pages SET status='archived', slug=NULL, version=version+1 WHERE id=$1", [id]);
         await client.query("DELETE FROM page_publications WHERE page_id=$1", [id]);
