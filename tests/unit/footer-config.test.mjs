@@ -1,7 +1,7 @@
 // Plan M2: footer config schema, stored-value parsing and storefront resolution (pure, no database).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { footerSaveSchema, parseStoredFooter, resolveFooterColumns, removePageItems, FOOTER_MAX_COLUMNS, FOOTER_MAX_ITEMS } from "../../src/lib/footer/schema.ts";
+import { footerSaveSchema, parseStoredFooter, resolveFooterColumns, resolveFooterBottom, removePageLegal, pageIdsOf, removePageItems, FOOTER_MAX_COLUMNS, FOOTER_MAX_ITEMS } from "../../src/lib/footer/schema.ts";
 
 const PAGE = "11111111-1111-4111-8111-111111111111";
 const column = (id, items = []) => ({ id, title: { en: "Company", ru: "Компания" }, items });
@@ -64,4 +64,32 @@ test("plain-text items are valid, resolve without a link, and the built-in foote
   assert.equal(service.title.en, "Customer Service"); assert.equal(service.title.ru, "Обслуживание клиентов");
   assert.deepEqual(service.items.map(i => [i.type, i.label.en]), [["text", "Support Center"], ["link", "Contact Us"], ["link", "Shipping, Returns & Refunds"], ["text", "Order Support"], ["text", "Warranty Information"], ["text", "Find a Dealer"]]);
   assert.equal(service.items[1].href, "/contact");
+});
+
+test("bottom row: legal links, © line and card logos are optional, validated and resolved", async () => {
+  const legal = [link("l1", "/terms", { label: { en: "Terms", ru: "Условия" } }), page("l2")];
+  assert.ok(footerSaveSchema.safeParse({ version: 0, columns: null, legal, copyright: { en: "© 2027 Shop" }, showPayments: false }).success);
+  assert.equal(footerSaveSchema.safeParse({ version: 0, columns: null, legal: [link("l1", "javascript:1")] }).success, false);
+  assert.equal(footerSaveSchema.safeParse({ version: 0, columns: null, copyright: { en: "" } }).success, false);
+  assert.equal(footerSaveSchema.safeParse({ version: 0, columns: null, legal: Array.from({ length: 11 }, (_, i) => link("l" + i, "/x")) }).success, false);
+  assert.deepEqual(parseStoredFooter({ version: 2, columns: null }), { version: 2, columns: null }, "an untouched footer keeps its old shape");
+  const stored = parseStoredFooter({ version: 2, columns: null, legal, copyright: { en: "© X", ru: "© Икс" }, showPayments: false });
+  assert.equal(stored.legal.length, 2); assert.equal(stored.showPayments, false);
+  assert.deepEqual(pageIdsOf(stored), [PAGE]);
+  const live = new Map([[PAGE, { slug: "nda" }]]);
+  const bottom = resolveFooterBottom(stored, live, "ru");
+  assert.deepEqual(bottom.legal.map(i => [i.label, i.href]), [["Условия", "/terms"], ["Offer", "/info/nda"]].map(([l, h]) => [l === "Offer" ? "Оферта" : l, h]));
+  assert.equal(bottom.copyright, "© Икс"); assert.equal(bottom.showPayments, false);
+  assert.deepEqual(resolveFooterBottom(stored, new Map(), "en").legal.map(i => i.href), ["/terms"], "a draft page is hidden");
+  assert.deepEqual(resolveFooterBottom({ version: 1, columns: null }, live, "en"), { legal: null, copyright: null, showPayments: true });
+  assert.equal(removePageLegal(stored.legal, PAGE).removed, 1);
+  const { builtinFooterBottom, legalPageDraft } = await import("../../src/server/cms/footer-builtin.ts");
+  const builtin = builtinFooterBottom();
+  assert.deepEqual(builtin.legal.map(i => i.href), ["/terms", "/privacy", "/offer", "/payment"]);
+  assert.ok(footerSaveSchema.safeParse({ version: 0, columns: null, legal: builtin.legal, copyright: builtin.copyright }).success);
+  const draft = legalPageDraft("terms");
+  assert.ok(draft.body.includes("<p>") && !draft.body.includes("<script"));
+  assert.ok(draft.translations.ru.body.length > 100 && draft.translations.kk.title);
+  assert.equal(legalPageDraft("nope"), null);
+  assert.ok(legalPageDraft("contact").body.includes("<strong>"), "contact blocks become a list");
 });

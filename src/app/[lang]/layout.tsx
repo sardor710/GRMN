@@ -106,7 +106,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
         <Analytics ga4Id={ga4Id} gtmId={gtmId} />
         <NextIntlClientProvider locale={lang} messages={clientMessages}>
           <MegaNavProvider items={menu}>
-            <FooterProvider columns={footer}>
+            <FooterProvider footer={footer}>
               <CartProvider>{children}</CartProvider>
             </FooterProvider>
             {/* Owner 2026-11-25: Admin ▸ Traffic page views. */}

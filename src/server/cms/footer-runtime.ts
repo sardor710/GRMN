@@ -4,8 +4,8 @@ import { AuthFailure } from "../auth/config.ts";
 import { authErrorResponse } from "../auth/http.ts";
 import { cmsBackend } from "./source.ts";
 import { authorizeCMS } from "./runtime.ts";
-import { createFooterService, resolveFooterForStorefront } from "./footer.ts";
-import type { FooterLocale, ResolvedFooterColumn } from "../../lib/footer/schema.ts";
+import { createFooterService, resolveFooterWithBottom } from "./footer.ts";
+import type { FooterLocale, ResolvedFooterBottom, ResolvedFooterColumn } from "../../lib/footer/schema.ts";
 import { createInfoPageService } from "./info-pages.ts";
 import { createFooterHTTP, createInfoPagesHTTP } from "./footer-http.ts";
 
@@ -21,9 +21,12 @@ export async function handleInfoPagesRequest(request: Request): Promise<Response
   try { const c = context(); return await createInfoPagesHTTP({ service: createInfoPageService(c), baseURL: c.baseURL })(request); } catch (error) { return authErrorResponse(error); }
 }
 
-/** The configured footer for the storefront; null keeps the built-in footer (legacy backend, no config, database trouble). */
-export async function getStorefrontFooter(locale: FooterLocale): Promise<ResolvedFooterColumn[] | null> {
-  if (cmsBackend() !== "postgres") return null;
-  try { return await resolveFooterForStorefront(locale, getDatabase().pool); }
-  catch (error) { console.error("footer: using the built-in footer,", error instanceof Error ? error.message : error); return null; }
+export type StorefrontFooter = { columns: ResolvedFooterColumn[] | null } & ResolvedFooterBottom;
+const BUILTIN: StorefrontFooter = { columns: null, legal: null, copyright: null, showPayments: true };
+
+/** The configured footer for the storefront; null fields keep the built-in parts (legacy backend, no config, database trouble). */
+export async function getStorefrontFooter(locale: FooterLocale): Promise<StorefrontFooter> {
+  if (cmsBackend() !== "postgres") return BUILTIN;
+  try { return await resolveFooterWithBottom(locale, getDatabase().pool); }
+  catch (error) { console.error("footer: using the built-in footer,", error instanceof Error ? error.message : error); return BUILTIN; }
 }

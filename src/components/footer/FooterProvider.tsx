@@ -1,13 +1,15 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
-import type { ResolvedFooterColumn } from "@/lib/footer/schema";
+import type { ResolvedFooterBottom, ResolvedFooterColumn } from "@/lib/footer/schema";
 
-// Plan M2: the footer columns configured in Admin ▸ Footer, resolved on the server for the current language
-// (src/server/cms/footer.ts). null = no configuration (or no database): the footer shows the built-in columns.
-const FooterContext = createContext<ResolvedFooterColumn[] | null>(null);
+// Plan M2: the footer configured in Admin ▸ Footer, resolved on the server for the current language
+// (src/server/cms/footer.ts). A null part means "not configured": the footer shows the built-in one.
+export type ConfiguredFooter = { columns: ResolvedFooterColumn[] | null } & ResolvedFooterBottom;
+const BUILTIN: ConfiguredFooter = { columns: null, legal: null, copyright: null, showPayments: true };
+const FooterContext = createContext<ConfiguredFooter>(BUILTIN);
 
-export function FooterProvider({ columns, children }: { columns: ResolvedFooterColumn[] | null; children: ReactNode }) {
-  return <FooterContext.Provider value={columns}>{children}</FooterContext.Provider>;
+export function FooterProvider({ footer, children }: { footer: ConfiguredFooter; children: ReactNode }) {
+  return <FooterContext.Provider value={footer}>{children}</FooterContext.Provider>;
 }
 
-export const useConfiguredFooter = (): ResolvedFooterColumn[] | null => useContext(FooterContext);
+export const useConfiguredFooter = (): ConfiguredFooter => useContext(FooterContext);

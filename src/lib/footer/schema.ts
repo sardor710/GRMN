@@ -11,6 +11,7 @@ export type FooterText = { en: string; ru?: string; kk?: string };
 
 export const FOOTER_MAX_COLUMNS = 6;
 export const FOOTER_MAX_ITEMS = 20;
+export const FOOTER_MAX_LEGAL = 10;
 /** Same rule as MENU_HREF in src/server/catalog/menu-layout.ts: an internal /path or an https/http address. */
 export const FOOTER_HREF = /^(\/(?![/\\])[^\s<>"\\]*|https?:\/\/[^\s<>"/\\]+[^\s<>"\\]*)$/;
 
@@ -37,21 +38,56 @@ export const footerColumnsSchema = z.array(footerColumnSchema).max(FOOTER_MAX_CO
     });
   });
 });
-/** PUT body: the whole config the editor saw (`version`) plus the new columns; null resets to the built-in footer. */
-export const footerSaveSchema = z.strictObject({ version: z.number().int().min(0).max(2147483646), columns: footerColumnsSchema.nullable() });
+export const footerLegalSchema = z.array(footerItemSchema).max(FOOTER_MAX_LEGAL).superRefine((items, ctx) => {
+  const ids = new Set<string>();
+  items.forEach((item, index) => { if (ids.has(item.id)) ctx.addIssue({ code: "custom", message: "Duplicate item id", path: [index, "id"] }); ids.add(item.id); });
+});
+const copyrightText = z.strictObject({ en: z.string().trim().min(1, "The copyright line is required").max(200), ru: z.string().trim().max(200).optional(), kk: z.string().trim().max(200).optional() });
+/**
+ * PUT body: the whole config the editor saw (`version`) plus the new columns; null resets the columns to the built-in
+ * footer. The bottom row is optional and absent/null means "built-in": `legal` (the Terms / Privacy / Offer links),
+ * `copyright` (the © line) and `showPayments` (the VISA / Mastercard row, shown unless false).
+ */
+export const footerSaveSchema = z.strictObject({
+  version: z.number().int().min(0).max(2147483646),
+  columns: footerColumnsSchema.nullable(),
+  legal: footerLegalSchema.nullish(),
+  copyright: copyrightText.nullish(),
+  showPayments: z.boolean().optional(),
+});
 
 export type FooterItem = z.infer<typeof footerItemSchema>;
 export type FooterColumn = z.infer<typeof footerColumnSchema>;
-export interface FooterConfig { version: number; columns: FooterColumn[] | null }
+/** The bottom row fields are only present when the owner changed them; absent = the built-in row. */
+export interface FooterConfig { version: number; columns: FooterColumn[] | null; legal?: FooterItem[]; copyright?: FooterText; showPayments?: boolean }
+export type FooterExtras = Pick<FooterConfig, "legal" | "copyright" | "showPayments">;
+
+/** Drops null / default extras so an untouched footer stays {version, columns}. */
+export function cleanExtras(input: { legal?: FooterItem[] | null; copyright?: FooterText | null; showPayments?: boolean }): FooterExtras {
+  const out: FooterExtras = {};
+  if (input.legal) out.legal = input.legal;
+  if (input.copyright) out.copyright = input.copyright;
+  if (input.showPayments === false) out.showPayments = false;
+  return out;
+}
 
 /** Parses the stored JSON; anything malformed means "no config" (the built-in footer). */
 export function parseStoredFooter(raw: unknown): FooterConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { version: 0, columns: null };
   const value = raw as Record<string, unknown>;
   const version = typeof value.version === "number" && Number.isInteger(value.version) && value.version >= 0 ? value.version : 0;
-  if (value.columns === null || value.columns === undefined) return { version, columns: null };
+  const legal = footerLegalSchema.safeParse(value.legal), copyright = copyrightText.safeParse(value.copyright);
+  const extras = cleanExtras({ legal: legal.success ? legal.data : null, copyright: copyright.success ? copyright.data : null, showPayments: value.showPayments === false ? false : undefined });
+  if (value.columns === null || value.columns === undefined) return { version, columns: null, ...extras };
   const columns = footerColumnsSchema.safeParse(value.columns);
-  return { version, columns: columns.success ? columns.data : null };
+  return { version, columns: columns.success ? columns.data : null, ...extras };
+}
+
+/** Every info page id the config points at (columns and the bottom row). */
+export function pageIdsOf(config: Pick<FooterConfig, "columns" | "legal">): string[] {
+  const ids = new Set<string>();
+  for (const item of [...(config.columns ?? []).flatMap(column => column.items), ...(config.legal ?? [])]) if (item.type === "page") ids.add(item.pageId);
+  return [...ids];
 }
 
 // ---- storefront resolution ---------------------------------------------------------------------------------
@@ -89,9 +125,25 @@ export function resolveFooterColumns(config: FooterConfig, pages: ReadonlyMap<st
   return columns;
 }
 
+export interface ResolvedFooterBottom { legal: ResolvedFooterItem[] | null; copyright: string | null; showPayments: boolean }
+
+/** The bottom row for `locale`: null fields mean "keep the built-in one". Same page/link rules as the columns. */
+export function resolveFooterBottom(config: FooterConfig, pages: ReadonlyMap<string, PublishedPageRef>, locale: FooterLocale): ResolvedFooterBottom {
+  const legal = config.legal
+    ? resolveFooterColumns({ version: config.version, columns: [{ id: "legal", title: { en: "legal" }, items: config.legal }] }, pages, locale)?.[0]?.items ?? []
+    : null;
+  return { legal, copyright: config.copyright ? pick(config.copyright, locale) : null, showPayments: config.showPayments !== false };
+}
+
 /** Drops page items that point at `pageId` (used when an info page is deleted). Returns whether anything changed. */
 export function removePageItems(columns: FooterColumn[], pageId: string): { columns: FooterColumn[]; removed: number } {
   let removed = 0;
   const next = columns.map(column => ({ ...column, items: column.items.filter(item => { const hit = item.type === "page" && item.pageId === pageId; if (hit) removed++; return !hit; }) }));
   return { columns: next, removed };
+}
+
+/** Same for the bottom row. */
+export function removePageLegal(legal: FooterItem[], pageId: string): { legal: FooterItem[]; removed: number } {
+  const next = legal.filter(item => !(item.type === "page" && item.pageId === pageId));
+  return { legal: next, removed: legal.length - next.length };
 }

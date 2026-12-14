@@ -28,7 +28,7 @@ export function HomeFooter() {
   const localize = useLocalizeHref();
   const [open, setOpen] = useState<string | null>(null);
   // Admin ▸ Footer: when configured, its columns replace the built-in ones (same markup and styles).
-  const configured = useConfiguredFooter();
+  const { columns: configured, legal, copyright, showPayments } = useConfiguredFooter();
 
   return (
     <footer className={styles.footer} data-home="footer">
@@ -102,18 +102,30 @@ export function HomeFooter() {
       {/* Freedom Pay approval 2026-11-27: legal pages, accepted cards and the 2026 copyright, laid out like garmin.com. */}
       <div className={styles.legal}>
         <div>
-          <p>{t("Footer.copyright")}</p>
+          <p>{copyright ?? t("Footer.copyright")}</p>
         </div>
         <ul>
-          {footerLegalLinks.map((link) => (
-            <li key={link.href}><a href={localize(link.href)}>{t(link.labelKey)}</a></li>
-          ))}
+          {legal
+            ? legal.map((item) => (
+                <li key={item.id}>
+                  {!item.href
+                    ? <span className={styles.plain}>{item.label}</span>
+                    : item.external
+                    ? <a href={item.href} {...(item.href.startsWith("https://") ? { target: "_blank" } : {})} rel="noopener noreferrer">{item.label}</a>
+                    : <a href={localize(item.href)}>{item.label}</a>}
+                </li>
+              ))
+            : footerLegalLinks.map((link) => (
+                <li key={link.href}><a href={localize(link.href)}>{t(link.labelKey)}</a></li>
+              ))}
         </ul>
       </div>
-      <div className={styles.payments}>
-        <span>{t("Footer.paymentMethods")}</span>
-        <PaymentLogos size="sm" />
-      </div>
+      {showPayments && (
+        <div className={styles.payments}>
+          <span>{t("Footer.paymentMethods")}</span>
+          <PaymentLogos size="sm" />
+        </div>
+      )}
     </footer>
   );
 }

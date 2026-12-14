@@ -126,3 +126,21 @@ test("footer: needs settings row, optimistic version, resolution hides unpublish
   assert.equal(await footer.resolveFooterForStorefront("en",database.pool),null);
   await rejectsWith(footerService.save(admin,{version:2,columns}),409,"VERSION_CONFLICT");
 });
+
+test("footer bottom row: legal links to a page, © line and card logos persist, resolve, and a deleted page leaves the row",async()=>{
+  const nda=await infoPages.save(admin,page({title:"NDA footer row"}));
+  const current=await footerService.get(admin);
+  const legal=[{id:"l1",type:"link",label:{en:"Terms"},href:"/terms"},{id:"l2",type:"page",label:{en:"NDA",ru:"Соглашение"},pageId:nda.id}];
+  await rejectsWith(footerService.save(admin,{version:current.version,columns:null,legal:[{id:"l1",type:"page",label:{en:"x"},pageId:randomUUID()}]}),400,"INVALID_INPUT");
+  const saved=await footerService.save(admin,{version:current.version,columns:null,legal,copyright:{en:"© Shop",ru:"© Магазин"},showPayments:false});
+  assert.equal(saved.showPayments,false);assert.equal(saved.legal.length,2);
+  const bottom=await footer.resolveFooterWithBottom("ru",database.pool);
+  assert.equal(bottom.columns,null);assert.equal(bottom.copyright,"© Магазин");assert.equal(bottom.showPayments,false);
+  assert.deepEqual(bottom.legal.map(i=>i.href),["/terms","/info/"+nda.slug]);assert.equal(bottom.legal[1].label,"Соглашение");
+  assert.equal((await infoPages.list(admin)).items.find(p=>p.id===nda.id).inFooter,1);
+  const removed=await infoPages.remove(admin,nda.id,nda.version);
+  assert.deepEqual(removed.footer.legal.map(i=>i.id),["l1"]);
+  const reset=await footerService.save(admin,{version:removed.footer.version,columns:null});
+  assert.deepEqual(reset,{version:removed.footer.version+1,columns:null});
+  assert.deepEqual(await footer.resolveFooterWithBottom("en",database.pool),{columns:null,legal:null,copyright:null,showPayments:true});
+});

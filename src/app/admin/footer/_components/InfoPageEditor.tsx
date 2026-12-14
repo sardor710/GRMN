@@ -28,13 +28,17 @@ const fromPage = (page: InfoPage): Form => ({
 });
 const textOf = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
-export function InfoPageEditor({ pageId, preset, onClose, onSaved }: {
-  pageId: string | null; preset?: { title: string; slug: string };
+/** Prefill for a new page: today's built-in legal text copied into the editor. */
+export type PageDraft = { title: string; slug: string; body: string; ru: PageTranslation; kk: PageTranslation };
+const fromDraft = (draft: PageDraft): Form => ({ ...blank(draft.title, draft.slug), body: draft.body, ru: draft.ru, kk: draft.kk });
+
+export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
+  pageId: string | null; preset?: { title: string; slug: string }; draft?: PageDraft;
   onClose: () => void; onSaved: (page: InfoPage) => void;
 }) {
   const titleId = useId();
-  const [form, setForm] = useState<Form | null>(pageId ? null : blank(preset?.title ?? "", preset?.slug ?? ""));
-  const [initial, setInitial] = useState<string>(() => JSON.stringify(pageId ? null : blank(preset?.title ?? "", preset?.slug ?? "")));
+  const [form, setForm] = useState<Form | null>(pageId ? null : draft ? fromDraft(draft) : blank(preset?.title ?? "", preset?.slug ?? ""));
+  const [initial, setInitial] = useState<string>(() => JSON.stringify(pageId ? null : draft ? fromDraft(draft) : blank(preset?.title ?? "", preset?.slug ?? "")));
   const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState<Tab>("general");
   const [locale, setLocale] = useState<ContentLocale>("en");

@@ -2,7 +2,7 @@ import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { AuthFailure } from "../auth/config.ts";
 import type { Permission, Principal } from "../context.ts";
-import { footerSaveSchema, parseStoredFooter, resolveFooterColumns, type FooterConfig, type FooterLocale, type ResolvedFooterColumn } from "../../lib/footer/schema.ts";
+import { cleanExtras, footerSaveSchema, pageIdsOf, parseStoredFooter, resolveFooterBottom, resolveFooterColumns, type FooterConfig, type FooterLocale, type ResolvedFooterBottom, type ResolvedFooterColumn } from "../../lib/footer/schema.ts";
 import { getPublishedInfoPagesById } from "./info-pages-read.ts";
 
 // Footer builder (plan M2). The config is JSON at store_settings.presentation_config.footer, like the mega menu:
@@ -48,14 +48,13 @@ export function createFooterService({ pool, authorize }: Options) {
         await client.query("BEGIN");
         const current = await lockFooterConfig(client);
         if (current.version !== input.version) fail("VERSION_CONFLICT", 409, "The footer changed; reload before saving");
-        if (input.columns) {
-          const ids = [...new Set(input.columns.flatMap(column => column.items.flatMap(item => item.type === "page" ? [item.pageId] : [])))];
-          if (ids.length) {
-            const found = (await client.query<{ id: string }>("SELECT id::text AS id FROM pages WHERE kind='info' AND status<>'archived' AND id=ANY($1::uuid[])", [ids])).rows.length;
-            if (found !== ids.length) fail("INVALID_INPUT", 400, "A page in the footer does not exist (it may have been deleted)");
-          }
+        const extras = cleanExtras(input);
+        const ids = pageIdsOf({ columns: input.columns, legal: extras.legal });
+        if (ids.length) {
+          const found = (await client.query<{ id: string }>("SELECT id::text AS id FROM pages WHERE kind='info' AND status<>'archived' AND id=ANY($1::uuid[])", [ids])).rows.length;
+          if (found !== ids.length) fail("INVALID_INPUT", 400, "A page in the footer does not exist (it may have been deleted)");
         }
-        const next: FooterConfig = { version: current.version + 1, columns: input.columns };
+        const next: FooterConfig = { version: current.version + 1, columns: input.columns, ...extras };
         await writeFooterConfig(client, next);
         await client.query("INSERT INTO audit_events(id,actor_user_id,action,target_type,legacy_target_label,dedupe_key,redacted_changes) VALUES(gen_random_uuid(),$1,'footer.saved','settings','footer',gen_random_uuid()::text,$2)",
           [principal.userId, JSON.stringify({ beforeVersion: current.version, version: next.version, columns: input.columns?.length ?? null })]);
@@ -70,13 +69,17 @@ export function createFooterService({ pool, authorize }: Options) {
 }
 
 /**
- * The footer the storefront renders for `locale`: null = the built-in footer (no config, or the database is
+ * The footer the storefront renders for `locale`: columns null = the built-in columns (no config, or the database is
  * unavailable); otherwise columns with page items resolved to /info/<slug>, unpublished or missing pages hidden and
  * empty columns dropped.
  */
 export async function resolveFooterForStorefront(locale: FooterLocale, pool: Pool): Promise<ResolvedFooterColumn[] | null> {
+  return (await resolveFooterWithBottom(locale, pool)).columns;
+}
+
+/** Columns plus the bottom row (legal links, © line, payment marks); null fields keep the built-in ones. */
+export async function resolveFooterWithBottom(locale: FooterLocale, pool: Pool): Promise<{ columns: ResolvedFooterColumn[] | null } & ResolvedFooterBottom> {
   const config = await readFooterConfig(pool);
-  if (config.columns === null) return null;
-  const ids = [...new Set(config.columns.flatMap(column => column.items.flatMap(item => item.type === "page" ? [item.pageId] : [])))];
-  return resolveFooterColumns(config, await getPublishedInfoPagesById(ids, pool), locale);
+  const pages = await getPublishedInfoPagesById(pageIdsOf(config), pool);
+  return { columns: resolveFooterColumns(config, pages, locale), ...resolveFooterBottom(config, pages, locale) };
 }

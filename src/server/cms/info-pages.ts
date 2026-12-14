@@ -8,7 +8,7 @@ import { CONTENT_INVALIDATE_KIND } from "../content/events.ts";
 import { sanitizeBlogHtml, plainText } from "../content/sanitize.ts";
 import { plainTextToHtml } from "../../lib/rich-text/html.ts";
 import { appendOutboxEvent } from "../operations/outbox.ts";
-import { removePageItems, type FooterConfig } from "../../lib/footer/schema.ts";
+import { removePageItems, removePageLegal, type FooterConfig } from "../../lib/footer/schema.ts";
 import { lockFooterConfig, writeFooterConfig } from "./footer.ts";
 
 // Info pages (plan M2): pages.kind='info', rich HTML body, SEO, ru/kk translations. Every save writes a new immutable
@@ -89,9 +89,9 @@ export function createInfoPageService({ pool, authorize }: Options) {
     async list(headers: Headers): Promise<{ items: InfoPageListItem[] }> {
       await authorize(headers, "content:write");
       const rows = (await pool.query<Row>(`${SELECT} AND p.status<>'archived' ORDER BY pv.created_at DESC, p.id LIMIT 500`)).rows;
-      const footer = (await pool.query<{ config: unknown }>("SELECT presentation_config->'footer' AS config FROM store_settings WHERE id=1")).rows[0]?.config as { columns?: { items?: { type?: string; pageId?: string }[] }[] | null } | undefined;
+      const footer = (await pool.query<{ config: unknown }>("SELECT presentation_config->'footer' AS config FROM store_settings WHERE id=1")).rows[0]?.config as { columns?: { items?: { type?: string; pageId?: string }[] }[] | null; legal?: { type?: string; pageId?: string }[] } | undefined;
       const counts = new Map<string, number>();
-      for (const column of footer?.columns ?? []) for (const item of column.items ?? []) if (item.type === "page" && item.pageId) counts.set(item.pageId, (counts.get(item.pageId) ?? 0) + 1);
+      for (const item of [...(footer?.columns ?? []).flatMap(column => column.items ?? []), ...(footer?.legal ?? [])]) if (item.type === "page" && item.pageId) counts.set(item.pageId, (counts.get(item.pageId) ?? 0) + 1);
       return { items: rows.map(row => { const d = dto(row); return { id: d.id, version: d.version, title: d.title, slug: d.slug, status: d.status, updatedAt: d.updatedAt, inFooter: counts.get(d.id) ?? 0 }; }) };
     },
 
@@ -163,9 +163,11 @@ export function createInfoPageService({ pool, authorize }: Options) {
         const hasSettings = (await client.query("SELECT 1 FROM store_settings WHERE id=1")).rowCount;
         if (hasSettings) {
           const current = await lockFooterConfig(client);
-          if (current.columns) {
-            const { columns, removed } = removePageItems(current.columns, id);
-            if (removed) { footer = { version: current.version + 1, columns }; await writeFooterConfig(client, footer); }
+          const cols = current.columns ? removePageItems(current.columns, id) : null;
+          const legal = current.legal ? removePageLegal(current.legal, id) : null;
+          if ((cols?.removed ?? 0) + (legal?.removed ?? 0) > 0) {
+            footer = { ...current, version: current.version + 1, columns: cols?.columns ?? current.columns, ...(legal ? { legal: legal.legal } : {}) };
+            await writeFooterConfig(client, footer);
           }
         }
         await audit(client, principal.userId, "info.deleted", id, { version: page.version + 1, footerItemsRemoved: footer !== null });

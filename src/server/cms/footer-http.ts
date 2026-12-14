@@ -5,11 +5,12 @@ import { adminJSON, readAdminJSON } from "../auth/admin-service.ts";
 import { requestURL } from "../auth/request-url.ts";
 import type { FooterConfig } from "../../lib/footer/schema.ts";
 import type { InfoPageService } from "./info-pages.ts";
-import { builtinFooterColumns } from "./footer-builtin.ts";
+import { builtinFooterBottom, builtinFooterColumns, legalPageDraft } from "./footer-builtin.ts";
 
 // /api/admin/footer and /api/admin/info-pages (plan M2). Permission content:write is checked by the services; this
 // adapter checks origin, method, query keys and body size.
-//   GET    footer                  {config: {version, columns|null}, builtin}   builtin = the footer shown while columns is null
+//   GET    footer                  {config: {version, columns|null, legal?, copyright?, showPayments?}, builtin: {columns, legal, copyright}}
+//   GET    footer?legalDraft=terms {draft}  the built-in text of a legal page as editable HTML (terms, privacy, offer, payment, about, contact, shipping-returns)
 //   PUT    footer                  {version, columns|null}  columns null = back to the built-in footer
 //   GET    info-pages              {items}            GET info-pages?id=<uuid>  {page}
 //   POST   info-pages              create (no id)     PATCH info-pages  update (id + version)
@@ -35,8 +36,16 @@ export function createFooterHTTP({ service, baseURL }: { service: FooterServiceL
   return async function handleFooter(request: Request): Promise<Response> {
     try {
       const url = check(request, baseURL, "/api/admin/footer");
-      query(url, []);
-      if (request.method === "GET") return adminJSON({ config: await service.get(request.headers), builtin: builtinFooterColumns() });
+      const { legalDraft } = query(url, ["legalDraft"]);
+      if (request.method === "GET" && legalDraft !== undefined) {
+        const config = await service.get(request.headers); // content:write, same as the editor
+        void config;
+        const draft = legalPageDraft(legalDraft);
+        if (!draft) throw new AuthFailure("NOT_FOUND", 404, "There is no built-in page with that address");
+        return adminJSON({ draft });
+      }
+      if (legalDraft !== undefined) bad();
+      if (request.method === "GET") return adminJSON({ config: await service.get(request.headers), builtin: { columns: builtinFooterColumns(), ...builtinFooterBottom() } });
       if (request.method === "PUT") return adminJSON({ config: await service.save(request.headers, await readAdminJSON(request, true, BODY_MAX)) });
       return notAllowed();
     } catch (error) { return authErrorResponse(error); }
