@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAdminTranslator } from "@/i18n/admin-server";
 import type { AdminAccessMessage } from "@/server/auth/admin-page";
 
-const REASONS: readonly string[] = ["forbidden", "unavailable"] satisfies readonly AdminAccessMessage[];
+const REASONS: readonly string[] = ["forbidden", "superAdminOnly", "unavailable"] satisfies readonly AdminAccessMessage[];
 
 /**
  * Server component. `message` is either the reason code from authorizeAdminPage ("forbidden" / "unavailable"),

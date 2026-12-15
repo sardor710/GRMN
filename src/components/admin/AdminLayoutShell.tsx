@@ -44,7 +44,7 @@ export function AdminLayoutShell({ children, user }: AdminLayoutShellProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-white font-sans text-black antialiased">
-      <AdminSidebar permissions={user.permissions ?? []} />
+      <AdminSidebar permissions={user.permissions ?? []} superAdmin={(user.roles ?? user.role.split(", ")).includes("super_admin")} />
       <div className={`flex min-h-screen min-w-0 flex-1 flex-col transition-[padding] ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
         <AdminHeader user={user} />
         <main className="flex-1 overflow-x-hidden px-4 py-6 md:px-8 md:py-8">

@@ -32,7 +32,7 @@ export function parseRange(input: unknown): Range {
   return parsed.data;
 }
 // $1 = from date, $2 = to date (inclusive), local days in the store time zone.
-const WINDOW = (column: string) => `${column} >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}' AND ${column} < ($2::date + 1)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}'`;
+export const WINDOW = (column: string) => `${column} >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}' AND ${column} < ($2::date + 1)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}'`;
 
 export interface SummaryDTO { clicks: number; visitors: number; pageViews: number }
 export interface CampaignDTO { campaign: string | null; clicks: number }

@@ -52,7 +52,8 @@
       "seo": "SEO",
       "clients": "Clients",
       "staff": "Staff",
-      "settings": "Settings"
+      "settings": "Settings",
+      "logs": "Logs"
     }
   },
   "header": {
@@ -78,7 +79,8 @@
     "title": "Administrator access",
     "forbidden": "Your current access does not allow this page. Sensitive operations may require fresh MFA verification.",
     "unavailable": "Administrator access is currently unavailable.",
-    "signIn": "Sign in or verify MFA again"
+    "signIn": "Sign in or verify MFA again",
+    "superAdminOnly": "Only a super admin can open this page."
   },
   "login": {
     "title": {

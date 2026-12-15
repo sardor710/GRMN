@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BarChart3, ChevronsLeft, ChevronsRight, ExternalLink, FileText, FolderTree, Image as ImageIcon, LayoutDashboard, LayoutTemplate, Link2, Package, PanelBottom, Percent, Search, Settings, ShieldCheck, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronsLeft, ChevronsRight, ExternalLink, FileText, FolderTree, Image as ImageIcon, LayoutDashboard, LayoutTemplate, Link2, Package, PanelBottom, Percent, Search, Settings, ScrollText, ShieldCheck, ShoppingBag, Users, type LucideIcon } from "lucide-react";
 import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-state";
 import { GarminLogo } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -19,17 +19,19 @@ import { cn } from "@/lib/utils";
 // the admin messages (common.nav.*).
 
 type SectionKey = "overview" | "store" | "content" | "people" | "system";
-type ItemKey = "footer" | "dashboard" | "traffic" | "campaignLinks" | "orders" | "products" | "categories" | "discounts" | "homepage" | "banners" | "blog" | "seo" | "clients" | "staff" | "settings";
+type ItemKey = "footer" | "dashboard" | "traffic" | "campaignLinks" | "orders" | "products" | "categories" | "discounts" | "homepage" | "banners" | "blog" | "seo" | "clients" | "staff" | "settings" | "logs";
 
 interface NavItem {
   key: ItemKey;
   href: string;
+  /** Owner 2026-12-15: shown to the super_admin role only (the server enforces it too). */
+  superAdminOnly?: boolean;
 }
 
 const ICONS: Record<string, LucideIcon> = {
   "/admin": LayoutDashboard, "/admin/traffic": BarChart3, "/admin/traffic/links": Link2, "/admin/orders": ShoppingBag, "/admin/products": Package,
   "/admin/categories": FolderTree, "/admin/discounts": Percent, "/admin/homepage": LayoutTemplate, "/admin/banners": ImageIcon, "/admin/blogs": FileText, "/admin/footer": PanelBottom,
-  "/admin/seo": Search, "/admin/clients": Users, "/admin/admins": ShieldCheck, "/admin/settings": Settings,
+  "/admin/seo": Search, "/admin/clients": Users, "/admin/admins": ShieldCheck, "/admin/settings": Settings, "/admin/logs": ScrollText,
 };
 
 const navSections: { key: SectionKey; items: NavItem[] }[] = [
@@ -60,7 +62,7 @@ const navSections: { key: SectionKey; items: NavItem[] }[] = [
       { key: "staff", href: "/admin/admins" },
     ],
   },
-  { key: "system", items: [{ key: "settings", href: "/admin/settings" }] },
+  { key: "system", items: [{ key: "settings", href: "/admin/settings" }, { key: "logs", href: "/admin/logs", superAdminOnly: true }] },
 ];
 
 const navPermissions: Record<string, string> = {
@@ -71,7 +73,7 @@ const navPermissions: Record<string, string> = {
   "/admin/admins": "staff:manage", "/admin/settings": "settings:write",
 };
 
-export function AdminSidebar({ permissions }: { permissions: readonly string[] }) {
+export function AdminSidebar({ permissions, superAdmin = false }: { permissions: readonly string[]; superAdmin?: boolean }) {
   const t = useTranslations("common.nav");
   const pathname = usePathname();
   const collapsed = useSidebarCollapsed();
@@ -86,7 +88,7 @@ export function AdminSidebar({ permissions }: { permissions: readonly string[] }
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   const sections = navSections
-    .map(section => ({ ...section, items: section.items.filter(item => !navPermissions[item.href] || permissions.includes(navPermissions[item.href])) }))
+    .map(section => ({ ...section, items: section.items.filter(item => (!item.superAdminOnly || superAdmin) && (!navPermissions[item.href] || permissions.includes(navPermissions[item.href]))) }))
     .filter(section => section.items.length > 0);
 
   const collapseLabel = collapsed ? t("expand") : t("collapse");

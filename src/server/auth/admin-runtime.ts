@@ -62,7 +62,7 @@ async function handlers(request: Request, resource: AdminResource) {
   };
   return createAdminHandlers({ runtime, store, baseURL: new URL(process.env.AUTH_BASE_URL!).origin });
 }
-export async function handleAdminRequest(resource: AdminResource | "order-claims" | "inventory" | "operations" | "content" | "media" | "reports" | "exports" | "catalog" | "traffic" | "customer-groups" | "client-history" | "requests" | "footer" | "info-pages", request: Request) {
+export async function handleAdminRequest(resource: AdminResource | "order-claims" | "inventory" | "operations" | "content" | "media" | "reports" | "exports" | "catalog" | "traffic" | "customer-groups" | "client-history" | "requests" | "footer" | "info-pages" | "logs" | "client-activity", request: Request) {
   // Legacy-order claim approval exists only in PostgreSQL+auth mode; the account service
   // enforces staff MFA admission and customers:write itself.
   if (resource === "order-claims") return (await import("../account/runtime.ts")).handleClaimApprovalRequest(request);
@@ -71,6 +71,9 @@ export async function handleAdminRequest(resource: AdminResource | "order-claims
   // Footer builder and its info pages (plan M2) are PostgreSQL-only; the services check content:write.
   if (resource === "footer") return (await import("../cms/footer-runtime.ts")).handleFooterRequest(request);
   if (resource === "info-pages") return (await import("../cms/footer-runtime.ts")).handleInfoPagesRequest(request);
+  // Sign-in log (owner 2026-12-15): super_admin only, checked in the service. Client activity needs customers:read.
+  if (resource === "logs") return (await import("../logs/runtime.ts")).handleLogsRequest(request);
+  if (resource === "client-activity") return (await import("../traffic/client-activity-runtime.ts")).handleClientActivityRequest(request);
   // Inventory (Task 11A) is PostgreSQL-only; the inventory service checks staff permissions per action.
   if (resource === "inventory") return (await import("../inventory/runtime.ts")).handleInventoryRequest(request);
   // The job queue (Task 12B) is PostgreSQL-only; the operations runtime requires settings:write with fresh MFA.

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import {
   Search,
   Mail,
@@ -121,6 +122,7 @@ export default function AdminClientsPage() {
 
         {tab === "clients" && (
         <div className="flex items-center gap-2.5">
+          <Link href="/admin/clients/activity" className="g-btn g-btn--secondary">{t("activityLink")}</Link>
           <Button variant="primary" size="md"
             type="button"
             disabled={collection.backend!=="postgres"} onClick={handleOpenAdd}

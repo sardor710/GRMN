@@ -4,7 +4,7 @@ import { getAuthRuntime } from "../auth/runtime.ts";
 import { parseAuthConfig } from "../auth/config.ts";
 import { getSessionIdentity } from "../auth/principal.ts";
 import { cmsBackend } from "../cms/source.ts";
-import { createBeaconHandler, createTrafficCollector } from "./collect.ts";
+import { createBeaconHandler, createTrafficCollector, visitorOf } from "./collect.ts";
 
 // Owner 2026-11-25: POST /api/t wiring. PostgreSQL mode with auth only; otherwise the beacon is accepted
 // and dropped (204), so the storefront never shows an error for analytics.
@@ -19,8 +19,8 @@ function getHandler() {
   const config = parseAuthConfig(process.env), runtime = getAuthRuntime(), pool = getDatabase().pool;
   const collector = createTrafficCollector({
     pool, ownHost: new URL(config.baseURL).hostname,
-    // Only browsers carrying a session cookie can be staff; everyone else skips the session lookup.
-    isStaff: async headers => SESSION_COOKIE.test(headers.get("cookie") ?? "") && Boolean((await getSessionIdentity(runtime, headers))?.staff),
+    // Only browsers carrying a session cookie can be staff or a signed-in client; everyone else skips the session lookup.
+    resolveVisitor: async headers => visitorOf(SESSION_COOKIE.test(headers.get("cookie") ?? "") ? await getSessionIdentity(runtime, headers) : null),
   });
   handler = createBeaconHandler({ collector, pool, baseURL: config.baseURL, secret: config.secret, trustedProxy: config.trustedIPHeader !== null });
   return handler;
