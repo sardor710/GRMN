@@ -9,7 +9,7 @@ import { productPath } from "@/lib/catalog/product-url";
 import { lineKeyOf, useCart } from "@/lib/cart";
 import { formatKzt } from "@/lib/account-client";
 import { CartIcon } from "@/components/icons";
-import { CheckoutPanel, OrderReceived, resumeCheckout } from "@/components/CheckoutPanel";
+import { CheckoutPanel, OrderReceived, resumeCheckout, returnedFromPayment } from "@/components/CheckoutPanel";
 import type { PlacedOrder } from "@/lib/checkout-client";
 import type { CartDTO } from "@/contracts/commerce";
 import { formatKzt as formatKztAmount, formatUnconverted } from "@/lib/money";
@@ -147,6 +147,8 @@ export function CartView({ catalog = {} }: { catalog?: CartCatalog }) {
   useEffect(() => {
     if (mode !== "server") return;
     let live = true;
+    // Back from the card payment page: show this order's receipt (it polls until the bank's confirmation arrives).
+    void Promise.resolve().then(() => { const returned = returnedFromPayment(); if (live && returned) setPlaced(returned); });
     void resumeCheckout().then(order => { if (live && order) { setPlaced(order); void refresh(); } }).catch(() => { /* kept for the next load */ });
     return () => { live = false; };
   }, [mode, refresh]);

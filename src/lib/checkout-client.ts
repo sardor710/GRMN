@@ -173,6 +173,29 @@ export function lastOrder(storage: CheckoutStorage): PlacedOrder | null {
   } catch { return null; }
 }
 
+/**
+ * Owner 2026-12-15: where to send a shopper to pay by card: the address the server gave, only when it is an https page
+ * on FreedomPay's own domain (the server checks this too). Anything else is ignored, so a card order never sends the
+ * browser to an arbitrary site.
+ */
+export function cardPaymentUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && /(^|\.)freedompay\.(kz|kg|uz)$/i.test(url.hostname) ? url.toString() : null;
+  } catch { return null; }
+}
+
+/**
+ * The shopper comes back from the payment page to /cart?order=<id>. Their tab still remembers the order it placed (the
+ * session storage survives the trip), so the receipt can be shown and polled; a different or empty tab shows the cart.
+ */
+export function returnedOrder(storage: CheckoutStorage, search: string): PlacedOrder | null {
+  const id = new URLSearchParams(search).get("order");
+  const order = lastOrder(storage);
+  return id && order && order.orderId === id.toLowerCase() ? order : null;
+}
+
 export const POLL_INTERVAL_MS = 5000, POLL_LIMIT = 24;
 /** Polls the order status until it leaves pending payment, or `limit` reads. Returns the last status read. */
 export async function pollOrderStatus<S extends Pick<CheckoutStatusDTO, "status" | "paymentStatus">>(
@@ -183,7 +206,9 @@ export async function pollOrderStatus<S extends Pick<CheckoutStatusDTO, "status"
   const { intervalMs = POLL_INTERVAL_MS, limit = POLL_LIMIT, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), onUpdate, signal } = options;
   let last = await client.status(order);
   onUpdate?.(last);
-  for (let read = 1; read < limit && !signal?.aborted && last.status === "pending_payment" && last.paymentStatus === "unpaid"; read++) {
+  // A card order (FreedomPay) stays "pending" while the bank confirms, so it is followed until it settles too.
+  const waiting = (s: S & { paymentMethod?: string | null }) => s.status === "pending_payment" && (s.paymentStatus === "unpaid" || (s.paymentMethod === "freedompay" && s.paymentStatus === "pending"));
+  for (let read = 1; read < limit && !signal?.aborted && waiting(last); read++) {
     await sleep(intervalMs);
     last = await client.status(order);
     onUpdate?.(last);

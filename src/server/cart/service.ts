@@ -9,9 +9,9 @@ import { AuthFailure } from "../auth/config.ts";
 import { publicImage } from "../catalog/service.ts";
 import { createQuote, QUOTE_TTL_SECONDS, type DeliverySnapshot } from "../pricing/quote.ts";
 import { bestCampaign, loadActiveCampaigns } from "../pricing/campaigns.ts";
-import { placeOrder, readCheckoutStatus } from "../checkout/service.ts";
-import { availablePaymentMethods } from "../payments/demo-mode.ts";
-import { captureSandboxOrder } from "../payments/service.ts";
+import { pendingPaymentRedirect, placeOrder, readCheckoutStatus } from "../checkout/service.ts";
+import { availablePaymentMethods, cardPayments } from "../payments/demo-mode.ts";
+import { captureSandboxOrder, startPaymentSession } from "../payments/service.ts";
 import type { PaymentProviders } from "../payments/provider.ts";
 import { checkKzAddress, DELIVERY_COUNTRY } from "../account/address-rules.ts";
 import { findKzCityAnywhere, resolveKzRegion } from "../../lib/kz-regions.ts";
@@ -132,7 +132,7 @@ export interface CartServiceOptions {
 export function createCartService({ database, secret, identify, market = "default", quoteTtlSeconds = QUOTE_TTL_SECONDS, clientAddress, payments }: CartServiceOptions) {
   // The methods checkout offers now (Task 3.1 setting; sandbox replaces demo while demo purchases are enabled, D03a).
   const sandboxEnabled = Boolean(payments?.get("sandbox"));
-  const offeredMethods = (db: Parameters<typeof availablePaymentMethods>[0]) => availablePaymentMethods(db, process.env, sandboxEnabled);
+  const offeredMethods = (db: Parameters<typeof availablePaymentMethods>[0], staff = false) => availablePaymentMethods(db, process.env, sandboxEnabled, cardPayments(payments), staff);
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw new Error("Cart services require the validated auth secret");
   const digest = (token: string) => createHmac("sha256", secret).update("grmn-cart-capability:v1:" + token).digest("hex");
   // The guest pre-order cart is opened by the same capability cookie, under its own digest.
@@ -234,7 +234,7 @@ export function createCartService({ database, secret, identify, market = "defaul
   async function view(db: Queryable, who: Actor, cart: CartRow | null, notices: Notice[] = [], pendingMerge = false): Promise<CartDTO> {
     const owner = who.userId ? "account" : "guest";
     // Task 3.1: the checkout methods offered now (only demo while demo checkout is on, otherwise only manual).
-    const paymentMethods = await offeredMethods(db);
+    const paymentMethods = await offeredMethods(db, who.staff && who.userId !== null);
     if (!cart) return { id: null, version: 0, owner, lines: [], subtotal: money("0"), expiresAt: null, pendingMerge, notices, paymentMethods };
     // 0037: a line bought through a staff offer (request-only model) shows the agreed price while the offer is live.
     const rows = (await db.query<{ variant_id: string; quantity: number; seen: string | null; offer_price: string | null }>(
@@ -443,7 +443,7 @@ export function createCartService({ database, secret, identify, market = "defaul
         }
         const quote = await createQuote(client, { cartId: cart.id, cartVersion: cart.version, userId: who.userId },
           { market, displayCurrency: command.displayCurrency, couponCode: command.couponCode ?? null, delivery }, quoteTtlSeconds);
-        return { ...quote, paymentMethod: (await offeredMethods(client))[0] };
+        return { ...quote, paymentMethod: (await offeredMethods(client, who.staff && who.userId !== null))[0] };
       });
     },
 
@@ -466,6 +466,17 @@ export function createCartService({ database, secret, identify, market = "defaul
       }
       const placed = await placeOrder(database.pool, secret, { userId: who.userId, guestTokenHash: who.userId ? null : hashFor(who, kind), staff: who.staff }, idempotencyKey, input,
         { clientAddress: clientAddress?.(headers) ?? null, cartStatus: STATUS[kind], ...(payments ? { payments } : {}) });
+      // Owner 2026-12-15: a card order opens its FreedomPay session right now, so the shopper is sent to the payment page
+      // in the same response. If FreedomPay is slow or down the order still stands: the worker job retries the session
+      // and the receipt polls until the payment page address is there.
+      if (payments?.get("freedompay") && placed.paymentMode === "live" && placed.status === "pending_payment" && !placed.paymentRedirectUrl) {
+        const attempt = (await database.pool.query<{ id: string }>("SELECT id FROM payment_attempts WHERE order_id=$1 AND provider='freedompay' AND status='created' ORDER BY created_at DESC,id DESC LIMIT 1", [placed.orderId])).rows[0];
+        if (attempt) {
+          try { await startPaymentSession(database.pool, payments, attempt.id); }
+          catch (error) { console.error(`[payments] FreedomPay session for order ${placed.orderNumber} did not start now; the worker retries:`, error instanceof Error ? error.message : error); }
+          return { ...placed, paymentRedirectUrl: await pendingPaymentRedirect(database.pool, placed.orderId) };
+        }
+      }
       if (placed.paymentMode !== "sandbox" || !payments) return placed;
       await captureSandboxOrder(database.pool, payments, placed.orderId);
       const now = (await database.pool.query<{ order_status: CheckoutResultDTO["status"]; payment_status: string }>("SELECT order_status,payment_status FROM orders WHERE id=$1", [placed.orderId])).rows[0];

@@ -13,7 +13,7 @@ import type { PaymentMethodCode } from "../../contracts/commerce.ts";
 import { enqueueOrderAlerts } from "../notifications/whatsapp.ts";
 import type { PaymentProvider, PaymentProviders } from "../payments/provider.ts";
 import { createManualProvider } from "../payments/manual-provider.ts";
-import { availablePaymentMethods, demoCheckoutEnabled } from "../payments/demo-mode.ts";
+import { availablePaymentMethods, cardPayments, demoCheckoutEnabled } from "../payments/demo-mode.ts";
 import { assertDemoPurchaseActor } from "../payments/sandbox.ts";
 import { confirmDemoCapture } from "../payments/service.ts";
 import { DEFAULT_DEMO_ORDER_LIMIT, readDemoOrderLimit } from "../config/env.ts";
@@ -45,7 +45,7 @@ const stale = (): never => fail("QUOTE_STALE", 409, "Your cart changed; request 
 const checkoutInput = z.strictObject({
   quoteId: z.string().regex(UUID),
   cartVersion: z.number().int().min(1).max(2147483647),
-  paymentMethod: z.enum(["demo", "manual", "kaspi", "secondary", "sandbox"]),
+  paymentMethod: z.enum(["demo", "manual", "kaspi", "secondary", "sandbox", "freedompay"]),
   // Owner 2026-12-06: email is required for a NEW order (checked after the replay lookup, so a checkout started
   // before the rule — resent from sessionStorage without an email — still gets its existing order back).
   contactEmail: z.string().trim().max(254).email().optional(),
@@ -81,6 +81,17 @@ function actorScope(actor: CheckoutActor): string | null {
 // a retried checkout (a lost response) returns the same token, and only its sha256 is in the table.
 const statusToken = (secret: string, orderId: string) => createHmac("sha256", secret).update("grmn-order-status:v1:" + orderId).digest("base64url");
 
+/**
+ * The payment page an unpaid card order can still be paid on: the open FreedomPay attempt's address, null once the order is
+ * paid, cancelled or expired, when the attempt is not open, or before the session started (the shopper's page polls).
+ */
+export async function pendingPaymentRedirect(client: Pick<PoolClient, "query">, orderId: string): Promise<string | null> {
+  return (await client.query<{ redirect_url: string }>(
+    `SELECT a.redirect_url FROM payment_attempts a JOIN orders o ON o.id=a.order_id
+     WHERE a.order_id=$1 AND a.provider='freedompay' AND a.status='pending' AND a.redirect_url IS NOT NULL
+       AND o.order_status='pending_payment' AND o.payment_status IN ('unpaid','pending') ORDER BY a.created_at DESC,a.id DESC LIMIT 1`, [orderId])).rows[0]?.redirect_url ?? null;
+}
+
 async function result(client: Pick<PoolClient, "query">, secret: string, scope: string, orderId: string, replayed: boolean): Promise<CheckoutResultDTO> {
   const order = (await client.query<{ order_number: string; order_status: OrderStatus; payment_status: PaymentStatus; total_minor: string; payment_mode: string }>(
     "SELECT order_number,order_status,payment_status,total_minor::text AS total_minor,payment_mode FROM orders WHERE id=$1", [orderId])).rows[0] ?? notFound();
@@ -88,7 +99,7 @@ async function result(client: Pick<PoolClient, "query">, secret: string, scope: 
     // Task 3.2: a demo order is paid by the simulated demo capture, so its payment is "simulated";
     // a sandbox order (D03a) is captured through the normal path, so once paid it is "captured".
     orderId, orderNumber: order.order_number, status: order.order_status, paymentMode: checkoutPaymentMode(order.payment_mode),
-    paymentState: order.payment_mode === "demo" ? "simulated" : order.payment_status === "paid" ? "captured" : "pending", paymentRedirectUrl: null,
+    paymentState: order.payment_mode === "demo" ? "simulated" : order.payment_status === "paid" ? "captured" : "pending", paymentRedirectUrl: await pendingPaymentRedirect(client, orderId),
     total: kzt(order.total_minor), statusToken: scope.startsWith("guest:") ? statusToken(secret, orderId) : null, replayed,
   };
 }
@@ -103,6 +114,8 @@ async function replay(client: PoolClient, secret: string, scope: string, key: st
 
 /** The default stock and coupon hold of a manual-payment order when settings do not say (O07). */
 export const MANUAL_HOLD_HOURS = 48;
+/** Owner 2026-12-15: a card order (FreedomPay) holds stock and its coupon for 30 minutes; the payment page lives 25. */
+export const CARD_HOLD_SECONDS = 1800;
 
 /**
  * Hold abuse (owner decision 2026-11-18): a manual-payment order holds stock for up to the manual
@@ -113,7 +126,7 @@ export const MAX_UNPAID_MANUAL_ORDERS = 3;
 /** The longest hold a reservation can have (settings allow at most 168 h): older orders cannot still be held. */
 const MAX_HOLD_HOURS = MAX_HOLD_SECONDS / 3600;
 const UNPAID_MANUAL = `o.order_status='pending_payment' AND o.payment_status IN ('unpaid','pending','failed') AND o.payment_mode='live'
-  AND EXISTS(SELECT 1 FROM payment_attempts a WHERE a.order_id=o.id AND a.provider='manual')
+  AND EXISTS(SELECT 1 FROM payment_attempts a WHERE a.order_id=o.id AND a.provider IN ('manual','freedompay'))
   AND EXISTS(SELECT 1 FROM inventory_reservations r WHERE r.checkout_attempt_id=o.checkout_attempt_id AND r.status='active' AND r.expires_at>clock_timestamp())`;
 
 /** The keyed hash stored for the limit: no raw address is kept (the rate-limit convention). */
@@ -222,6 +235,9 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
   if (sandbox && (provider!.environment !== "sandbox" || [...(options.payments?.values() ?? [])].some(other => other.environment === "live" && other.name !== "manual")))
     fail("PAYMENT_UNAVAILABLE", 409, "Demo purchases are not available while live payments are configured");
   if (sandbox) assertDemoPurchaseActor(provider!, actor); // production override: staff only (403 before any write)
+  // FreedomPay in test mode takes test cards, no real money: only signed-in staff may use it (403 before any write).
+  if (provider?.name === "freedompay" && provider.staffOnly && !(actor.userId && actor.staff === true))
+    fail("PAYMENT_STAFF_ONLY", 403, "Card payments are being tested: this method is limited to signed-in staff. No order was placed and nothing was charged.");
   const paymentMode = sandbox ? "sandbox" : provider ? "live" : "demo";
   const payment = provider ? { name: provider.name, environment: provider.environment, merchantAccount: provider.merchantAccount } : { name: "demo", environment: "demo", merchantAccount: "demo" };
   const scope = actorScope(actor) ?? notFound();
@@ -236,8 +252,8 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
       fail("PAYMENT_UNAVAILABLE", 409, "Demo purchases are not available while the store takes live payments");
     // Task 3.1: demo, sandbox and manual are never offered together. A retried key still replays its order
     // above after the setting changed; a new checkout must use the method offered now.
-    const offered: readonly string[] = await availablePaymentMethods(client, process.env, Boolean(options.payments?.get("sandbox")));
-    if ((command.paymentMethod === "demo" || command.paymentMethod === "manual" || sandbox) && !offered.includes(command.paymentMethod))
+    const offered: readonly string[] = await availablePaymentMethods(client, process.env, Boolean(options.payments?.get("sandbox")), cardPayments(options.payments), actor.staff === true && actor.userId !== null);
+    if ((command.paymentMethod === "demo" || command.paymentMethod === "manual" || command.paymentMethod === "freedompay" || sandbox) && !offered.includes(command.paymentMethod))
       fail("PAYMENT_METHOD_UNAVAILABLE", 409, "Checkout options changed (demo checkout was turned off or on). Reload checkout and try again.");
 
     // The quote must belong to one of the actor's own carts: a session uses its account cart, a guest its capability cart.
@@ -265,7 +281,7 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
     // 2. Lock the cart revision; it must still be the active, unchanged cart that was quoted.
     const cart = (await client.query<{ status: string; version: number }>("SELECT status,version FROM carts WHERE id=$1 FOR UPDATE", [owned.cart_id])).rows[0];
     if (!cart || cart.status !== (options.cartStatus ?? "active") || cart.version !== command.cartVersion) stale();
-    if (command.paymentMethod === "manual") await enforceUnpaidLimit(client, actor.userId, addressHash);
+    if (command.paymentMethod === "manual" || command.paymentMethod === "freedompay") await enforceUnpaidLimit(client, actor.userId, addressHash);
     // Both demo kinds share the daily demo-order cap (staff exempt): the Task 3.2 demo capture and the D03a sandbox purchase.
     else if (command.paymentMethod === "demo" || sandbox) await enforceDemoCap(client, actor.userId, scope, addressHash);
 
@@ -277,7 +293,7 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
     // O07: a manual-payment order holds its stock and coupon while staff wait for the money.
     const holdSeconds = command.paymentMethod === "manual"
       ? 3600 * ((await client.query<{ hours: number }>("SELECT manual_payment_hold_hours AS hours FROM store_settings WHERE id=1")).rows[0]?.hours ?? MANUAL_HOLD_HOURS)
-      : undefined;
+      : command.paymentMethod === "freedompay" ? CARD_HOLD_SECONDS : undefined;
     const hold = holdSeconds === undefined ? {} : { holdSeconds };
     const couponHold = await reserveCouponQuota(client, { checkoutAttemptId: attemptId, ...hold });
     // 0037: pre-order lines respect the variant's limit under a row lock (two checkouts can't both take the last place).
@@ -433,5 +449,6 @@ export async function readCheckoutStatus(pool: Pool, actor: CheckoutActor, input
     // O07: instructions and the hold end only matter while the order still awaits payment.
     paymentInstructions: awaiting && row.method === "manual" ? row.instructions : null,
     payBy: awaiting && row.pay_by ? row.pay_by.toISOString() : null,
+    paymentRedirectUrl: row.method === "freedompay" ? await pendingPaymentRedirect(pool, row.id) : null,
   };
 }

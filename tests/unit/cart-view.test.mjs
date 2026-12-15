@@ -21,6 +21,7 @@ function CheckoutPanel() { return null; }
 function OrderReceived() { return null; }
 let resumed = null;
 const resumeCheckout = async () => resumed;
+const returnedFromPayment = () => null;
 
 function mount(cart, calls = [], overrides = {}) {
   const useCart = () => ({
@@ -29,7 +30,7 @@ function mount(cart, calls = [], overrides = {}) {
     clear: async () => { calls.push(["clear"]); }, acknowledge: async () => { calls.push(["acknowledge"]); }, refresh: async () => { calls.push(["refresh"]); },
     ...overrides,
   });
-  const fixture = componentFixture(file, { modules: { "@/lib/cart": { useCart, lineKeyOf: item => item.sku ? `${item.id}::${item.sku}` : item.id }, "@/lib/account-client": accountClient, "@/components/CheckoutPanel": { CheckoutPanel, OrderReceived, resumeCheckout } } });
+  const fixture = componentFixture(file, { modules: { "@/lib/cart": { useCart, lineKeyOf: item => item.sku ? `${item.id}::${item.sku}` : item.id }, "@/lib/account-client": accountClient, "@/components/CheckoutPanel": { CheckoutPanel, OrderReceived, returnedFromPayment, resumeCheckout } } });
   return { fixture, tree: fixture.render() };
 }
 

@@ -337,6 +337,13 @@
       "when": 1797100300000,
       "tag": "0047_login-log-client-views",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797100400000,
+      "tag": "0048_freedompay",
+      "breakpoints": true
     }
   ]
 }

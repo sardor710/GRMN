@@ -9,7 +9,7 @@ import "server-only";
 
 // "manual" (owner decision O07, Task 21C) is real money that staff confirm by hand: it opens a local
 // session, takes no webhooks, has no lookups and its refunds are paid out by staff.
-export type ProviderName = "demo" | "kaspi" | "secondary" | "manual" | "sandbox";
+export type ProviderName = "demo" | "kaspi" | "secondary" | "manual" | "sandbox" | "freedompay";
 export type ProviderEnvironment = "demo" | "sandbox" | "live";
 export type PaymentEventKind = "authorized" | "captured" | "failed" | "cancelled";
 

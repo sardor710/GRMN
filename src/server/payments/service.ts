@@ -129,7 +129,10 @@ export async function startPaymentSession(pool: Pool, providers: PaymentProvider
     await lockOrder(client, row.order_id);
     const current = (await client.query<AttemptRow>(`SELECT ${ATTEMPT_COLUMNS} FROM payment_attempts WHERE id=$1 FOR UPDATE`, [row.id])).rows[0];
     if (current.provider_session_id || current.status !== "created") return { status: "skipped" as const, sessionId: current.provider_session_id };
-    await client.query("UPDATE payment_attempts SET provider_session_id=$2,status='pending',version=version+1,updated_at=clock_timestamp() WHERE id=$1", [row.id, session.sessionId]);
+    // Owner 2026-12-15: the provider's payment page is kept with the attempt, so the shopper's receipt can send them
+    // (back) to it. Only an https address is stored; anything else is dropped (the constraint would refuse it too).
+    const redirectUrl = typeof session.redirectUrl === "string" && /^https:\/\/[^\s]{1,2040}$/.test(session.redirectUrl) ? session.redirectUrl : null;
+    await client.query("UPDATE payment_attempts SET provider_session_id=$2,redirect_url=$3,status='pending',version=version+1,updated_at=clock_timestamp() WHERE id=$1", [row.id, session.sessionId, redirectUrl]);
     await orderEvent(client, row.order_id, "payment.session_started", "payments", `payment-session:${row.id}`, "internal",
       { paymentAttemptId: row.id, sessionId: session.sessionId, provenance: provenance(provider) });
     return { status: "started" as const, sessionId: session.sessionId };

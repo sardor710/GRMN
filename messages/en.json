@@ -1253,7 +1253,15 @@
     "codeNotBetter": "{code} saves {offered}; your current discount saves {current}, so we kept it.",
     "preorderReceived": "Your order includes a pre-order. Estimated delivery: {from}–{to} weeks.",
     "preorderReceivedSoon": "Your order includes a pre-order; we will call you when it arrives.",
-    "emailRequired": "Enter your email to place the order."
+    "emailRequired": "Enter your email to place the order.",
+    "card": {
+      "title": "Pay by card",
+      "preparing": "Preparing your secure payment page…",
+      "ready": "Your order is placed. Pay for it on the secure payment page.",
+      "confirming": "We are waiting for the bank to confirm your payment. This usually takes a few seconds.",
+      "pay": "Pay by card",
+      "secure": "You pay on the secure FreedomPay page: your card details never reach our store. The order is not paid until the bank confirms the payment."
+    }
   },
   "Locations": {
     "metaTitle": "Select a Location | Garmin Kazakhstan",

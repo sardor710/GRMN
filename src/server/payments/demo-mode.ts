@@ -12,7 +12,9 @@ import type { PoolClient } from "pg";
 type Queryable = Pick<PoolClient, "query">;
 type Env = Readonly<Record<string, string | undefined>>;
 
-export type CheckoutPaymentMethod = "demo" | "manual" | "sandbox";
+export type CheckoutPaymentMethod = "demo" | "manual" | "sandbox" | "freedompay";
+/** FreedomPay card payments: "live" = real money, "test" = test mode (staff only), null = not configured. */
+export type CardPayments = "live" | "test" | null;
 
 /** True when DEMO_CHECKOUT_DISABLED=1 forces demo checkout off. */
 export function demoCheckoutForcedOff(env: Env = process.env): boolean {
@@ -28,9 +30,19 @@ export async function demoCheckoutEnabled(db: Queryable, env: Env = process.env)
 
 /**
  * The payment methods checkout offers now: while demo checkout is on, sandbox when demo purchases are
- * enabled (`sandbox` true: the adapter is registered) and demo otherwise; while it is off, only manual.
+ * enabled (`sandbox` true: the adapter is registered) and demo otherwise; while it is off, only manual, or only
+ * FreedomPay card payment once it is configured for live money (owner 2026-12-15: it replaces the manual method,
+ * the two are never offered together). A FreedomPay adapter in test mode is offered to signed-in staff only,
+ * whatever the demo setting says, so the store can be tried before it goes live; shoppers keep their usual method.
  */
-export async function availablePaymentMethods(db: Queryable, env: Env = process.env, sandbox = false): Promise<CheckoutPaymentMethod[]> {
-  if (!(await demoCheckoutEnabled(db, env))) return ["manual"];
+export async function availablePaymentMethods(db: Queryable, env: Env = process.env, sandbox = false, card: CardPayments = null, staff = false): Promise<CheckoutPaymentMethod[]> {
+  if (card === "test" && staff) return ["freedompay"];
+  if (!(await demoCheckoutEnabled(db, env))) return [card === "live" ? "freedompay" : "manual"];
   return sandbox ? ["sandbox"] : ["demo"];
+}
+
+/** How the registered adapters take card payments: the FreedomPay adapter's environment, if one is registered. */
+export function cardPayments(providers: ReadonlyMap<string, { environment: string }> | undefined): CardPayments {
+  const adapter = providers?.get("freedompay");
+  return !adapter ? null : adapter.environment === "live" ? "live" : "test";
 }

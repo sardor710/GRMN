@@ -1,5 +1,6 @@
 import "server-only";
 import { createDemoProvider } from "./demo.ts";
+import { createFreedomPayProvider, freedomPayConfigFromEnv } from "./freedompay.ts";
 import { createManualProvider } from "./manual-provider.ts";
 import { createSandboxProvider, demoPurchasesGate } from "./sandbox.ts";
 import { createPaymentProviders, type PaymentProvider, type PaymentProviders } from "./provider.ts";
@@ -10,12 +11,16 @@ import { createPaymentProviders, type PaymentProvider, type PaymentProviders } f
 // - sandbox: the auto-capture adapter for demo purchases, only when they are enabled (D03a: DEMO_PURCHASES=1;
 //   refused with NODE_ENV=production unless DEMO_PURCHASES_ALLOW_PRODUCTION=1, and refused next to a live
 //   provider). While registered it replaces demo as the "Demo checkout" method.
-// Real online providers, their webhook secrets and live purchases are in the deferred activation
-// backlog; until one is added every webhook path answers 404.
+// FreedomPay (owner 2026-12-15) is the one real online provider; with no FreedomPay credentials every webhook path
+// answers 404. Kaspi Pay and a second provider stay in the deferred backlog.
 
 /** The adapters for an environment. Exported for tests; the application uses paymentProviders(). */
 export function configuredPaymentProviders(env: Readonly<Record<string, string | undefined>>): PaymentProvider[] {
   const list: PaymentProvider[] = [createDemoProvider(), createManualProvider()];
+  // Owner 2026-12-15: FreedomPay card payments, registered only when FREEDOMPAY_MERCHANT_ID and FREEDOMPAY_SECRET_KEY are
+  // both set (see deploy/env.example). Without them the registry is exactly what it was, and its webhook path answers 404.
+  const freedomPay = freedomPayConfigFromEnv(env);
+  if (freedomPay) list.push(createFreedomPayProvider(freedomPay));
   // The manual adapter is environment 'live' but takes no automated money, so it does not block demo purchases.
   const gate = demoPurchasesGate(env, list.filter(provider => provider.name !== "manual"));
   // Under the production override only signed-in staff may demo-buy (M9.3): real stock and coupons are consumed.

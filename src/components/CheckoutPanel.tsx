@@ -9,8 +9,8 @@ import type { CartDTO, CartLineDTO, CheckoutQuoteDTO, CheckoutStatusDTO, Deliver
 import { gaPriceFromMinor, toGaItem, track, trackPurchaseOnce, type GaItem } from "@/lib/analytics/events";
 import { countryName, createAccountClient, formatKzt } from "@/lib/account-client";
 import {
-  beginCheckout, checkoutRecovery, createCheckoutClient, createCheckoutStorage, forgetCheckoutKey, kindStorage, pollOrderStatus, rememberOrder, resumePendingCheckout,
-  retryOrderPayment, settleCheckoutKey, couponErrorKey, pickBetterQuote, quoteSavingsMinor,
+  beginCheckout, cardPaymentUrl, checkoutRecovery, createCheckoutClient, createCheckoutStorage, forgetCheckoutKey, kindStorage, pollOrderStatus, rememberOrder, resumePendingCheckout,
+  retryOrderPayment, returnedOrder, settleCheckoutKey, couponErrorKey, pickBetterQuote, quoteSavingsMinor,
   type CheckoutKind, type PlacedOrder,
 } from "@/lib/checkout-client";
 import { CartRequestError } from "@/lib/cart-client";
@@ -50,6 +50,8 @@ const useClient = (kind: CheckoutKind = "cart") => useMemo(() => browserClient(k
 
 /** On page load: resends a checkout whose response was lost (same key), returning its order if one exists (review I1). */
 export function resumeCheckout(kind: CheckoutKind = "cart"): Promise<PlacedOrder | null> { return resumePendingCheckout(browserClient(kind), kindStorage(sessionStore, kind)); }
+/** Back from the card payment page (/cart?order=<id>): the order this tab placed, so its receipt shows. */
+export function returnedFromPayment(kind: CheckoutKind = "cart"): PlacedOrder | null { return returnedOrder(kindStorage(sessionStore, kind), window.location.search); }
 const message = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
 // Forms.spec.md inputs (Task 5a.2 .g-input): 1px #D9D9D9, black border on focus.
 const input = "g-input mb-0";
@@ -218,6 +220,9 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale, kind = "c
       } catch { /* analytics only */ }
       setRetry(false);
       onPlaced(placed);
+      // Owner 2026-12-15: a card order goes straight to the secure payment page; the receipt shows meanwhile.
+      const payAt = cardPaymentUrl(result.paymentRedirectUrl);
+      if (payAt) window.location.assign(payAt);
     } catch (failure) {
       const next = checkoutRecovery(failure);
       // Task 3.3: demo checkout was switched while this page was open. Re-read the cart so the offered
@@ -410,6 +415,15 @@ export function OrderReceived({ order, kind = "cart" }: { order: PlacedOrder; ki
       <h1 className="g-heading g-h2 m-0 text-black">{t("received", { number: order.orderNumber })}</h1>
       {order.preorder && <p data-preorder-note suppressHydrationWarning className="mt-4 text-[16px] leading-[24px] text-black">{preorderWeeks ? t("preorderReceived", preorderWeeks) : t("preorderReceivedSoon")}</p>}
       <p className="mt-4 text-[16px] leading-[24px] text-black">{t("statusLine", { status: statusText })}{status ? ` · ${t("totalLine", { total: kzt(status.total) })}` : ""}</p>
+      {status?.paymentMethod === "freedompay" && status.status === "pending_payment" && (
+        <div data-card-payment className="mx-auto mt-6 max-w-[520px] border border-garmin-control p-4 text-left">
+          <h2 className="text-[16px] font-bold leading-[24px] text-black">{t("card.title")}</h2>
+          <p className="mt-1 text-[14px] leading-[21px] text-black">{t(status.paymentStatus === "pending" ? "card.confirming" : status.paymentRedirectUrl ? "card.ready" : "card.preparing")}</p>
+          {cardPaymentUrl(status.paymentRedirectUrl) && <a href={cardPaymentUrl(status.paymentRedirectUrl) ?? undefined} className="g-btn g-btn--black mt-3">{t("card.pay")}</a>}
+          {status.payBy && <p className="mt-2 text-[14px] leading-[21px] text-black">{t("heldUntil", { time: new Date(status.payBy).toLocaleString(INTL_LOCALE[locale]) })}</p>}
+          <p className="mt-2 text-[14px] leading-[21px] text-black">{t("card.secure")}</p>
+        </div>
+      )}
       {status?.paymentMethod === "manual" && status.status === "pending_payment" && (
         <div className="mx-auto mt-6 max-w-[520px] border border-garmin-control p-4 text-left">
           <h2 className="text-[16px] font-bold leading-[24px] text-black">{t("howToPay")}</h2>

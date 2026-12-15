@@ -339,7 +339,7 @@ export interface CheckoutQuoteDTO extends PricedQuoteDTO {
  * the only method offered. Otherwise the "Demo checkout" setting (Task 3.1) offers "demo" while on and
  * "manual" (O07, staff confirm the payment by hand) while off.
  */
-export type PaymentMethodCode = "demo" | "manual" | "kaspi" | "secondary" | "sandbox";
+export type PaymentMethodCode = "demo" | "manual" | "kaspi" | "secondary" | "sandbox" | "freedompay";
 
 /**
  * POST /api/cart/checkout with an `Idempotency-Key` header (16–128 printable ASCII). The contact
@@ -390,6 +390,8 @@ export interface CheckoutStatusDTO {
   paymentInstructions: string | null;
   /** When the stock hold ends while the order awaits payment; after that the order expires. */
   payBy: string | null;
+  /** Owner 2026-12-15: the provider's payment page while a card order can still be paid there, else null. */
+  paymentRedirectUrl: string | null;
 }
 
 export interface OrderSummaryDTO {
