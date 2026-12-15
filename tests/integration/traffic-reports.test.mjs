@@ -128,3 +128,20 @@ test("a second link for the same platform, format and campaign is refused with 4
   await links.create(f.admin, { platform: "Instagram", medium: "story", campaign: "dup", targetPath: "/p/a" });
   await rejectsWith(links.create(f.admin, { platform: "Instagram", medium: "story", campaign: "dup", targetPath: "/p/b" }), 409);
 });
+
+// Owner 2026-12-15: "online now" at the top of Admin ▸ Traffic = different browsers with a page view in the last 5 minutes.
+test("online counts different visitors with a page view in the last 5 minutes, once each", async () => {
+  const twice = randomUUID(), now = Date.now(), ago = minutes => new Date(now - minutes * 60_000).toISOString();
+  await seed(1, { visitor: twice, at: ago(1) });
+  await seed(1, { visitor: twice, at: ago(2) });          // same browser again: still one
+  await seed(1, { at: ago(4) });
+  await seed(1, { at: ago(6) });                          // older than the window
+  await seed(1, { at: ago(300) });
+  assert.deepEqual(await reports.online(f.admin), { online: 2, windowMinutes: 5 });
+  await q("DELETE FROM traffic_sessions");
+  assert.deepEqual(await reports.online(f.admin), { online: 0, windowMinutes: 5 });
+});
+
+test("online needs the same permission as the other traffic reports", async () => {
+  await rejectsWith(reports.online(f.catalogEditor.headers), 403);
+});

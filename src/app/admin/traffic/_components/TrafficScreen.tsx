@@ -17,6 +17,23 @@ import { Bar, LOADING, RangePicker, Section, getJSON, useFailureText, useRange, 
 // two columns from lg (Sources + Devices, and the 1–5 / 6–10 product halves, from xl: beside the 255px admin
 // sidebar, at 1024 a half is too narrow for their rows). An empty card is its title and one muted line.
 
+interface Online { online: number; windowMinutes: number }
+const ONLINE_REFRESH_MS = 30_000;
+
+/** Owner 2026-12-15: people on the store right now; refreshed every 30 s while the tab is visible. */
+function useOnline(): Online | null {
+  const [value, setValue] = useState<Online | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => { if (document.visibilityState === "visible") getJSON<Online>("view=online").then(data => { if (alive) setValue(data); }, () => {}); };
+    load();
+    const timer = setInterval(load, ONLINE_REFRESH_MS);
+    document.addEventListener("visibilitychange", load);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener("visibilitychange", load); };
+  }, []);
+  return value;
+}
+
 interface Summary { clicks: number; visitors: number; pageViews: number }
 interface Medium { medium: string | null; clicks: number; campaigns: { campaign: string | null; clicks: number }[] }
 interface Platform { platform: string; clicks: number; visitors: number; mediums: Medium[] }
@@ -213,6 +230,7 @@ export function TrafficScreen() {
   const { t, fmt, count } = useTrafficText();
   const NONE = t("noVisits");
   const range = useRange();
+  const online = useOnline();
   const q = `from=${range.from}&to=${range.to}`;
   const summary = useLoad<Summary>(`view=summary&${q}`);
   const sources = useLoad<{ platforms: Platform[] }>(`view=sources&${q}`);
@@ -231,7 +249,11 @@ export function TrafficScreen() {
     <div className="space-y-5">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="g-heading g-h2 mr-auto text-black">{t("title")}</h1>
+          <h1 className="g-heading g-h2 text-black">{t("title")}</h1>
+          <p data-online className="mr-auto flex items-center gap-2 border border-garmin-control px-2.5 py-1 text-sm font-medium text-black" title={online ? t("online.hint", { minutes: online.windowMinutes }) : undefined}>
+            <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", online && online.online > 0 ? "bg-green-600" : "bg-neutral-400")} />
+            {online ? t("online.label", { count: count(online.online) }) : <span className="text-muted-foreground">{t("online.title")}…</span>}
+          </p>
           <RangePicker compact {...range} />
           <Link href="/admin/traffic/links" className="g-btn g-btn--sm g-btn--secondary">{t("campaignLinks")}</Link>
         </div>

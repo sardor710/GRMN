@@ -12,7 +12,7 @@ import { createTrafficReports } from "./reports.ts";
 import { createTrafficLinks } from "./links.ts";
 
 // Owner 2026-11-25, PostgreSQL mode only (permissions are checked in each service):
-// /api/admin/traffic  GET ?view=summary|sources|timeline|heatmap|products|devices|links&from=YYYY-MM-DD&to=YYYY-MM-DD  (orders:read)
+// /api/admin/traffic  GET ?view=summary|online|sources|timeline|heatmap|products|devices|links&from=YYYY-MM-DD&to=YYYY-MM-DD  (orders:read)
 //                     POST { action: "create_link", platform, medium, campaign, targetPath, label? } | { action: "archive_link", id }  (content:write)
 
 const bad = (): never => { throw new AuthFailure("INVALID_INPUT", 400, "Invalid or unknown fields"); };
@@ -38,6 +38,7 @@ export async function handleTrafficRequest(request: Request): Promise<Response> 
     if (request.method === "GET") {
       const { view, ...range } = params;
       if (view === "summary") return adminJSON(await reports.summary(request.headers, range));
+      if (view === "online") return Object.keys(range).length ? bad() : adminJSON(await reports.online(request.headers));
       if (view === "sources") return adminJSON(await reports.sources(request.headers, range));
       if (view === "timeline") return adminJSON(await reports.timeline(request.headers, range));
       if (view === "heatmap") return adminJSON(await reports.heatmap(request.headers, range));

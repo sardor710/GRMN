@@ -34,6 +34,9 @@ export function parseRange(input: unknown): Range {
 // $1 = from date, $2 = to date (inclusive), local days in the store time zone.
 export const WINDOW = (column: string) => `${column} >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}' AND ${column} < ($2::date + 1)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}'`;
 
+/** Owner 2026-12-15: visitors seen in the last `windowMinutes`. */
+export interface OnlineDTO { online: number; windowMinutes: number }
+export const ONLINE_WINDOW_MINUTES = 5;
 export interface SummaryDTO { clicks: number; visitors: number; pageViews: number }
 export interface CampaignDTO { campaign: string | null; clicks: number }
 export interface MediumDTO { medium: string | null; clicks: number; campaigns: CampaignDTO[] }
@@ -60,6 +63,15 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
               (SELECT count(DISTINCT visitor_id)::int FROM traffic_sessions WHERE ${WINDOW("started_at")}) AS visitors,
               (SELECT count(*)::int FROM traffic_views WHERE ${WINDOW("occurred_at")}) AS page_views`, args)).rows[0];
     return { clicks: row.clicks, visitors: row.visitors, pageViews: row.page_views };
+  }
+
+  /** Different browsers with a page view in the last 5 minutes (staff, bots and prefetches are never stored). */
+  async function online(headers: Headers): Promise<OnlineDTO> {
+    await authorize(headers, "orders:read");
+    const row = (await pool.query<{ online: number }>(
+      `SELECT count(DISTINCT s.visitor_id)::int AS online FROM traffic_views v JOIN traffic_sessions s ON s.id=v.session_id
+       WHERE v.occurred_at > now() - make_interval(mins => $1)`, [ONLINE_WINDOW_MINUTES])).rows[0];
+    return { online: row.online, windowMinutes: ONLINE_WINDOW_MINUTES };
   }
 
   async function sources(headers: Headers, input: unknown): Promise<SourcesDTO> {
@@ -120,5 +132,5 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
     return { os, deviceTypes: types.map(r => ({ deviceType: r.device_type, clicks: r.clicks })) };
   }
 
-  return { summary, sources, timeline, heatmap, products, devices };
+  return { summary, online, sources, timeline, heatmap, products, devices };
 }
