@@ -1,6 +1,6 @@
 import "server-only";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthEndpoint } from "better-auth/api";
+import { APIError, createAuthEndpoint, createAuthMiddleware, getIP, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { expireCookie, setSessionCookie } from "better-auth/cookies";
 import { phoneNumber, twoFactor } from "better-auth/plugins";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
@@ -12,6 +12,12 @@ import type { AuthConfig } from "./config.ts";
 import { createPhoneService, OTP_PATTERN, PHONE_PURPOSES } from "./phone-service.ts";
 import type { PhoneSender } from "./phone-service.ts";
 import { completeProfileInput, phoneInput } from "./validation.ts";
+import { recordLoginEvent } from "./login-log.ts";
+
+// Owner 2026-12-15: a failed attempt on one of these steps is a failed sign-in (login_events, plan 2026-12-15).
+const FAILED_SIGN_IN_PATHS = new Set(["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
+// A session created on one of these paths is a sign-in. Others (turning MFA on or off, rotating sessions) are not.
+const SIGN_IN_SESSION_PATHS = new Set([...FAILED_SIGN_IN_PATHS, "/grmn/phone/verify", "/grmn/signup", "/grmn/phone/complete"]);
 
 async function endpointResult<T>(run: () => Promise<T>): Promise<T> {
   try { return await run(); }
@@ -44,9 +50,38 @@ export function buildAuth(input: { database: DatabaseHandle; config: AuthConfig;
     user: { additionalFields: { status: { type: ["active", "suspended", "disabled"], required: true, defaultValue: "active", input: false } } },
     rateLimit: { enabled: true, storage: "database", window: 60, max: 60, customRules: { "/sign-in/email": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 } } },
     verification: { storeIdentifier: "hashed" },
+    hooks: {
+      after: createAuthMiddleware(async ctx => { try {
+        const failure = ctx.context.returned;
+        if (!FAILED_SIGN_IN_PATHS.has(ctx.path) || !isAPIError(failure)) return;
+        const body = (ctx.body ?? {}) as { email?: unknown };
+        let userId: string | null = null;
+        if (ctx.path !== "/sign-in/email") {
+          // A wrong MFA code: the person is the signed-in staff member, or the one named by the pending two-factor cookie.
+          userId = (await getSessionFromCtx(ctx).catch(() => null))?.user.id ?? null;
+          if (!userId) {
+            const cookie = ctx.context.createAuthCookie("two_factor"), token = await ctx.getSignedCookie(cookie.name, ctx.context.secret).catch(() => null);
+            userId = token ? (await ctx.context.internalAdapter.findVerificationValue(token).catch(() => null))?.value ?? null : null;
+          }
+        }
+        await recordLoginEvent(database.pool, {
+          userId, email: typeof body.email === "string" ? body.email : null, outcome: "failure",
+          failureReason: String((failure.body as { code?: unknown } | undefined)?.code ?? failure.status),
+          ip: ctx.request ? getIP(ctx.request, ctx.context.options) : null, userAgent: ctx.headers?.get("user-agent") ?? null,
+        });
+      } catch (error) { console.error("login-log: failed-sign-in hook error", error); } }),
+    },
     databaseHooks: {
       user: { create: { before: async () => false } },
-      session: { create: { before: async (session, context) => {
+      session: { create: { after: async (session, context) => {
+        if (!context?.path || !SIGN_IN_SESSION_PATHS.has(context.path) && !context.path.startsWith("/grmn/")) return;
+        // With MFA the password step creates a session that Better Auth drops again; the sign-in is the code step.
+        if (context.path === "/sign-in/email") {
+          const pending = await database.pool.query("SELECT 1 FROM users u WHERE u.id=$1 AND u.two_factor_enabled AND EXISTS(SELECT 1 FROM auth_two_factors t WHERE t.user_id=u.id AND t.verified)", [session.userId]).catch(() => null);
+          if (pending?.rowCount) return;
+        }
+        await recordLoginEvent(database.pool, { userId: session.userId, email: null, outcome: "success", failureReason: null, ip: session.ipAddress ?? null, userAgent: session.userAgent ?? null });
+      }, before: async (session, context) => {
         const result = await database.pool.query<{ status: string; staff: boolean }>("SELECT status,EXISTS(SELECT 1 FROM user_roles WHERE user_id=u.id) AS staff FROM users u WHERE id=$1", [session.userId]);
         const current = result.rows[0];
         if (!current || current.status!=="active" || (current.staff && context?.path?.startsWith("/grmn/")) || (context?.path==="/sign-in/email" && !current.staff)) return false;

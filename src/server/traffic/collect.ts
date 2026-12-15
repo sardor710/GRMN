@@ -14,6 +14,7 @@ import { parseUserAgent } from "./user-agent.ts";
 //   carries campaign params (utm_source / fbclid / gclid / yclid) that classify differently from the visit.
 // - Every accepted beacon is one traffic_views row. Staff browsers, bots, /admin and /api, and prefetches
 //   are ignored. No IP address or raw user agent is stored: only parsed OS / device type / browser family.
+// - Owner 2026-12-15: a view made while a client is signed in carries that client's id (traffic_views.user_id).
 // - Cookies: grmn_vid (visitor, 395 days) and grmn_sid (visit, 30 minutes, renewed on every view).
 
 export const MAX_BEACON_BYTES = 4096;
@@ -34,7 +35,15 @@ const beaconSchema = z.strictObject({
 const invalid = (): never => { throw new AuthFailure("INVALID_INPUT", 400, "Invalid beacon"); };
 
 export interface CollectResult { stored: boolean; setCookies: { vid: string; sid: string } | null }
-export interface TrafficCollectorDeps { pool: Pick<Pool, "query">; ownHost: string; isStaff: (headers: Headers) => Promise<boolean> }
+/** Who is browsing: staff (never counted) or a signed-in client (their id is stored on that one view) or nobody known. */
+export interface Visitor { staff: boolean; userId: string | null }
+export interface TrafficCollectorDeps { pool: Pick<Pool, "query">; ownHost: string; resolveVisitor: (headers: Headers) => Promise<Visitor> }
+
+/** Owner 2026-12-15: a session identity becomes a Visitor. Staff never carry a client id. */
+export function visitorOf(identity: { id: string; staff: boolean } | null): Visitor {
+  if (!identity) return { staff: false, userId: null };
+  return identity.staff ? { staff: true, userId: null } : { staff: false, userId: identity.id };
+}
 
 function parseBeacon(raw: string, ownHost: string) {
   if (Buffer.byteLength(raw, "utf8") > MAX_BEACON_BYTES) invalid();
@@ -70,14 +79,15 @@ const localeOf = (path: string, given?: string) => given ?? (/^\/(ru|kk|en)(?:\/
 const sameSource = (a: Source, row: { platform: string; medium: string | null; campaign: string | null }) =>
   a.platform === row.platform && a.medium === row.medium && a.campaign === row.campaign;
 
-export function createTrafficCollector({ pool, ownHost, isStaff }: TrafficCollectorDeps) {
+export function createTrafficCollector({ pool, ownHost, resolveVisitor }: TrafficCollectorDeps) {
   /** onNewVisit runs (and may throw 429) only when this view would start a new visit. */
   async function collect(headers: Headers, body: string, cookies: { vid?: string; sid?: string }, hooks: { onNewVisit?: () => Promise<void> } = {}): Promise<CollectResult> {
     const beacon = parseBeacon(body, ownHost);
     const path = normalisePath(beacon.url.pathname);
     const ua = parseUserAgent(headers.get("user-agent") ?? "");
     if (ua.bot || isPrefetch(headers) || PRIVATE_PATH.test(path)) return { stored: false, setCookies: null };
-    if (await isStaff(headers)) return { stored: false, setCookies: null };
+    const visitor = await resolveVisitor(headers);
+    if (visitor.staff) return { stored: false, setCookies: null };
 
     const locale = localeOf(path, beacon.locale);
     const source = classifySource({ url: beacon.url, referrer: beacon.referrer || null, userAgent: headers.get("user-agent") ?? "", ownHost });
@@ -107,8 +117,9 @@ export function createTrafficCollector({ pool, ownHost, isStaff }: TrafficCollec
         [sid, vid, source.platform, source.medium, source.campaign, source.referrerHost, path, locale, ua.os, ua.deviceType, ua.browser]);
     }
     // A product id the catalog does not know is dropped, so made-up ids never reach Top products.
-    await pool.query("INSERT INTO traffic_views(id, session_id, path, product_id, locale) VALUES($1,$2,$3,(SELECT id FROM products WHERE id=$4::uuid),$5)",
-      [randomUUID(), sid, path, beacon.productId ?? null, locale]);
+    // user_id is the client signed in for this very view; earlier anonymous views of the visit are never re-assigned.
+    await pool.query("INSERT INTO traffic_views(id, session_id, path, product_id, locale, user_id) VALUES($1,$2,$3,(SELECT id FROM products WHERE id=$4::uuid),$5,(SELECT id FROM users WHERE id=$6::uuid))",
+      [randomUUID(), sid, path, beacon.productId ?? null, locale, visitor.userId]);
     return { stored: true, setCookies: { vid, sid } };
   }
   return { collect };

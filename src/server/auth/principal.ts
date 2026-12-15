@@ -36,6 +36,16 @@ export async function requireStaffPrincipal(runtime: AuthRuntime, headers: Heade
   if (!current?.staff) throw new AuthFailure("FORBIDDEN", 403, "Staff access is required");
   return principal;
 }
+/**
+ * Owner 2026-12-15: the sign-in log is for the `super_admin` role only. `owner` holds every permission too, so this
+ * checks the role itself. Same staff and MFA rules as requireStaffPrincipal.
+ */
+export async function requireSuperAdmin(runtime: AuthRuntime, headers: Headers): Promise<Principal> {
+  const current = await getSessionIdentity(runtime, headers);
+  const principal = principalFromIdentity(current);
+  if (!current?.staff || !current.roles.includes("super_admin")) throw new AuthFailure("FORBIDDEN", 403, "Super admin access is required");
+  return principal;
+}
 export async function requirePermission(runtime: AuthRuntime, headers: Headers, permission: Permission) {
   const current = await getSessionIdentity(runtime, headers), principal = principalFromIdentity(current);
   if (!principal.permissions.includes(permission)) throw new AuthFailure("FORBIDDEN", 403, "Permission is required");

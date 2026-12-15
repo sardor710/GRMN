@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { user } from "./identity.ts";
 
 // Owner 2026-11-25: traffic analytics (plan docs/plans/2026-11-25-traffic-analytics-xl.md).
 // - traffic_sessions: one row per visit. Its first page view is the "click" a source gets credit for;
@@ -52,7 +53,11 @@ export const trafficViews = pgTable("traffic_views", {
   path: text("path").notNull(),
   productId: uuid("product_id"),
   locale: text("locale"),
+  // Owner 2026-12-15: set only when the visitor was signed in as a client for this very view (never back-filled).
+  // A deleted client's views fall back to null, i.e. the USER row of Client activity.
+  userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
 }, t => [
+  index("traffic_views_user_occurred_idx").on(t.userId, t.occurredAt),
   index("traffic_views_occurred_idx").on(t.occurredAt),
   index("traffic_views_product_occurred_idx").on(t.productId, t.occurredAt),
   index("traffic_views_session_idx").on(t.sessionId),

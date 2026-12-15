@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 interface NavItem {
   label: string;
   href: string;
+  /** Owner 2026-12-15: shown to the super_admin role only (the server enforces it too). */
+  superAdminOnly?: boolean;
 }
 
 const navSections: { title: string; items: NavItem[] }[] = [
@@ -44,7 +46,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { label: "Staff", href: "/admin/admins" },
     ],
   },
-  { title: "System", items: [{ label: "Settings", href: "/admin/settings" }] },
+  { title: "System", items: [{ label: "Settings", href: "/admin/settings" }, { label: "Logs", href: "/admin/logs", superAdminOnly: true }] },
 ];
 
 const navPermissions: Record<string, string> = {
@@ -55,7 +57,7 @@ const navPermissions: Record<string, string> = {
   "/admin/admins": "staff:manage", "/admin/settings": "settings:write",
 };
 
-export function AdminSidebar({ permissions }: { permissions: readonly string[] }) {
+export function AdminSidebar({ permissions, superAdmin = false }: { permissions: readonly string[]; superAdmin?: boolean }) {
   const pathname = usePathname();
   // The folded menu is open for the page it was opened on only, so any route change closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -68,7 +70,7 @@ export function AdminSidebar({ permissions }: { permissions: readonly string[] }
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   const sections = navSections
-    .map(section => ({ ...section, items: section.items.filter(item => !navPermissions[item.href] || permissions.includes(navPermissions[item.href])) }))
+    .map(section => ({ ...section, items: section.items.filter(item => (!item.superAdminOnly || superAdmin) && (!navPermissions[item.href] || permissions.includes(navPermissions[item.href]))) }))
     .filter(section => section.items.length > 0);
 
   return (

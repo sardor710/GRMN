@@ -2,6 +2,7 @@
 
 import { formatRecordAmount } from "@/lib/money";
 import { useState } from "react";
+import Link from "next/link";
 import {
   Search,
   Mail,
@@ -107,6 +108,7 @@ export default function AdminClientsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link href="/admin/clients/activity" className="g-btn g-btn--secondary">Activity</Link>
           <Button variant="primary" size="md"
             type="button"
             disabled={collection.backend!=="postgres"} onClick={handleOpenAdd}

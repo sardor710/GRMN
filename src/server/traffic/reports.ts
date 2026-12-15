@@ -32,7 +32,7 @@ export function parseRange(input: unknown): Range {
   return parsed.data;
 }
 // $1 = from date, $2 = to date (inclusive), local days in the store time zone.
-const WINDOW = (column: string) => `${column} >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}' AND ${column} < ($2::date + 1)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}'`;
+export const WINDOW = (column: string) => `${column} >= ($1::date)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}' AND ${column} < ($2::date + 1)::timestamp AT TIME ZONE '${STORE_TIME_ZONE}'`;
 // v2 (owner 2026-11-26): the same window with an upper cutoff $3 (timestamptz). The previous period of a range
 // that ends today is cut at the same time of day, so "Today" compares with "yesterday until now".
 const CUT = (column: string) => `${WINDOW(column)} AND ${column} < $3::timestamptz`;

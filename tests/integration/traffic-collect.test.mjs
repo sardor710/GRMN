@@ -6,7 +6,7 @@ import { before, after, beforeEach, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { startCatalogFixture } from "./catalog-helpers.mjs";
 import { getSessionIdentity } from "../../src/server/auth/principal.ts";
-import { createTrafficCollector, createBeaconHandler, pruneTraffic } from "../../src/server/traffic/collect.ts";
+import { createTrafficCollector, createBeaconHandler, pruneTraffic, visitorOf } from "../../src/server/traffic/collect.ts";
 
 const BASE = "https://garmin.test";
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -23,7 +23,7 @@ before(async () => {
   f = await startCatalogFixture({ taxonomy: false });
   collector = createTrafficCollector({
     pool: f.database.pool, ownHost: "garmin.test",
-    isStaff: async headers => Boolean((await getSessionIdentity(f.runtime, headers))?.staff),
+    resolveVisitor: async headers => visitorOf(await getSessionIdentity(f.runtime, headers)),
   });
 }, { timeout: 180000 });
 after(async () => { await f?.stop(); }, { timeout: 60000 });

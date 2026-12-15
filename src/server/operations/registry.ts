@@ -11,6 +11,7 @@ import { cleanupOrphanMedia } from "../content/media.ts";
 import { EXPORT_EXPIRE_KIND, EXPORT_GENERATE_KIND, expireExports, generateExport } from "../reports/exports.ts";
 import { pruneRateLimits } from "./rate-limit.ts";
 import { pruneTraffic } from "../traffic/collect.ts";
+import { pruneLoginEvents } from "../auth/login-log.ts";
 import { ORDER_NOTIFY_KIND, notifyOrderEvents, telegramConfig, telegramSender } from "./order-notifications.ts";
 import { WHATSAPP_ORDER_ALERT_KIND, sendWhatsAppOrderAlert } from "../notifications/whatsapp.ts";
 import path from "node:path";
@@ -136,7 +137,8 @@ const pruneLimits: JobHandler = async (_job, ctx) => { await pruneRateLimits(ctx
 
 // Owner 2026-11-25: traffic analytics keeps visits (and their page views) for 13 months.
 export const TRAFFIC_PRUNE_KIND = "traffic.prune";
-const pruneVisits: JobHandler = async (_job, ctx) => { await pruneTraffic(ctx.pool); await ctx.complete(); };
+// Owner 2026-12-15: the sign-in log keeps the same 13 months.
+const pruneVisits: JobHandler = async (_job, ctx) => { await pruneTraffic(ctx.pool); await pruneLoginEvents(ctx.pool); await ctx.complete(); };
 
 // Task 24: order events to the owner's Telegram group (scheduled only when configured).
 const notifyOrders: JobHandler = async (_job, ctx) => {
