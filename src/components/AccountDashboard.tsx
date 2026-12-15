@@ -17,6 +17,7 @@ import type { CustomerGender, CustomerProfileDTO, DeviceDTO, OrderDetailDTO, Ord
 import { pickupMapUrl, pickupText } from "@/lib/pickup";
 import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 import { AddressForm } from "@/components/address/AddressForm";
+import { cardPaymentUrl } from "@/lib/checkout-client";
 import { AddDeviceForm, type AddDeviceCommand } from "@/components/account/AddDeviceForm";
 import { findKzCityAnywhere, kzRegionLabel } from "@/lib/kz-regions";
 import {
@@ -886,6 +887,12 @@ export function AccountDashboard() {
                             ? <><DemoDot label={t("demoBadge")} /><span className="text-garmin-text-muted">{t("demoNote")}</span></>
                             : <span>{t("order.payment", { status: statusLabel(detail.paymentStatus) })}</span>}
                         </p>
+                        {cardPaymentUrl(detail.paymentRedirectUrl) && (
+                          <div data-pay-card className="mt-3 max-w-[420px]">
+                            <a href={cardPaymentUrl(detail.paymentRedirectUrl) ?? undefined} className={primaryButton}>{t("order.payNow")}</a>
+                            <p className="mt-2 text-[13px] leading-[19px] text-garmin-text-muted">{t("order.payNote")}</p>
+                          </div>
+                        )}
                         <p className="mt-1 text-garmin-text-muted">{pickup ? t("pickup.method") : t("order.deliveryMethod")}</p>
                       </div>
                       <span className="g-heading text-[24px] font-bold tabular-nums">{formatKztLocal(detail.total)}</span>

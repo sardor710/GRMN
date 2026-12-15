@@ -1048,7 +1048,9 @@
       "serialLabel": "Serial number",
       "free": "Free",
       "preorderEta": "Pre-order · estimated delivery {from}–{to} weeks",
-      "preorderSoon": "Pre-order · arriving soon"
+      "preorderSoon": "Pre-order · arriving soon",
+      "payNow": "Pay now",
+      "payNote": "Your card payment is not finished. Pay on the secure payment page before it expires; otherwise the order is cancelled."
     },
     "addressForm": {
       "editLabel": "Edit shipping address",

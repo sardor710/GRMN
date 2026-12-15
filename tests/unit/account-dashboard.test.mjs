@@ -40,7 +40,7 @@ async function mount(routes) {
     const [status, body] = (typeof route === "function" ? route(init.body === undefined ? undefined : JSON.parse(init.body)) : route) ?? [404, { error: { code: "NOT_FOUND", message: "Not found" } }];
     return { ok: status >= 200 && status < 300, status, json: async () => body };
   };
-  const fixture = componentFixture(file, { fetcher, modules: { "@/lib/account-client": accountClient, "@/lib/kz-regions": kzRegions, "@/components/address/AddressForm": { AddressForm } } });
+  const fixture = componentFixture(file, { fetcher, modules: { "@/lib/account-client": accountClient, "@/lib/kz-regions": kzRegions, "@/lib/checkout-client": { cardPaymentUrl: value => value ?? null }, "@/components/address/AddressForm": { AddressForm } } });
   let tree = fixture.render();
   const initial = tree;
   for (const effect of [...fixture.effects]) effect();

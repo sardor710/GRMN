@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import type { DatabaseHandle } from "../db/client.ts";
 import type { Permission, Principal } from "../context.ts";
@@ -134,6 +134,20 @@ export interface AccountServiceOptions {
   // Without it, approveLegacyClaim fails closed.
   authorizeFresh?: (headers: Headers, permission: Permission) => Promise<Principal>;
   secret: string;
+}
+
+/**
+ * Owner 2026-12-15: the card payment page of each unpaid card order, so a customer who closed the page can come back
+ * and pay from their orders. Only an open attempt of an order still waiting for payment has one; the page itself
+ * lives as long as FreedomPay allows (about 25 minutes), and the order's stock hold ends soon after.
+ */
+async function openPaymentPages(pool: Pool, orderIds: readonly string[]): Promise<Map<string, string>> {
+  if (orderIds.length === 0) return new Map();
+  const rows = (await pool.query<{ order_id: string; redirect_url: string }>(
+    `SELECT DISTINCT ON (a.order_id) a.order_id,a.redirect_url FROM payment_attempts a JOIN orders o ON o.id=a.order_id
+     WHERE a.order_id=ANY($1::uuid[]) AND a.provider='freedompay' AND a.redirect_url IS NOT NULL AND a.status IN ('created','pending','requires_action')
+       AND o.order_status='pending_payment' AND o.payment_status IN ('unpaid','pending') ORDER BY a.order_id,a.created_at DESC`, [orderIds])).rows;
+  return new Map(rows.map(row => [row.order_id, row.redirect_url]));
 }
 
 export function createAccountService({ database, authorize, authorizeFresh, secret }: AccountServiceOptions) {
@@ -337,8 +351,9 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
       const rows = (await database.pool.query<{ id: string; order_number: string; placed_key: string | null; shown_at: Date; order_status: OrderSummaryDTO["status"]; payment_status: OrderSummaryDTO["paymentStatus"]; fulfillment_status: OrderSummaryDTO["fulfillmentStatus"]; payment_mode: OrderSummaryDTO["paymentMode"]; total_minor: string; items_count: number; fulfillment_method: OrderSummaryDTO["fulfillmentMethod"] }>(
         `SELECT o.id,o.order_number,o.fulfillment_method,to_char(o.placed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS placed_key,COALESCE(o.placed_at,o.created_at) AS shown_at,o.order_status,o.payment_status,o.fulfillment_status,o.payment_mode,o.total_minor::text AS total_minor,(SELECT COALESCE(sum(quantity),0)::int FROM order_items WHERE order_id=o.id) AS items_count FROM orders o WHERE o.user_id=$1${where} ORDER BY o.placed_at DESC NULLS LAST,o.id DESC LIMIT $2`, args)).rows;
       const items = rows.slice(0, limit), last = items.at(-1);
+      const pages = await openPaymentPages(database.pool, items.map(row => row.id));
       return {
-        items: items.map(row => ({ id: row.id, orderNumber: row.order_number, createdAt: row.shown_at.toISOString(), status: row.order_status, paymentStatus: row.payment_status, fulfillmentStatus: row.fulfillment_status, stage: customerStage(row.order_status, row.fulfillment_status), fulfillmentMethod: row.fulfillment_method, paymentMode: row.payment_mode, total: money(row.total_minor), itemsCount: row.items_count })),
+        items: items.map(row => ({ id: row.id, orderNumber: row.order_number, createdAt: row.shown_at.toISOString(), status: row.order_status, paymentStatus: row.payment_status, fulfillmentStatus: row.fulfillment_status, stage: customerStage(row.order_status, row.fulfillment_status), fulfillmentMethod: row.fulfillment_method, paymentMode: row.payment_mode, total: money(row.total_minor), itemsCount: row.items_count, paymentRedirectUrl: pages.get(row.id) ?? null })),
         nextCursor: rows.length > limit && last ? signCursor(principal.userId, last.placed_key, last.id) : null,
       };
     },
@@ -391,6 +406,7 @@ export function createAccountService({ database, authorize, authorizeFresh, secr
       return {
         id: order.id, orderNumber: order.order_number, createdAt: order.shown_at.toISOString(), status: order.order_status, paymentStatus: order.payment_status, fulfillmentStatus: order.fulfillment_status,
         paymentMode: order.payment_mode, total: money(order.total_minor), itemsCount: lines.reduce((sum, line) => sum + line.quantity, 0), version: order.version,
+        paymentRedirectUrl: (await openPaymentPages(database.pool, [order.id])).get(order.id) ?? null,
         contact: { name: order.contact_name, phone: order.contact_phone, email: order.contact_email }, deliveryAddress, dataQuality: order.data_quality, items: lines,
         fulfillmentMethod: order.fulfillment_method, pickup: order.fulfillment_method === "pickup" ? readPickupSnapshot(order.pickup_snapshot) : null,
         subtotal: optionalMoney(order.subtotal_minor), discount: optionalMoney(order.discount_minor), shipping: optionalMoney(order.shipping_minor), tax: optionalMoney(order.tax_minor),

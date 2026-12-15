@@ -12,6 +12,7 @@ import {parseServerEnv} from "../../src/server/config/env.ts";
 import {parseAuthConfig} from "../../src/server/auth/config.ts";
 import {createAuthFoundation} from "../../src/server/auth/http.ts";
 import {requirePrincipal} from "../../src/server/auth/principal.ts";
+import {createAccountService} from "../../src/server/account/service.ts";
 import {createPaymentProviders} from "../../src/server/payments/provider.ts";
 import {createManualProvider} from "../../src/server/payments/manual-provider.ts";
 import {createFreedomPayProvider,signParams} from "../../src/server/payments/freedompay.ts";
@@ -279,4 +280,21 @@ test("at most three card orders await payment at once for one customer",async()=
   assert.equal(placed.length,3);
   const p=await product({stock:2}),quote=await quoted(carts.live,who.headers,[[p.variant,1]]);
   await rejectsWith(carts.live.checkout(who.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"freedompay",contactEmail:"buyer@example.test"}),409,"TOO_MANY_UNPAID_ORDERS");
+});
+
+test("my orders: an unpaid card order carries its payment page (a Pay button); a paid one, or someone else's, does not",async()=>{
+  const p=await product({stock:3});
+  const order=await cardOrder([[p.variant,1]]);
+  const account=createAccountService({database,authorize:h=>requirePrincipal(runtime,h),secret});
+  const mine=await account.getOwnOrders(order.buyer.headers,{});
+  assert.equal(mine.items.find(o=>o.id===order.orderId).paymentRedirectUrl,order.paymentRedirectUrl);
+  assert.equal((await account.getOwnOrder(order.buyer.headers,order.orderId)).paymentRedirectUrl,order.paymentRedirectUrl);
+  const stranger=await buyer();
+  assert.deepEqual((await account.getOwnOrders(stranger.headers,{})).items,[]);
+  await rejectsWith(account.getOwnOrder(stranger.headers,order.orderId),404);
+  // paid: the page is no longer offered
+  const attempt=await attemptRow(order.orderId),row=await orderRow(order.orderId);
+  await post(live,callback(resultFields(row,attempt)));await drain();
+  assert.equal((await account.getOwnOrder(order.buyer.headers,order.orderId)).paymentRedirectUrl,null);
+  assert.equal((await account.getOwnOrders(order.buyer.headers,{})).items.find(o=>o.id===order.orderId).paymentRedirectUrl,null);
 });

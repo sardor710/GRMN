@@ -409,6 +409,8 @@ export interface OrderSummaryDTO {
   stage: OrderStage;
   /** 0033 (owner 2026-11-26): pickup orders show Ordered → Ready for pickup (packed) → Picked up (delivered). */
   fulfillmentMethod: "delivery" | "pickup";
+  /** Owner 2026-12-15: the card payment page of an unpaid card order, so the customer can come back and pay. Null otherwise. */
+  paymentRedirectUrl?: string | null;
 }
 export type OrderStage = "ordered" | "packed" | "shipped" | "delivered" | "cancelled";
 
