@@ -21,7 +21,7 @@ Result URL empty (the store sends its own with every payment).
 ## Go-live steps (in this order)
 1. Deploy this branch (migration `0048_freedompay` rewrites three money-table constraints: rehearse it on a restored dump first).
 2. Put id, key and `FREEDOMPAY_TEST_MODE=1` in `production.env`, restart. Nothing changes for shoppers: test mode is signed-in staff only.
-3. As staff, pay a test order with FreedomPay's test card (expiry 12/30). Check: paid in admin, stock consumed, a refund works.
+3. As staff, pay a test order with FreedomPay's test card from FreedomPay's docs (the owner used expiry 12/26; check the card list in your account). Check: paid in admin, stock consumed, a refund works.
 4. Clear `FREEDOMPAY_TEST_MODE`, restart, and turn the admin "Demo checkout" setting **off**. Card payment then replaces manual payment.
 5. Make one small real payment and refund it.
 
