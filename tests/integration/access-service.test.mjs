@@ -71,7 +71,7 @@ test("nobody can hand out access they do not hold", async () => {
 });
 
 test("only a super admin may touch a super admin; nobody changes their own role or status", async () => {
-  assert.equal(await status(service.updateUser(as(hr), root, { status: "disabled" })), 403);
+  assert.equal(await status(service.updateUser(as(hr), root, { status: "disabled" })), 404, "a super admin is invisible to others");
   assert.equal(await status(service.updateUser(as(hr), hr, { roleId: await roleId("support") })), 409);
   assert.equal(await status(service.updateUser(as(root), root, { status: "disabled" })), 409);
   assert.equal(await status(service.updateUser(as(root), root, { roleId: await roleId("owner") })), 409);
@@ -147,7 +147,7 @@ test("review fixes: stale permissions, roles-only actors, extra roles, missing c
   // A user holding an extra super_admin row is protected from a non-super actor.
   const mixed = await addStaff("mixed@example.invalid", "support");
   await q("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)", [mixed, await roleId("super_admin")]);
-  assert.equal(await status(service.resetPassword(as(hr), mixed)), 403);
+  assert.equal(await status(service.resetPassword(as(hr), mixed)), 404);
 
   // No credential row: the reset fails instead of claiming success.
   assert.equal(await status(service.resetPassword(as(root), (await addStaff("nocred@example.invalid", "support")))), 409);
@@ -156,4 +156,21 @@ test("review fixes: stale permissions, roles-only actors, extra roles, missing c
   const sus = await addStaff("sus@example.invalid", "support");
   await q("UPDATE users SET status='suspended' WHERE id=$1", [sus]);
   assert.equal(await status(service.updateUser(as(root), sus, { status: "active" })), 409);
+});
+
+test("the super_admin role and its people are hidden from everyone but a super admin", async () => {
+  const hiddenIds = (await q("SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE r.code='super_admin'")).rows.map(r => r.user_id);
+  assert.ok(hiddenIds.length >= 1);
+  const seen = await service.listUsers(as(hr));
+  assert.ok(seen.users.length > 0 && seen.users.every(u => !hiddenIds.includes(u.id) && u.roleCode !== "super_admin"));
+  const roles = await service.listRoles(as(hr));
+  assert.ok(roles.roles.length > 0 && roles.roles.every(r => r.code !== "super_admin"));
+  const mine = await service.listUsers(as(root));
+  assert.ok(mine.users.some(u => u.roleCode === "super_admin"));
+  assert.ok((await service.listRoles(as(root))).roles.some(r => r.code === "super_admin"));
+  const superRole = await roleId("super_admin");
+  assert.equal(await status(service.updateRole(as(hr), superRole, { permissions: [] })), 404);
+  assert.equal(await status(service.deleteRole(as(hr), superRole)), 404);
+  assert.equal(await status(service.createUser(as(hr), { name: "X Y", email: "hidden-try@example.invalid", roleId: superRole })), 404);
+  assert.equal(await status(service.revokeSessions(as(hr), root)), 404);
 });

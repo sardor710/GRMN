@@ -76,7 +76,7 @@ export function createAccessService({ pool, authorize }: { pool: Pool; authorize
   }
   const audit = (client: PoolClient, actor: string, action: string, targetType: "user" | "role", targetId: string, changes: Record<string, unknown>) =>
     client.query("INSERT INTO audit_events(id,actor_user_id,action,target_type,target_id,dedupe_key,redacted_changes) VALUES($1,$2,$3,$4,$5,$6,$7)", [randomUUID(), actor, action, targetType, targetId, `${action}:${randomUUID()}`, JSON.stringify(changes)]);
-  const actorIsSuper = async (client: PoolClient, actorId: string) =>
+  const actorIsSuper = async (client: PoolClient | Pool, actorId: string) =>
     (await client.query("SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1 AND r.code='super_admin'", [actorId])).rowCount === 1;
 
   async function loadRole(client: PoolClient | Pool, id: string): Promise<RoleDTO> {
@@ -93,12 +93,17 @@ export function createAccessService({ pool, authorize }: { pool: Pool; authorize
   }
   /** A role may be handed out only by someone who holds everything in it; super_admin only by a super_admin. */
   async function assertMayGrant(client: PoolClient, actor: Principal, role: RoleDTO) {
+    await hideSuperRole(client, actor, role);
     if (!covers(actor.permissions, role.permissions)) throw forbidden("You cannot grant access you do not hold");
-    if (role.code === "super_admin" && !(await actorIsSuper(client, actor.userId))) throw forbidden("Only a super admin can assign the super admin role");
+  }
+  /** Owner 2026-12-16: the super_admin role and its people are invisible to everyone but a super admin (404, not 403). */
+  async function hideSuperRole(client: PoolClient | Pool, actor: Principal, role: { code: string }) {
+    if (role.code === "super_admin" && !(await actorIsSuper(client, actor.userId))) throw missing("Role");
   }
   /** Shared checks for acting on another staff member's account. */
   async function targetOf(client: PoolClient, actor: Principal, id: string) {
     if (id === actor.userId) throw conflict("You cannot change your own account here");
+    if (!(await actorIsSuper(client, actor.userId)) && (await client.query("SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1 AND r.code='super_admin'", [id])).rowCount) throw missing("Staff member");
     const user = await loadUser(client, id);
     // A person normally holds one role; if a database edit gave them more, the actor must cover every one.
     for (const row of (await client.query<{ role_id: string }>("SELECT role_id FROM user_roles WHERE user_id=$1", [id])).rows) await assertMayGrant(client, actor, await loadRole(client, row.role_id));
@@ -119,12 +124,14 @@ export function createAccessService({ pool, authorize }: { pool: Pool; authorize
   return {
     async listUsers(headers) {
       const actor = await authorize(headers, "staff:manage", false);
-      const ids = (await pool.query<{ id: string }>("SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id ORDER BY u.created_at, u.email")).rows;
+      const hide = !(await actorIsSuper(pool, actor.userId));
+      const ids = (await pool.query<{ id: string }>("SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE NOT ($1 AND EXISTS (SELECT 1 FROM user_roles x JOIN roles xr ON xr.id=x.role_id WHERE x.user_id=u.id AND xr.code='super_admin')) ORDER BY u.created_at, u.email", [hide])).rows;
       return { users: await Promise.all(ids.map(row => loadUser(pool, row.id))), currentUserId: actor.userId };
     },
     async listRoles(headers) {
       const actor = await readAny(headers, ["roles:manage", "staff:manage"]);
-      const ids = (await pool.query<{ id: string }>("SELECT id FROM roles ORDER BY is_system DESC, created_at, code")).rows;
+      const hide = !(await actorIsSuper(pool, actor.userId));
+      const ids = (await pool.query<{ id: string }>("SELECT id FROM roles WHERE NOT ($1 AND code='super_admin') ORDER BY is_system DESC, created_at, code", [hide])).rows;
       const own = (await pool.query<{ role_id: string }>("SELECT role_id FROM user_roles WHERE user_id=$1", [actor.userId])).rows.map(row => row.role_id);
       return { roles: await Promise.all(ids.map(row => loadRole(pool, row.id))), currentRoleIds: own };
     },
@@ -218,6 +225,7 @@ export function createAccessService({ pool, authorize }: { pool: Pool; authorize
       return tx(async client => {
         actor = await freshActor(client, actor);
         const before = await loadRole(client, id);
+        await hideSuperRole(client, actor, before);
         if (before.isSystem) throw conflict("System roles are locked");
         if ((await client.query("SELECT 1 FROM user_roles WHERE user_id=$1 AND role_id=$2", [actor.userId, id])).rowCount) throw conflict("You cannot edit your own role");
         const next = patch.permissions ? uniqueSorted(patch.permissions) : before.permissions;
@@ -239,6 +247,7 @@ export function createAccessService({ pool, authorize }: { pool: Pool; authorize
       return tx(async client => {
         actor = await freshActor(client, actor);
         const role = await loadRole(client, id);
+        await hideSuperRole(client, actor, role);
         if (role.isSystem) throw conflict("System roles are locked");
         if (role.userCount > 0) throw conflict("Move its users to another role first");
         if (!covers(actor.permissions, role.permissions)) throw forbidden("You cannot delete a role with access you do not hold");

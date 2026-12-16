@@ -70,9 +70,15 @@ test("staff roles without staff:manage / roles:manage get 403 on reads and write
 test("super_admin and owner can read users and roles", async () => {
   for (const role of ["super_admin", "owner"]) {
     const users = await call("users", { headers: headersBy[role] });
-    assert.equal(users.status, 200); assert.ok((await users.json()).users.length >= 5);
+    assert.equal(users.status, 200);
+    const list = (await users.json()).users;
+    assert.ok(list.length >= 4);
+    assert.equal(list.some(u => u.roleCode === "super_admin"), role === "super_admin", "only a super admin sees super admins");
     const roles = await call("roles", { headers: headersBy[role] });
-    assert.equal(roles.status, 200); assert.ok((await roles.json()).roles.some(r => r.code === "owner" && r.isSystem));
+    assert.equal(roles.status, 200);
+    const codes = (await roles.json()).roles;
+    assert.ok(codes.some(r => r.code === "owner" && r.isSystem));
+    assert.equal(codes.some(r => r.code === "super_admin"), role === "super_admin");
   }
 });
 
