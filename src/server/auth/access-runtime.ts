@@ -20,7 +20,8 @@ import { createAccessService, type AccessService } from "./access-service.ts";
 //   GET    /api/admin/access?area=roles                                  list roles with their permissions
 //   POST   /api/admin/access?area=roles   {name,description?,permissions[]}
 //   PATCH  /api/admin/access?area=roles   {id, name?, description?, permissions?}
-//   DELETE /api/admin/access?area=roles&id=<uuid>
+//   DELETE /api/admin/access?area=roles&id=<uuid>   (roles:delete)
+//   DELETE /api/admin/access?area=users&id=<uuid>   (staff:delete)
 const userAction = z.discriminatedUnion("action", [
   z.looseObject({ action: z.literal("create") }),
   z.strictObject({ action: z.literal("reset-password"), id: z.uuid() }),
@@ -44,6 +45,11 @@ export function createAccessHandler({ service, baseURL }: { service: AccessServi
       if (!read && request.headers.get("origin") !== baseURL) throw new AuthFailure("FORBIDDEN", 403, "Invalid request origin");
       if (area === "users") {
         if (read) return adminJSON(await service.listUsers(request.headers));
+        if (request.method === "DELETE") {
+          const id = z.uuid().safeParse(url.searchParams.get("id"));
+          if (!id.success) fail();
+          return adminJSON(await service.deleteUser(request.headers, id.data));
+        }
         if (request.method !== "POST" && request.method !== "PATCH") throw new AuthFailure("METHOD_NOT_ALLOWED", 405, "Method not allowed");
         const raw = body(await readAdminJSON(request));
         if (request.method === "PATCH") {

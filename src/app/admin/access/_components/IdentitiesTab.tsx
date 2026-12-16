@@ -26,6 +26,7 @@ export function IdentitiesTab({ users, roles, currentUserId, permissions, canMan
     const { password } = await accessRequest<{ password: string }>("users", { method: "POST", body: { action: "reset-password", id: user.id } });
     setSecret({ title: "New password", email: user.email, password });
   });
+  const remove = (user: StaffUserDTO) => run(async () => { await accessRequest(`users&id=${user.id}`, { method: "DELETE" }); });
   const revoke = (user: StaffUserDTO) => run(async () => { await accessRequest("users", { method: "POST", body: { action: "revoke-sessions", id: user.id } }); });
 
   return (
@@ -63,6 +64,7 @@ export function IdentitiesTab({ users, roles, currentUserId, permissions, canMan
                     {user.status === "active"
                       ? <ConfirmButton danger label="Disable" confirmLabel="Confirm disable" disabled={locked} title={why} onConfirm={() => patch(user, { status: "disabled" })} />
                       : user.status === "disabled" ? <button type="button" className="g-btn g-btn--sm g-btn--secondary" disabled={locked} title={why} onClick={() => void patch(user, { status: "active" })}>Enable</button> : null}
+                    {permissions.includes("staff:delete") && <ConfirmButton danger label="Delete" confirmLabel="Confirm delete" disabled={locked} title={why} onConfirm={() => remove(user)} />}
                   </div></td>
                 </tr>
               );

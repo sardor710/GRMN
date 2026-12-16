@@ -74,7 +74,7 @@ export function RolesTab({ roles, currentRoleIds, permissions, canManage, reload
         <div className="flex flex-wrap items-center gap-3">
           {!readOnly && <button type="button" className="g-btn g-btn--sm g-btn--black" disabled={busy || !draft.name.trim()} onClick={() => void save()}>{busy ? "Saving…" : draft.id ? "Save changes" : "Create role"}</button>}
           {canManage && role && <button type="button" className="g-btn g-btn--sm g-btn--secondary" onClick={() => select({ ...draftOf(role), id: null, name: `${role.name} copy`.slice(0, 60), permissions: new Set(role.permissions.filter(code => permissions.includes(code))) })}>Duplicate</button>}
-          {!readOnly && role && <ConfirmButton danger label="Delete role" confirmLabel="Confirm delete" disabled={role.userCount > 0} title={role.userCount > 0 ? "Move its people to another role first" : undefined} onConfirm={remove} />}
+          {!readOnly && role && permissions.includes("roles:delete") && <ConfirmButton danger label="Delete role" confirmLabel="Confirm delete" disabled={role.userCount > 0} title={role.userCount > 0 ? "Move its people to another role first" : undefined} onConfirm={remove} />}
         </div>
       </div>
     </section>

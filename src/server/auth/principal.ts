@@ -49,7 +49,7 @@ export async function requireSuperAdmin(runtime: AuthRuntime, headers: Headers):
 export async function requirePermission(runtime: AuthRuntime, headers: Headers, permission: Permission) {
   const current = await getSessionIdentity(runtime, headers), principal = principalFromIdentity(current);
   if (!principal.permissions.includes(permission)) throw new AuthFailure("FORBIDDEN", 403, "Permission is required");
-  if (["staff:manage", "roles:manage", "settings:write", "payments:refund", "payments:confirm", "exports:create"].includes(permission)) {
+  if (["staff:manage", "roles:manage", "staff:delete", "roles:delete", "settings:write", "payments:refund", "payments:confirm", "exports:create"].includes(permission)) {
     if (staffMfaRequired() && (!current?.mfa_at || Date.now()-current.mfa_at.getTime()>900000)) throw new AuthFailure("FORBIDDEN", 403, "Fresh MFA verification is required");
   }
   return principal;

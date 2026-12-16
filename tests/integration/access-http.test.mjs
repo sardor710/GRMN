@@ -101,7 +101,7 @@ test("bad input is 400, a cross-origin write is 403, unknown methods are 405", a
   assert.equal((await call("users", { method: "POST", headers: h, body: { action: "explode" } })).status, 400);
   const cross = await handle(new Request(`${config.baseURL}/api/admin/access?area=roles`, { method: "POST", headers: new Headers({ ...Object.fromEntries(h), origin: "https://evil.example", "content-type": "application/json" }), body: "{}" }));
   assert.equal(cross.status, 403);
-  assert.equal((await call("users", { method: "DELETE", headers: h })).status, 405);
+  assert.equal((await call("users", { method: "PUT", headers: h })).status, 405);
 });
 
 test("a staff session without MFA is refused; an MFA grant older than 15 minutes can read but not write", async () => {

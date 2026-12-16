@@ -28,9 +28,9 @@ before(async () => {
 });
 after(async () => { await database?.close(); await temporary?.stop(); });
 
-test("catalog has 16 permissions including the three new codes", () => {
-  assert.equal(allPermissions.length, 16);
-  for (const code of ["traffic:read", "discounts:write", "roles:manage"]) assert.ok(allPermissions.includes(code), code);
+test("catalog has 18 permissions including the new codes", () => {
+  assert.equal(allPermissions.length, 18);
+  for (const code of ["traffic:read", "discounts:write", "roles:manage", "staff:delete", "roles:delete"]) assert.ok(allPermissions.includes(code), code);
 });
 
 test("a fresh bootstrap gives owner and super_admin every permission and marks them as system roles", async () => {
@@ -62,8 +62,10 @@ test("0049 on an old-shaped database keeps every role's access and only adds wha
   const staffId = (await q("INSERT INTO users(id,name,email) VALUES(gen_random_uuid(),'Old Staff','old@example.invalid') RETURNING id")).rows[0].id;
   await q("INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='support'", [staffId]);
   await assert.rejects(() => q("INSERT INTO roles(id,code,name) VALUES(gen_random_uuid(),'custom_one','x')"), /roles_code_valid/);
-  const sql = await readFile("drizzle/0049_access-control.sql", "utf8");
-  for (const statement of sql.split("--> statement-breakpoint")) if (statement.trim()) await q(statement);
+  for (const file of ["drizzle/0049_access-control.sql", "drizzle/0050_access-delete-rights.sql"]) {
+    const sql = await readFile(file, "utf8");
+    for (const statement of sql.split("--> statement-breakpoint")) if (statement.trim()) await q(statement);
+  }
   const after = await effective();
   const expected = {
     super_admin: [...allPermissions].sort(), owner: [...allPermissions].sort(),

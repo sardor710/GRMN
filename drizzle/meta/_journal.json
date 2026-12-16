@@ -269,7 +269,7 @@
       "breakpoints": true
     },
     {
-      "idx": 38,
+      "idx": 50,
       "version": "7",
       "when": 1796200000000,
       "tag": "0038_preorder-eta",
@@ -350,6 +350,13 @@
       "version": "7",
       "when": 1797100500000,
       "tag": "0049_access-control",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797100600000,
+      "tag": "0050_access-delete-rights",
       "breakpoints": true
     }
   ]

@@ -27,6 +27,7 @@ export interface AccessService {
   revokeSessions(headers: Headers, id: string): Promise<{ revoked: true }>;
   createRole(headers: Headers, raw: unknown): Promise<{ role: RoleDTO }>;
   updateRole(headers: Headers, id: string, raw: unknown): Promise<{ role: RoleDTO }>;
+  deleteUser(headers: Headers, id: string): Promise<{ deleted: true }>;
   deleteRole(headers: Headers, id: string): Promise<{ deleted: true }>;
 }
 /** `write` marks a change: the real authorizer then also demands fresh MFA for staff:manage / roles:manage. */
@@ -242,8 +243,25 @@ export function createAccessService({ pool, authorize }: { pool: Pool; authorize
         return { role: await loadRole(client, id) };
       });
     },
+    async deleteUser(headers, id) {
+      let actor = await authorize(headers, "staff:delete", true);
+      return tx(async client => {
+        actor = await freshActor(client, actor);
+        const before = await targetOf(client, actor, id);
+        if (before.roleCode === "super_admin" && before.status === "active" && await activeSuperAdmins(client, id) === 0) throw conflict("The last active super admin cannot be deleted");
+        await client.query("SAVEPOINT remove_user");
+        try { await client.query("DELETE FROM users WHERE id=$1", [id]); }
+        catch (error) {
+          if (!["23503", "23001"].includes((error as { code?: string }).code ?? "")) throw error;
+          await client.query("ROLLBACK TO SAVEPOINT remove_user");
+          throw conflict("This person has recorded activity and cannot be deleted. Disable the account instead.");
+        }
+        await audit(client, actor.userId, "access.user_deleted", "user", id, { role: before.roleCode, email: before.email });
+        return { deleted: true as const };
+      });
+    },
     async deleteRole(headers, id) {
-      let actor = await authorize(headers, "roles:manage", true);
+      let actor = await authorize(headers, "roles:delete", true);
       return tx(async client => {
         actor = await freshActor(client, actor);
         const role = await loadRole(client, id);

@@ -32,5 +32,7 @@ export const permissionAreas: readonly PermissionArea[] = [
   { area: "access", label: "Access Control", permissions: [
     { code: "staff:manage", label: "Manage identities", description: "Add staff, change their role, disable them, reset passwords. Needs recent MFA." },
     { code: "roles:manage", label: "Manage roles", description: "Create roles and change what each role may do. Needs recent MFA." },
+    { code: "staff:delete", label: "Delete identities", description: "Permanently remove a staff member who has no recorded activity. Needs recent MFA." },
+    { code: "roles:delete", label: "Delete roles", description: "Delete a role nobody holds. Needs recent MFA." },
   ] },
 ];

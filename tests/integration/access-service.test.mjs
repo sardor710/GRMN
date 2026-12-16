@@ -125,7 +125,7 @@ test("the permission catalog is returned with roles and user counts", async () =
   const { roles, currentRoleIds } = await service.listRoles(as(hr));
   assert.deepEqual(currentRoleIds, [(await q("SELECT role_id FROM user_roles WHERE user_id=$1", [hr])).rows[0].role_id], "the caller's own role is reported");
   const owner = roles.find(r => r.code === "owner");
-  assert.equal(owner.isSystem, true); assert.equal(owner.permissions.length, 16);
+  assert.equal(owner.isSystem, true); assert.equal(owner.permissions.length, 18);
   assert.ok(roles.find(r => r.code === "product_manager").userCount >= 1);
 });
 
@@ -170,7 +170,36 @@ test("the super_admin role and its people are hidden from everyone but a super a
   assert.ok((await service.listRoles(as(root))).roles.some(r => r.code === "super_admin"));
   const superRole = await roleId("super_admin");
   assert.equal(await status(service.updateRole(as(hr), superRole, { permissions: [] })), 404);
-  assert.equal(await status(service.deleteRole(as(hr), superRole)), 404);
+  const dr = await service.createRole(as(root), { name: "Cleaner", description: "", permissions: ["staff:manage", "roles:manage", "staff:delete", "roles:delete"] });
+  const cleaner = (await service.createUser(as(root), { name: "Cleo Cleaner", email: "cleo@example.invalid", roleId: dr.role.id })).user.id;
+  assert.equal(await status(service.deleteRole(as(cleaner), superRole)), 404);
+  assert.equal(await status(service.deleteUser(as(cleaner), root)), 404);
   assert.equal(await status(service.createUser(as(hr), { name: "X Y", email: "hidden-try@example.invalid", roleId: superRole })), 404);
   assert.equal(await status(service.revokeSessions(as(hr), root)), 404);
+});
+
+test("deleting identities and roles are their own rights; history and safety rules hold", async () => {
+  // hr may manage but not delete
+  const spare = await addStaff("spare@example.invalid", "support");
+  assert.equal(await status(service.deleteUser(as(hr), spare)), 403);
+  const noDel = await service.createRole(as(root), { name: "Spare Role", description: "", permissions: ["customers:read"] });
+  assert.equal(await status(service.deleteRole(as(hr), noDel.role.id)), 403);
+  // a delegated admin with the delete rights
+  const dr = await service.createRole(as(root), { name: "Remover", description: "", permissions: ["staff:manage", "roles:manage", "staff:delete", "roles:delete", "customers:read", "orders:read", "traffic:read"] });
+  const remover = (await service.createUser(as(root), { name: "Rita Remover", email: "rita@example.invalid", roleId: dr.role.id })).user.id;
+  assert.equal(await status(service.deleteUser(as(remover), remover)), 409, "not yourself");
+  assert.equal(await status(service.deleteUser(as(remover), root)), 404, "super admin is hidden");
+  // someone who holds access the actor lacks cannot be deleted
+  const strong = await addStaff("strong@example.invalid", "owner");
+  assert.equal(await status(service.deleteUser(as(remover), strong)), 403);
+  assert.equal(await status(service.deleteUser(as(remover), spare)), 200);
+  assert.equal((await q("SELECT count(*)::int AS n FROM users WHERE id=$1", [spare])).rows[0].n, 0);
+  assert.equal((await q("SELECT count(*)::int AS n FROM audit_events WHERE action='access.user_deleted' AND target_id=$1", [spare])).rows[0].n, 1);
+  assert.equal(await status(service.deleteUser(as(remover), spare)), 404);
+  // a person with recorded activity cannot be deleted: disable instead
+  assert.equal(await status(service.deleteUser(as(root), remover)), 409, "Rita has audit history");
+  assert.equal(await status(service.deleteRole(as(remover), noDel.role.id)), 200);
+  // the last active super admin is protected even for a super admin
+  await q("UPDATE users SET status='disabled' WHERE id=$1", [rootB]);
+  assert.equal(await status(service.deleteUser(as(root), rootB)), 200, "a disabled super admin may go");
 });
