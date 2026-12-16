@@ -3,7 +3,8 @@ import type { Permission } from "../../server/context.ts";
 export interface PermissionEntry { code: Permission; label: string; description: string }
 export interface PermissionArea { area: string; label: string; permissions: readonly PermissionEntry[] }
 
-/** Permissions grouped by what they unlock, in the order the role editor shows them. Every code appears exactly once. */
+/** Permissions grouped by what they unlock, in the order the role editor shows them. Every code appears exactly once.
+ *  The text here is the English fallback; the admin screens show messages/admin/<locale>/access.json (permissions.<code>, permissionAreas.<area>). */
 export const permissionAreas: readonly PermissionArea[] = [
   { area: "catalog", label: "Catalog", permissions: [
     { code: "catalog:read", label: "View catalog", description: "Open products, categories and discounts, and read catalog data." },

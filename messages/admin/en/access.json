@@ -1,1 +1,168 @@
-{}
+{
+  "title": "Access Control",
+  "intro": "Add the people who work in the admin panel and decide what each role may do. Changes to roles apply on a person’s next request.",
+  "loading": "Loading…",
+  "tabs": {
+    "label": "Access Control",
+    "identities": "Identities",
+    "roles": "Roles"
+  },
+  "denied": {
+    "noAccess": "Your current access does not allow Access Control.",
+    "needsPostgres": "Access Control needs the PostgreSQL backend (CMS_BACKEND=postgres)."
+  },
+  "identities": {
+    "label": "Identities",
+    "summary": "{count, plural, one {# person can} other {# people can}} sign in to the admin panel.",
+    "add": "Add staff member",
+    "columns": {
+      "person": "Person",
+      "role": "Role",
+      "status": "Status",
+      "lastSignIn": "Last sign-in",
+      "actions": "Actions"
+    },
+    "you": "You",
+    "roleFor": "Role for {name}",
+    "never": "Never",
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled",
+      "suspended": "Suspended"
+    },
+    "locked": {
+      "self": "You cannot change your own account here",
+      "outranked": "This person has access you do not hold"
+    },
+    "actions": {
+      "resetPassword": "Reset password",
+      "confirmReset": "Confirm reset",
+      "signOutEverywhere": "Sign out everywhere",
+      "confirm": "Confirm",
+      "disable": "Disable",
+      "confirmDisable": "Confirm disable",
+      "enable": "Enable",
+      "delete": "Delete",
+      "confirmDelete": "Confirm delete"
+    }
+  },
+  "addStaff": {
+    "title": "Add staff member",
+    "name": "Full name",
+    "email": "Work email",
+    "role": "Role",
+    "choose": "Choose a role…",
+    "outranked": "{name} (more access than you hold)",
+    "note": "A one-time password is generated for them. They set up MFA at first sign-in.",
+    "cancel": "Cancel",
+    "submit": "Add staff member",
+    "adding": "Adding…"
+  },
+  "secret": {
+    "newPassword": "New password",
+    "staffAdded": "Staff member added",
+    "intro": "Give these sign-in details to {email} privately. This password is shown once and cannot be recovered. At first sign-in they set up an authenticator app for MFA.",
+    "email": "Email",
+    "password": "One-time password",
+    "copy": "Copy password",
+    "copied": "Copied",
+    "done": "Done"
+  },
+  "roles": {
+    "label": "Roles",
+    "new": "New role",
+    "system": "System",
+    "listMeta": "{users, plural, one {# person} other {# people}} · {permissions, plural, one {# permission} other {# permissions}}",
+    "name": "Name",
+    "description": "Description",
+    "notHeld": "you do not hold this",
+    "notes": {
+      "viewOnly": "You can view roles but not change them.",
+      "system": "System roles are locked.",
+      "own": "You cannot edit your own role.",
+      "stronger": "This role has access you do not hold, so you cannot edit it."
+    },
+    "saved": "Saved. People in this role get the change on their next request.",
+    "refreshFailed": "Saved, but the list could not be refreshed. Reload the page.",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "create": "Create role",
+    "duplicate": "Duplicate",
+    "copyName": "{name} copy",
+    "delete": "Delete role",
+    "confirmDelete": "Confirm delete",
+    "moveFirst": "Move its people to another role first"
+  },
+  "permissionAreas": {
+    "catalog": "Catalog",
+    "content": "Content",
+    "sales": "Sales",
+    "insight": "Insight",
+    "system": "System",
+    "access": "Access Control"
+  },
+  "permissions": {
+    "catalog:read": { "label": "View catalog", "description": "Open products, categories and discounts, and read catalog data." },
+    "catalog:write": { "label": "Edit catalog", "description": "Create and change products, variants and categories; import from garmin.com." },
+    "inventory:write": { "label": "Adjust stock", "description": "Change stock levels and reservations." },
+    "discounts:write": { "label": "Edit discounts", "description": "Create and change promotions and discount rules." },
+    "content:write": { "label": "Edit content", "description": "Homepage, banners, blog, footer and info pages, SEO sources and campaign links." },
+    "orders:read": { "label": "View orders", "description": "Open orders and sales reports." },
+    "orders:fulfill": { "label": "Fulfil orders", "description": "Move orders through packing, shipping and delivery." },
+    "payments:confirm": { "label": "Confirm payments", "description": "Mark manual payments as received. Needs recent MFA." },
+    "payments:refund": { "label": "Refund payments", "description": "Issue refunds. Needs recent MFA." },
+    "customers:read": { "label": "View clients", "description": "Open client accounts and their activity." },
+    "customers:write": { "label": "Edit clients", "description": "Change client records." },
+    "traffic:read": { "label": "View traffic", "description": "Open the traffic dashboard and campaign link results." },
+    "settings:write": { "label": "Store settings", "description": "Change store-wide settings. Needs recent MFA." },
+    "exports:create": { "label": "Create exports", "description": "Export orders and catalog data. Needs recent MFA." },
+    "staff:manage": { "label": "Manage identities", "description": "Add staff, change their role, disable them, reset passwords. Needs recent MFA." },
+    "roles:manage": { "label": "Manage roles", "description": "Create roles and change what each role may do. Needs recent MFA." },
+    "staff:delete": { "label": "Delete identities", "description": "Permanently remove a staff member who has no recorded activity. Needs recent MFA." },
+    "roles:delete": { "label": "Delete roles", "description": "Delete a role nobody holds. Needs recent MFA." }
+  },
+  "systemRoles": {
+    "super_admin": { "name": "Super Admin" },
+    "owner": { "name": "Owner" },
+    "product_manager": { "name": "Product Manager" },
+    "editor": { "name": "Editor" },
+    "support": { "name": "Support" },
+    "store_manager": { "name": "Store Manager" },
+    "order_manager": { "name": "Order Manager" },
+    "marketing": { "name": "Marketing" },
+    "accountant": { "name": "Accountant" }
+  },
+  "errors": {
+    "requestFailed": "Request failed ({status})",
+    "invalidInput": "Invalid or unknown input fields",
+    "signInRequired": "Sign in is required",
+    "mfaRequired": "Staff MFA verification is required",
+    "freshMfaRequired": "Fresh MFA verification is required",
+    "staffAccessRequired": "Staff access is required",
+    "superAdminRequired": "Super admin access is required",
+    "permissionRequired": "Permission is required",
+    "invalidOrigin": "Invalid request origin",
+    "methodNotAllowed": "Method not allowed",
+    "unavailable": "Access Control is not available",
+    "grantAccess": "You cannot grant access you do not hold",
+    "ownAccount": "You cannot change your own account here",
+    "emailUnavailable": "That email cannot be used for a staff account",
+    "lastSuperAdminDisable": "The last active super admin cannot be disabled or demoted",
+    "suspendedEnable": "A suspended account cannot be enabled here",
+    "noPasswordSignIn": "This account has no password sign-in to reset",
+    "roleNameExists": "A role with that name already exists",
+    "systemRoleLocked": "System roles are locked",
+    "ownRole": "You cannot edit your own role",
+    "editStrongerRole": "You cannot edit a role with access you do not hold",
+    "addAccessNeedsStaff": "Adding access to a role in use also needs permission to manage staff",
+    "lastSuperAdminDelete": "The last active super admin cannot be deleted",
+    "hasActivity": "This person has recorded activity and cannot be deleted. Disable the account instead.",
+    "moveUsersFirst": "Move its users to another role first",
+    "deleteStrongerRole": "You cannot delete a role with access you do not hold",
+    "roleNotFound": "Role was not found",
+    "staffNotFound": "Staff member was not found",
+    "jsonRequired": "JSON input is required",
+    "inputTooLarge": "Input is too large",
+    "invalidJson": "Invalid JSON input"
+  }
+}

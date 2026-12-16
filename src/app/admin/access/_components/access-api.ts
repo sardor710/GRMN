@@ -15,8 +15,3 @@ export async function accessRequest<T>(path: "users" | "roles" | `roles&id=${str
   if (!response.ok || !body) throw new Error(body?.error?.message ?? `Request failed (${response.status})`);
   return body;
 }
-
-export const roleLabel = (role: Pick<RoleDTO, "name">) => role.name;
-export const timeLabel = (iso: string | null) => iso
-  ? new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Almaty", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
-  : "Never";
