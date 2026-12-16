@@ -10,7 +10,7 @@ import { parse, TYPE } from "@formatjs/icu-messageformat-parser";
 import { ADMIN_LOCALES, ADMIN_LOCALE_COOKIE, resolveAdminLocale, adminLocaleCookie } from "../../src/i18n/admin.ts";
 
 const ROOT = new URL("../../messages/admin/", import.meta.url).pathname;
-const SECTIONS = ["common", "products", "orders", "clients", "staff", "homepage", "banners", "blog", "seo", "dashboard", "traffic", "discounts", "settings", "categories"];
+const SECTIONS = ["common", "products", "orders", "clients", "staff", "homepage", "banners", "blog", "seo", "dashboard", "traffic", "discounts", "settings", "categories", "access", "logs", "footer", "preview"];
 
 const readSection = (locale, section) => JSON.parse(fs.readFileSync(path.join(ROOT, locale, `${section}.json`), "utf8"));
 function leaves(tree, prefix = "") {
