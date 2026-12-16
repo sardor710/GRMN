@@ -193,9 +193,9 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">{t("editor.preview")}</span>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setMobileOpen(true)} disabled={load.status !== "ready"} aria-label="Mobile preview">
+          <Button size="sm" variant="outline" onClick={() => setMobileOpen(true)} disabled={load.status !== "ready"} aria-label={t("mobile.preview")}>
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Mobile</span>
+            <span className="hidden md:inline">{t("mobile.label")}</span>
           </Button>
           <ShareLinkButton kind="product" id={editor.productKey} status={savedStatus} />
         </div>
@@ -310,7 +310,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
         formHasData={Boolean(form.name.trim() || form.description.trim() || form.images.length || form.variants.length)}
         onApply={(draft) => { void applyImport(draft); }}
       />
-      <EditorDialog open={mobileOpen} onClose={() => setMobileOpen(false)} title="Mobile preview" subtitle="How the saved product looks on a phone">
+      <EditorDialog open={mobileOpen} onClose={() => setMobileOpen(false)} title={t("mobile.preview")} subtitle={t("mobile.subtitle")}>
         <ProductMobilePreview
           productKey={editor.productKey}
           status={savedStatus}

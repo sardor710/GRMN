@@ -1,1 +1,43 @@
-{}
+{
+  "frame": {
+    "reload": "Reload",
+    "emptyDefault": "Nothing to preview yet"
+  },
+  "link": {
+    "title": "Private link",
+    "saveFirst": "Save first to get a private link.",
+    "loading": "Loading private link...",
+    "noteDraft": "Only people with this link can see this draft. It is hidden from search, sitemap and lists.",
+    "noteOther": "Works for any status. Anyone with the link can view this item; it is hidden from search, sitemap and lists.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "regenerate": "Regenerate",
+    "revoke": "Revoke",
+    "create": "Create link",
+    "confirmRegenerate": "Generate a new private link? The old link will stop working for anyone who has it.",
+    "confirmRevoke": "Revoke the private link? Anyone using it will lose access until you create a new one.",
+    "copyFailed": "Could not copy automatically. Select the link and copy it manually.",
+    "genericError": "Something went wrong."
+  },
+  "errors": {
+    "network": "The preview link request could not reach the server. Check your connection and try again.",
+    "http": "The preview link request failed (HTTP {status}).",
+    "noLink": "The server did not return a preview link."
+  },
+  "share": {
+    "label": "Share link",
+    "close": "Close"
+  },
+  "hero": {
+    "waiting": "Waiting for banner…",
+    "builtIn": "Built-in slides use their own mobile image; the crop applies to uploaded images.",
+    "phoneCrop": "Phone crop",
+    "dragHint": "Drag the marker, or focus it and use the arrow keys (shift for 10%).",
+    "focalPoint": "Focal point",
+    "focalValue": "Horizontal {x}%, vertical {y}%",
+    "zoom": "Zoom",
+    "zoomValue": "{zoom}x",
+    "reset": "Reset",
+    "phoneTitle": "Hero banner phone preview"
+  }
+}

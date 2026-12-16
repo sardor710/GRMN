@@ -22,10 +22,11 @@ export class FooterRequestError extends Error {
   constructor(message: string, readonly status: number, readonly code: string) { super(message); }
 }
 
+// An empty message means the server sent none; the screen words it in the admin language (errorText).
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...init, cache: "no-store", headers: { "content-type": "application/json" } });
   const body = await response.json().catch(() => null) as (T & { error?: { code?: string; message?: string } }) | null;
-  if (!response.ok || !body) throw new FooterRequestError(body?.error?.message ?? `The request failed (HTTP ${response.status}).`, response.status, body?.error?.code ?? "ERROR");
+  if (!response.ok || !body) throw new FooterRequestError(body?.error?.message ?? "", response.status, body?.error?.code ?? "ERROR");
   return body;
 }
 

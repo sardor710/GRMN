@@ -233,23 +233,29 @@ export function formToPayload(form: BlogForm, status: BlogStatusValue = form.sta
   };
 }
 
+export type BlogProblemCode = "title" | "slug" | "excerpt" | "excerptLong" | "body";
+
 export interface BlogProblem {
   tab: BlogTab;
+  /** Key under `blog.validation` in the admin messages; the screen shows the translated text. */
+  code: BlogProblemCode;
+  params?: { limit: number };
   /** Id of the control to focus after jumping to the tab. */
   field: string;
+  /** English text, for logs and tests. */
   message: string;
 }
 
 /** First problem that would stop the save, in tab order (General, Body, SEO); null when the post can be saved. */
 export function validateBlogForm(form: BlogForm): BlogProblem | null {
-  if (!form.title.trim()) return { tab: "general", field: "blog-title", message: "Add a title." };
+  if (!form.title.trim()) return { tab: "general", field: "blog-title", code: "title", message: "Add a title." };
   const slug = form.slug.trim() || slugFromTitle(form.title);
   if (!slug || !SLUG_PATTERN.test(slug) || slug.length > 200) {
-    return { tab: "general", field: "blog-slug", message: "The URL may use letters, digits, - and _ only (up to 200 characters)." };
+    return { tab: "general", field: "blog-slug", code: "slug", message: "The URL may use letters, digits, - and _ only (up to 200 characters)." };
   }
-  if (!form.excerpt.trim()) return { tab: "general", field: "blog-excerpt", message: "Add a short excerpt for cards and social previews." };
-  if (form.excerpt.length > EXCERPT_LIMIT) return { tab: "general", field: "blog-excerpt", message: `The excerpt is longer than ${EXCERPT_LIMIT} characters.` };
-  if (!hasBodyContent(form.content)) return { tab: "body", field: "blog-body", message: "Write the article body." };
+  if (!form.excerpt.trim()) return { tab: "general", field: "blog-excerpt", code: "excerpt", message: "Add a short excerpt for cards and social previews." };
+  if (form.excerpt.length > EXCERPT_LIMIT) return { tab: "general", field: "blog-excerpt", code: "excerptLong", params: { limit: EXCERPT_LIMIT }, message: `The excerpt is longer than ${EXCERPT_LIMIT} characters.` };
+  if (!hasBodyContent(form.content)) return { tab: "body", field: "blog-body", code: "body", message: "Write the article body." };
   return null;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { HomeHero } from "@/components/home/HomeHero";
 import type { HeroBanner } from "@/lib/cms/types";
 import enMessages from "../../../../../messages/en.json";
@@ -10,6 +10,7 @@ import { HERO_PREVIEW_READY_TYPE, isHeroPreviewMessage } from "./message";
 const messages = { HomeHero: enMessages.HomeHero };
 
 export function HeroPreviewClient() {
+  const t = useTranslations("preview");
   const [banner, setBanner] = useState<HeroBanner | null>(null);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function HeroPreviewClient() {
           <HomeHero banners={[banner]} />
         </NextIntlClientProvider>
       ) : (
-        <p className="p-4 text-sm text-muted-foreground">Waiting for banner…</p>
+        <p className="p-4 text-sm text-muted-foreground">{t("hero.waiting")}</p>
       )}
     </div>
   );

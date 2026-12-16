@@ -153,8 +153,8 @@ export function BlogBodyEditor({ value, onChange, label, onFailure }: BlogBodyEd
         toolbar: [
           "imageTextAlternative", "toggleImageCaption", "|",
           // Owner 2026-12-10: picture left/right with text around it, or on its own line left/centre/right.
-          { name: "imageStyle:wrapText", title: "Wrap text", items: ["imageStyle:alignLeft", "imageStyle:alignRight"], defaultItem: "imageStyle:alignLeft" },
-          { name: "imageStyle:breakText", title: "Break text", items: ["imageStyle:alignBlockLeft", "imageStyle:block", "imageStyle:alignBlockRight"], defaultItem: "imageStyle:block" },
+          { name: "imageStyle:wrapText", title: t("editor.wrapText"), items: ["imageStyle:alignLeft", "imageStyle:alignRight"], defaultItem: "imageStyle:alignLeft" },
+          { name: "imageStyle:breakText", title: t("editor.breakText"), items: ["imageStyle:alignBlockLeft", "imageStyle:block", "imageStyle:alignBlockRight"], defaultItem: "imageStyle:block" },
           "|", "resizeImage",
         ],
         styles: { options: ["alignLeft", "alignRight", "alignBlockLeft", "block", "alignBlockRight"] },

@@ -48,7 +48,7 @@ function client() {
   globalThis.window = { location: { origin: ORIGIN }, parent: { postMessage: (...args) => posted.push(args) }, addEventListener: (...args) => added.push(args), removeEventListener() {} };
   const HomeHero = function HomeHero() {};
   const fixture = componentFixture("src/app/admin/preview/hero/HeroPreviewClient.tsx", {
-    modules: { "next-intl": { NextIntlClientProvider: function Provider() {} }, "@/components/home/HomeHero": { HomeHero }, "./message": message, "../../../../../messages/en.json": { __esModule: true, default: { HomeHero: {} } } },
+    modules: { "next-intl": { NextIntlClientProvider: function Provider() {}, useTranslations: () => (key) => ({ "hero.waiting": "Waiting for banner…" })[key] ?? key }, "@/components/home/HomeHero": { HomeHero }, "./message": message, "../../../../../messages/en.json": { __esModule: true, default: { HomeHero: {} } } },
   });
   return { fixture, added, posted, HomeHero };
 }

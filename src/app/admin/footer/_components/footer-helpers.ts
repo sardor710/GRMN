@@ -1,5 +1,17 @@
 import { FOOTER_MAX_COLUMNS, FOOTER_MAX_ITEMS, FOOTER_MAX_LEGAL, footerSaveSchema } from "@/lib/footer/schema";
-import type { FooterColumn, FooterDraft, FooterItem, FooterText, InfoPageListItem } from "./footer-api";
+import { FooterRequestError, type FooterColumn, type FooterDraft, type FooterItem, type FooterText, type InfoPageListItem } from "./footer-api";
+
+/** The footer translator (`useTranslations("footer")`), passed to the helpers that word messages for staff. */
+export type Tr = ((key: string, values?: Record<string, string | number>) => string) & { has: (key: string) => boolean };
+
+/** Text of a failed request in the admin language: the server's own message, else a fixed one by code or HTTP status. */
+export function errorText(error: unknown, t: Tr, fallbackKey: string): string {
+  if (error instanceof FooterRequestError) {
+    if (error.code === "VERSION_CONFLICT") return t("versionConflict");
+    return error.message || t("httpFailed", { status: error.status });
+  }
+  return t(fallbackKey);
+}
 
 export { FOOTER_MAX_COLUMNS, FOOTER_MAX_ITEMS, FOOTER_MAX_LEGAL };
 
@@ -43,30 +55,31 @@ export function removeEntry(draft: FooterDraft, ref: EntryRef): FooterDraft {
 export const newItem = (): FooterItem => ({ id: uid("i"), type: "link", label: { en: "" }, href: "/" });
 
 /** What an entry does, as a short muted tag. */
-export function entryTag(item: FooterItem, pages: ReadonlyMap<string, InfoPageListItem>): string {
-  if (item.type === "link") return item.href || "No address";
-  if (item.type === "text") return "Text only";
+export function entryTag(item: FooterItem, pages: ReadonlyMap<string, InfoPageListItem>, t: Tr): string {
+  if (item.type === "link") return item.href || t("tag.noAddress");
+  if (item.type === "text") return t("tag.textOnly");
   const page = pages.get(item.pageId);
-  if (!item.pageId) return "Page: not chosen";
-  if (!page) return "Page: missing";
-  return `Page: ${page.title}${page.status !== "published" ? " (draft)" : ""}`;
+  if (!item.pageId) return t("tag.pageNotChosen");
+  if (!page) return t("tag.pageMissing");
+  return t(page.status !== "published" ? "tag.pageDraft" : "tag.page", { title: page.title });
 }
 
-/** The first schema problem in plain words, or null when the draft can be saved. */
-export function firstProblem(draft: FooterDraft, version: number): string | null {
+/** The first schema problem in plain words (in the admin language), or null when the draft can be saved. */
+export function firstProblem(draft: FooterDraft, version: number, t: Tr): string | null {
   const parsed = footerSaveSchema.safeParse({ version, columns: draft.columns, legal: draft.legal, copyright: draft.copyright, showPayments: draft.showPayments });
   if (parsed.success) return null;
   const issue = parsed.error.issues[0];
   const [head, a, b, c] = issue.path;
   const labelMissing = issue.message.includes("required") || issue.message.includes("English");
+  const what = issue.message.includes("must start with") ? t("problem.hrefInvalid") : issue.message.startsWith("Duplicate") ? t("problem.duplicateId") : lower(issue.message);
   if (head === "columns" && typeof a === "number") {
-    const column = `Column ${a + 1}`;
-    if (b === "title") return `${column} needs a title.`;
-    if (b === "items" && typeof c === "number") return `${column}, item ${c + 1}: ${labelMissing ? "write a label." : lower(issue.message)}`;
-    return `${column}: ${lower(issue.message)}`;
+    const column = a + 1;
+    if (b === "title") return t("problem.columnTitle", { column });
+    if (b === "items" && typeof c === "number") return labelMissing ? t("problem.columnItemLabel", { column, item: c + 1 }) : t("problem.columnItem", { column, item: c + 1, issue: what });
+    return t("problem.column", { column, issue: what });
   }
-  if (head === "legal" && typeof a === "number") return `Bottom row, item ${a + 1}: ${labelMissing ? "write a label." : lower(issue.message)}`;
-  if (head === "copyright") return "The © line cannot be empty.";
+  if (head === "legal" && typeof a === "number") return labelMissing ? t("problem.legalLabel", { item: a + 1 }) : t("problem.legal", { item: a + 1, issue: what });
+  if (head === "copyright") return t("problem.copyright");
   return issue.message;
 }
 const lower = (m: string): string => `${m.charAt(0).toLowerCase()}${m.slice(1)}${m.endsWith(".") ? "" : "."}`;
