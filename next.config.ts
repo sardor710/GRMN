@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   // Draft preview links (/{lang}/preview/{token}): never cached, never indexed, and the token never leaves in a Referer.
   // No X-Frame-Options / frame-ancestors on purpose: the admin shows this page in a same-origin iframe. The bare
   // /preview/{token} form only redirects to the localized one, and its Location carries the token too.
+  // "Staff" became Access Control (owner 2026-12-16); keep the old address working.
+  async redirects() {
+    return [{ source: "/admin/admins", destination: "/admin/access", permanent: false }];
+  },
   async headers() {
     const previewHeaders = [
       { key: "Cache-Control", value: "no-store" },

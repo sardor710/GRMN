@@ -99,8 +99,11 @@ export const phoneIdentities = pgView("phone_identities", {
 export const roles = pgTable("roles", {
   id: id(),
   code: text("code").notNull().unique(),
+  name: text("name").notNull().default(""),
+  description: text("description").notNull().default(""),
+  isSystem: boolean("is_system").notNull().default(false),
   createdAt: createdAt(),
-}, (table) => [check("roles_code_valid", sql`${table.code} IN ('super_admin','owner','editor','product_manager','support','store_manager','order_manager','marketing','accountant')`)]);
+}, (table) => [check("roles_code_valid", sql`${table.code} ~ '^[a-z][a-z0-9_]{1,39}$' AND char_length(${table.name}) <= 60 AND char_length(${table.description}) <= 300`)]);
 
 export const permissions = pgTable("permissions", {
   id: id(),

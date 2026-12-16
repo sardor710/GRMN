@@ -6,23 +6,26 @@ import type { Permission } from "../context.ts";
 import { AuthFailure } from "./config.ts";
 import { bootstrapInput } from "./validation.ts";
 
-export const allPermissions = ["catalog:read", "catalog:write", "inventory:write", "content:write", "customers:read", "customers:write", "orders:read", "orders:fulfill", "payments:refund", "payments:confirm", "staff:manage", "settings:write", "exports:create"] as const satisfies readonly Permission[];
+export const allPermissions = ["catalog:read", "catalog:write", "inventory:write", "content:write", "customers:read", "customers:write", "orders:read", "orders:fulfill", "payments:refund", "payments:confirm", "staff:manage", "settings:write", "exports:create", "traffic:read", "discounts:write", "roles:manage"] as const satisfies readonly Permission[];
 const defaults: Record<string, readonly Permission[]> = {
   super_admin: allPermissions,
   // O07 (Task 21C): the business owner. Holds every permission, including payments:confirm.
   owner: allPermissions,
-  product_manager: ["catalog:read", "catalog:write", "inventory:write"],
+  product_manager: ["catalog:read", "catalog:write", "inventory:write", "discounts:write"],
   editor: ["catalog:read", "content:write"],
-  support: ["customers:read", "orders:read"],
+  support: ["customers:read", "orders:read", "traffic:read"],
   // Owner 2026-11-27: standard e-commerce roles (migration 0035 adds them to existing stores). Store manager runs the
   // shop day to day (no staff or settings); order manager handles orders, shipping and stock; marketing runs discounts,
   // promo codes, customer groups, content and traffic (discounts are guarded by catalog:write, owner's choice); the
   // accountant confirms and refunds payments and exports.
-  store_manager: ["catalog:read", "catalog:write", "inventory:write", "content:write", "customers:read", "customers:write", "orders:read", "orders:fulfill", "payments:confirm", "payments:refund", "exports:create"],
-  order_manager: ["catalog:read", "orders:read", "orders:fulfill", "inventory:write"],
-  marketing: ["catalog:read", "catalog:write", "content:write", "customers:read", "customers:write", "orders:read"],
-  accountant: ["orders:read", "customers:read", "payments:confirm", "payments:refund", "exports:create"],
+  store_manager: ["catalog:read", "catalog:write", "inventory:write", "content:write", "customers:read", "customers:write", "orders:read", "orders:fulfill", "payments:confirm", "payments:refund", "exports:create", "discounts:write", "traffic:read"],
+  order_manager: ["catalog:read", "orders:read", "orders:fulfill", "inventory:write", "traffic:read"],
+  marketing: ["catalog:read", "catalog:write", "content:write", "customers:read", "customers:write", "orders:read", "discounts:write", "traffic:read"],
+  accountant: ["orders:read", "customers:read", "payments:confirm", "payments:refund", "exports:create", "traffic:read"],
 };
+// Display names for the preset roles; `super_admin` and `owner` are locked (is_system) in Access Control.
+const roleNames: Record<string, string> = { super_admin: "Super Admin", owner: "Owner", product_manager: "Product Manager", editor: "Editor", support: "Support", store_manager: "Store Manager", order_manager: "Order Manager", marketing: "Marketing", accountant: "Accountant" };
+const lockedRoles: readonly string[] = ["super_admin", "owner"];
 export const staffRoles = Object.keys(defaults) as readonly string[];
 export interface InitialStaffAccount { name: string; email: string; password: string; role: string }
 
@@ -56,7 +59,7 @@ type Client = { query: (sql: string, values?: unknown[]) => Promise<{ rowCount: 
 async function ensureRoleCatalog(client: Client) {
   for (const permission of allPermissions) await client.query("INSERT INTO permissions(id,code) VALUES($1,$2) ON CONFLICT(code) DO NOTHING", [randomUUID(), permission]);
   for (const [role, permissions] of Object.entries(defaults)) {
-    await client.query("INSERT INTO roles(id,code) VALUES($1,$2) ON CONFLICT(code) DO NOTHING", [randomUUID(), role]);
+    await client.query("INSERT INTO roles(id,code,name,is_system) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO NOTHING", [randomUUID(), role, roleNames[role], lockedRoles.includes(role)]);
     for (const permission of permissions) await client.query("INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r,permissions p WHERE r.code=$1 AND p.code=$2 ON CONFLICT DO NOTHING", [role, permission]);
   }
 }

@@ -12,7 +12,7 @@ import { createTrafficReports } from "./reports.ts";
 import { createTrafficLinks } from "./links.ts";
 
 // Owner 2026-11-25, PostgreSQL mode only (permissions are checked in each service):
-// /api/admin/traffic  GET ?view=summary|online|sources|timeline|heatmap|products|devices|links&from=YYYY-MM-DD&to=YYYY-MM-DD  (orders:read)
+// /api/admin/traffic  GET ?view=summary|online|sources|timeline|heatmap|products|devices|links&from=YYYY-MM-DD&to=YYYY-MM-DD  (traffic:read)
 //                     POST { action: "create_link", platform, medium, campaign, targetPath, label? } | { action: "archive_link", id }  (content:write)
 
 const bad = (): never => { throw new AuthFailure("INVALID_INPUT", 400, "Invalid or unknown fields"); };

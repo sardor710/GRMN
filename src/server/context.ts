@@ -2,7 +2,8 @@
 export type Permission =
   | "catalog:read" | "catalog:write" | "inventory:write" | "content:write"
   | "customers:read" | "customers:write" | "orders:read" | "orders:fulfill"
-  | "payments:refund" | "payments:confirm" | "staff:manage" | "settings:write" | "exports:create";
+  | "payments:refund" | "payments:confirm" | "staff:manage" | "settings:write" | "exports:create"
+  | "traffic:read" | "discounts:write" | "roles:manage";
 
 export interface Principal {
   userId: string;

@@ -1,0 +1,17 @@
+{
+  "emailDomain": "garmin.kz",
+  "roles": [
+    { "name": "Catalog Manager", "description": "Products, stock and discounts. No orders, content or staff.", "permissions": ["catalog:read", "catalog:write", "inventory:write", "discounts:write"] },
+    { "name": "Content Editor", "description": "Homepage, banners, blog, footer and SEO, with traffic results for campaigns.", "permissions": ["catalog:read", "content:write", "traffic:read"] },
+    { "name": "Fulfillment Lead", "description": "Packs and ships orders. Sees clients only to deliver.", "permissions": ["orders:read", "orders:fulfill", "customers:read"] },
+    { "name": "Support Agent", "description": "Helps clients: looks up orders and edits client records.", "permissions": ["customers:read", "customers:write", "orders:read"] },
+    { "name": "Marketing & SEO Analyst", "description": "Read-only: traffic, catalog and orders for reporting.", "permissions": ["traffic:read", "catalog:read", "orders:read"] }
+  ],
+  "accounts": [
+    { "role": "Catalog Manager", "name": "Catalog manager", "login": "catalog" },
+    { "role": "Content Editor", "name": "Content editor", "login": "content" },
+    { "role": "Fulfillment Lead", "name": "Fulfillment lead", "login": "fulfillment" },
+    { "role": "Support Agent", "name": "Support agent", "login": "helpdesk" },
+    { "role": "Marketing & SEO Analyst", "name": "Marketing and SEO analyst", "login": "marketing" }
+  ]
+}

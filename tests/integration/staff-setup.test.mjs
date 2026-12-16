@@ -53,7 +53,7 @@ test("creates the four accounts once, with their roles, unique strong passwords 
   }
   const perms = async role => (await q("SELECT p.code FROM role_permissions rp JOIN roles r ON r.id=rp.role_id JOIN permissions p ON p.id=rp.permission_id WHERE r.code=$1 ORDER BY 1", [role])).rows.map(r => r.code);
   assert.ok((await perms("owner")).includes("payments:confirm"));
-  assert.deepEqual(await perms("support"), ["customers:read", "orders:read"]);
+  assert.deepEqual(await perms("support"), ["customers:read", "orders:read", "traffic:read"]);
   assert.equal((await q("SELECT count(*)::int AS n FROM audit_events WHERE action='staff.bootstrapped'")).rows[0].n, 4);
   await assert.rejects(setupStaff(handle, config), /Staff already exist/);
   assert.equal((await q("SELECT count(*)::int AS n FROM users")).rows[0].n, 4);

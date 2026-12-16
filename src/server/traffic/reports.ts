@@ -51,7 +51,7 @@ const byClicks = <T extends { clicks: number }>(a: T, b: T) => b.clicks - a.clic
 
 export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "query">; authorize: Authorize }) {
   async function prepare(headers: Headers, input: unknown) {
-    await authorize(headers, "orders:read");
+    await authorize(headers, "traffic:read");
     const range = parseRange(input);
     return [range.from, range.to];
   }
@@ -67,7 +67,7 @@ export function createTrafficReports({ pool, authorize }: { pool: Pick<Pool, "qu
 
   /** Different browsers with a page view in the last 5 minutes (staff, bots and prefetches are never stored). */
   async function online(headers: Headers): Promise<OnlineDTO> {
-    await authorize(headers, "orders:read");
+    await authorize(headers, "traffic:read");
     const row = (await pool.query<{ online: number }>(
       `SELECT count(DISTINCT s.visitor_id)::int AS online FROM traffic_views v JOIN traffic_sessions s ON s.id=v.session_id
        WHERE v.occurred_at > now() - make_interval(mins => $1)`, [ONLINE_WINDOW_MINUTES])).rows[0];

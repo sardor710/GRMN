@@ -8,7 +8,7 @@ import { parseRange, STORE_TIME_ZONE, type Authorize } from "./reports.ts";
 
 // Owner 2026-11-25: Admin ▸ Campaign links. A saved link is a store page plus utm_source / utm_medium /
 // utm_campaign. Values are stored exactly as the classifier will read them back from the link, so a link's
-// clicks are the visits with the same (platform, medium, campaign). Read: orders:read; change: content:write.
+// clicks are the visits with the same (platform, medium, campaign). Read: traffic:read; change: content:write.
 
 const invalid = (): never => { throw new AuthFailure("INVALID_INPUT", 400, "Invalid or unknown fields"); };
 const createSchema = z.strictObject({
@@ -42,7 +42,7 @@ export function createTrafficLinks({ pool, authorize, origin }: { pool: Pick<Poo
   };
 
   async function list(headers: Headers, input: unknown): Promise<{ links: LinkDTO[] }> {
-    await authorize(headers, "orders:read");
+    await authorize(headers, "traffic:read");
     const range = parseRange(input);
     const rows = (await pool.query<LinkRow>(
       `SELECT l.*, (SELECT count(*)::int FROM traffic_sessions s

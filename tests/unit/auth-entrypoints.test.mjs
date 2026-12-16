@@ -59,7 +59,7 @@ test("every account API route binds the session-owned handler and stays closed o
 test("actual route exports default to closed without DB or source access",async()=>{
   const previous=process.env.AUTH_ENABLED;process.env.AUTH_ENABLED="0";
   try{
-    for(const resource of ["admins","banners","blogs","clients","discounts","homepage","orders","products","settings"]){
+    for(const resource of ["access","banners","blogs","clients","discounts","homepage","orders","products","settings"]){
       const route=await import(`../../src/app/api/admin/${resource}/route.ts`);
       for(const [method,run] of Object.entries(route).filter(([method])=>["GET","POST","PUT","PATCH","DELETE"].includes(method))){const response=await run(new Request("http://localhost:3000/api/admin/"+resource,{method}));assert.equal(response.status,503,`${resource} ${method}`);}
     }

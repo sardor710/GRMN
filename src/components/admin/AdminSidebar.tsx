@@ -31,7 +31,7 @@ interface NavItem {
 const ICONS: Record<string, LucideIcon> = {
   "/admin": LayoutDashboard, "/admin/traffic": BarChart3, "/admin/traffic/links": Link2, "/admin/orders": ShoppingBag, "/admin/products": Package,
   "/admin/categories": FolderTree, "/admin/discounts": Percent, "/admin/homepage": LayoutTemplate, "/admin/banners": ImageIcon, "/admin/blogs": FileText, "/admin/footer": PanelBottom,
-  "/admin/seo": Search, "/admin/clients": Users, "/admin/admins": ShieldCheck, "/admin/settings": Settings, "/admin/logs": ScrollText,
+  "/admin/seo": Search, "/admin/clients": Users, "/admin/access": ShieldCheck, "/admin/settings": Settings, "/admin/logs": ScrollText,
 };
 
 const navSections: { key: SectionKey; items: NavItem[] }[] = [
@@ -59,18 +59,18 @@ const navSections: { key: SectionKey; items: NavItem[] }[] = [
     key: "people",
     items: [
       { key: "clients", href: "/admin/clients" },
-      { key: "staff", href: "/admin/admins" },
+      { key: "staff", href: "/admin/access" },
     ],
   },
   { key: "system", items: [{ key: "settings", href: "/admin/settings" }, { key: "logs", href: "/admin/logs", superAdminOnly: true }] },
 ];
 
-const navPermissions: Record<string, string> = {
+const navPermissions: Record<string, string | readonly string[]> = {
   "/admin/products": "catalog:read", "/admin/categories": "catalog:read", "/admin/discounts": "catalog:read",
-  "/admin/orders": "orders:read", "/admin/traffic": "orders:read", "/admin/traffic/links": "orders:read", "/admin/clients": "customers:read",
+  "/admin/orders": "orders:read", "/admin/traffic": "traffic:read", "/admin/traffic/links": "traffic:read", "/admin/clients": "customers:read",
   "/admin/homepage": "content:write", "/admin/banners": "content:write",
   "/admin/blogs": "content:write", "/admin/footer": "content:write", "/admin/seo": "content:write",
-  "/admin/admins": "staff:manage", "/admin/settings": "settings:write",
+  "/admin/access": ["staff:manage", "roles:manage"], "/admin/settings": "settings:write",
 };
 
 export function AdminSidebar({ permissions, superAdmin = false }: { permissions: readonly string[]; superAdmin?: boolean }) {
@@ -88,7 +88,7 @@ export function AdminSidebar({ permissions, superAdmin = false }: { permissions:
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   const sections = navSections
-    .map(section => ({ ...section, items: section.items.filter(item => (!item.superAdminOnly || superAdmin) && (!navPermissions[item.href] || permissions.includes(navPermissions[item.href]))) }))
+    .map(section => ({ ...section, items: section.items.filter(item => (!item.superAdminOnly || superAdmin) && (!navPermissions[item.href] || [navPermissions[item.href]].flat().some(code => permissions.includes(code)))) }))
     .filter(section => section.items.length > 0);
 
   const collapseLabel = collapsed ? t("expand") : t("collapse");

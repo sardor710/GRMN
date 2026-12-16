@@ -77,7 +77,7 @@ export function createCampaignsAdmin({ pool, authorize }: Options) {
       return (await pool.query(`${SELECT} WHERE r.status<>'archived' ORDER BY r.created_at DESC,r.id`)).rows.map(dto);
     },
     async save(headers: Headers, raw: unknown): Promise<CampaignDTO> {
-      const principal = await authorize(headers, "catalog:write");
+      const principal = await authorize(headers, "discounts:write");
       const parsed = input.safeParse(raw);
       if (!parsed.success) return fail("INVALID_INPUT", 400, parsed.error.issues.map(i => `${i.path.join(".") || "input"}: ${i.message}`).slice(0, 3).join("; "));
       const d = parsed.data, code = d.code.toLowerCase();
@@ -117,7 +117,7 @@ export function createCampaignsAdmin({ pool, authorize }: Options) {
     },
     /** "Delete" archives: the campaign stops at once and stays in the report. */
     async remove(headers: Headers, id: string): Promise<{ deleted: true }> {
-      const principal = await authorize(headers, "catalog:write");
+      const principal = await authorize(headers, "discounts:write");
       if (!z.uuid().safeParse(id).success) return fail("INVALID_INPUT", 400, "Invalid campaign id");
       return tx(async client => {
         const row = (await client.query("SELECT id,code,status FROM price_adjustment_rules WHERE id=$1 FOR UPDATE", [id])).rows[0] ?? fail("NOT_FOUND", 404, "Campaign was not found");

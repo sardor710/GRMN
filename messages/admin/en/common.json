@@ -51,7 +51,7 @@
       "footer": "Footer",
       "seo": "SEO",
       "clients": "Clients",
-      "staff": "Staff",
+      "staff": "Access Control",
       "settings": "Settings",
       "logs": "Logs"
     }
@@ -59,7 +59,7 @@
   "header": {
     "verifyMfa": "Verify MFA again",
     "administrator": "Administrator",
-    "staff": "Staff",
+    "staff": "Access Control",
     "signOut": "Sign out",
     "signOutFailed": "Sign-out failed. Retry to end your session."
   },

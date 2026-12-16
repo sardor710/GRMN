@@ -62,7 +62,7 @@ async function handlers(request: Request, resource: AdminResource) {
   };
   return createAdminHandlers({ runtime, store, baseURL: new URL(process.env.AUTH_BASE_URL!).origin });
 }
-export async function handleAdminRequest(resource: AdminResource | "order-claims" | "inventory" | "operations" | "content" | "media" | "reports" | "exports" | "catalog" | "traffic" | "customer-groups" | "client-history" | "requests" | "footer" | "info-pages" | "logs" | "client-activity", request: Request) {
+export async function handleAdminRequest(resource: AdminResource | "order-claims" | "inventory" | "operations" | "content" | "media" | "reports" | "exports" | "catalog" | "traffic" | "customer-groups" | "client-history" | "requests" | "footer" | "info-pages" | "logs" | "client-activity" | "access", request: Request) {
   // Legacy-order claim approval exists only in PostgreSQL+auth mode; the account service
   // enforces staff MFA admission and customers:write itself.
   if (resource === "order-claims") return (await import("../account/runtime.ts")).handleClaimApprovalRequest(request);
@@ -74,6 +74,8 @@ export async function handleAdminRequest(resource: AdminResource | "order-claims
   // Sign-in log (owner 2026-12-15): super_admin only, checked in the service. Client activity needs customers:read.
   if (resource === "logs") return (await import("../logs/runtime.ts")).handleLogsRequest(request);
   if (resource === "client-activity") return (await import("../traffic/client-activity-runtime.ts")).handleClientActivityRequest(request);
+  // Access Control (owner 2026-12-16): staff and roles, guarded by staff:manage / roles:manage inside the service.
+  if (resource === "access") return (await import("./access-runtime.ts")).handleAccessRequest(request);
   // Inventory (Task 11A) is PostgreSQL-only; the inventory service checks staff permissions per action.
   if (resource === "inventory") return (await import("../inventory/runtime.ts")).handleInventoryRequest(request);
   // The job queue (Task 12B) is PostgreSQL-only; the operations runtime requires settings:write with fresh MFA.
@@ -83,7 +85,7 @@ export async function handleAdminRequest(resource: AdminResource | "order-claims
   if (resource === "media") return (await import("../content/runtime.ts")).handleMediaRequest(request);
   // Reports, exports and typed settings (Task 18B) are PostgreSQL-only; each service checks its permission.
   if (resource === "reports") return (await import("../reports/runtime.ts")).handleReportsRequest(request);
-  // Traffic analytics (owner 2026-11-25) is PostgreSQL-only; reports need orders:read, campaign links content:write.
+  // Traffic analytics (owner 2026-11-25) is PostgreSQL-only; reports need traffic:read, campaign links content:write.
   if (resource === "traffic") return (await import("../traffic/runtime.ts")).handleTrafficRequest(request);
   // Request-only models (owner 2026-12-04) are PostgreSQL-only; the requests service checks orders:read / orders:fulfill.
   if (resource === "requests") return (await import("../requests/runtime.ts")).handleRequestsRequest(request);

@@ -29,7 +29,7 @@ export interface AdminStore {
 // content access; permissionless customers cannot enter the CMS.
 export const adminPermissionMatrix: Record<AdminResource,readonly [Permission,Permission]> = {
   admins:["staff:manage","staff:manage"], banners:["content:write","content:write"], blogs:["content:write","content:write"],
-  clients:["customers:read","customers:write"], discounts:["catalog:read","catalog:write"], homepage:["content:write","content:write"],
+  clients:["customers:read","customers:write"], discounts:["catalog:read","discounts:write"], homepage:["content:write","content:write"],
   orders:["orders:read","orders:fulfill"], products:["catalog:read","catalog:write"], settings:["settings:write","settings:write"],
 };
 export function adminJSON(body: unknown, status=200) {

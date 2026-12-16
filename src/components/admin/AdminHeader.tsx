@@ -68,7 +68,7 @@ export function AdminHeader({ user }: AdminHeaderProps) {
               <p className="text-muted-foreground first-letter:uppercase">{adminRole}</p>
             </div>
             <Link
-              href="/admin/admins"
+              href="/admin/access"
               onClick={() => setShowProfileMenu(false)}
               className="block px-4 py-2 hover:underline"
             >

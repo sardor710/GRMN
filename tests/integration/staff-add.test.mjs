@@ -29,7 +29,7 @@ after(async () => { try { await handle?.close(); } finally { await temporary?.st
 test("migration 0035 allows the four new role codes", async () => {
   for (const code of ["store_manager", "order_manager", "marketing", "accountant"])
     assert.equal((await q("SELECT count(*)::int AS n FROM roles WHERE code=$1", [code])).rows[0].n, 1, code);
-  await assert.rejects(q("INSERT INTO roles(id,code) VALUES(gen_random_uuid(),'root')"), /roles_code_valid/);
+  await assert.rejects(q("INSERT INTO roles(id,code) VALUES(gen_random_uuid(),'Bad Code!')"), /roles_code_valid/);
 });
 
 test("invalid configurations are refused before anything is written", async () => {
@@ -69,10 +69,10 @@ test("adds one account per new role, skips existing e-mails, and gives each role
   }
   assert.equal((await q("SELECT a.password FROM auth_accounts a JOIN users u ON u.id=a.user_id WHERE u.email='support@store.example'")).rows[0].password, before, "an existing account keeps its password");
   assert.deepEqual(await perms("support"), supportPerms);
-  assert.deepEqual(await perms("store_manager"), ["catalog:read", "catalog:write", "content:write", "customers:read", "customers:write", "exports:create", "inventory:write", "orders:fulfill", "orders:read", "payments:confirm", "payments:refund"]);
-  assert.deepEqual(await perms("order_manager"), ["catalog:read", "inventory:write", "orders:fulfill", "orders:read"]);
-  assert.deepEqual(await perms("marketing"), ["catalog:read", "catalog:write", "content:write", "customers:read", "customers:write", "orders:read"]);
-  assert.deepEqual(await perms("accountant"), ["customers:read", "exports:create", "orders:read", "payments:confirm", "payments:refund"]);
+  assert.deepEqual(await perms("store_manager"), ["catalog:read", "catalog:write", "content:write", "customers:read", "customers:write", "discounts:write", "exports:create", "inventory:write", "orders:fulfill", "orders:read", "payments:confirm", "payments:refund", "traffic:read"]);
+  assert.deepEqual(await perms("order_manager"), ["catalog:read", "inventory:write", "orders:fulfill", "orders:read", "traffic:read"]);
+  assert.deepEqual(await perms("marketing"), ["catalog:read", "catalog:write", "content:write", "customers:read", "customers:write", "discounts:write", "orders:read", "traffic:read"]);
+  assert.deepEqual(await perms("accountant"), ["customers:read", "exports:create", "orders:read", "payments:confirm", "payments:refund", "traffic:read"]);
   assert.equal((await q("SELECT count(*)::int AS n FROM audit_events WHERE action='staff.created'")).rows[0].n, 5);
   const again = await addStaff(handle, config);
   assert.equal(again.created.length, 0); assert.equal(again.skipped.length, 6);

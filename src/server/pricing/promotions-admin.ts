@@ -106,7 +106,7 @@ export function createPromotionsAdmin({ pool, authorize }: Options) {
       return (await pool.query(`${SELECT} WHERE p.status<>'archived' ORDER BY p.created_at DESC,p.id`)).rows.map(row => visible(dto(row), principal));
     },
     async save(headers: Headers, raw: unknown): Promise<DiscountDTO> {
-      const principal = await authorize(headers, "catalog:write");
+      const principal = await authorize(headers, "discounts:write");
       const parsed = input.safeParse(raw);
       if (!parsed.success) return fail("INVALID_INPUT", 400, parsed.error.issues.map(i => `${i.path.join(".") || "input"}: ${i.message}`).slice(0, 3).join("; "));
       const d = parsed.data;
@@ -170,7 +170,7 @@ export function createPromotionsAdmin({ pool, authorize }: Options) {
     },
     /** "Delete": promotions cannot be deleted (commerce history), so the code is archived and hidden. */
     async remove(headers: Headers, id: string): Promise<{ deleted: true; usedBefore: boolean }> {
-      const principal = await authorize(headers, "catalog:write");
+      const principal = await authorize(headers, "discounts:write");
       if (!z.uuid().safeParse(id).success) return fail("INVALID_INPUT", 400, "Invalid discount id");
       return tx(async client => {
         const row = (await client.query("SELECT id,code,status FROM promotions WHERE id=$1 FOR UPDATE", [id])).rows[0] ?? fail("NOT_FOUND", 404, "Discount was not found");
