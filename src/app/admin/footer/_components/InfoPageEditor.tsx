@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Loader2, X } from "lucide-react";
 import { Button, StatusBadge } from "@/components/admin/ui";
 import { LocaleTabs, type ContentLocale } from "@/components/admin/LocaleTabs";
@@ -10,6 +11,7 @@ import { ShareLinkButton } from "@/components/admin/preview/ShareLinkButton";
 import { BlogBodyField } from "@/components/admin/blog-editor/BlogBodyField";
 import { plainTextToHtml } from "@/lib/rich-text/html";
 import { isSystemSlug } from "@/lib/footer/schema";
+import { errorText, type Tr } from "./footer-helpers";
 import { footerApi, type InfoPage, type InfoPageSave, type PageTranslation } from "./footer-api";
 
 // Full-screen info page editor (plan M2): General / Body / SEO, EN-RU-KZ, Share link, dirty guard.
@@ -37,6 +39,9 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
   pageId: string | null; preset?: { title: string; slug: string }; draft?: PageDraft;
   onClose: () => void; onSaved: (page: InfoPage) => void;
 }) {
+  const t = useTranslations("footer.editor");
+  const tf = useTranslations("footer") as unknown as Tr;
+  const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [form, setForm] = useState<Form | null>(pageId ? null : draft ? fromDraft(draft) : blank(preset?.title ?? "", preset?.slug ?? ""));
   const [initial, setInitial] = useState<string>(() => JSON.stringify(pageId ? null : draft ? fromDraft(draft) : blank(preset?.title ?? "", preset?.slug ?? "")));
@@ -53,13 +58,13 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
     let live = true;
     footerApi.page(pageId).then(
       (page) => { if (!live) return; const next = fromPage(page); setForm(next); setInitial(JSON.stringify(next)); },
-      (e: unknown) => { if (live) setLoadError(e instanceof Error ? e.message : "The page could not be loaded."); },
+      (e: unknown) => { if (live) setLoadError(errorText(e, tf, "editor.loadFailed")); },
     );
     return () => { live = false; };
-  }, [pageId]);
+  }, [pageId, tf]);
 
   const dirty = form !== null && JSON.stringify(form) !== initial;
-  const confirmLeave = () => !dirty || window.confirm("Discard your unsaved changes to this page?");
+  const confirmLeave = () => !dirty || window.confirm(t("discard"));
   const requestClose = () => { if (confirmLeave()) onClose(); };
 
   useEffect(() => {
@@ -72,13 +77,13 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // The Share link dialog (and any other stacked dialog) takes Escape first.
-      if (document.querySelector('[role="dialog"][aria-label="Share link"]')) return;
-      if (dirty && !window.confirm("Discard your unsaved changes to this page?")) return;
+      if (Array.from(document.querySelectorAll('[role="dialog"]')).some((dialog) => dialog !== root.current)) return;
+      if (dirty && !window.confirm(t("discard"))) return;
       onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [dirty, onClose]);
+  }, [dirty, onClose, t]);
 
   const set = (patch: Partial<Form>) => setForm((current) => (current ? { ...current, ...patch } : current));
   const setTr = (which: "ru" | "kk", patch: PageTranslation) => setForm((current) => (current ? { ...current, [which]: { ...current[which], ...patch } } : current));
@@ -99,7 +104,7 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
       const next = fromPage(page);
       setForm(next); setInitial(JSON.stringify(next)); setBodyKey((k) => k + 1);
       onSaved(page);
-    } catch (e) { setError(e instanceof Error ? e.message : "The page could not be saved."); }
+    } catch (e) { setError(errorText(e, tf, "editor.saveFailed")); }
     finally { setSaving(false); }
   };
 
@@ -121,17 +126,17 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
     setBodyKey((k) => k + 1);
   };
 
-  const tabs: [Tab, string][] = [["general", "General"], ["body", "Body"], ["seo", "SEO"]];
+  const tabs: [Tab, string][] = [["general", t("tab.general")], ["body", t("tab.body")], ["seo", t("tab.seo")]];
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 flex flex-col bg-[#f7f7f7] font-sans text-black">
+    <div ref={root} role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 flex flex-col bg-[#f7f7f7] font-sans text-black">
       <header className="flex flex-wrap items-center gap-3 border-b-2 border-black bg-white px-4 py-3">
-        <h2 id={titleId} className="g-heading min-w-0 flex-1 truncate text-[20px] uppercase tracking-[0.02em]">{form?.title || "New page"}</h2>
+        <h2 id={titleId} className="g-heading min-w-0 flex-1 truncate text-[20px] uppercase tracking-[0.02em]">{form?.title || t("newPage")}</h2>
         {form && <StatusBadge status={form.id ? form.status : "draft"} />}
-        {dirty && <span className="text-[12px] font-medium uppercase text-[#a36b00]">Unsaved changes</span>}
+        {dirty && <span className="text-[12px] font-medium uppercase text-[#a36b00]">{t("unsaved")}</span>}
         {form?.id && <ShareLinkButton kind="page" id={form.id} status={form.status} />}
-        <button type="button" onClick={requestClose} aria-label="Close editor" className="p-1 text-[#4d4d4d] hover:text-black"><X className="h-5 w-5" aria-hidden="true" /></button>
+        <button type="button" onClick={requestClose} aria-label={t("close")} className="p-1 text-[#4d4d4d] hover:text-black"><X className="h-5 w-5" aria-hidden="true" /></button>
       </header>
-      <div role="tablist" aria-label="Page sections" className="flex gap-0 border-b border-[#d9d9d9] bg-white px-4">
+      <div role="tablist" aria-label={t("sections")} className="flex gap-0 border-b border-[#d9d9d9] bg-white px-4">
         {tabs.map(([id, text]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.06em] ${tab === id ? "border-black text-black" : "border-transparent text-[#595959] hover:text-black"}`}>{text}</button>
@@ -140,7 +145,7 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
         {loadError ? <p role="alert" className="text-[14px] text-[#a30d28]">{loadError}</p>
-          : !form ? <p className="flex items-center gap-2 text-[14px]" aria-busy="true"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading the page…</p>
+          : !form ? <p className="flex items-center gap-2 text-[14px]" aria-busy="true"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("loading")}</p>
           : (
             <div className="mx-auto max-w-[960px] space-y-6">
               {(tab === "general" || tab === "body") && (
@@ -153,27 +158,28 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
               {tab === "general" && (
                 <section className="space-y-5 border-2 border-black bg-white p-5">
                   <div>
-                    <label htmlFor="ip-title" className={label}>Title ({locale.toUpperCase()}){locale === "en" && " *"}</label>
+                    <label htmlFor="ip-title" className={label}>{t(locale === "en" ? "titleRequired" : "title", { locale: locale.toUpperCase() })}</label>
                     <input id="ip-title" className={input} value={shown.title ?? ""} maxLength={200} onChange={(e) => locale === "en" ? set({ title: e.target.value }) : setTr(locale, { title: e.target.value })} />
-                    {locale !== "en" && <p className="mt-1 text-[12px] text-[#595959]">Empty falls back to English: {form.title || "—"}</p>}
+                    {locale !== "en" && <p className="mt-1 text-[12px] text-[#595959]">{t("fallback", { title: form.title || "—" })}</p>}
                   </div>
                   <div>
                     <label htmlFor="ip-slug" className={label}>URL</label>
                     <div className="flex items-center gap-2">
+                      {/* i18n-ignore: URL prefix */}
                       <span className="text-[14px] text-[#595959]">{system ? "/" : "/info/"}</span>
                       <input id="ip-slug" className={input} value={form.slug} maxLength={120} disabled={system || (form.id !== undefined && form.status === "published")}
-                        placeholder="made from the title" onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-") })} />
+                        placeholder={t("slugPlaceholder")} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-") })} />
                     </div>
-                    <p className="mt-1 text-[12px] text-[#595959]">{system ? "This is a built-in page of the store; its URL cannot change." : form.id && form.status === "published" ? "The URL of a published page cannot change." : "Leave empty to build it from the title."}</p>
+                    <p className="mt-1 text-[12px] text-[#595959]">{system ? t("slugHint.system") : form.id && form.status === "published" ? t("slugHint.published") : t("slugHint.empty")}</p>
                   </div>
                   <fieldset>
-                    <legend className={label}>Status</legend>
+                    <legend className={label}>{t("status")}</legend>
                     <div className="flex gap-4 text-[14px]">
                       {(["draft", "published"] as const).map((s) => (
-                        <label key={s} className="flex items-center gap-2"><input type="radio" name="ip-status" checked={form.status === s} onChange={() => set({ status: s })} className="accent-black" /> {s === "draft" ? (system ? "Draft (original text is shown)" : "Draft (hidden)") : (system ? "Published (your text replaces the original)" : "Published")}</label>
+                        <label key={s} className="flex items-center gap-2"><input type="radio" name="ip-status" checked={form.status === s} onChange={() => set({ status: s })} className="accent-black" /> {s === "draft" ? (system ? t("draftSystem") : t("draft")) : (system ? t("publishedSystem") : t("published"))}</label>
                       ))}
                     </div>
-                    <p className="mt-1 text-[12px] text-[#595959]">{system ? `The store page /${form.slug} keeps its original text until you publish your version here. Set it back to Draft to return to the original.` : "A footer link to a draft page stays hidden on the storefront until the page is published."}</p>
+                    <p className="mt-1 text-[12px] text-[#595959]">{system ? t("statusHelp.system", { slug: form.slug }) : t("statusHelp.normal")}</p>
                   </fieldset>
                 </section>
               )}
@@ -181,11 +187,11 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
               {tab === "body" && (
                 <section className="space-y-3">
                   {locale !== "en" && (
-                    <Button size="sm" variant="outline" onClick={() => { setTr(locale, { body: form.body }); setBodyKey((k) => k + 1); }}>Copy from English</Button>
+                    <Button size="sm" variant="outline" onClick={() => { setTr(locale, { body: form.body }); setBodyKey((k) => k + 1); }}>{t("copyFromEnglish")}</Button>
                   )}
                   <BlogBodyField
                     id={`${form.id ?? "new"}-${locale}-${bodyKey}`}
-                    label={locale === "en" ? "Page body" : `Page body (${locale === "kk" ? "KZ" : "RU"})`}
+                    label={locale === "en" ? t("body") : t("bodyLocale", { locale: locale === "kk" ? "KZ" : "RU" })}
                     value={locale === "en" ? form.body : form[locale].body ?? ""}
                     onChange={(html) => locale === "en" ? set({ body: html }) : setTr(locale, { body: html })}
                   />
@@ -207,11 +213,11 @@ export function InfoPageEditor({ pageId, preset, draft, onClose, onSaved }: {
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-black bg-white px-4 py-3">
-        <p role={error ? "alert" : "status"} className={`text-[13px] ${error ? "text-[#a30d28]" : "text-[#595959]"}`}>{error || (dirty ? "You have unsaved changes." : "All changes saved.")}</p>
+        <p role={error ? "alert" : "status"} className={`text-[13px] ${error ? "text-[#a30d28]" : "text-[#595959]"}`}>{error || (dirty ? t("dirty") : t("clean"))}</p>
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={requestClose}>{dirty ? "Cancel" : "Close"}</Button>
-          <Button variant="outline" onClick={() => save("draft")} loading={saving} disabled={!form || !form.title.trim()}>Save as draft</Button>
-          <Button variant="primary" onClick={() => save("published")} loading={saving} disabled={!form || !form.title.trim() || !textOf(form.body)}>{form?.status === "published" && form.id ? "Save & keep published" : "Publish"}</Button>
+          <Button variant="ghost" onClick={requestClose}>{dirty ? t("cancel") : t("closeButton")}</Button>
+          <Button variant="outline" onClick={() => save("draft")} loading={saving} disabled={!form || !form.title.trim()}>{t("saveDraft")}</Button>
+          <Button variant="primary" onClick={() => save("published")} loading={saving} disabled={!form || !form.title.trim() || !textOf(form.body)}>{form?.status === "published" && form.id ? t("keepPublished") : t("publish")}</Button>
         </div>
       </footer>
     </div>

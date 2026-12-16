@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/admin/ui";
 import { removePageItems, removePageLegal } from "@/lib/footer/schema";
 import { footerApi, type FooterBuiltin, type FooterColumn, type FooterConfig, type FooterDraft, type InfoPage, type InfoPageListItem } from "./footer-api";
@@ -9,7 +10,7 @@ import { InfoPageEditor, type PageDraft } from "./InfoPageEditor";
 import { EntryDrawer } from "./EntryDrawer";
 import { FooterList } from "./FooterList";
 import { PagesTable } from "./PagesTable";
-import { emptyColumn, findEntry, firstProblem, move, newItem, refKey, removeEntry, updateEntry, type EntryRef } from "./footer-helpers";
+import { emptyColumn, errorText, findEntry, firstProblem, move, newItem, refKey, removeEntry, updateEntry, type EntryRef, type Tr } from "./footer-helpers";
 
 // Admin ▸ Footer: one compact list (columns + bottom row), a drawer for the one entry being edited, and a Pages tab.
 type Editing = { id: string | null; preset?: { title: string; slug: string }; draft?: PageDraft; target?: EntryRef } | null;
@@ -21,6 +22,7 @@ const stateOf = (config: FooterConfig, builtin: FooterBuiltin): FooterDraft => (
 });
 
 export function FooterScreen() {
+  const t = useTranslations("footer") as unknown as Tr;
   const [config, setConfig] = useState<FooterConfig | null>(null);
   const [builtin, setBuiltin] = useState<FooterBuiltin | null>(null);
   const [draft, setDraft] = useState<FooterDraft | null>(null);
@@ -38,8 +40,8 @@ export function FooterScreen() {
     try {
       const [{ config: c, builtin: seed }, p] = await Promise.all([footerApi.load(), footerApi.pages()]);
       setConfig(c); setBuiltin(seed); setDraft(stateOf(c, seed)); setPages(p);
-    } catch (e) { setLoadError(e instanceof Error ? e.message : "The footer could not be loaded."); }
-  }, []);
+    } catch (e) { setLoadError(errorText(e, t, "loadFailed")); }
+  }, [t]);
   useEffect(() => { void reload(); }, [reload]);
 
   const dirty = config !== null && builtin !== null && draft !== null && JSON.stringify(draft) !== JSON.stringify(stateOf(config, builtin));
@@ -50,7 +52,7 @@ export function FooterScreen() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const problem = useMemo(() => (draft && config ? firstProblem(draft, config.version) : null), [draft, config]);
+  const problem = useMemo(() => (draft && config ? firstProblem(draft, config.version, t) : null), [draft, config, t]);
   const openItem = open && draft ? findEntry(draft, open) : undefined;
 
   const closeDrawer = () => {
@@ -67,7 +69,7 @@ export function FooterScreen() {
       setConfig(next); setDraft(stateOf(next, builtin)); setOpen(null);
       setMessage({ tone: "ok", text: okText });
       setPages(await footerApi.pages());
-    } catch (e) { setMessage({ tone: "error", text: e instanceof Error ? e.message : "The footer could not be saved." }); }
+    } catch (e) { setMessage({ tone: "error", text: errorText(e, t, "saveFailed") }); }
     finally { setSaving(false); }
   };
 
@@ -93,8 +95,8 @@ export function FooterScreen() {
 
 
   const removePage = async (page: InfoPageListItem) => {
-    const extra = page.inFooter ? ` ${page.inFooter} footer link(s) to it will be removed.` : "";
-    if (!window.confirm(`Delete the page "${page.title}"? Its URL stops working.${extra}`)) return;
+    const extra = page.inFooter ? ` ${t("pageDeleteFooterLinks", { count: page.inFooter })}` : "";
+    if (!window.confirm(`${t("pageDeleteConfirm", { title: page.title })}${extra}`)) return;
     try {
       const result = await footerApi.removePage(page.id, page.version);
       if (result.footer) {
@@ -102,30 +104,30 @@ export function FooterScreen() {
         setDraft((d) => d && { ...d, columns: removePageItems(d.columns, page.id).columns, legal: removePageLegal(d.legal, page.id).legal });
       }
       setPages(await footerApi.pages());
-      setMessage({ tone: "ok", text: `Deleted "${page.title}".` });
-    } catch (e) { setMessage({ tone: "error", text: e instanceof Error ? e.message : "The page could not be deleted." }); }
+      setMessage({ tone: "ok", text: t("pageDeleted", { title: page.title }) });
+    } catch (e) { setMessage({ tone: "error", text: errorText(e, t, "pageDeleteFailed") }); }
   };
 
-  if (loadError) return <div role="alert" className="max-w-xl border-2 border-black bg-white p-5 text-[14px]"><p>{loadError}</p><Button className="mt-3" onClick={() => void reload()}>Try again</Button></div>;
-  if (!config || !draft || !builtin) return <p className="flex items-center gap-2 text-[14px]" aria-busy="true"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading the footer…</p>;
+  if (loadError) return <div role="alert" className="max-w-xl border-2 border-black bg-white p-5 text-[14px]"><p>{loadError}</p><Button className="mt-3" onClick={() => void reload()}>{t("tryAgain")}</Button></div>;
+  if (!config || !draft || !builtin) return <p className="flex items-center gap-2 text-[14px]" aria-busy="true"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("loading")}</p>;
 
   const isBuiltIn = config.columns === null && config.legal === undefined && config.copyright === undefined && config.showPayments === undefined;
   return (
     <div className="mx-auto max-w-[900px] font-sans text-black">
       <div className="sticky top-0 z-20 -mx-1 border-b-2 border-black bg-[#f7f7f7] px-1 pb-3 pt-1">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="g-heading text-[24px] uppercase tracking-[0.02em]">Footer</h1>
-          <div role="tablist" aria-label="Footer sections" className="inline-flex border-2 border-black">
-            {([["footer", "Footer"], ["pages", `Pages (${pages.length})`]] as const).map(([id, text]) => (
+          <h1 className="g-heading text-[24px] uppercase tracking-[0.02em]">{t("title")}</h1>
+          <div role="tablist" aria-label={t("tabs.label")} className="inline-flex border-2 border-black">
+            {([["footer", t("tabs.footer")], ["pages", t("tabs.pages", { count: pages.length })]] as const).map(([id, text]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
                 className={`min-h-9 px-4 text-[12px] font-medium uppercase tracking-[0.06em] ${view === id ? "bg-black text-white" : "bg-white hover:bg-[#f2f2f2]"}`}>{text}</button>
             ))}
           </div>
           {view === "footer" && (
             <div className="ml-auto flex flex-wrap items-center gap-3">
-              {dirty && <span className="text-[12px] font-medium uppercase text-[#a36b00]">Unsaved changes</span>}
-              <Button variant="ghost" disabled={isBuiltIn || saving} onClick={() => { if (window.confirm("Remove your custom footer and go back to the built-in one?")) void save({ columns: null, legal: null, copyright: null, showPayments: true }, "Back to the built-in footer."); }}>Reset to built-in</Button>
-              <Button variant="primary" loading={saving} disabled={!dirty || problem !== null} onClick={() => void save({ columns: draft.columns, legal: draft.legal, copyright: draft.copyright, showPayments: draft.showPayments }, "Footer saved. The storefront shows it on the next page load.")}>Save footer</Button>
+              {dirty && <span className="text-[12px] font-medium uppercase text-[#a36b00]">{t("unsaved")}</span>}
+              <Button variant="ghost" disabled={isBuiltIn || saving} onClick={() => { if (window.confirm(t("resetConfirm"))) void save({ columns: null, legal: null, copyright: null, showPayments: true }, t("resetDone")); }}>{t("reset")}</Button>
+              <Button variant="primary" loading={saving} disabled={!dirty || problem !== null} onClick={() => void save({ columns: draft.columns, legal: draft.legal, copyright: draft.copyright, showPayments: draft.showPayments }, t("saved"))}>{t("save")}</Button>
             </div>
           )}
         </div>
@@ -137,11 +139,11 @@ export function FooterScreen() {
       <div className="mt-4">
         {view === "footer" ? (
           <>
-            {isBuiltIn && <p className="mb-4 text-[13px] text-[#595959]">This is the footer your store shows now. Click any row to change it, then press Save footer.</p>}
+            {isBuiltIn && <p className="mb-4 text-[13px] text-[#595959]">{t("builtinHint")}</p>}
             <FooterList draft={draft} pages={pages} openKey={open ? refKey(open) : null} rowRefs={rowRefs.current}
               onChange={patch} onOpen={setOpen} onAddItem={addItem}
               onAddColumn={() => patch({ ...draft, columns: [...draft.columns, emptyColumn()] })}
-              onDeleteColumn={(column) => { if (!column.items.length || window.confirm(`Delete "${column.title.en || "this column"}" and its ${column.items.length} item(s)?`)) patch({ ...draft, columns: draft.columns.filter((c) => c.id !== column.id) }); }}
+              onDeleteColumn={(column) => { if (!column.items.length || window.confirm(t("deleteColumnConfirm", { title: column.title.en || t("thisColumn"), count: column.items.length }))) patch({ ...draft, columns: draft.columns.filter((c) => c.id !== column.id) }); }}
               onMoveColumn={(from, to) => patch({ ...draft, columns: move(draft.columns, from, to) })}
               onMoveItem={(columnId, from, to) => patch({ ...draft, columns: draft.columns.map((c) => (c.id === columnId ? { ...c, items: move(c.items, from, to) } : c)) })}
               onMoveLegal={(from, to) => patch({ ...draft, legal: move(draft.legal, from, to) })} />
