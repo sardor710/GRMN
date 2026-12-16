@@ -37,3 +37,11 @@ Result URL empty (the store sends its own with every payment).
 - Status answers carrying nested XML (refund lists) may fail signature verification and read as "unknown"; reconciliation retries.
 - Russian and Kazakh checkout wording (`Checkout.card.*`) is my own: have a native speaker check it.
 - The legal/payment pages still describe checkout as before; review the wording before switching to live.
+
+## 2026-12-16: real payments for staff only (owner: "enable freedompay for online payments so we could check real payments, but only for staff")
+- `FREEDOMPAY_TEST_MODE` cleared: the adapter is `live` (real money, no `pg_testing_mode`).
+- New `FREEDOMPAY_PUBLIC` (fail-closed): without exactly `1`, a live adapter is staff-only. Staff are offered card payment;
+  shoppers and guests keep their usual method (public demo purchases), and forcing the card method gets 403 `PAYMENT_STAFF_ONLY`.
+- D03a exception: a staff-only live adapter does not disable demo purchases (registry, gate and checkout all skip it),
+  because shoppers can never reach it. Staff card orders are `payment_mode='live'` and count as live revenue.
+- Public go-live later: set `FREEDOMPAY_PUBLIC=1` and turn the admin "Demo checkout" off (demo purchases then switch off).

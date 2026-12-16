@@ -77,10 +77,21 @@ test("configuration from the environment: absent = off, partial or odd = a clear
   assert.throws(() => freedomPayConfigFromEnv({ ...env, FREEDOMPAY_LIFETIME_SECONDS: "5" }), /LIFETIME/);
 });
 
-test("the adapter identifies itself: live and test mode", () => {
-  const live = createFreedomPayProvider(base), test = createFreedomPayProvider({ ...base, testMode: true });
+test("the adapter identifies itself: live and test mode; live is staff-only until it is made public", () => {
+  const live = createFreedomPayProvider({ ...base, public: true }), test = createFreedomPayProvider({ ...base, testMode: true });
   assert.deepEqual([live.name, live.environment, live.merchantAccount, live.simulated, live.webhooks, live.staffOnly], ["freedompay", "live", "12345", false, true, false]);
   assert.deepEqual([test.environment, test.staffOnly], ["sandbox", true]);
+  assert.deepEqual([test.environment, createFreedomPayProvider({ ...base, testMode: true, public: true }).staffOnly], ["sandbox", true], "test mode is never public");
+  const staffLive = createFreedomPayProvider(base);
+  assert.deepEqual([staffLive.environment, staffLive.staffOnly], ["live", true], "real money without FREEDOMPAY_PUBLIC=1 is staff-only (fail-closed)");
+});
+
+test("FREEDOMPAY_PUBLIC: only the exact value 1 opens card payment to every shopper", () => {
+  const env = { FREEDOMPAY_MERCHANT_ID: "12345", FREEDOMPAY_SECRET_KEY: "12345678", AUTH_BASE_URL: "https://shop.example" };
+  assert.equal(freedomPayConfigFromEnv(env).public, false);
+  assert.equal(freedomPayConfigFromEnv({ ...env, FREEDOMPAY_PUBLIC: "" }).public, false);
+  assert.equal(freedomPayConfigFromEnv({ ...env, FREEDOMPAY_PUBLIC: "true" }).public, false);
+  assert.equal(freedomPayConfigFromEnv({ ...env, FREEDOMPAY_PUBLIC: "1" }).public, true);
 });
 
 const session = { attemptId: "a", orderId: "2f0a3c6e-1111-4222-8333-444455556666", idempotencyKey: "payment:abc", merchantReference: "GRM-100234", amountMinor: "12345650", currency: "KZT" };

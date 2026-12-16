@@ -84,7 +84,8 @@ export function createPaymentProviders(list: readonly PaymentProvider[]): Paymen
   }
   // The manual adapter (O07) is environment 'live' but takes no automated money (staff confirm it by hand), so it
   // does not block demo purchases; any other live provider does.
-  if (providers.has("sandbox") && list.some(provider => provider.environment === "live" && provider.name !== "manual"))
+  // Owner 2026-12-16: a staff-only live adapter (FreedomPay before FREEDOMPAY_PUBLIC=1) does not block them either.
+  if (providers.has("sandbox") && list.some(provider => provider.environment === "live" && provider.name !== "manual" && provider.staffOnly !== true))
     throw new Error("Demo purchases (the sandbox provider) are refused while a live payment provider is configured");
   return providers;
 }

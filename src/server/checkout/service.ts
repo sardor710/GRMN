@@ -232,12 +232,12 @@ export async function placeOrder(pool: Pool, secret: string, actor: CheckoutActo
   // D03a demo purchases: the sandbox adapter places a sandbox order (captured right after commit by
   // the cart service). It is refused next to a live provider and when the store is in live payment mode.
   const sandbox = provider?.name === "sandbox";
-  if (sandbox && (provider!.environment !== "sandbox" || [...(options.payments?.values() ?? [])].some(other => other.environment === "live" && other.name !== "manual")))
+  if (sandbox && (provider!.environment !== "sandbox" || [...(options.payments?.values() ?? [])].some(other => other.environment === "live" && other.name !== "manual" && other.staffOnly !== true)))
     fail("PAYMENT_UNAVAILABLE", 409, "Demo purchases are not available while live payments are configured");
   if (sandbox) assertDemoPurchaseActor(provider!, actor); // production override: staff only (403 before any write)
-  // FreedomPay in test mode takes test cards, no real money: only signed-in staff may use it (403 before any write).
+  // A staff-only FreedomPay adapter (test mode, or real money before FREEDOMPAY_PUBLIC=1): only signed-in staff may use it (403 before any write).
   if (provider?.name === "freedompay" && provider.staffOnly && !(actor.userId && actor.staff === true))
-    fail("PAYMENT_STAFF_ONLY", 403, "Card payments are being tested: this method is limited to signed-in staff. No order was placed and nothing was charged.");
+    fail("PAYMENT_STAFF_ONLY", 403, "Card payment is not open yet: this method is limited to signed-in staff. No order was placed and nothing was charged.");
   const paymentMode = sandbox ? "sandbox" : provider ? "live" : "demo";
   const payment = provider ? { name: provider.name, environment: provider.environment, merchantAccount: provider.merchantAccount } : { name: "demo", environment: "demo", merchantAccount: "demo" };
   const scope = actorScope(actor) ?? notFound();

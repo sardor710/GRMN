@@ -16,6 +16,7 @@ import {createAccountService} from "../../src/server/account/service.ts";
 import {createPaymentProviders} from "../../src/server/payments/provider.ts";
 import {createManualProvider} from "../../src/server/payments/manual-provider.ts";
 import {createFreedomPayProvider,signParams} from "../../src/server/payments/freedompay.ts";
+import {createSandboxProvider} from "../../src/server/payments/sandbox.ts";
 
 let temporary,database,runtime,mainId,serial=0,carts,checkout,payments,http,demoMode;
 const secret=randomBytes(32).toString("hex"),baseURL="https://shop.example",KEY="integration_secret_key",MERCHANT="777001",q=(sql,args=[])=>database.pool.query(sql,args);
@@ -42,7 +43,7 @@ async function stubFetch(url,init){
   return new Response("not found",{status:404});
 }
 const adapter=options=>createFreedomPayProvider({merchantId:MERCHANT,secretKey:KEY,siteOrigin:baseURL,fetch:stubFetch,...options});
-let live,testMode;
+let live,testMode,staffLive;
 const registry=provider=>createPaymentProviders([createManualProvider(),provider]);
 const callback=(fields,{key=KEY}={})=>{const pairs=Object.entries(fields);return new TextEncoder().encode(new URLSearchParams([...pairs,["pg_sig",signParams("freedompay",pairs,key)]]).toString());};
 const post=(providers,body)=>http.createWebhookHandler({pool:()=>database.pool,providers:()=>providers})(new Request(baseURL+"/api/payments/webhooks/freedompay",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body}));
@@ -61,9 +62,11 @@ async function product({price=10000,stock=10}={}){
 async function load(){
   if(carts)return;
   const {createCartService}=await import("../../src/server/cart/service.ts");
-  live=registry(adapter());testMode=registry(adapter({testMode:true}));
+  live=registry(adapter({public:true}));testMode=registry(adapter({testMode:true}));
+  // Owner 2026-12-16: real card payments for staff only, next to the public demo purchases (sandbox) shoppers keep.
+  staffLive=createPaymentProviders([createManualProvider(),adapter(),createSandboxProvider()]);
   const make=providers=>createCartService({database,secret,payments:providers,clientAddress:h=>h.get("x-test-ip"),identify:async h=>{try{return await requirePrincipal(runtime,h);}catch(error){if(error.status===401)return null;throw error;}}});
-  carts={live:make(live),test:make(testMode)};
+  carts={live:make(live),test:make(testMode),staffLive:make(staffLive)};
   checkout=await import("../../src/server/checkout/service.ts");
   payments=await import("../../src/server/payments/service.ts");
   http=await import("../../src/server/payments/http.ts");
@@ -297,4 +300,42 @@ test("my orders: an unpaid card order carries its payment page (a Pay button); a
   await post(live,callback(resultFields(row,attempt)));await drain();
   assert.equal((await account.getOwnOrder(order.buyer.headers,order.orderId)).paymentRedirectUrl,null);
   assert.equal((await account.getOwnOrders(order.buyer.headers,{})).items.find(o=>o.id===order.orderId).paymentRedirectUrl,null);
+});
+
+test("staff-only live: staff pay real money by card, shoppers keep demo purchases and cannot force the card method",async()=>{
+  await load();
+  const db=database.pool;
+  assert.equal(staffLive.get("sandbox").environment,"sandbox","demo purchases stay registered next to a staff-only live adapter");
+  assert.deepEqual([staffLive.get("freedompay").environment,staffLive.get("freedompay").staffOnly],["live",true]);
+  assert.deepEqual(await demoMode.availablePaymentMethods(db,{},false,demoMode.cardPayments(staffLive)),["manual"],"Demo checkout off: shoppers keep manual");
+  await q("UPDATE store_settings SET payment_mode='demo' WHERE id=1");
+  try{
+    assert.deepEqual(await demoMode.availablePaymentMethods(db,{},true,demoMode.cardPayments(staffLive)),["sandbox"],"shoppers keep demo purchases");
+    assert.deepEqual(await demoMode.availablePaymentMethods(db,{},true,demoMode.cardPayments(staffLive),true),["freedompay"],"staff get the real card method");
+    // a shopper: quoted sandbox, completes a demo purchase as before
+    const p=await product({stock:6}),who=await buyer();
+    const quote=await quoted(carts.staffLive,who.headers,[[p.variant,1]]);
+    assert.equal(quote.paymentMethod,"sandbox");
+    const demo=await carts.staffLive.checkout(who.headers,key(),{quoteId:quote.id,cartVersion:quote.cartVersion,paymentMethod:"sandbox",contactEmail:"buyer@example.test"});
+    const demoRow=await orderRow(demo.orderId);
+    assert.deepEqual([demoRow.payment_mode,demoRow.payment_status],["sandbox","paid"]);
+    // the same shopper (or a guest) forcing the card method: 403 before any write
+    const quote2=await quoted(carts.staffLive,who.headers,[[p.variant,1]]);
+    const command={quoteId:quote2.id,cartVersion:quote2.cartVersion,paymentMethod:"freedompay",contactEmail:"buyer@example.test"};
+    const before=(await q("SELECT count(*)::int AS n FROM payment_attempts WHERE provider='freedompay' AND environment='live'")).rows[0].n;
+    await rejectsWith(checkout.placeOrder(db,secret,{userId:who.id,guestTokenHash:null},key(),command,{payments:staffLive}),403,"PAYMENT_STAFF_ONLY");
+    await rejectsWith(checkout.placeOrder(db,secret,{userId:null,guestTokenHash:"b".repeat(64)},key(),command,{payments:staffLive}),403,"PAYMENT_STAFF_ONLY");
+    assert.equal((await q("SELECT count(*)::int AS n FROM payment_attempts WHERE provider='freedompay' AND environment='live'")).rows[0].n,before);
+    // staff: a live order (real money), no pg_testing_mode; a live callback pays it, a test callback does not
+    const placed=await checkout.placeOrder(db,secret,{userId:who.id,guestTokenHash:null,staff:true},key(),command,{payments:staffLive});
+    const attempt=await attemptRow(placed.orderId);
+    assert.deepEqual([attempt.provider,attempt.environment,(await orderRow(placed.orderId)).payment_mode],["freedompay","live","live"]);
+    await payments.startPaymentSession(db,staffLive,attempt.id);
+    assert.equal(stub.calls.filter(call=>call.script==="init_payment").at(-1).body.pg_testing_mode,undefined,"real money: no test flag");
+    const row=await orderRow(placed.orderId),started=await attemptRow(placed.orderId);
+    assert.equal((await post(staffLive,callback(resultFields(row,started,{pg_testing_mode:"1"})))).status,401,"a test-card callback never pays a live order");
+    assert.equal((await post(staffLive,callback(resultFields(row,started)))).status,200);
+    for(const inbox of (await q("SELECT id FROM webhook_inbox WHERE status='queued' AND environment='live'")).rows)await payments.processInboxEvent(db,staffLive,inbox.id);
+    assert.equal((await orderRow(placed.orderId)).payment_status,"paid");
+  }finally{await q("UPDATE store_settings SET payment_mode='live' WHERE id=1");}
 });

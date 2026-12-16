@@ -22,7 +22,8 @@ export function configuredPaymentProviders(env: Readonly<Record<string, string |
   const freedomPay = freedomPayConfigFromEnv(env);
   if (freedomPay) list.push(createFreedomPayProvider(freedomPay));
   // The manual adapter is environment 'live' but takes no automated money, so it does not block demo purchases.
-  const gate = demoPurchasesGate(env, list.filter(provider => provider.name !== "manual"));
+  // Owner 2026-12-16: neither does a staff-only adapter (FreedomPay real payments for staff): shoppers never reach it.
+  const gate = demoPurchasesGate(env, list.filter(provider => provider.name !== "manual" && provider.staffOnly !== true));
   // Under the production override only signed-in staff may demo-buy (M9.3): real stock and coupons are consumed.
   // beta5 (owner 2026-11-22: "let customers make demo purchases too"): DEMO_PURCHASES_PUBLIC=1 opens them to every
   // shopper; checkout then applies the daily demo-order cap (DEMO_ORDER_LIMIT per customer and connection, staff exempt).

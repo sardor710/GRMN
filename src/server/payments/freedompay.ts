@@ -13,6 +13,8 @@ import type { LookupRequest, PaymentEvent, PaymentProvenance, PaymentProvider, P
 // - Test mode (FREEDOMPAY_TEST_MODE=1) uses the `sandbox` environment: pg_testing_mode=1 is sent, test callbacks
 //   (pg_testing_mode=1) are accepted only by a test-mode adapter and live callbacks only by a live one, and checkout
 //   with a test-mode adapter is for signed-in staff only. Test payments take no real money.
+// - Owner 2026-12-16: live (real money) checkout is ALSO staff-only until FREEDOMPAY_PUBLIC=1, so staff can make real
+//   payments while shoppers keep their usual method (demo purchases stay open next to a staff-only adapter).
 // - Amounts are exact integer math on tiyn (1 KZT = 100). pg_amount (not the net or the client-commission amount) is
 //   compared with the attempt by the payment service.
 // - Not verified against the real FreedomPay service yet (no merchant credentials at build time); the documented
@@ -123,6 +125,11 @@ export interface FreedomPayConfig {
   siteOrigin: string;
   /** True: pg_testing_mode=1, environment "sandbox", staff-only checkout. */
   testMode?: boolean;
+  /**
+   * Owner 2026-12-16: real (live) card payments stay staff-only until FREEDOMPAY_PUBLIC=1 opens them to every shopper.
+   * Fail-closed: a missing variable never opens real-money checkout. Test mode is always staff-only.
+   */
+  public?: boolean;
   lifetimeSeconds?: number;
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -146,7 +153,7 @@ export function freedomPayConfigFromEnv(env: Env): FreedomPayConfig | null {
   if (origin.protocol !== "https:" && env.NODE_ENV === "production") throw new Error("FreedomPay needs an https AUTH_BASE_URL in production");
   const lifetime = env.FREEDOMPAY_LIFETIME_SECONDS ? Number(env.FREEDOMPAY_LIFETIME_SECONDS) : DEFAULT_LIFETIME_SECONDS;
   if (!Number.isInteger(lifetime) || lifetime < 60 || lifetime > 1800) throw new Error("FREEDOMPAY_LIFETIME_SECONDS must be 60..1800 (the stock hold of a card order is 30 minutes)");
-  return { merchantId, secretKey, apiBase: api.origin, siteOrigin: origin.origin, testMode: env.FREEDOMPAY_TEST_MODE === "1", lifetimeSeconds: lifetime };
+  return { merchantId, secretKey, apiBase: api.origin, siteOrigin: origin.origin, testMode: env.FREEDOMPAY_TEST_MODE === "1", public: env.FREEDOMPAY_PUBLIC === "1", lifetimeSeconds: lifetime };
 }
 
 // ── The adapter
@@ -225,7 +232,7 @@ export function createFreedomPayProvider(config: FreedomPayConfig): PaymentProvi
   };
 
   return {
-    name: FREEDOMPAY_NAME, environment, merchantAccount, simulated: false, webhooks: true, staffOnly: config.testMode === true,
+    name: FREEDOMPAY_NAME, environment, merchantAccount, simulated: false, webhooks: true, staffOnly: config.testMode === true || config.public !== true,
 
     async startSession(request: SessionRequest): Promise<SessionResult> {
       if (request.currency !== "KZT") throw new RangeError("FreedomPay takes tenge only");

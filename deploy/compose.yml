@@ -69,6 +69,7 @@ services:
       FREEDOMPAY_MERCHANT_ID: ${FREEDOMPAY_MERCHANT_ID:-}
       FREEDOMPAY_SECRET_KEY: ${FREEDOMPAY_SECRET_KEY:-}
       FREEDOMPAY_TEST_MODE: ${FREEDOMPAY_TEST_MODE:-}
+      FREEDOMPAY_PUBLIC: ${FREEDOMPAY_PUBLIC:-}
       FREEDOMPAY_API_URL: ${FREEDOMPAY_API_URL:-}
       FREEDOMPAY_LIFETIME_SECONDS: ${FREEDOMPAY_LIFETIME_SECONDS:-}
       # Yandex address geocoding on the server (M8); empty = the address form works without the map lookup.
