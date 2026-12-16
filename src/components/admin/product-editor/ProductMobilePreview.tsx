@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { productPath } from "@/lib/catalog/product-url";
 import { MobilePreviewFrame } from "@/components/admin/preview/MobilePreviewFrame";
 import { PreviewLinkPanel } from "@/components/admin/preview/PreviewLinkPanel";
@@ -32,21 +33,22 @@ function sameOriginPath(url: string): string {
 
 /** Content of the product editor's "Mobile" dialog: language chips, draft link panel and the phone frame. */
 export function ProductMobilePreview({ productKey, status, productCode, savedCount }: ProductMobilePreviewProps) {
+  const t = useTranslations("products");
   const [lang, setLang] = useState<Lang>("en");
   const [link, setLink] = useState<string | null>(null);
 
   let src: string | null = null;
-  let emptyMessage = "Nothing to preview yet";
-  if (productKey === null) emptyMessage = "Save the product first to preview it on a phone.";
+  let emptyMessage = t("mobile.emptyNothing");
+  if (productKey === null) emptyMessage = t("mobile.emptySave");
   else if (status !== "published") {
     src = link ? sameOriginPath(link) : null;
-    emptyMessage = "No private link yet. Create one in the panel above.";
+    emptyMessage = t("mobile.emptyLink");
   } else if (productCode.trim()) src = `/${lang}${productPath(productCode.trim())}`;
-  else emptyMessage = "Product code missing";
+  else emptyMessage = t("mobile.emptyCode");
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Preview language" className="flex gap-2">
+      <div role="group" aria-label={t("mobile.language")} className="flex gap-2">
         {LANGS.map((item) => (
           <button
             key={item}
@@ -60,8 +62,8 @@ export function ProductMobilePreview({ productKey, status, productCode, savedCou
         ))}
       </div>
       <PreviewLinkPanel kind="product" id={productKey} status={status} lang={lang} onLink={setLink} />
-      <p className="text-[12px] text-[#666]">Shows the saved version. Save to refresh.</p>
-      <MobilePreviewFrame src={src} title="Mobile preview of the product" reloadKey={savedCount} emptyMessage={emptyMessage} />
+      <p className="text-[12px] text-[#666]">{t("mobile.note")}</p>
+      <MobilePreviewFrame src={src} title={t("mobile.frameTitle")} reloadKey={savedCount} emptyMessage={emptyMessage} />
     </div>
   );
 }

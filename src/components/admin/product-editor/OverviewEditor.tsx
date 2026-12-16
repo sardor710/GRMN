@@ -289,8 +289,8 @@ export function OverviewEditor({ value, onChange, onFailure }: OverviewEditorPro
         toolbar: [
           "imageTextAlternative", "toggleImageCaption", "|",
           // Owner 2026-12-10: picture left/right with text around it, or on its own line left/centre/right.
-          { name: "imageStyle:wrapText", title: "Wrap text", items: ["imageStyle:alignLeft", "imageStyle:alignRight"], defaultItem: "imageStyle:alignLeft" },
-          { name: "imageStyle:breakText", title: "Break text", items: ["imageStyle:alignBlockLeft", "imageStyle:block", "imageStyle:alignBlockRight"], defaultItem: "imageStyle:block" },
+          { name: "imageStyle:wrapText", title: t("blocks.wrapText"), items: ["imageStyle:alignLeft", "imageStyle:alignRight"], defaultItem: "imageStyle:alignLeft" },
+          { name: "imageStyle:breakText", title: t("blocks.breakText"), items: ["imageStyle:alignBlockLeft", "imageStyle:block", "imageStyle:alignBlockRight"], defaultItem: "imageStyle:block" },
           "|", "resizeImage", "|", "linkImage"],
         styles: { options: ["alignLeft", "alignRight", "alignBlockLeft", "block", "alignBlockRight"] },
         // Owner 2026-12-09: drag a corner handle, or pick a size in the image toolbar. Percent of the text column,

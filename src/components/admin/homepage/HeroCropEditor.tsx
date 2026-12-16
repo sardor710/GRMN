@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import type { HeroBanner } from "@/lib/cms/types";
 import { MobilePreviewFrame } from "@/components/admin/preview/MobilePreviewFrame";
 import { DEFAULT_CROP, clampZoom, nudge, pointerToCrop } from "./hero-crop";
@@ -11,6 +12,7 @@ interface HeroCropEditorProps {
 }
 
 export function HeroCropEditor({ banner, onChange }: HeroCropEditorProps) {
+  const t = useTranslations("preview");
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const dragging = useRef(false);
   const crop = banner.mobileCrop ?? DEFAULT_CROP;
@@ -46,7 +48,7 @@ export function HeroCropEditor({ banner, onChange }: HeroCropEditorProps) {
   if (unsupported) {
     return (
       <p className="border border-border bg-muted p-3 text-xs text-neutral-700">
-        Built-in slides use their own mobile image; the crop applies to uploaded images.
+        {t("hero.builtIn")}
       </p>
     );
   }
@@ -59,8 +61,8 @@ export function HeroCropEditor({ banner, onChange }: HeroCropEditorProps) {
   return (
     <div ref={wrapperRef} className="space-y-3">
       <div>
-        <p className="text-xs font-bold text-neutral-700">Phone crop</p>
-        <p className="text-xs text-neutral-600">Drag the marker, or focus it and use the arrow keys (shift for 10%).</p>
+        <p className="text-xs font-bold text-neutral-700">{t("hero.phoneCrop")}</p>
+        <p className="text-xs text-neutral-600">{t("hero.dragHint")}</p>
       </div>
       <div
         className="relative touch-none select-none overflow-hidden border border-border"
@@ -85,11 +87,11 @@ export function HeroCropEditor({ banner, onChange }: HeroCropEditorProps) {
         <div
           role="slider"
           tabIndex={0}
-          aria-label="Focal point"
+          aria-label={t("hero.focalPoint")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={crop.x}
-          aria-valuetext={`Horizontal ${crop.x}%, vertical ${crop.y}%`}
+          aria-valuetext={t("hero.focalValue", { x: crop.x, y: crop.y })}
           className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-garmin-blue/70 shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           style={{ left: `${crop.x}%`, top: `${crop.y}%` }}
           onKeyDown={(event) => {
@@ -100,7 +102,7 @@ export function HeroCropEditor({ banner, onChange }: HeroCropEditorProps) {
         />
       </div>
       <div className="flex items-center gap-3">
-        <label className="text-xs font-bold text-neutral-700" htmlFor="hero-crop-zoom">Zoom</label>
+        <label className="text-xs font-bold text-neutral-700" htmlFor="hero-crop-zoom">{t("hero.zoom")}</label>
         <input
           id="hero-crop-zoom"
           type="range"
@@ -111,12 +113,12 @@ export function HeroCropEditor({ banner, onChange }: HeroCropEditorProps) {
           onChange={(event) => onChange({ ...crop, zoom: clampZoom(Number(event.target.value)) })}
           className="flex-1"
         />
-        <span className="w-14 text-right text-xs tabular-nums">{crop.zoom.toFixed(2)}x</span>
+        <span className="w-14 text-right text-xs tabular-nums">{t("hero.zoomValue", { zoom: crop.zoom.toFixed(2) })}</span>
         <button type="button" className="border border-border px-3 py-1 text-xs font-bold" onClick={() => onChange(undefined)}>
-          Reset
+          {t("hero.reset")}
         </button>
       </div>
-      <MobilePreviewFrame src="/admin/preview/hero" title="Hero banner phone preview" />
+      <MobilePreviewFrame src="/admin/preview/hero" title={t("hero.phoneTitle")} />
     </div>
   );
 }

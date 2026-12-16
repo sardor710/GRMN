@@ -1,6 +1,6 @@
 "use client";
 
-import { BLOCK_LABELS, variantBlockBadges } from "./variant-content-state";
+import { variantBlockBadges } from "./variant-content-state";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, Images, Loader2, Star, Trash2, UploadCloud, X } from "lucide-react";
@@ -221,7 +221,7 @@ export function VariantsTable({ options, variants, images, conflicts, focusSku, 
         {t.rich("variants.table.footer", { star: () => <Star className="inline h-3 w-3 fill-black align-[-1px]" aria-hidden="true" /> })}
       </p>
       <p className="mt-1 text-[12px] text-[#666]">
-        A variant&apos;s own Overview, Specs and In the box text is edited in those tabs (pick the variant at the top). Badges above show which blocks are custom or linked. Deleting or archiving a variant that others follow makes them show their main model&apos;s text.
+        {t("contentScope.tableNote")}
       </p>
 
       {selectedIds.size > 0 && (
@@ -308,8 +308,8 @@ const VariantRow = memo(function VariantRow({ variant, chips, issue, thumbnail, 
               {ready ? readyLabel : t(`variants.blocker.${blocker}`)}
             </span>
             {variantBlockBadges(variant).map((badge) => (
-              <span key={badge.block} title={badge.missing ? "The linked variant was removed; the main model's text is shown" : badge.kind === "linked" ? "Follows another variant's text" : "Has its own text"} className={cn("border px-1.5 py-px text-[11px] leading-[16px]", badge.missing ? "border-[#c20f2f] text-[#a30d28]" : "border-[#d9d9d9] text-[#333]")}>
-                {BLOCK_LABELS[badge.block]}: {badge.missing ? "link lost" : badge.kind}
+              <span key={badge.block} title={t(`contentScope.badgeTitle.${badge.missing ? "lost" : badge.kind}`)} className={cn("border px-1.5 py-px text-[11px] leading-[16px]", badge.missing ? "border-[#c20f2f] text-[#a30d28]" : "border-[#d9d9d9] text-[#333]")}>
+                {t("contentScope.badge", { block: t(`contentScope.blocks.${badge.block}`), state: t(`contentScope.note.${badge.missing ? "lost" : badge.kind}`) })}
               </span>
             ))}
           </div>

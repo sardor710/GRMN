@@ -757,7 +757,9 @@
     "editorFailed": "The editor could not start.",
     "moreText": "More text styles",
     "statsCharacters": "{count} characters",
-    "statsWords": "{count} words"
+    "statsWords": "{count} words",
+    "wrapText": "Wrap text",
+    "breakText": "Break text"
   },
   "specs": {
     "title": "Specifications",
@@ -1273,5 +1275,100 @@
     "seo": "SEO",
     "uploading": "Uploading…",
     "saveChanges": "Save changes"
+  },
+  "mobile": {
+    "label": "Mobile",
+    "preview": "Mobile preview",
+    "subtitle": "How the saved product looks on a phone",
+    "language": "Preview language",
+    "note": "Shows the saved version. Save to refresh.",
+    "frameTitle": "Mobile preview of the product",
+    "emptyNothing": "Nothing to preview yet",
+    "emptySave": "Save the product first to preview it on a phone.",
+    "emptyLink": "No private link yet. Create one in the panel above.",
+    "emptyCode": "Product code missing"
+  },
+  "contentScope": {
+    "blocks": {
+      "overview": "Overview",
+      "specs": "Specs",
+      "box": "In the box"
+    },
+    "blockLower": {
+      "overview": "overview",
+      "specs": "specs",
+      "box": "in the box"
+    },
+    "mainDefault": "Main model (default)",
+    "editTextFor": "Edit text for",
+    "noSku": "no SKU",
+    "variantFallback": "Variant",
+    "note": {
+      "custom": "custom",
+      "linked": "linked",
+      "lost": "link lost"
+    },
+    "badgeTitle": {
+      "lost": "The linked variant was removed; the main model's text is shown",
+      "linked": "Follows another variant's text",
+      "custom": "Has its own text"
+    },
+    "badge": "{block}: {state}",
+    "tableNote": "A variant's own Overview, Specs and In the box text is edited in those tabs (pick the variant at the top). Badges above show which blocks are custom or linked. Deleting or archiving a variant that others follow makes them show their main model's text.",
+    "editingMain": "Editing the <b>main model</b>. Variants without their own {block} show this text.",
+    "source": "Source:",
+    "sourceMain": "Main model",
+    "sourceMainEmpty": "Main model (it has no text yet)",
+    "sourceMainRemoved": "Main model (the linked variant was removed)",
+    "sourceCustom": "Custom — written for {name}",
+    "sourceLinked": "Linked to <b>{title}</b> · {sku} · {product}",
+    "makeCustom": "Make custom",
+    "useMain": "Use main model",
+    "importFrom": "Import from…",
+    "confirmUseMainCustom": "Use the main model's {block} for {name}? Its own text will be deleted when you save.",
+    "confirmUseMainLinked": "Use the main model's {block} for {name}? The link will be removed.",
+    "lostWarning": "The variant this {block} followed was deleted, so the main model's text is shown. Make it custom, import again, or keep the main model.",
+    "noOwn": "This variant has no {block} of its own. Make it custom, or import from another model to copy or follow its text.",
+    "customNote": "Changes here affect only {name}. <blank>Start from blank</blank>",
+    "readOnlyLinked": "Linked — follows its source (read only)",
+    "readOnlySame": "Same as main model (read only)",
+    "editAsCustom": "Edit as custom",
+    "noText": "There is no {block} text to show yet."
+  },
+  "importDialog": {
+    "subtitle": "{main, select, true {Into the main model.} other {Into {name}.}} Copy makes the text custom; Link makes it follow the source.",
+    "next": "Next",
+    "replaceImport": "Replace and import",
+    "import": "Import",
+    "step1": "1. Product",
+    "searchPlaceholder": "Search by name, SKU or family",
+    "searchAria": "Search products",
+    "thisProduct": "This product",
+    "thisProductNamed": "This product · {name}",
+    "loadingProducts": "Loading products…",
+    "noMatch": "No product matches “{search}”.",
+    "noOthers": "No other products.",
+    "step2": "2. Main model or variant",
+    "pickFirst": "Pick a product first.",
+    "loadingProduct": "Loading the product…",
+    "selfImport": "A variant cannot import from itself.",
+    "whatToImport": "What to import",
+    "thisTab": "{block} (this tab)",
+    "how": "How",
+    "copy": "<b>Copy</b> — a separate, editable copy. It becomes Custom text of {main, select, true {the main model} other {{name}}} and stays as it is if the source changes later.",
+    "link": "<b>Link</b> — follows the source: when its text changes, this one changes too. Read only here until you choose Edit as custom.",
+    "overwrite": "This replaces the existing text of {main, select, true {the main model} other {{name}}}: {blocks}.",
+    "errors": {
+      "productsHttp": "Products could not be loaded (HTTP {status}).",
+      "productsFailed": "Products could not be loaded.",
+      "productHttp": "The product could not be loaded (HTTP {status}).",
+      "productFailed": "The product could not be loaded."
+    },
+    "blocker": {
+      "mainTarget": "The main model can only be copied into, not linked.",
+      "mainSource": "A link follows one variant; the main model of a product cannot be linked. Pick one of its variants or copy.",
+      "self": "A variant cannot follow itself.",
+      "unsaved": "This variant is not saved yet. Save the product first, then link to it."
+    }
   }
 }

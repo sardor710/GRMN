@@ -61,6 +61,7 @@ export function shownContent(form: Pick<EditorForm, "specGroups" | "overviewHtml
 export function groupsOf(content: VariantContent | ShownContent): SpecGroup[] {
   if (content.specGroups?.length) return cloneGroups(content.specGroups);
   const rows = (content.specs ?? []).map((item) => ({ label: item.label, value: item.value }));
+  // i18n-ignore: a stored spec group title (data), not interface text.
   return rows.length ? [{ title: "General", items: rows }] : [];
 }
 
@@ -143,13 +144,30 @@ export function importOverwrites(form: EditorForm, targetId: string | null, bloc
   });
 }
 
+/** Why Link is unavailable: the key under `products.importDialog.blocker` in the admin messages. */
+export type LinkBlockerCode = "mainTarget" | "mainSource" | "self" | "unsaved";
+
 /** Why Link is unavailable for this target and source, or null when it is allowed. */
-export function linkBlocker(form: Pick<EditorForm, "variants">, targetId: string | null, source: ImportSource): string | null {
-  if (!findVariant(form, targetId)) return "The main model can only be copied into, not linked.";
-  if (!source.variant) return "A link follows one variant; the main model of a product cannot be linked. Pick one of its variants or copy.";
-  if (source.variant.id === targetId) return "A variant cannot follow itself.";
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(source.variant.id)) return "This variant is not saved yet. Save the product first, then link to it.";
+export function linkBlockerCode(form: Pick<EditorForm, "variants">, targetId: string | null, source: ImportSource): LinkBlockerCode | null {
+  if (!findVariant(form, targetId)) return "mainTarget";
+  if (!source.variant) return "mainSource";
+  if (source.variant.id === targetId) return "self";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(source.variant.id)) return "unsaved";
   return null;
+}
+
+// i18n-ignore: English text for logs and tests; the editor shows `products.importDialog.blocker.<code>` instead.
+const LINK_BLOCKER_TEXT: Record<LinkBlockerCode, string> = {
+  mainTarget: "The main model can only be copied into, not linked.",
+  mainSource: "A link follows one variant; the main model of a product cannot be linked. Pick one of its variants or copy.",
+  self: "A variant cannot follow itself.",
+  unsaved: "This variant is not saved yet. Save the product first, then link to it.",
+};
+
+/** The English text of {@link linkBlockerCode}, or null when Link is allowed. */
+export function linkBlocker(form: Pick<EditorForm, "variants">, targetId: string | null, source: ImportSource): string | null {
+  const code = linkBlockerCode(form, targetId, source);
+  return code ? LINK_BLOCKER_TEXT[code] : null;
 }
 
 /** Applies an import of `blocks` into the target. Copy makes the blocks Custom (a deep copy); Link makes them follow the source variant. */
@@ -165,7 +183,7 @@ export function applyImport(form: EditorForm, targetId: string | null, source: I
     }
     return next;
   }
-  if (mode === "link" && linkBlocker(form, targetId, source)) return form;
+  if (mode === "link" && linkBlockerCode(form, targetId, source)) return form;
   const info = source.variant;
   return patchVariant(form, target.id, (current) => {
     let content = current.content ?? {}, sources = current.contentSources ?? {};

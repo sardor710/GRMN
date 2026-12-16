@@ -184,5 +184,30 @@
       "added": "Added"
     }
   },
-  "activityLink": "Activity"
+  "activityLink": "Activity",
+  "activity": {
+    "back": "← Clients",
+    "title": "Client activity",
+    "intro": "How often each client signed in and which pages they opened while signed in. Visitors who were not signed in are grouped as USER.",
+    "clientsCard": "Clients",
+    "cols": {
+      "client": "Client",
+      "logins": "Logins",
+      "pages": "Pages opened",
+      "products": "Product pages",
+      "lastSeen": "Last seen"
+    },
+    "empty": "No signed-in client activity in this period.",
+    "anonymousName": "USER",
+    "anonymousFull": "USER (not signed in)",
+    "notSignedIn": "Not signed in · {visitors, plural, one {# visitor} other {# visitors}} · {visits, plural, one {# visit} other {# visits}}",
+    "pagesTitle": "Pages opened — {name}",
+    "close": "Close",
+    "noPages": "No pages opened in this period.",
+    "product": "Product",
+    "truncated": "Showing the latest {count} pages. Narrow the date range to see earlier ones.",
+    "home": "Home page",
+    "clientFallback": "Client",
+    "needsPostgres": "Client activity needs the PostgreSQL backend (CMS_BACKEND=postgres)."
+  }
 }

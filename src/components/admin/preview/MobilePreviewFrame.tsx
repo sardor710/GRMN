@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/admin/ui";
 import { IPHONE_17_PRO_MAX } from "./device";
@@ -18,7 +19,8 @@ export interface MobilePreviewFrameProps {
 }
 
 /** A phone-shaped frame showing `src` at the iPhone 17 Pro Max viewport, scaled down to fit its container. */
-export function MobilePreviewFrame({ src, title, reloadKey = 0, emptyMessage = "Nothing to preview yet" }: MobilePreviewFrameProps) {
+export function MobilePreviewFrame({ src, title, reloadKey = 0, emptyMessage }: MobilePreviewFrameProps) {
+  const t = useTranslations("preview");
   const [nonce, setNonce] = useState(0);
   const [scale, setScale] = useState(1);
   const box = useRef<HTMLDivElement | null>(null);
@@ -44,7 +46,7 @@ export function MobilePreviewFrame({ src, title, reloadKey = 0, emptyMessage = "
           >
             <div className="relative h-full w-full overflow-hidden rounded-[52px] bg-white">
               {src === null ? (
-                <p className="flex h-full items-center justify-center px-10 text-center text-[15px] text-[#808080]">{emptyMessage}</p>
+                <p className="flex h-full items-center justify-center px-10 text-center text-[15px] text-[#808080]">{emptyMessage ?? t("frame.emptyDefault")}</p>
               ) : (
                 <iframe
                   key={`${reloadKey}:${nonce}`}
@@ -62,7 +64,7 @@ export function MobilePreviewFrame({ src, title, reloadKey = 0, emptyMessage = "
       </div>
       <Button type="button" variant="outline" size="sm" onClick={() => setNonce((value) => value + 1)} disabled={src === null}>
         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-        Reload
+        {t("frame.reload")}
       </Button>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, CheckCircle2, Smartphone, X } from "lucide-react";
 import type { CMSBlog } from "@/lib/cms/types";
 import { writeAdminRecord } from "@/lib/admin-collection";
@@ -21,11 +22,7 @@ import {
   type BlogForm, type BlogStatusValue, type BlogTab,
 } from "./blog-form";
 
-const TABS: { id: BlogTab; label: string }[] = [
-  { id: "general", label: "General" },
-  { id: "body", label: "Body" },
-  { id: "seo", label: "SEO" },
-];
+const TABS: BlogTab[] = ["general", "body", "seo"];
 const REQUIRED_OVERLAY_FIELDS = ["title", "content"] as const;
 
 interface BlogEditorProps {
@@ -40,6 +37,7 @@ interface BlogEditorProps {
 
 /** Full-screen blog editor (plan M3): General / Body / SEO, EN-RU-KZ, private link, mobile preview, dirty guard. */
 export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorProps) {
+  const t = useTranslations("blog");
   const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<BlogForm>(() => (blog ? blogToForm(blog) : blankBlogForm()));
@@ -62,9 +60,9 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
   const replaced = useCallback(() => setGeneration((value) => value + 1), []);
 
   const requestClose = useCallback(() => {
-    if (dirty && !window.confirm("Discard your unsaved changes to this post?")) return;
+    if (dirty && !window.confirm(t("shell.discardConfirm"))) return;
     onClose();
-  }, [dirty, onClose]);
+  }, [dirty, onClose, t]);
 
   // Scroll lock and initial focus, restored on close.
   useEffect(() => {
@@ -101,7 +99,7 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
   const save = async (status?: BlogStatusValue) => {
     const problem = validateBlogForm(form);
     if (problem) {
-      setError(problem.message);
+      setError(problem.params ? t(`validation.${problem.code}`, problem.params) : t(`validation.${problem.code}`));
       jumpTo(problem.tab, problem.field);
       return;
     }
@@ -110,7 +108,7 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
     try {
       const response = await writeAdminRecord(fetch, "blogs", formToPayload(form, status ?? form.status));
       const stored = response.blog as CMSBlog | undefined;
-      if (!stored?.id) throw new Error("The server did not return the saved post. Reload the list and check it.");
+      if (!stored?.id) throw new Error(t("shell.noSavedPost"));
       const next = blogToForm(stored);
       // The server sanitizes the body: re-mount the editor only when what it stored differs from what was typed.
       if (next.content !== form.content || JSON.stringify(next.translations) !== JSON.stringify(form.translations)) setGeneration((value) => value + 1);
@@ -121,7 +119,7 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
       setSavedCount((count) => count + 1);
       onSaved();
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : "The post could not be saved.";
+      const message = failure instanceof Error ? failure.message : t("shell.saveFailed");
       setError(message);
       const where = problemFromServerMessage(message);
       if (where) jumpTo(where.tab, undefined, where.locale);
@@ -139,55 +137,55 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
     kk: translationStatus({ translations: form.translations }, "kk", BLOG_SPEC, REQUIRED_OVERLAY_FIELDS),
   }), [form.translations]);
 
-  const heading = form.title.trim() || (isNew ? "New post" : "Untitled post");
+  const heading = form.title.trim() || (isNew ? t("shell.newPost") : t("shell.untitledPost"));
   const savedStatus = saved?.status ?? "draft";
 
   return (
     <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 flex flex-col bg-[#f7f7f7] font-sans text-black outline-none">
       <header className="flex shrink-0 items-center gap-3 border-b border-[#d9d9d9] bg-white px-3 py-2.5 sm:px-5">
-        <Button size="icon" variant="ghost" onClick={requestClose} aria-label="Close editor" className="-ml-1"><X className="h-5 w-5" /></Button>
+        <Button size="icon" variant="ghost" onClick={requestClose} aria-label={t("shell.closeEditor")} className="-ml-1"><X className="h-5 w-5" /></Button>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] uppercase tracking-[0.06em] text-[#666]">{isNew ? "New post" : "Edit post"}</p>
+          <p className="text-[11px] uppercase tracking-[0.06em] text-[#666]">{isNew ? t("shell.newPost") : t("shell.editPost")}</p>
           <div className="flex min-w-0 items-center gap-2">
             <h2 id={titleId} className="g-heading truncate text-[22px] uppercase leading-tight tracking-[0.02em] sm:text-[26px]">{heading}</h2>
             <StatusBadge status={form.status} className="hidden sm:inline-flex" />
             {dirty && (
               <span className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-[#8a6100] md:inline-flex" role="status">
-                <span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> Unsaved changes
+                <span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> {t("shell.unsavedChanges")}
               </span>
             )}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)} aria-label="Mobile preview">
+          <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)} aria-label={t("shell.mobilePreview")}>
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Mobile</span>
+            <span className="hidden md:inline">{t("shell.mobile")}</span>
           </Button>
-          <span title={isNew ? "Save the post first to create a private link." : undefined}>
+          <span title={isNew ? t("shell.saveFirstForLink") : undefined}>
             <ShareLinkButton kind="blog" id={saved?.id ?? null} status={savedStatus} />
           </span>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <nav aria-label="Editor sections" className="shrink-0 border-b border-[#d9d9d9] bg-white lg:w-56 lg:border-b-0 lg:border-r">
+        <nav aria-label={t("shell.sections")} className="shrink-0 border-b border-[#d9d9d9] bg-white lg:w-56 lg:border-b-0 lg:border-r">
           <ul className="flex overflow-x-auto lg:flex-col lg:overflow-visible lg:py-3" role="tablist" aria-orientation="horizontal">
             {TABS.map((item) => {
-              const active = tab === item.id;
+              const active = tab === item;
               return (
-                <li key={item.id} className="shrink-0">
+                <li key={item} className="shrink-0">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setTab(item.id)}
+                    onClick={() => setTab(item)}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 whitespace-nowrap px-4 py-3 text-left text-[13px] font-semibold uppercase tracking-[0.04em] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black lg:py-2.5",
                       "border-b-4 lg:border-b-0 lg:border-l-4",
                       active ? "border-black bg-[#f7f7f7] text-black" : "border-transparent text-[#666] hover:text-black",
                     )}
                   >
-                    {item.label}
+                    {t(`shell.tabs.${item}`)}
                   </button>
                 </li>
               );
@@ -214,26 +212,26 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
             {error ? (
               <p role="alert" className="flex items-start gap-2 text-[#a30d28]"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{error}</span></p>
             ) : dirty ? (
-              <p className="flex items-center gap-2 text-[#8a6100]"><span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> Unsaved changes</p>
+              <p className="flex items-center gap-2 text-[#8a6100]"><span data-status-dot className="h-2 w-2 rounded-none bg-[#f0b800]" aria-hidden="true" /> {t("shell.unsavedChanges")}</p>
             ) : justSaved || !isNew ? (
-              <p className="flex items-center gap-2 text-[#4d5900]"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Saved{saved?.version ? ` · version ${saved.version}` : ""}</p>
+              <p className="flex items-center gap-2 text-[#4d5900]"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {saved?.version ? t("shell.savedVersion", { version: saved.version }) : t("shell.saved")}</p>
             ) : (
-              <p className="text-[#666]">Not saved yet.</p>
+              <p className="text-[#666]">{t("shell.notSaved")}</p>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button variant="ghost" onClick={requestClose}>{dirty ? "Cancel" : "Close"}</Button>
+            <Button variant="ghost" onClick={requestClose}>{dirty ? t("shell.cancel") : t("shell.close")}</Button>
             {form.status === "draft" && (
-              <Button variant="outline" onClick={() => void save("published")} loading={saving} disabled={saving}>Save &amp; publish</Button>
+              <Button variant="outline" onClick={() => void save("published")} loading={saving} disabled={saving}>{t("shell.saveAndPublish")}</Button>
             )}
             <Button variant="primary" onClick={() => void save()} loading={saving} disabled={saving || (!dirty && !isNew)}>
-              {saving ? "Saving" : isNew ? "Create post" : "Save changes"}
+              {saving ? t("shell.saving") : isNew ? t("shell.createPost") : t("shell.saveChanges")}
             </Button>
           </div>
         </div>
       </footer>
 
-      <EditorDialog open={previewOpen} onClose={() => setPreviewOpen(false)} title="Mobile preview" subtitle="How the saved post looks on a phone">
+      <EditorDialog open={previewOpen} onClose={() => setPreviewOpen(false)} title={t("shell.mobilePreview")} subtitle={t("shell.previewSubtitle")}>
         <BlogPreviewPanel blogId={saved?.id ?? null} status={savedStatus} slug={saved?.slug ?? ""} savedCount={savedCount} />
       </EditorDialog>
     </div>

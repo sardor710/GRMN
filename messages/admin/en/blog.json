@@ -82,7 +82,9 @@
     "hint": "Pictures: upload, paste or drag in. Video: paste a YouTube link.",
     "loading": "Loading editor…",
     "fallback": "The editor could not start ({message}). You can still edit the body as HTML below.",
-    "bodyRequired": "Write the article body before saving."
+    "bodyRequired": "Write the article body before saving.",
+    "wrapText": "Wrap text",
+    "breakText": "Break text"
   },
   "cover": {
     "upload": "Upload picture",
@@ -92,5 +94,104 @@
     "path": "Cover picture path or URL",
     "hint": "One picture, used as the blog card thumbnail and at the top of the article. JPEG, PNG, WebP or AVIF, up to 10 MB; wide (16:9) pictures look best.",
     "failed": "The picture could not be uploaded."
+  },
+  "shell": {
+    "closeEditor": "Close editor",
+    "newPost": "New post",
+    "editPost": "Edit post",
+    "untitledPost": "Untitled post",
+    "unsavedChanges": "Unsaved changes",
+    "mobile": "Mobile",
+    "mobilePreview": "Mobile preview",
+    "previewSubtitle": "How the saved post looks on a phone",
+    "saveFirstForLink": "Save the post first to create a private link.",
+    "sections": "Editor sections",
+    "saved": "Saved",
+    "savedVersion": "Saved · version {version}",
+    "notSaved": "Not saved yet.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "saveAndPublish": "Save & publish",
+    "saving": "Saving",
+    "createPost": "Create post",
+    "saveChanges": "Save changes",
+    "discardConfirm": "Discard your unsaved changes to this post?",
+    "noSavedPost": "The server did not return the saved post. Reload the list and check it.",
+    "saveFailed": "The post could not be saved.",
+    "tabs": {
+      "general": "General",
+      "body": "Body",
+      "seo": "SEO"
+    }
+  },
+  "validation": {
+    "title": "Add a title.",
+    "slug": "The URL may use letters, digits, - and _ only (up to 200 characters).",
+    "excerpt": "Add a short excerpt for cards and social previews.",
+    "excerptLong": "The excerpt is longer than {limit} characters.",
+    "body": "Write the article body."
+  },
+  "general": {
+    "sections": {
+      "article": "Article",
+      "publishing": "Publishing",
+      "cover": "Cover"
+    },
+    "labels": {
+      "title": "Title",
+      "url": "URL",
+      "excerpt": "Excerpt",
+      "status": "Status",
+      "publishedOn": "Published on",
+      "author": "Author",
+      "readingTime": "Reading time",
+      "category": "Category",
+      "cover": "Cover"
+    },
+    "titlePlaceholder": "e.g. How to train for your first marathon with Garmin",
+    "urlLocked": "The URL of a saved article cannot change.",
+    "urlAuto": "Built from the title until you edit it.",
+    "slugPlaceholder": "made-from-the-title",
+    "publicAddress": "Public address:",
+    "excerptCount": "{count} / {limit} characters. Shown on blog cards and in social previews.",
+    "excerptPlaceholder": "Short teaser paragraph…",
+    "draftHidden": "Draft (hidden)",
+    "published": "Published",
+    "draftNote": "Drafts are not on the storefront; use the Share link to show one to the team.",
+    "publishedOnHint": "Set by the server the first time the article goes live.",
+    "notPublishedYet": "Not published yet",
+    "readingEstimated": "Estimated from the body ({minutes} min at 200 words per minute).",
+    "readingManual": "Typed by hand.",
+    "useEstimate": "Use the estimate",
+    "coverPlaceholder": "/images/blog/triathlon.jpg"
+  },
+  "bodyTab": {
+    "title": "Article body",
+    "titleLocale": "Article body ({locale})",
+    "descriptionEn": "Headings, lists, tables, images and YouTube videos. Scripts, styles and other embeds are removed when you save.",
+    "descriptionOther": "Empty falls back to the English body on the storefront.",
+    "copyEnglish": "Copy from English",
+    "counts": "{words, plural, one {# word} other {# words}} · {characters, plural, one {# character} other {# characters}}"
+  },
+  "seoTab": {
+    "title": "Search and sharing",
+    "titleLocale": "Search and sharing ({locale})",
+    "fallback": "Empty falls back to the English values."
+  },
+  "preview": {
+    "language": "Preview language",
+    "note": "Shows the saved version. Save to refresh.",
+    "frameTitle": "Mobile preview of the blog post",
+    "emptyNothing": "Nothing to preview yet",
+    "emptySave": "Save the post first to preview it on a phone.",
+    "emptyLink": "No private link yet. Create one in the panel above.",
+    "emptySlug": "Post slug missing"
+  },
+  "category": {
+    "label": "Category",
+    "hintNew": "\"{name}\" is new: it is created when you save.",
+    "hintPick": "Pick an existing category or type a new one.",
+    "placeholder": "Running & Fitness",
+    "existing": "Existing categories"
   }
 }

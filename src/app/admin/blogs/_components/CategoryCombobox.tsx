@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { useTranslations } from "next-intl";
 import { Field } from "@/components/admin/product-editor/Field";
 import { inputClass } from "@/components/admin/product-editor/shared";
 
@@ -9,22 +10,23 @@ import { inputClass } from "@/components/admin/product-editor/shared";
  * (GET /api/admin/blogs/categories); typing a new name creates it when the post is saved.
  */
 export function CategoryCombobox({ value, suggestions, onChange }: { value: string; suggestions: string[]; onChange: (category: string) => void }) {
+  const t = useTranslations("blog");
   const inputId = useId();
   const listId = useId();
   const trimmed = value.trim();
   const known = suggestions.some((item) => item.toLowerCase() === trimmed.toLowerCase());
   return (
     <Field
-      label="Category"
+      label={t("category.label")}
       htmlFor={inputId}
-      hint={trimmed && !known ? `"${trimmed}" is new: it is created when you save.` : "Pick an existing category or type a new one."}
+      hint={trimmed && !known ? t("category.hintNew", { name: trimmed }) : t("category.hintPick")}
     >
-      <input id={inputId} list={listId} className={inputClass} value={value} maxLength={120} autoComplete="off" placeholder="Running & Fitness" onChange={(event) => onChange(event.target.value)} />
+      <input id={inputId} list={listId} className={inputClass} value={value} maxLength={120} autoComplete="off" placeholder={t("category.placeholder")} onChange={(event) => onChange(event.target.value)} />
       <datalist id={listId}>
         {suggestions.map((item) => <option key={item} value={item} />)}
       </datalist>
       {suggestions.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Existing categories">
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("category.existing")}>
           {suggestions.slice(0, 8).map((item) => (
             <button
               key={item}

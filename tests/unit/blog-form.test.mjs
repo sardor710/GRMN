@@ -75,6 +75,7 @@ test("validation jumps to the tab of the first problem", () => {
   assert.equal(validateBlogForm(valid({ excerpt: "" }))?.field, "blog-excerpt");
   assert.equal(validateBlogForm(valid({ excerpt: "x".repeat(1001) }))?.tab, "general");
   assert.deepEqual([validateBlogForm(valid({ content: "<p> </p>" }))?.tab, validateBlogForm(valid({ content: "<p></p>" }))?.field], ["body", "blog-body"]);
+  assert.deepEqual([validateBlogForm(valid({ title: " " }))?.code, validateBlogForm(valid({ excerpt: "x".repeat(1001) }))?.code, validateBlogForm(valid({ content: "<p></p>" }))?.code], ["title", "excerptLong", "body"]);
   assert.equal(validateBlogForm(valid()), null);
   assert.equal(validateBlogForm(valid({ content: '<figure class="image"><img src="/uploads/blog/a.jpg"></figure>' })), null);
   assert.equal(hasBodyContent("<p>&nbsp;</p>"), false);

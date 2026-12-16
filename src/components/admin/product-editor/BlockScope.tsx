@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, Link2, PencilLine, Undo2, Download } from "lucide-react";
 import { Button } from "@/components/admin/ui";
 import { OverviewContent } from "@/components/product/OverviewContent";
@@ -9,7 +10,6 @@ import type { ProductVariant } from "@/lib/cms/types";
 import { ImportContentDialog } from "./ImportContentDialog";
 import { VariantSwitcher, variantDisplayName } from "./VariantSwitcher";
 import {
-  BLOCK_LABELS,
   activeTarget,
   blockHasContent,
   blockState,
@@ -44,24 +44,24 @@ export interface BlockScopeState {
  * preview. Children render the editor for the main model or a Custom block.
  */
 export function BlockScope({ editor, block, children }: { editor: ProductEditorState; block: ContentBlock; children: (scope: BlockScopeState) => ReactNode }) {
+  const t = useTranslations("products");
   const { form, update, contentTarget, setContentTarget } = editor;
   const [importOpen, setImportOpen] = useState(false);
   const targetId = activeTarget(form, contentTarget);
   const variant = findVariant(form, targetId);
   const state: BlockState = variant ? blockState(variant, block) : { kind: "main" };
   const shown = shownContent(form, targetId);
-  const label = BLOCK_LABELS[block];
-  const name = variant ? variantDisplayName(form.options, variant) : "the main model";
+  const blockLower = t(`contentScope.blockLower.${block}`);
+  const name = variant ? variantDisplayName(form.options, variant, t("contentScope.variantFallback")) : "";
   const scope: BlockScopeState = { targetId, variant, state, editable: !variant || state.kind === "custom", shown, scopeKey: `${targetId ?? "main"}:${variant ? state.kind : "main"}` };
 
   const note = (item: ProductVariant) => {
     const kind = blockState(item, block);
-    return kind.kind === "custom" ? "custom" : kind.kind === "linked" ? "linked" : kind.missing ? "link lost" : "";
+    return kind.kind === "custom" ? t("contentScope.note.custom") : kind.kind === "linked" ? t("contentScope.note.linked") : kind.missing ? t("contentScope.note.lost") : "";
   };
   const useMain = () => {
     if (!variant) return;
-    const loses = state.kind === "custom" ? "Its own text will be deleted when you save." : "The link will be removed.";
-    if (state.kind !== "main" && !window.confirm(`Use the main model's ${label.toLowerCase()} for ${name}? ${loses}`)) return;
+    if (state.kind !== "main" && !window.confirm(t(state.kind === "custom" ? "contentScope.confirmUseMainCustom" : "contentScope.confirmUseMainLinked", { block: blockLower, name }))) return;
     update((previous) => resetToMain(previous, variant.id, block));
   };
   const toCustom = (start: "shown" | "blank") => { if (variant) update((previous) => makeCustom(previous, variant.id, block, start)); };
@@ -84,14 +84,14 @@ export function BlockScope({ editor, block, children }: { editor: ProductEditorS
             />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#333]">
-              <p>Editing the <strong>main model</strong>. Variants without their own {label.toLowerCase()} show this text.</p>
-              <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Download className="h-3.5 w-3.5" aria-hidden="true" /> Import from…</Button>
+              <p>{t.rich("contentScope.editingMain", { block: blockLower, b: (chunks) => <strong>{chunks}</strong> })}</p>
+              <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Download className="h-3.5 w-3.5" aria-hidden="true" /> {t("contentScope.importFrom")}</Button>
             </div>
           )}
         </div>
       )}
       {form.variants.length === 0 && (
-        <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Download className="h-3.5 w-3.5" aria-hidden="true" /> Import from…</Button></div>
+        <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Download className="h-3.5 w-3.5" aria-hidden="true" /> {t("contentScope.importFrom")}</Button></div>
       )}
       {scope.editable ? children(scope) : (
         <ReadOnlyBlock block={block} content={shown} state={state} onEdit={() => toCustom("shown")} />
@@ -105,43 +105,45 @@ function SourceBar({ block, state, name, mainEmpty, onUseMain, onMakeCustom, onB
   block: ContentBlock; state: BlockState; name: string; mainEmpty: boolean;
   onUseMain: () => void; onMakeCustom: () => void; onBlank: () => void; onImport: () => void;
 }) {
-  const label = BLOCK_LABELS[block];
+  const t = useTranslations("products");
+  const blockLower = t(`contentScope.blockLower.${block}`);
   const link = state.link;
   return (
     <div className="space-y-2 border-t border-[#e5e5e5] pt-3" data-source-bar={state.kind}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 text-[13px] text-black" aria-live="polite">
-          <span className="font-bold">Source: </span>
-          {state.kind === "main" && !state.missing && <>Main model{mainEmpty ? " (it has no text yet)" : ""}</>}
-          {state.kind === "main" && state.missing && <>Main model (the linked variant was removed)</>}
-          {state.kind === "custom" && <>Custom — written for {name}</>}
+          <span className="font-bold">{t("contentScope.source")} </span>
+          {state.kind === "main" && !state.missing && <>{mainEmpty ? t("contentScope.sourceMainEmpty") : t("contentScope.sourceMain")}</>}
+          {state.kind === "main" && state.missing && <>{t("contentScope.sourceMainRemoved")}</>}
+          {state.kind === "custom" && <>{t("contentScope.sourceCustom", { name })}</>}
           {state.kind === "linked" && link && (
-            <><Link2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />Linked to <strong>{link.title || link.sku}</strong> · {link.sku} · {link.productName}</>
+            <><Link2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />{t.rich("contentScope.sourceLinked", { title: link.title || link.sku, sku: link.sku, product: link.productName, b: (chunks) => <strong>{chunks}</strong> })}</>
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {state.kind !== "custom" && <Button size="sm" variant="secondary" onClick={onMakeCustom}><PencilLine className="h-3.5 w-3.5" aria-hidden="true" /> Make custom</Button>}
-          {state.kind !== "main" && <Button size="sm" variant="outline" onClick={onUseMain}><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Use main model</Button>}
-          <Button size="sm" variant="outline" onClick={onImport}><Download className="h-3.5 w-3.5" aria-hidden="true" /> Import from…</Button>
+          {state.kind !== "custom" && <Button size="sm" variant="secondary" onClick={onMakeCustom}><PencilLine className="h-3.5 w-3.5" aria-hidden="true" /> {t("contentScope.makeCustom")}</Button>}
+          {state.kind !== "main" && <Button size="sm" variant="outline" onClick={onUseMain}><Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> {t("contentScope.useMain")}</Button>}
+          <Button size="sm" variant="outline" onClick={onImport}><Download className="h-3.5 w-3.5" aria-hidden="true" /> {t("contentScope.importFrom")}</Button>
         </div>
       </div>
       {state.missing && (
         <p role="alert" className="flex items-start gap-2 bg-[#fff8db] px-3 py-2 text-[12px] text-[#5c4300]">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>The variant this {label.toLowerCase()} followed was deleted, so the main model&apos;s text is shown. Make it custom, import again, or keep the main model.</span>
+          <span>{t("contentScope.lostWarning", { block: blockLower })}</span>
         </p>
       )}
       {state.kind === "main" && !state.missing && (
-        <p className="text-[12px] text-[#666]">This variant has no {label.toLowerCase()} of its own. Make it custom, or import from another model to copy or follow its text.</p>
+        <p className="text-[12px] text-[#666]">{t("contentScope.noOwn", { block: blockLower })}</p>
       )}
       {state.kind === "custom" && (
-        <p className="text-[12px] text-[#666]">Changes here affect only {name}. <button type="button" className="underline hover:text-black" onClick={onBlank}>Start from blank</button></p>
+        <p className="text-[12px] text-[#666]">{t.rich("contentScope.customNote", { name, blank: (chunks) => <button type="button" className="underline hover:text-black" onClick={onBlank}>{chunks}</button> })}</p>
       )}
     </div>
   );
 }
 
 function ReadOnlyBlock({ block, content, state, onEdit }: { block: ContentBlock; content: ShownContent; state: BlockState; onEdit: () => void }) {
+  const t = useTranslations("products");
   const overview = useMemo(() => previewSafeHtml(content.overviewHtml), [content.overviewHtml]);
   const groups = groupsOf(content).filter((group) => group.items.length);
   const empty = !blockHasContent(content, block);
@@ -149,12 +151,12 @@ function ReadOnlyBlock({ block, content, state, onEdit }: { block: ContentBlock;
     <div className="border border-dashed border-[#bfbfbf] bg-[#fafafa] p-4" data-readonly-block={block}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] font-bold uppercase tracking-[0.04em] text-[#595959]">
-          {state.kind === "linked" ? "Linked — follows its source (read only)" : "Same as main model (read only)"}
+          {state.kind === "linked" ? t("contentScope.readOnlyLinked") : t("contentScope.readOnlySame")}
         </p>
-        <Button size="sm" variant="primary" onClick={onEdit}><PencilLine className="h-3.5 w-3.5" aria-hidden="true" /> Edit as custom</Button>
+        <Button size="sm" variant="primary" onClick={onEdit}><PencilLine className="h-3.5 w-3.5" aria-hidden="true" /> {t("contentScope.editAsCustom")}</Button>
       </div>
       {empty ? (
-        <p className="text-[13px] text-[#666]">There is no {BLOCK_LABELS[block].toLowerCase()} text to show yet.</p>
+        <p className="text-[13px] text-[#666]">{t("contentScope.noText", { block: t(`contentScope.blockLower.${block}`) })}</p>
       ) : block === "overview" ? (
         <OverviewContent html={overview} />
       ) : block === "specs" ? (

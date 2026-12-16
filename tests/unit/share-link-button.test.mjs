@@ -7,7 +7,8 @@ const source = readFileSync("src/components/admin/preview/ShareLinkButton.tsx", 
 
 test("exports ShareLinkButton, labelled 'Share link', wrapping PreviewLinkPanel with kind/id/status/lang", () => {
   assert.match(source, /export function ShareLinkButton\(/);
-  assert.match(source, /aria-label="Share link"/);
+  assert.match(source, /aria-label=\{t\("share\.label"\)\}/);
+  assert.equal(JSON.parse(readFileSync("messages/admin/en/preview.json", "utf8")).share.label, "Share link");
   assert.match(source, /<PreviewLinkPanel kind=\{kind\} id=\{id\} status=\{status\} lang=\{lang\} \/>/);
 });
 
