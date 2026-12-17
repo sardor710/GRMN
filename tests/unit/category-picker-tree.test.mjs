@@ -170,3 +170,8 @@ test("edge: 200 categories build in one pass without scanning the taxonomy per n
   assert.ok(reads <= 3, `taxonomy iterated ${reads} times`);
   assert.deepEqual(keys(picker.other), ["ghost", "stray"], "only categories no longer linked remain; the 200 listed ones are not repeated");
 });
+
+test("the watch-series folder is not offered as a category", () => {
+  const picker = buildCategoryPickerTree(fixture(), [...taxonomy(), { key: "watch-series", name: "Watch series", kind: "group", parentKey: null, position: 99, navVisible: false }]);
+  assert.ok(!keys(picker.other).includes("watch-series"));
+});

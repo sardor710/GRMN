@@ -61,7 +61,8 @@ export function buildCategoryPickerTree(tree: CategoryTree, taxonomy: readonly T
 
   const other: PickerNode[] = [];
   for (const node of [...taxonomy].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))) {
-    if (placed.has(node.key)) continue;
+    // The series root is only the folder of the Series section, never a category a product is filed under.
+    if (placed.has(node.key) || node.key === "watch-series") continue;
     other.push({ key: node.key, name: node.name, kind: node.kind, hidden: !node.navVisible, productCount: counts.get(node.key) ?? 0 });
   }
   return { menu, accessories, series, other };

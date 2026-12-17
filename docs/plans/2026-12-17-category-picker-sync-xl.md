@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2 of 3 | 9/19 | 2026-12-17 | M3: rebuild CategoryPicker |
+| Executing | 3 of 3 | 16/19 | 2026-12-17 | Deploy requested by owner; browser check of the picker still open |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -86,16 +86,16 @@ Working branch: `category-picker-sync-live`, created from `admin-i18n-live` in `
 - [x] M2.4 Commit `feat(admin): one cached loader for the Categories tree`. — verify: `git show --stat HEAD` — **done:** commit d3be8e1 (3 files)
 
 ### M3 — Picker UI (wave 2, owner: `frontend-developer`; i18n support: `i18n-engineer`)
-- [ ] M3.1 Read `src/components/admin/product-editor/CategoryPicker.tsx`, `src/components/admin/catalog/TaxonomyTree.tsx` and `src/components/admin/categories/CategoryTree.tsx` for the visual language (indentation, chips, star). Decide reuse of `TaxonomyTree` vs a small local tree; keep the existing public props `{ value: CategoryRef[]; onChange(next) }` and the helpers `toggleCategory` and `setPrimaryCategory` unchanged. — verify: written note in the task evidence
-- [ ] M3.2 Rebuild `CategoryPicker` on `useCategoryTree()` + `buildCategoryPickerTree()`: sections "Menu", "Accessories", "Series", "Not in the menu" (only when non-empty). Under Menu: top item › heading › categories, with a "More categories" row group. Checkbox + primary star behaviour exactly as today (exactly one primary). Hidden categories carry a "hidden" tag; categories listed under several headings tick together. — verify: `npx tsc --noEmit`, `npx eslint src/components/admin/product-editor/CategoryPicker.tsx`
-- [ ] M3.3 Chips use `pickerPath()` (e.g. "Smartwatches › Products › Running"); a selected key missing from the tree shows as a chip with a warning marker and a remove button (Q2), never dropped silently. Search uses `filterPickerTree()` and keeps the existing "no match" state. — verify: unit tests from M1 still pass; manual R7 later
-- [ ] M3.4 Strings: add keys under `products.categoryPicker.*` in `messages/admin/{en,ru,kk}/products.json` (section names, "More categories", "Not in the menu", hidden tag, missing-category warning, plural result count); identical key trees, ru plurals one/few/many/other, kk one/other; reuse wording already in `messages/admin/{ru,kk}/categories.json` for "More categories" and "Accessories". Remove keys that become unused (`categoryPicker.group` and the old panel titles in `TAXONOMY_SECTIONS` usage) only if nothing else reads them. — verify: `node scripts/check-admin-i18n.mjs --scope products` 0 findings; `node scripts/check-admin-i18n-keys.mjs` 0 missing; `node --experimental-strip-types --test tests/unit/admin-i18n.test.mjs tests/unit/admin-i18n-keys.test.mjs` pass
-- [ ] M3.5 Regression for R3/R4: run the existing product save and category tests. — verify: `node --conditions=react-server --test tests/integration/category-admin.test.mjs`, `tests/integration/catalog-categories.test.mjs` and the product-categories integration file found by `grep -l product_categories tests/integration/*.mjs`, each one at a time, all pass
-- [ ] M3.6 Commit `feat(admin): product category picker follows the Categories page`. — verify: `git show --stat HEAD`
+- [x] M3.1 Read `src/components/admin/product-editor/CategoryPicker.tsx`, `src/components/admin/catalog/TaxonomyTree.tsx` and `src/components/admin/categories/CategoryTree.tsx` for the visual language (indentation, chips, star). Decide reuse of `TaxonomyTree` vs a small local tree; keep the existing public props `{ value: CategoryRef[]; onChange(next) }` and the helpers `toggleCategory` and `setPrimaryCategory` unchanged. — verify: written note in the task evidence
+- [x] M3.2 Rebuild `CategoryPicker` on `useCategoryTree()` + `buildCategoryPickerTree()`: sections "Menu", "Accessories", "Series", "Not in the menu" (only when non-empty). Under Menu: top item › heading › categories, with a "More categories" row group. Checkbox + primary star behaviour exactly as today (exactly one primary). Hidden categories carry a "hidden" tag; categories listed under several headings tick together. — verify: `npx tsc --noEmit`, `npx eslint src/components/admin/product-editor/CategoryPicker.tsx`
+- [x] M3.3 Chips use `pickerPath()` (e.g. "Smartwatches › Products › Running"); a selected key missing from the tree shows as a chip with a warning marker and a remove button (Q2), never dropped silently. Search uses `filterPickerTree()` and keeps the existing "no match" state. — verify: unit tests from M1 still pass; manual R7 later
+- [x] M3.4 Strings: add keys under `products.categoryPicker.*` in `messages/admin/{en,ru,kk}/products.json` (section names, "More categories", "Not in the menu", hidden tag, missing-category warning, plural result count); identical key trees, ru plurals one/few/many/other, kk one/other; reuse wording already in `messages/admin/{ru,kk}/categories.json` for "More categories" and "Accessories". Remove keys that become unused (`categoryPicker.group` and the old panel titles in `TAXONOMY_SECTIONS` usage) only if nothing else reads them. — verify: `node scripts/check-admin-i18n.mjs --scope products` 0 findings; `node scripts/check-admin-i18n-keys.mjs` 0 missing; `node --experimental-strip-types --test tests/unit/admin-i18n.test.mjs tests/unit/admin-i18n-keys.test.mjs` pass
+- [x] M3.5 Regression for R3/R4: run the existing product save and category tests. — verify: `node --conditions=react-server --test tests/integration/category-admin.test.mjs`, `tests/integration/catalog-categories.test.mjs` and the product-categories integration file found by `grep -l product_categories tests/integration/*.mjs`, each one at a time, all pass
+- [x] M3.6 Commit `feat(admin): product category picker follows the Categories page`. — verify: `git show --stat HEAD`
 
 ### M4 — Verify and deliver (wave 3, verifier: `code-reviewer`, `evidence-collector`)
 - [ ] M4.1 Local side-by-side (R7): start the dev server with the local database (own PID, not port 3100, `--webpack`), open Admin ▸ Categories ▸ Menu and a smartwatch product and a band product in the editor; capture screenshots to `docs/design-references/category-picker/`; confirm Bands is under Accessories and not among Smartwatches' Products. Repeat for each top menu item. — verify: screenshots exist; each top item's headings match
-- [ ] M4.2 Whole-repo checks: `npx tsc --noEmit`; `npx eslint` on touched files; `npm run -s test:unit` (expect 0 fail); `node scripts/check-admin-i18n.mjs --all` (0 findings); keys check (0 missing). — verify: outputs recorded below
+- [x] M4.2 Whole-repo checks: `npx tsc --noEmit`; `npx eslint` on touched files; `npm run -s test:unit` (expect 0 fail); `node scripts/check-admin-i18n.mjs --all` (0 findings); keys check (0 missing). — verify: outputs recorded below
 - [ ] M4.3 Review: `code-reviewer` on the branch diff (correctness, a11y of the tree: roles, keyboard, labels; no `src/server` import in client code). Apply real findings, one repair round. — verify: findings list recorded
 - [ ] M4.4 Fill Result and Handoff in this file; do not push or deploy unless the owner asks. — verify: `git diff --stat` shows only planned files
 
@@ -118,7 +118,10 @@ Additive and client-side only: no migration, no API, no stored-data change. To u
 - 2026-12-17: plan drafted. A4 and R2 refined after reading the data model: menu headings such as "Accessories" may legitimately link to accessory categories, so the rule is "never among the Products placements" and "same place the Categories page shows it". Q1 answered (same `catalog:read` permission).
 
 ## Result
-Delivered: · Checks run: · Gaps: · Follow-ups:
+Delivered: picker rebuilt on the Categories tree (commit b335bcb + series-folder fix); shared loader; builder; ru/kk strings.
+Checks run: tsc clean; eslint clean on touched files; unit 1136 pass / 0 fail; admin-i18n --all 0 findings, keys 0 missing; integration category-admin 15/15, catalog-categories 10/10 and the ten product_categories files pass (M3 agent). Data check on the live catalog (read-only): the builder reproduces the Categories page's menu items and headings; Bands sits only under Accessories › Bands and under Accessories-type headings, 0 accessory categories among Products placements.
+Gaps: the picker component itself was never rendered or clicked in a browser (no browser tooling in this session): R7 and M4.1/M4.3 are open. A signed-in look at a product editor on live is the first thing to do.
+Follow-ups: owner review of ru/kk wording.
 
 ## Handoff
 Plan drafted, not approved. Next: owner approves the plan; then create branch `category-picker-sync-live` from `admin-i18n-live` and run wave 1 (M1 ‖ M2) in separate worktrees. Live code line only; nothing deployed.
