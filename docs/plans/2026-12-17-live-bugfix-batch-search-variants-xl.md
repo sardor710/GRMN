@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | wave 2: M2 merged (e02486e); M4b running | 2026-12-17 | Wave 2 agents running in worktrees `/home/nick/worktrees/grmn-w2-m2` (branch wave2-m2-search) and `grmn-w2-m4b` (branch wave2-m4b-content); lead reviews and merges both, then starts wave 3 |
+| Executing | 2 (M2 merged `e02486e`; M4b running in `grmn-w2-m4bp`) | 16/40 | 2026-12-17 | Review and merge M4b, then wave 3 (M4a ‖ M5) |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
