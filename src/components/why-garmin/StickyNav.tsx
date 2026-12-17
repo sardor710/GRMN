@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useLocalizeHref } from "@/i18n/useLocalizeHref";
 
 const BUY_NOW = "/c/wearables-smartwatches";
 const SECTIONS = [
-  { href: "#health", label: "Manage Health" },
-  { href: "#exercise", label: "Get Into Sports" },
-  { href: "#life", label: "Lifestyle Convenience" },
+  { href: "#health", labelKey: "nav.health" },
+  { href: "#exercise", labelKey: "nav.exercise" },
+  { href: "#life", labelKey: "nav.life" },
 ];
 
 /**
@@ -17,6 +18,7 @@ const SECTIONS = [
  */
 export function StickyNav() {
   const localize = useLocalizeHref();
+  const t = useTranslations("WhyGarmin");
   const [active, setActive] = useState("");
 
   useEffect(() => {
@@ -48,9 +50,9 @@ export function StickyNav() {
     <section id="nav">
       <div className="wrapper flex-box">
         <div className="title-con">
-          <p className="uppercase">Why Garmin Watches?</p>
+          <p className="uppercase">{t("nav.title")}</p>
           <a className="btn-white-fill btn-size-small mobile-buy-now" href={localize(BUY_NOW)}>
-            Buy Now
+            {t("nav.buyNow")}
           </a>
         </div>
         <div className="list">
@@ -61,11 +63,11 @@ export function StickyNav() {
               href={s.href}
               onClick={(e) => handleClick(e, s.href)}
             >
-              {s.label}
+              {t(s.labelKey)}
             </a>
           ))}
           <a className="btn-black-fill btn-size-default buy-now" href={localize(BUY_NOW)}>
-            Buy Now
+            {t("nav.buyNow")}
           </a>
         </div>
       </div>

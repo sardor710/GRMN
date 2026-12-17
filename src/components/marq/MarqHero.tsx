@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 
 /**
  * Section 1 — Hero KV. Layered composition:
@@ -6,6 +7,7 @@ import Image from "next/image";
  * title slogan (product-name.png) · 3-watch lineup (marq-collection.png).
  */
 export function MarqHero() {
+  const t = useTranslations("Marq");
   return (
     <section
       id="introduction"
@@ -29,7 +31,7 @@ export function MarqHero() {
       <div className="absolute inset-x-0 top-[7%] z-[20] flex justify-center px-4">
         <Image
           src="/marq/images/product-name.png"
-          alt="MARQ Collection — The Second Generation. Fused Carbon Fiber | Damascus Steel | Grade-5 Titanium"
+          alt={t("hero.altTitleFull")}
           width={1148}
           height={600}
           priority
@@ -41,7 +43,7 @@ export function MarqHero() {
       <div className="absolute bottom-0 left-1/2 z-[15] w-[61%] max-w-[1160px] -translate-x-1/2">
         <Image
           src="/marq/images/marq-collection.png"
-          alt="MARQ Collection watch lineup"
+          alt={t("hero.altLineup")}
           width={1600}
           height={542}
           priority

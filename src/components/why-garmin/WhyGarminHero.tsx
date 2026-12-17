@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 const B = "/minisite/why-garmin";
 
 /** Hero: background video + title with the user-count counting up to 513. */
 export function WhyGarminHero() {
+  const t = useTranslations("WhyGarmin");
   const [count, setCount] = useState(0);
   const started = useRef(false);
 
@@ -38,11 +40,12 @@ export function WhyGarminHero() {
         </video>
         <div className="container">
           <h1>
-            <span className="why">Why Garmin Watches?</span>
+            <span className="why">{t("hero.why")}</span>
             <br />
             <span className="user">
-              Experiences from{" "}
-              <span className="count-number counter">{count}</span> Users
+              {t.rich("hero.experiences", {
+                count: () => <span className="count-number counter">{count}</span>,
+              })}
             </span>
           </h1>
         </div>

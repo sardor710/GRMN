@@ -102,11 +102,12 @@ export function cartBadgeCount(state: Pick<CartState, "mode" | "server">, localI
   return 0;
 }
 
-export interface CartState { mode: "loading" | "local" | "server"; server: CartDTO | null; error: string | null; busy: boolean }
+export interface CartState { mode: "loading" | "local" | "server"; server: CartDTO | null; error: string | null; /** Stable server error code of `error`, so the page can show it in its own language. */ errorCode: string | null; busy: boolean }
 export interface CartStorage { get(key: string): string | null; remove(key: string): void }
 type ControllerClient = Pick<CartClient, "get" | "add" | "setQuantity" | "remove" | "clear" | "acknowledge" | "merge" | "importLegacy">;
 
 const errorText = (error: unknown) => error instanceof Error && error.message ? error.message : "The cart could not be updated";
+const errorCodeOf = (error: unknown) => error instanceof CartRequestError ? error.code : null;
 const isConflict = (error: unknown) => error instanceof CartRequestError && error.code === "VERSION_CONFLICT";
 
 // The server-cart state machine behind CartProvider (Task 13A).
@@ -116,7 +117,7 @@ const isConflict = (error: unknown) => error instanceof CartRequestError && erro
 // - A stale version reloads the cart. Only a relative change (add) is retried, and only on the same
 //   cart; a different cart (for example after sign-in) is merged if needed and shown instead.
 export function createCartController({ client, storage, onChange }: { client: ControllerClient; storage: CartStorage; onChange: (state: CartState) => void }) {
-  let state: CartState = { mode: "loading", server: null, error: null, busy: false };
+  let state: CartState = { mode: "loading", server: null, error: null, errorCode: null, busy: false };
   const set = (patch: Partial<CartState>) => { state = { ...state, ...patch }; onChange(state); };
   let resolveFirst: () => void = () => undefined;
   let current: Promise<void> = new Promise<void>(resolve => { resolveFirst = resolve; });
@@ -124,19 +125,19 @@ export function createCartController({ client, storage, onChange }: { client: Co
   async function sync(): Promise<void> {
     let cart: CartDTO;
     try { cart = await client.get(); } catch (error) {
-      if (error instanceof CartRequestError && error.status === 503) set({ mode: "local", server: null, error: null });
-      else set({ mode: "server", server: null, error: errorText(error) });
+      if (error instanceof CartRequestError && error.status === 503) set({ mode: "local", server: null, error: null, errorCode: null });
+      else set({ mode: "server", server: null, error: errorText(error), errorCode: errorCodeOf(error) });
       return;
     }
-    let error: string | null = null;
+    let error: string | null = null, errorCode: string | null = null;
     try {
       const pending = cart.pendingMerge;
       const legacy = legacyCartItems(storage.get(LEGACY_CART_KEY));
       if (legacy.length) cart = await client.importLegacy(legacy);
       storage.remove(LEGACY_CART_KEY);
       if (pending || cart.pendingMerge) cart = await client.merge();
-    } catch (failure) { error = errorText(failure); }
-    set({ mode: "server", server: cart, error });
+    } catch (failure) { error = errorText(failure); errorCode = errorCodeOf(failure); }
+    set({ mode: "server", server: cart, error, errorCode });
   }
   // One sync at a time: a second start (a remounted provider) or refresh joins the one in flight, so
   // two cookie-less requests never create two guest carts or import the stored cart twice.
@@ -156,7 +157,7 @@ export function createCartController({ client, storage, onChange }: { client: Co
     if (!state.server) await run();
     const shown = state.server;
     if (!shown) throw new CartRequestError(0, "UNAVAILABLE", state.error ?? "The cart is not available");
-    set({ busy: true, error: null });
+    set({ busy: true, error: null, errorCode: null });
     try {
       try { set({ server: await operation(shown.version), busy: false }); return true; }
       catch (failure) {
@@ -168,7 +169,7 @@ export function createCartController({ client, storage, onChange }: { client: Co
         set({ server: fresh });
         throw failure;
       }
-    } catch (failure) { set({ busy: false, error: errorText(failure) }); throw failure; }
+    } catch (failure) { set({ busy: false, error: errorText(failure), errorCode: errorCodeOf(failure) }); throw failure; }
   }
 
   return {

@@ -1,9 +1,11 @@
 "use client";
 
 import { useReveal } from "@/hooks/useReveal";
+import { useTranslations } from "next-intl";
 
 /** Section 2 — "The quest for excellence" dark stone intro. */
 export function MarqTextIntro() {
+  const t = useTranslations("Marq");
   const { ref, visible } = useReveal<HTMLDivElement>();
   return (
     <section
@@ -15,12 +17,10 @@ export function MarqTextIntro() {
         className={`marq-reveal ${visible ? "is-visible" : ""} mx-auto max-w-[1000px] text-center`}
       >
         <h2 className="marq-display text-[42px] leading-[1.2] text-white/85 md:text-[58px]">
-          The Quest for Excellence Has Broken New Ground
+          {t("intro.heading")}
         </h2>
         <p className="mx-auto mt-8 max-w-[820px] text-[18px] font-light leading-[1.8] text-white md:text-[24px]">
-          Seven luxury modern tool watches designed as an expression of your ambition and passions
-          in life. Inspired by more than 30 years of relentless innovation and refined for a second
-          generation, this collection is where luxury and performance collide.
+          {t("intro.body")}
         </p>
       </div>
     </section>

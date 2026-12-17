@@ -18,6 +18,7 @@ class CartRequestError extends Error { constructor(message, code) { super(messag
 const enMessages = JSON.parse(fs.readFileSync(new URL("../../messages/en.json", import.meta.url), "utf8"));
 const i18nModules = {
   "next-intl": { useTranslations: namespace => createTranslator({ locale: "en", messages: enMessages, namespace }), useLocale: () => "en" },
+  "@/lib/use-api-error": { useApiErrorText: () => (error, fallback) => (error instanceof Error && error.message ? error.message : fallback) },
   "@/i18n/navigation": { Link: "a" }, "@/i18n/config": i18nConfig, "@/i18n/useAppLocale": { useAppLocale: () => "en" },
   "@/components/DemoDot": { DemoDot: "span" }, "@/lib/cart-client": { CartRequestError },
 };

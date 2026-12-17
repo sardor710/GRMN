@@ -9,5 +9,6 @@ test("storefront header uses the authorised distributor logo", () => {
   assert.doesNotMatch(header, /<GarminLogo\b/);
   const icons = fs.readFileSync("src/components/icons.tsx", "utf8");
   assert.match(icons, /export function GarminDistributorLogo/);
-  assert.match(icons, /aria-label="Garmin Authorised Distributor"/);
+  assert.match(icons, /aria-label=\{label\}/);
+  assert.match(header, /label=\{t\("Header\.distributor"\)\}/);
 });

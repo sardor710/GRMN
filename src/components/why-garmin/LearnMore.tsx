@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 
 interface LearnMoreProps {
   /** GA/name attribute used on the original site */
@@ -22,6 +23,7 @@ interface LearnMoreProps {
  * white panel holding the hidden `.learn-more-content`.
  */
 export function LearnMore({ name, title, body, note, disclaimer }: LearnMoreProps) {
+  const t = useTranslations("WhyGarmin");
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function LearnMore({ name, title, body, note, disclaimer }: LearnMoreProp
           setOpen(true);
         }}
       >
-        Learn More <span className="icon-cancel-circled" />
+        {t("learnMore.link")} <span className="icon-cancel-circled" />
       </a>
       {disclaimer && <small className="disclaimer">{disclaimer}</small>}
 
@@ -58,7 +60,7 @@ export function LearnMore({ name, title, body, note, disclaimer }: LearnMoreProp
               <div className="wg-modal" onClick={(e) => e.stopPropagation()}>
                 <button
                   className="wg-modal-close"
-                  aria-label="Close"
+                  aria-label={t("learnMore.close")}
                   onClick={() => setOpen(false)}
                 >
                   &times;

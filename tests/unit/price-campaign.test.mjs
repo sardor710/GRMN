@@ -68,7 +68,7 @@ test("RU and KK carry the campaign badge copy, with no '$' and no test/demo word
     assert.match(messages.Price?.campaignPercent ?? "", /\{percent\}/, locale);
     assert.doesNotMatch(JSON.stringify(messages.Price), /\$|test|demo|тест|демо/i, locale);
   }
-  const layout = fs.readFileSync(new URL("../../src/app/[lang]/layout.tsx", import.meta.url), "utf8");
+  const layout = fs.readFileSync(new URL("../../src/i18n/client-namespaces.ts", import.meta.url), "utf8");
   assert.match(layout, /"Price"/, "the Price namespace reaches client components");
 });
 

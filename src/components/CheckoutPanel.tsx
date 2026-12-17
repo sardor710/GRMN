@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { Link } from "@/i18n/navigation";
-import { INTL_LOCALE } from "@/i18n/config";
+import { INTL_LOCALE, type Locale } from "@/i18n/config";
 import { useAppLocale } from "@/i18n/useAppLocale";
 import type { CartDTO, CartLineDTO, CheckoutQuoteDTO, CheckoutStatusDTO, DeliveryAddressSelection, SavedAddressDTO } from "@/contracts/commerce";
 import { gaPriceFromMinor, toGaItem, track, trackPurchaseOnce, type GaItem } from "@/lib/analytics/events";
@@ -52,7 +53,6 @@ const useClient = (kind: CheckoutKind = "cart") => useMemo(() => browserClient(k
 export function resumeCheckout(kind: CheckoutKind = "cart"): Promise<PlacedOrder | null> { return resumePendingCheckout(browserClient(kind), kindStorage(sessionStore, kind)); }
 /** Back from the card payment page (/cart?order=<id>): the order this tab placed, so its receipt shows. */
 export function returnedFromPayment(kind: CheckoutKind = "cart"): PlacedOrder | null { return returnedOrder(kindStorage(sessionStore, kind), window.location.search); }
-const message = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
 // Forms.spec.md inputs (Task 5a.2 .g-input): 1px #D9D9D9, black border on focus.
 const input = "g-input mb-0";
 const sectionTitle = "text-[14px] font-bold leading-[21px] text-black";
@@ -61,14 +61,15 @@ type Field = "name" | "phone" | "email" | "coupon";
 type Account = { status: "loading" } | { status: "guest" } | { status: "signed-in"; addresses: SavedAddressDTO[] };
 const EMPTY_ADDRESS: AddressFormValue = { label: "Delivery", recipientName: "", phone: "", countryCode: CHECKOUT_COUNTRY, region: "", city: "", line1: "", line2: "", postalCode: "", lat: null, lng: null, geoPrecision: null };
 
-function savedAddressLines(address: SavedAddressDTO): string[] {
-  const place = [address.city, kzRegionLabel(address.region), address.postalCode].filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index).join(", ");
-  return [[address.line1, address.line2].filter(Boolean).join(", "), place, isDeliverable(address) ? "" : countryName(address.countryCode), `${address.recipientName} · ${address.phone}`].filter(Boolean);
+function savedAddressLines(address: SavedAddressDTO, language: Locale): string[] {
+  const place = [address.city, kzRegionLabel(address.region, language), address.postalCode].filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index).join(", ");
+  return [[address.line1, address.line2].filter(Boolean).join(", "), place, isDeliverable(address) ? "" : countryName(address.countryCode, language), `${address.recipientName} · ${address.phone}`].filter(Boolean);
 }
 
 export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale, kind = "cart" }: { cart: CartDTO; disabled: boolean; onPlaced: (order: PlacedOrder) => unknown; onCartStale?: () => unknown; kind?: CheckoutKind }) {
   const session = useMemo(() => kindStorage(sessionStore, kind), [kind]);
   const t = useTranslations("Checkout");
+  const message = useApiErrorText();
   const locale = useAppLocale();
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
   // COUPON_NOT_BETTER carries both savings (tiyn); other promo-code refusals have no values.
@@ -287,7 +288,7 @@ export function CheckoutPanel({ cart, disabled, onPlaced, onCartStale, kind = "c
                         <input type="radio" name="delivery-address" value={saved.id} checked={selected} disabled={!ships || locked} onChange={() => choose(saved.id)} className="mt-1 shrink-0 accent-black" />
                         <span className="min-w-0 break-words">
                           <span className="block font-bold text-black">{saved.label}{saved.isPrimary && <span className="ml-2 text-[12px] font-normal uppercase">{t("primary")}</span>}</span>
-                          {savedAddressLines(saved).map(line => <span key={line} className="block">{line}</span>)}
+                          {savedAddressLines(saved, locale).map(line => <span key={line} className="block">{line}</span>)}
                           {!ships && <span className="mt-1 block text-[14px] text-black">{t("editToShip")} <Link href="/account" className="underline">{t("openAccount")}</Link></span>}
                         </span>
                       </label>
@@ -378,6 +379,7 @@ const STATUS_KEYS = new Set(["pending_payment", "confirmed", "cancel_requested",
 export function OrderReceived({ order, kind = "cart" }: { order: PlacedOrder; kind?: CheckoutKind }) {
   const session = useMemo(() => kindStorage(sessionStore, kind), [kind]);
   const t = useTranslations("Checkout");
+  const message = useApiErrorText();
   const locale = useAppLocale();
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
   const client = useClient(kind);

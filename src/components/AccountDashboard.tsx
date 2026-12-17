@@ -6,6 +6,7 @@ import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from "rea
 import { OrderTracker } from "@/components/account/OrderTracker";
 import { Check, Plus, Trash2, Edit3, X, AlertCircle, Lock, KeyRound, ChevronRight, ChevronLeft, Phone, Loader2, Watch, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { AccountIcon } from "@/components/icons";
 import { DemoDot } from "@/components/DemoDot";
 import { Link } from "@/i18n/navigation";
@@ -55,7 +56,6 @@ const isNoPayment = (mode: string) => mode === "demo" || mode === "sandbox";
 
 /** Stands in for "no server message"; shown as the localized generic error (see `shown`). */
 const GENERIC_ERROR = "\u0000generic";
-const errorMessage = (error: unknown) => error instanceof Error && error.message ? error.message : GENERIC_ERROR;
 const statusOf = (error: unknown) => error instanceof AccountRequestError ? error.status : -1;
 const cleanPhone = (value: string) => value.replace(/[\s()-]/g, "");
 const E164 = /^[+][1-9][0-9]{7,14}$/;
@@ -90,6 +90,8 @@ function renderError(message: string | null, shown: (text: string) => string) {
 
 export function AccountDashboard() {
   const t = useTranslations("AccountPortal");
+  const apiText = useApiErrorText();
+  const errorMessage = (error: unknown) => error instanceof Error && error.message ? apiText(error, GENERIC_ERROR) : GENERIC_ERROR;
   const locale = useAppLocale();
   const intlLocale = INTL_LOCALE[locale];
   const shown = (text: string) => (text === GENERIC_ERROR ? t("genericError") : text);
@@ -769,7 +771,7 @@ export function AccountDashboard() {
                             <p className="font-semibold text-black">{address.recipientName}</p>
                             <p>{address.line1}</p>
                             {address.line2 && <p>{address.line2}</p>}
-                            <p>{[address.city, kzRegionLabel(address.region), address.postalCode].filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index).join(", ")}</p>
+                            <p>{[address.city, kzRegionLabel(address.region, locale), address.postalCode].filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index).join(", ")}</p>
                             <p>
                               {regionName(address.countryCode)}
                               {address.countryCode !== "KZ" && <span className="ml-2 border border-garmin-control bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black">{t("addresses.editToShip")}</span>}
@@ -876,7 +878,7 @@ export function AccountDashboard() {
               {showError(orderDetailError)}
               {orderDetail && (() => {
                 const detail = orderDetail, pickup = isPickup(detail);
-                const addressLines = deliveryAddressLines(detail.deliveryAddress);
+                const addressLines = deliveryAddressLines(detail.deliveryAddress, locale);
                 return (
                   <div className="text-[14px] text-black" data-order-detail>
                     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-garmin-control pb-6">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { Link, useRouter } from "@/i18n/navigation";
 import { createCartClient } from "@/lib/cart-client";
 import { productPath } from "@/lib/catalog/product-url";
@@ -126,7 +127,9 @@ export function CartView({ catalog = {} }: { catalog?: CartCatalog }) {
   // KZT-per-USD rate was set is "unconverted" and is shown without a currency sign, as is a subtotal that includes one.
   const money = (n: number, unconverted = false) => (unconverted ? formatUnconverted : formatKztAmount)({ major: n }, locale);
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
-  const { mode, server, error, busy, items, subtotal, setQty, remove, clear, acknowledge, refresh } = useCart();
+  const { mode, server, error: rawError, errorCode, busy, items, subtotal, setQty, remove, clear, acknowledge, refresh } = useCart();
+  const apiText = useApiErrorText();
+  const error = rawError ? apiText({ code: errorCode ?? "", message: rawError }) : null;
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const router = useRouter();
   const [moveError, setMoveError] = useState<string | null>(null);
@@ -139,7 +142,7 @@ export function CartView({ catalog = {} }: { catalog?: CartCatalog }) {
     const other = waiting?.lines.find(line => line.variantId !== variantId);
     if (other && !window.confirm(t("preorderReplaceConfirm", { name: [other.name, other.variantName].filter(Boolean).join(" ") }))) return;
     try { await client.preorder.start(variantId, quantity); }
-    catch (failure) { setMoveError(failure instanceof Error ? failure.message : String(failure)); return; }
+    catch (failure) { setMoveError(apiText(failure)); return; }
     await remove(variantId);
     router.push("/preorder");
   };

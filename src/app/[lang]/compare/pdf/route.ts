@@ -69,9 +69,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (pdf) remember(cacheKey, pdf);
   } catch (error) {
     console.error("[compare-pdf] render failed", { items: items.length, error: error instanceof Error ? error.message : String(error) });
-    return new NextResponse("The PDF could not be created. Please try again.", { status: 500, headers: { "Cache-Control": "no-store" } });
+    return new NextResponse(tc("pdfError"), { status: 500, headers: { "Cache-Control": "no-store" } });
   }
-  if (!pdf) return new NextResponse("Busy, please try again in a few seconds.", { status: 503, headers: { "Retry-After": "10", "Cache-Control": "no-store" } });
+  if (!pdf) return new NextResponse(tc("pdfBusy"), { status: 503, headers: { "Retry-After": "10", "Cache-Control": "no-store" } });
   console.info("[compare-pdf] rendered", { locale: lang, items: items.length, rows: groups.reduce((n, group) => n + group.rows.length, 0), bytes: pdf.length, ms: Date.now() - started });
   return new NextResponse(new Uint8Array(pdf), {
     status: 200,

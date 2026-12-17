@@ -35,6 +35,7 @@ interface CartContextValue {
   mode: CartState["mode"];
   server: CartDTO | null;
   error: string | null;
+  errorCode: string | null;
   busy: boolean;
   items: CartItem[];
   count: number;
@@ -53,7 +54,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 const readLocal = (): CartItem[] => readLocalCart<CartItem>(localStorage);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<CartState>({ mode: "loading", server: null, error: null, busy: false });
+  const [state, setState] = useState<CartState>({ mode: "loading", server: null, error: null, errorCode: null, busy: false });
   // The browser-only cart (legacy mode); only used and persisted while mode is "local".
   const [items, setItems] = useState<CartItem[]>(() => typeof window === "undefined" ? [] : readLocal());
   const controller = useMemo(() => {

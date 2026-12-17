@@ -4,10 +4,12 @@ import { useState } from "react";
 import { useLocale } from "next-intl";
 import { getPathname } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/config";
+import { useApiErrorText } from "@/lib/use-api-error";
 
 /** Puts the staff offer into this visitor's cart (agreed price), then opens the cart to check out as usual. */
 export function OfferCheckoutButton({ token, label, failed }: { token: string; label: string; failed: string }) {
   const locale = useLocale() as Locale;
+  const apiText = useApiErrorText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function go() {
@@ -15,8 +17,8 @@ export function OfferCheckoutButton({ token, label, failed }: { token: string; l
     try {
       const response = await fetch("/api/cart/offer", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) });
       if (!response.ok) {
-        const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-        setError(body?.error?.message ?? failed); setBusy(false); return;
+        const body = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+        setError(body?.error ? apiText(body.error, failed) : failed); setBusy(false); return;
       }
       // A full page load: the header and cart state were loaded before the offer line existed.
       window.location.assign(getPathname({ href: "/cart", locale }));

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { Link } from "@/i18n/navigation";
 import { productPath } from "@/lib/catalog/product-url";
 import { formatKzt } from "@/lib/account-client";
@@ -19,6 +20,7 @@ import { almatyToday, weeksUntil } from "@/lib/preorder-eta";
 // Pre-order button); only its quantity can change here. The regular cart is never read or changed on this page.
 export function PreorderCheckout() {
   const t = useTranslations("Preorder");
+  const apiText = useApiErrorText();
   const locale = useAppLocale();
   const kzt = (value: Parameters<typeof formatKzt>[0]) => formatKzt(value, INTL_LOCALE[locale]);
   const client = useMemo(() => createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" })), []);
@@ -36,7 +38,7 @@ export function PreorderCheckout() {
       if (current.pendingMerge) { await client.merge().catch(() => undefined); current = await client.preorder.get(); }
       setCart(current); setLoadError(null);
     }
-    catch (failure) { setLoadError(failure instanceof Error ? failure.message : String(failure)); }
+    catch (failure) { setLoadError(apiText(failure)); }
   }, [client]);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function PreorderCheckout() {
     setBusy(true); setError(null);
     try { setCart(await client.preorder.setQuantity(variantId, quantity, cart.version)); }
     catch (failure) {
-      setError(failure instanceof CartRequestError || failure instanceof Error ? failure.message : String(failure));
+      setError(apiText(failure));
       void refresh();
     } finally { setBusy(false); }
   };

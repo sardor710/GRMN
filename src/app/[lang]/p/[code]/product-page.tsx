@@ -25,6 +25,7 @@ import type { ProductDetail } from "@/types";
 import type { ProductDetailVariantDTO } from "@/contracts/commerce";
 import { productPageSeo } from "@/lib/seo/product-metadata";
 import { absoluteUrl } from "@/i18n/seo";
+import { ScopedMessages } from "@/i18n/ScopedMessages";
 
 interface PageTarget {
   detail: ProductDetail;
@@ -184,7 +185,14 @@ export async function ProductPageBody({ locale, detail, variant, path, preview =
       <main className="flex-1">
         <ProductVariantProvider initialVariantId={initialVariantId}>
           <ProductTop product={detail} />
-          <ProductTabs product={detail} />
+          {/* The built-in fēnix 8 overview (ProductTabs) reads its long copy from this extra namespace only. */}
+          {detail.id === "1228429" && !detail.overviewHtml ? (
+            <ScopedMessages namespaces={["ProductOverview"]}>
+              <ProductTabs product={detail} />
+            </ScopedMessages>
+          ) : (
+            <ProductTabs product={detail} />
+          )}
         </ProductVariantProvider>
         <RelatedProducts ids={detail.related} locale={locale} />
       </main>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { Link, useRouter } from "@/i18n/navigation";
 import {minorToMajor,catalogPriceLabel} from "@/lib/public-catalog";
 import { INTL_LOCALE } from "@/i18n/config";
@@ -70,6 +71,7 @@ function withOptionDefinitions(model: CommerceModel | undefined, definitions: re
 
 export function ProductTop({ product:initial }: { product: ProductDetail }) {
   const t = useTranslations("ProductTop");
+  const apiText = useApiErrorText();
   const badgeText = useTranslations("ProductBadge");
   const tc = useTranslations("CompareBar");
   const locale = useAppLocale();
@@ -227,7 +229,7 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
     if (!variant || starting) return;
     setNotice(null); setStarting(true);
     try { await createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" })).preorder.start(variant.id, 1); }
-    catch (error) { setStarting(false); setNotice(error instanceof CartRequestError || error instanceof Error ? error.message : t("addFailed")); return; }
+    catch (error) { setStarting(false); setNotice(error instanceof Error ? apiText(error, t("addFailed")) : t("addFailed")); return; }
     if (gaProductCode) {
       const item = gaVariantItem(gaProductCode, gaName, variant, gaCategory, 1);
       track("add_to_cart", { currency: "KZT", value: item.price * item.quantity, items: [item] });
@@ -248,7 +250,7 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
         ...(cmsVariant ? { sku: cmsVariant.sku, variantLabel: cmsVariant.title } : {}),
         ...(unconverted ? { unconverted: true } : {}),
       });
-    } catch (error) { setNotice(error instanceof Error ? error.message : t("addFailed")); return; }
+    } catch (error) { setNotice(error instanceof Error ? apiText(error, t("addFailed")) : t("addFailed")); return; }
     if (variant && gaProductCode) {
       const item = gaVariantItem(gaProductCode, gaName, variant, gaCategory, 1);
       track("add_to_cart", { currency: "KZT", value: item.price * item.quantity, items: [item] });
@@ -267,7 +269,7 @@ export function ProductTop({ product:initial }: { product: ProductDetail }) {
     try { await createCartClient((url, init) => fetch(url, { ...init, credentials: "same-origin" })).saveToWishlist(product.id); setWish("saved"); }
     catch (error) {
       setWish("idle");
-      setNotice(error instanceof CartRequestError && error.status === 401 ? t("wishlistSignIn") : error instanceof Error ? error.message : t("wishlistFailed"));
+      setNotice(error instanceof CartRequestError && error.status === 401 ? t("wishlistSignIn") : error instanceof Error ? apiText(error, t("wishlistFailed")) : t("wishlistFailed"));
     }
   };
 

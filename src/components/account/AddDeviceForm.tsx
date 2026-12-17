@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { Loader2, X } from "lucide-react";
 import type { DeviceDTO } from "@/contracts/commerce";
 import type { SearchResponse, SearchHit, SearchLocale } from "@/contracts/search";
@@ -17,6 +18,7 @@ export interface AddDeviceCommand { productCode?: string; sku?: string; name?: s
 
 export function AddDeviceForm({ locale, onAdd, onClose }: { locale: SearchLocale; onAdd: (command: AddDeviceCommand) => Promise<DeviceDTO[]>; onClose: () => void }) {
   const t = useTranslations("AccountPortal.devices.add");
+  const apiText = useApiErrorText();
   const id = useId();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
@@ -60,7 +62,7 @@ export function AddDeviceForm({ locale, onAdd, onClose }: { locale: SearchLocale
       await onAdd({ ...(chosen ? { productCode: chosen.productCode, ...(chosen.sku ? { sku: chosen.sku } : {}) } : { name: name.trim() }), serial: serial.trim(), ...(date ? { purchasedOn: date } : {}) });
       onClose();
     } catch (failure) {
-      setError(failure instanceof AccountRequestError && failure.code === "DEVICE_LIMIT" ? t("limit") : failure instanceof Error ? failure.message : String(failure));
+      setError(failure instanceof AccountRequestError && failure.code === "DEVICE_LIMIT" ? t("limit") : failure instanceof Error ? apiText(failure) : String(failure));
     } finally { setSaving(false); }
   };
 

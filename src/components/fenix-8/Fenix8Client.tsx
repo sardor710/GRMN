@@ -1,16 +1,26 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { sections, BUY } from "./sections";
+import { localizeSectionHtml } from "./localize-sections";
 import { useLocalizeHref } from "@/i18n/useLocalizeHref";
 
 /** Convenience: render a section whose innerHTML comes from the extracted map. */
 function Html({ id, className }: { id: string; className?: string }) {
+  const t = useTranslations("Fenix8");
+  const locale = useLocale();
+  const html = sections[id] ?? "";
+  // English keeps the original markup; ru and kk swap in the translated texts (see localize-sections.ts).
+  const localized = locale === "en" ? html : localizeSectionHtml(html, (index) => {
+    const key = `sections.${id}.${index}`;
+    return t.has(key) ? t.raw(key) : null;
+  });
   return (
     <section
       id={id}
       className={className}
-      dangerouslySetInnerHTML={{ __html: sections[id] ?? "" }}
+      dangerouslySetInnerHTML={{ __html: localized }}
     />
   );
 }
@@ -24,6 +34,7 @@ const A = "/minisite/fenix-8";
  * spec color/size switcher + battery accordions, and sticky-nav smooth scroll.
  */
 export function Fenix8Client() {
+  const t = useTranslations("Fenix8");
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -180,8 +191,8 @@ export function Fenix8Client() {
       cleanups.push(() => window.removeEventListener("resize", layout));
       // initial layout after images influence sizing
       layout();
-      const t = setTimeout(layout, 300);
-      cleanups.push(() => clearTimeout(t));
+      const timer = setTimeout(layout, 300);
+      cleanups.push(() => clearTimeout(timer));
     }
 
     return () => cleanups.forEach((fn) => fn());
@@ -196,20 +207,20 @@ export function Fenix8Client() {
         <div className="container flex-box">
           <div className="text">
             <p>
-              Don&apos;t accept your limits.
+              {t("hero.line1")}
               <br />
-              Break barriers! <br />
-              No matter how tough the challenge or how ambitious the goals.
+              {t("hero.line2")} <br />
+              {t("hero.line3")}
               <br />
-              Train thoroughly, plan ahead and stay prepared with fēnix 8.
+              {t("hero.line4")}
               <br />
-              Push yourself to new heights, unleash the potential.
+              {t("hero.line5")}
               <br />
-              With fēnix 8, you are not just ready—you are limitless.
+              {t("hero.line6")}
               <br />
             </p>
             <h2>
-              Be Limitless
+              {t("hero.title")}
               <br />
             </h2>
           </div>
@@ -255,6 +266,7 @@ export function Fenix8Client() {
  * Clicking a color dot swaps the shown product image and size.
  */
 function SpecSection() {
+  const t = useTranslations("Fenix8");
   const localize = useLocalizeHref();
   const ref = useRef<HTMLElement>(null);
 
@@ -301,7 +313,7 @@ function SpecSection() {
       <div data-nav="fenix8" className="active">
         <div className="container">
           <h2>
-            Spec
+            {t("spec.heading")}
             <br />
           </h2>
           <table className="products">
@@ -311,20 +323,20 @@ function SpecSection() {
                 <td className="pd fenix-8-amoled">
                   <div className="product-image-con">
                     {[
-                      ["spec-fenix-8-amoled-43mm-gold", "43mm gold"],
-                      ["spec-fenix-8-amoled-43mm-black", "43mm black"],
-                      ["spec-fenix-8-amoled-43mm-white", "43mm white"],
-                      ["spec-fenix-8-amoled-47mm-orange", "47mm orange"],
-                      ["spec-fenix-8-amoled-47mm-black", "47mm black"],
-                      ["spec-fenix-8-amoled-47mm-blackred", "47mm black/red"],
-                      ["spec-fenix-8-amoled-51mm-orange", "51mm orange"],
-                      ["spec-fenix-8-amoled-51mm-black", "51mm black"],
-                    ].map(([file, alt], i) => (
+                      ["spec-fenix-8-amoled-43mm-gold", "43mm", "gold"],
+                      ["spec-fenix-8-amoled-43mm-black", "43mm", "black"],
+                      ["spec-fenix-8-amoled-43mm-white", "43mm", "white"],
+                      ["spec-fenix-8-amoled-47mm-orange", "47mm", "orange"],
+                      ["spec-fenix-8-amoled-47mm-black", "47mm", "black"],
+                      ["spec-fenix-8-amoled-47mm-blackred", "47mm", "blackRed"],
+                      ["spec-fenix-8-amoled-51mm-orange", "51mm", "orange"],
+                      ["spec-fenix-8-amoled-51mm-black", "51mm", "black"],
+                    ].map(([file, size, color], i) => (
                       <img
                         key={file}
                         className={`products-image${i === 0 ? " active" : ""}`}
                         src={`${A}/images/${file}.png`}
-                        alt={alt}
+                        alt={t("spec.imageAlt", { size, color: t(`spec.colors.${color}`) })}
                       />
                     ))}
                   </div>
@@ -348,7 +360,7 @@ function SpecSection() {
                     </dl>
                     <div className="price-con align-center margin-top-m">
                       <a className="btn-black-fill btn-size-small" target="_blank" rel="noreferrer" href={localize(BUY)}>
-                        Buy Now
+                        {t("spec.buyNow")}
                       </a>
                     </div>
                   </div>
@@ -356,14 +368,14 @@ function SpecSection() {
                 <td className="pd fenix-8-solar">
                   <div className="product-image-con">
                     {[
-                      ["spec-fenix-8-solar-47mm-black", "47mm black"],
-                      ["spec-fenix-8-solar-51mm-black", "51mm black"],
-                    ].map(([file, alt], i) => (
+                      ["spec-fenix-8-solar-47mm-black", "47mm", "black"],
+                      ["spec-fenix-8-solar-51mm-black", "51mm", "black"],
+                    ].map(([file, size, color], i) => (
                       <img
                         key={file}
                         className={`products-image${i === 0 ? " active" : ""}`}
                         src={`${A}/images/${file}.png`}
-                        alt={alt}
+                        alt={t("spec.imageAlt", { size, color: t(`spec.colors.${color}`) })}
                       />
                     ))}
                   </div>
@@ -383,7 +395,7 @@ function SpecSection() {
                     </dl>
                     <div className="price-con align-center margin-top-m">
                       <a className="btn-black-fill btn-size-small" target="_blank" rel="noreferrer" href={localize(BUY)}>
-                        Buy Now
+                        {t("spec.buyNow")}
                       </a>
                     </div>
                   </div>
@@ -395,13 +407,11 @@ function SpecSection() {
             <tbody className="body" dangerouslySetInnerHTML={{ __html: sections["spec"] ?? "" }} />
           </table>
           <p className="remark">
-            * Solar charging, assuming all-day wear with 3 hours per day outside in 50,000 lux
-            conditions
+            {t("spec.remark1")}
             <br />
-            ** Solar charging, assuming use in 50,000 lux conditions
+            {t("spec.remark2")}
             <br />
-            *** Each color varies depending on the country of sale, please check the official website
-            for more details.
+            {t("spec.remark3")}
           </p>
         </div>
       </div>
