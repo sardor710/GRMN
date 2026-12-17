@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Done – partial | 6 (code complete; Opus audit done) | 37/40 | 2026-12-17 | Owner tests the branch in a browser (8.2, 7.5), then decides on merging |
+| Done – partial (deployed) | 6 (live on 8adb143) | 37/40 | 2026-12-17 | Owner checks the live site in a browser (8.2, 7.5); merge the branch into the main line |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -247,6 +247,14 @@ Compared every requirement in sections 1-2 with the code (not the agents' report
 - **Typecheck:** the "60 pre-existing errors" were missing Next-generated route types; with them (`.next/types` from a build) `tsc --noEmit` reports 0 errors.
 Verification after the audit: full `npm run test:integration` 966/967; the one failure was M4b's control assertion that pinned the old behaviour (a deleted version's photo becomes a product photo), updated to the new rule; that file and variant-sync re-run 13/13. Unit 1221 pass 0 fail; legacy 369/369; tsc 0 errors; lint 0 errors; check:boundaries passed; both English scans 0 hits; admin i18n check 0 findings; Docker production build compiled in 78 s, 204/204 pages.
 Kept as is (checked, low risk or owner decision): finding 4 (RU/KK show a translated generic line for an unmapped validation error), finding 6 (tabs open during the deploy get one paging error), item 3 plain listing (unused path), gallery without fallback and address stored as typed (owner decisions).
+
+## Deploy (2026-12-17, owner: "push and deploy")
+- Pushed `live-bugfix-batch` to origin. No migrations vs `dfbd459`.
+- Built `grmn:8adb143` and `grmn-ops:8adb143` (Dockerfile targets runner/ops; NEXT_PUBLIC_SITE_URL=https://garmin.2well.cloud and the Yandex maps key from production.env, both checked inside the image like the live one).
+- Database backup: `/home/nick/grmn-production/predeploy-live-bugfix-8adb143-from-dfbd459.dump` (27.7 MB, 125 tables).
+- `switch-version.sh 8adb143`: switched dfbd459 -> 8adb143, site answers 200; app, worker, proxy up; no errors in app logs.
+- Live checks: /ru /en /kz home, search and minisites 200; `010-03014-02`, `0100301402`, `03014-02`, `03014` all find Venu 4 (all four 010-03014-0x SKUs are its versions); `43 47` no part-number hit; minisite titles end in "| Garmin".
+- **Rollback:** `/home/nick/grmn-production/switch-version.sh dfbd459` (images kept; no schema change, so no restore needed).
 
 ## Result
 **Status: Done – partial** (code complete and merged on `live-bugfix-batch`; browser checks and `npm run build` not done).
