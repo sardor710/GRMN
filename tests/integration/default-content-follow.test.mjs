@@ -131,16 +131,16 @@ function photoDoc(prefix,{x=true}={}){
   return doc;
 }
 
-test("a deleted variant's photos leave the gallery when the editor drops them (and show up as product photos when they are kept)",async()=>{
+test("a deleted variant's photos leave the gallery, whether or not the editor still sends them",async()=>{
   const cms=await cmsService(),saved=await cms.save("products",admin,photoDoc("PH-A"));
   const ids=[await storedId(saved.id,"PH-A-0"),await storedId(saved.id,"PH-A-1")];
   assert.deepEqual((await galleryOf(saved.id)).map(r=>r.src).sort(),[PHOTOS.main,PHOTOS.shared,PHOTOS.x].sort());
-  // Control: the variant is deleted but its photo is still sent (what the editor did before the fix): it becomes a product photo.
+  // The variant is deleted but its photo is still sent (an older editor, the admin bin delete): the server drops it too.
   const keptPhoto={...photoDoc("PH-A"),id:saved.id,version:saved.version,options:[{...size,values:[size.values[0]]}]};
   keptPhoto.variants=[{...keptPhoto.variants[0],id:ids[0]}];
   const control=await cms.save("products",admin,keptPhoto);
   const after=await galleryOf(saved.id);
-  assert.equal(after.some(r=>r.src===PHOTOS.x&&r.product_level),true,"unclaimed photo is promoted to a product photo");
+  assert.equal(after.some(r=>r.src===PHOTOS.x),false,"the deleted version's own photo is not promoted to a product photo");
   // Fix: the editor sends the gallery without the deleted variant's photo.
   const dropped={...photoDoc("PH-A",{x:false}),id:saved.id,version:control.version,options:keptPhoto.options};
   dropped.variants=[{...dropped.variants[0],id:ids[0]}];
