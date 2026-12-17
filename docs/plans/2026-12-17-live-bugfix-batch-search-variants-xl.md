@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2-3 (M2 `e02486e` and M4a `09e3575` merged; M4b running in `grmn-w2-m4bp`) | 20/40 | 2026-12-17 | Review and merge M4b, then M5 and M6 |
+| Executing | 2-4 (M2, M4a, M6 merged; M4b running in `grmn-w2-m4bp`) | 23/40 | 2026-12-17 | Review and merge M4b, then M5, then M7 and M8 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -166,9 +166,12 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
 - [ ] 5.3 `npm run test:unit`, `npm run typecheck`. Manual: fēnix 8, AMOLED → Solar 010-02906-21 → MicroLED 010-03380-01, every tab changes.
 
 ### M6 — Case size on cards (wave 4, owner: `frontend-developer`)
-- [ ] 6.1 Failing test `tests/unit/case-size-cards.test.mjs`: "a product with Small and Large variants is returned once under `caseSizes=[Small]`, once under `[Large]` and once with no filter; under `[Large]` its card variant is the Large one (photo, price, href with the variant param); a product with `caseSize: null` appears only in the unfiltered list".
-- [ ] 6.2 In `catalog-facets.ts` add `cardVariantFor(product, selection): Variant` (the first matching variant in entered order, else the default) and use it in `public-catalog.ts` and `ProductCard.tsx`.
-- [ ] 6.3 `npm run test:unit`, `npm run typecheck`. Manual: a real multi-size watch under each size filter.
+- [x] 6.1 Failing test `tests/unit/case-size-cards.test.mjs`: "a product with Small and Large variants is returned once under `caseSizes=[Small]`, once under `[Large]` and once with no filter; under `[Large]` its card variant is the Large one (photo, price, href with the variant param); a product with `caseSize: null` appears only in the unfiltered list".
+  - Evidence: tests/unit/case-size-cards.test.mjs red first (missing cardVariantFor export), 10/10 green; tests/integration/catalog-case-size-cards.test.mjs 2/2
+- [x] 6.2 In `catalog-facets.ts` add `cardVariantFor(product, selection): Variant` (the first matching variant in entered order, else the default) and use it in `public-catalog.ts` and `ProductCard.tsx`.
+  - Evidence: finding: the category page already listed multi-size products under every size; the card ignored the filter. cardVariantFor in catalog-facets.ts; card link is /p/{code}/{sku} (?variant= is not supported on the product page); sortProducts uses the card's version; merged as 36fc0a1
+- [x] 6.3 `npm run test:unit`, `npm run typecheck`. Manual: a real multi-size watch under each size filter.
+  - Evidence: unit 1173 pass 0 fail; integration (case-size-cards, categories, gallery, read, part-number) 48/48; tsc 60 before and after. Browser check on a real multi-size watch due in M8
 
 ### M7 — RU/KK translation sweep (wave 5, owner: `i18n-engineer`)
 - [ ] 7.1 Baseline: `node -e "import('./src/i18n/messages-check.js')"` (see the export in that file) or the existing `tests/i18n-admin-input.test.mjs`, to record missing and extra keys between `en`, `ru` and `kk`. Save the list in `docs/research/i18n-gaps-2026-12-17.md`.
