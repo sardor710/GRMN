@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 5 (M2, M4a, M4b, M6, M7-storefront merged; M5 running) | 32/40 | 2026-12-17 | Merge M5; admin i18n sweep; free disk; full integration run; M8 |
+| Executing | 5-6 (M2, M4a, M4b, M5, M6, M7-storefront merged; M7-admin running; full integration run in progress) | 35/40 | 2026-12-17 | Merge M7-admin; read the full integration result; M8 verification |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -167,9 +167,12 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
   - Evidence: merged: unit 1163 pass 0 fail; integration (gallery, catalog-read, part-number, catalog-variants) 49/49; agent also ran catalog-media, offers, availability, cms-product-write, variant-sync, preview-render all green. Browser checks on fenix 9 and 010-04763-11 due in M8
 
 ### M5 — Preview follows the version (wave 3, owner: `superpowers:systematic-debugging`)
-- [ ] 5.1 Failing test `tests/unit/preview-variant-content.test.mjs`: "`previewContentFor(product, variantId)` returns that version's overview, specs and box, falling back to `resolveDefaultContent` for empty fields". Expect FAIL.
-- [ ] 5.2 Implement `previewContentFor` in `shared.ts` (uses M4b's `resolveDefaultContent`). In `ProductPreviewModal.tsx` (tabs near line 129, variant resolved at line 205) feed the overview, specs and box tabs from the selected `variant`, and mirror this in `ProductMobilePreview.tsx`.
-- [ ] 5.3 `npm run test:unit`, `npm run typecheck`. Manual: fēnix 8, AMOLED → Solar 010-02906-21 → MicroLED 010-03380-01, every tab changes.
+- [x] 5.1 Failing test `tests/unit/preview-variant-content.test.mjs`: "`previewContentFor(product, variantId)` returns that version's overview, specs and box, falling back to `resolveDefaultContent` for empty fields". Expect FAIL.
+  - Evidence: root cause: the three tabs read product-level props; the selected variant lived in PreviewBody only, and ProductEditor filled the props from the editor's own content-tab target. tests/unit/preview-variant-content.test.mjs (10) and product-preview-modal.test.mjs (2) failed first
+- [x] 5.2 Implement `previewContentFor` in `shared.ts` (uses M4b's `resolveDefaultContent`). In `ProductPreviewModal.tsx` (tabs near line 129, variant resolved at line 205) feed the overview, specs and box tabs from the selected `variant`, and mirror this in `ProductMobilePreview.tsx`.
+  - Evidence: src/components/admin/product-editor/preview-content.ts `previewContentFor(product, variant, locale)` (uses resolveDefaultContent, maps contentSources to sources); selections lifted into LocalizedPreview; ProductEditor passes translations and initialLocale; merged as 9c6ee11. Not covered: ProductMobilePreview (an iframe of the saved page, updates after Save); an own-but-empty block shows main text in the preview
+- [x] 5.3 `npm run test:unit`, `npm run typecheck`. Manual: fēnix 8, AMOLED → Solar 010-02906-21 → MicroLED 010-03380-01, every tab changes.
+  - Evidence: unit 1210 pass 0 fail; tsc 60 before and after; eslint clean. Browser check on fenix 8 (AMOLED -> Solar 010-02906-21 -> MicroLED 010-03380-01) due in M8
 
 ### M6 — Case size on cards (wave 4, owner: `frontend-developer`)
 - [x] 6.1 Failing test `tests/unit/case-size-cards.test.mjs`: "a product with Small and Large variants is returned once under `caseSizes=[Small]`, once under `[Large]` and once with no filter; under `[Large]` its card variant is the Large one (photo, price, href with the variant param); a product with `caseSize: null` appears only in the unfiltered list".
