@@ -252,7 +252,7 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
               <>
                 {tab === "general" && <GeneralTab editor={editor} skuConflicts={skuConflicts} onOpenTab={setTab} {...localeProps} />}
                 {tab === "media" && <MediaTab editor={editor} />}
-                {tab === "variants" && <VariantsTab editor={editor} skuConflicts={skuConflicts} focusSku={focusSku} {...localeProps} />}
+                {tab === "variants" && <VariantsTab editor={editor} skuConflicts={skuConflicts} focusSku={focusSku} onOpenTab={setTab} {...localeProps} />}
                 {tab === "specs" && <SpecsTab editor={editor} {...localeProps} />}
                 {tab === "overview" && <OverviewTab editor={editor} onPreview={() => setPreviewOpen(true)} {...localeProps} />}
                 {tab === "box" && <InTheBoxTab editor={editor} {...localeProps} />}

@@ -8,13 +8,13 @@ import type { VariantsUpdater } from "../VariantsTable";
 import { dropImagesOfRemovedVariants } from "../variants-state";
 import { defaultImageSrc } from "../editor-state";
 import { followDefaultInForm } from "../variant-content-state";
-import type { ProductEditorState } from "../useProductEditorState";
+import type { EditorTab, ProductEditorState } from "../useProductEditorState";
 import { useVariantSelling } from "../useVariantSelling";
 import { TranslationBar, type LocaleProps } from "../TranslationBar";
 import { VariantTexts } from "../VariantTexts";
 
 // Thin wrapper: the options/variants UI lives in VariantsStep (OptionsEditor + sync bar + VariantsTable).
-export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale }: { editor: ProductEditorState; skuConflicts: string[]; focusSku?: string | null } & LocaleProps) {
+export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale, onOpenTab }: { editor: ProductEditorState; skuConflicts: string[]; focusSku?: string | null; onOpenTab?: (tab: EditorTab) => void } & LocaleProps) {
   const t = useTranslations("products");
   const { form, update } = editor;
   // Owner 2026-12-06: pre-order / ETA / limit / request-only live in the variant rows; reloaded after each product save.
@@ -69,7 +69,7 @@ export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale }
       selling={selling}
     />
     </div>
-    <VariantTexts editor={editor} locale={locale} />
+    <VariantTexts editor={editor} locale={locale} onOpenTab={onOpenTab} />
     </div>
   );
 }
