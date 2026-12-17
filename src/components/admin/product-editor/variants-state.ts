@@ -234,7 +234,8 @@ export function removeVariants(variants: readonly ProductVariant[], ids: Readonl
 export function dropImagesOfRemovedVariants<T extends { id: string }>(images: readonly T[], before: readonly ProductVariant[], after: readonly ProductVariant[], defaultImageId: string | null | undefined): T[] {
   const kept = new Set(after.map((variant) => variant.id));
   const removed = before.filter((variant) => !kept.has(variant.id));
-  if (!removed.length) return images as T[];
+  // "Make single product" (no variants left) is a different intent: the photos become the product's.
+  if (!removed.length || !after.length) return images as T[];
   const claimed = new Set(after.flatMap((variant) => variant.imageIds));
   const orphaned = new Set(removed.flatMap((variant) => variant.imageIds).filter((id) => !claimed.has(id) && id !== defaultImageId));
   return orphaned.size ? images.filter((image) => !orphaned.has(image.id)) : (images as T[]);

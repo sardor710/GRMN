@@ -75,3 +75,77 @@ test("switching the default to a variant with no content keeps the product page"
   assert.equal(row.legacy_content.overviewHtml,"<p>product overview</p>");
   assert.equal(row.specs[0].value,"MIP");
 });
+
+const shown=async(key,locale="en")=>{const d=await (await catalog()).getProductByPublicKey(key,"default","KZT",locale);return Object.fromEntries(d.variants.map(v=>[v.sku,v.content]));};
+
+test("the editor's own pre-folded save is stored exactly as sent, and the storefront shows each page's text",async()=>{
+  const cms=await cmsService(),saved=await cms.save("products",admin,watch("DF-C",0,{1:AMOLED}));
+  const ids=[await storedId(saved.id,"DF-C-0"),await storedId(saved.id,"DF-C-1")];
+  const doc=watch("DF-C",1,{0:{overviewHtml:"<p>product overview</p>",inTheBox:["Watch","Cable"]}});
+  doc.variants=doc.variants.map((v,i)=>({...v,id:ids[i]}));
+  Object.assign(doc,{specs:AMOLED.specs,specGroups:AMOLED.specGroups,overviewHtml:AMOLED.overviewHtml,inTheBox:AMOLED.inTheBox.map(label=>({label}))});
+  doc.variants[1].content={};
+  await cms.save("products",admin,{...doc,id:saved.id,version:saved.version});
+  const row=await product(saved.id);
+  assert.deepEqual(row.in_the_box.map(i=>i.label??i),AMOLED.inTheBox);
+  assert.equal(row.legacy_content.overviewHtml,"<p>amoled overview</p>");
+  assert.deepEqual(await overrides(saved.id,"DF-C-1"),{});
+  assert.deepEqual(await overrides(saved.id,"DF-C-0"),{overviewHtml:"<p>product overview</p>",inTheBox:["Watch","Cable"]});
+  const view=await shown(saved.id);
+  assert.equal(view["DF-C-1"].overviewHtml,"<p>amoled overview</p>");
+  assert.deepEqual(view["DF-C-1"].inTheBox,AMOLED.inTheBox);
+  assert.equal(view["DF-C-0"].overviewHtml,"<p>product overview</p>");
+  assert.deepEqual(view["DF-C-0"].inTheBox,["Watch","Cable"]);
+});
+
+test("a new default that owns empty blocks does not blank the page: the storefront still shows the product's text",async()=>{
+  const cms=await cmsService(),saved=await cms.save("products",admin,watch("DF-D",0,{1:{inTheBox:[],overviewHtml:""}}));
+  await resave(cms,saved,"DF-D",1,{1:{inTheBox:[],overviewHtml:""}});
+  const view=await shown(saved.id);
+  assert.equal(view["DF-D-1"].overviewHtml,"<p>product overview</p>");
+  assert.deepEqual(view["DF-D-1"].inTheBox,["Watch","Cable"]);
+});
+
+test("the ru overlay follows a default switch made by a client that does not fold",async()=>{
+  const cms=await cmsService(),saved=await cms.save("products",admin,watch("DF-E",0));
+  const id=await storedId(saved.id,"DF-E-1");
+  const withRu=await cms.save("products",admin,{...watch("DF-E",0,{1:AMOLED}),id:saved.id,version:saved.version,variants:watch("DF-E",0,{1:AMOLED}).variants.map((v,i)=>({...v,id:i?id:v.id})),
+    translations:{ru:{overviewHtml:"<p>старый</p>",variants:{[id]:{content:{overviewHtml:"<p>амолед</p>"}}}}}});
+  await resave(cms,withRu,"DF-E",1,{1:AMOLED});
+  const ru=await shown(saved.id,"ru");
+  assert.equal(ru["DF-E-1"].overviewHtml,"<p>амолед</p>");
+  assert.equal(ru["DF-E-0"].overviewHtml,"<p>старый</p>");
+  const en=await shown(saved.id);
+  assert.equal(en["DF-E-0"].overviewHtml,"<p>product overview</p>");
+});
+
+// ---- Item 7: deleting a SKU variant removes the photos only it held ------------------------------------------------
+const PHOTOS={main:"/images/85088-TN-NEW.jpg",shared:"/images/80687-1-D.jpg",x:"/images/74662-sports-and-fitness-pod.jpg"};
+const img=(id,src)=>({id,src,alt:id});
+const galleryOf=async key=>(await q("SELECT COALESCE(m.source_path,m.storage_key) AS src,pm.variant_id IS NULL AS product_level FROM product_media pm JOIN media_assets m ON m.id=pm.media_id JOIN products p ON p.id=pm.product_id WHERE p.public_key=$1 ORDER BY pm.position",[key])).rows;
+function photoDoc(prefix,{x=true}={}){
+  const doc=watch(prefix,0);
+  doc.images=[img("i-main",PHOTOS.main),img("i-shared",PHOTOS.shared),...(x?[img("i-x",PHOTOS.x)]:[])];
+  doc.defaultImageId="i-main";
+  doc.variants=[{...doc.variants[0],imageIds:["i-shared"]},{...doc.variants[1],imageIds:["i-x"]}];
+  return doc;
+}
+
+test("a deleted variant's photos leave the gallery when the editor drops them (and show up as product photos when they are kept)",async()=>{
+  const cms=await cmsService(),saved=await cms.save("products",admin,photoDoc("PH-A"));
+  const ids=[await storedId(saved.id,"PH-A-0"),await storedId(saved.id,"PH-A-1")];
+  assert.deepEqual((await galleryOf(saved.id)).map(r=>r.src).sort(),[PHOTOS.main,PHOTOS.shared,PHOTOS.x].sort());
+  // Control: the variant is deleted but its photo is still sent (what the editor did before the fix): it becomes a product photo.
+  const keptPhoto={...photoDoc("PH-A"),id:saved.id,version:saved.version,options:[{...size,values:[size.values[0]]}]};
+  keptPhoto.variants=[{...keptPhoto.variants[0],id:ids[0]}];
+  const control=await cms.save("products",admin,keptPhoto);
+  const after=await galleryOf(saved.id);
+  assert.equal(after.some(r=>r.src===PHOTOS.x&&r.product_level),true,"unclaimed photo is promoted to a product photo");
+  // Fix: the editor sends the gallery without the deleted variant's photo.
+  const dropped={...photoDoc("PH-A",{x:false}),id:saved.id,version:control.version,options:keptPhoto.options};
+  dropped.variants=[{...dropped.variants[0],id:ids[0]}];
+  await cms.save("products",admin,dropped);
+  assert.deepEqual((await galleryOf(saved.id)).map(r=>r.src).sort(),[PHOTOS.main,PHOTOS.shared].sort());
+  const detail=await (await catalog()).getProductByPublicKey(saved.id,"default","KZT");
+  assert.equal(JSON.stringify(detail.variants.map(v=>v.gallery)).includes("74662"),false,"no variant gallery serves the deleted SKU's photo");
+});

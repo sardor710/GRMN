@@ -80,8 +80,10 @@ test("changing the default to a variant with empty content does not blank the pr
   assert.deepEqual(out.product, { ...product });
   assert.deepEqual(out.moved, []);
   assert.deepEqual(out.frozen, []);
-  // B's explicit, empty own blocks are left alone (an owner's "show nothing" choice).
-  assert.deepEqual(out.variants.find((x) => x.id === B).content, variants[1].content);
+  // B's own, empty blocks would blank its page (the product page is the default page): they are dropped so B inherits.
+  assert.deepEqual(out.cleared.sort(), ["box", "overview", "specs"]);
+  assert.deepEqual(out.variants.find((x) => x.id === B).content, {});
+  assert.deepEqual(resolveDefaultContent(out.product, out.variants), { specs: product.specs, specGroups: product.specGroups, overviewHtml: product.overviewHtml, inTheBox: product.inTheBox });
 });
 
 test("following twice equals following once (the editor and the server both apply it)", () => {

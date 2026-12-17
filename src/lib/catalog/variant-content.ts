@@ -183,6 +183,8 @@ export interface FollowedDefault<V> {
   changed: ContentBlock[];
   /** Variants that inherited a changed block and got it as their own copy, so they keep showing the same text. */
   frozen: { id: string; block: ContentBlock }[];
+  /** Blocks the default owned but left empty: the override was dropped so the default inherits the product's text (never a blank page). */
+  cleared: ContentBlock[];
 }
 
 /**
@@ -193,12 +195,14 @@ export interface FollowedDefault<V> {
  */
 export function followDefaultVariant<V extends DefaultContentVariant & { id: string }>(product: ProductContentDTO, variants: readonly V[], lookup: SourceLookup = noSource): FollowedDefault<V> {
   const def = defaultOf(variants);
-  const none: FollowedDefault<V> = { product, variants: [...variants], moved: [], changed: [], frozen: [] };
+  const none: FollowedDefault<V> = { product, variants: [...variants], moved: [], changed: [], frozen: [], cleared: [] };
   if (!def) return none;
   const resolved = resolveVariantBlocks(product, def, lookup);
   const next = resolveDefaultContent(product, variants, lookup);
   const moved = CONTENT_BLOCKS.filter((block) => resolved.origins[block].kind !== "main" && !isBlockEmpty(resolved.content, block));
-  if (!moved.length) return none;
+  // An own block with nothing in it would blank the default page (and the preview shows the product's text): inherit instead.
+  const cleared = CONTENT_BLOCKS.filter((block) => !moved.includes(block) && ownsBlock(def.content, block) && isBlockEmpty(def.content ?? {}, block));
+  if (!moved.length && !cleared.length) return none;
   const changed = moved.filter((block) => blockText(next, block) !== blockText(product, block));
   const nextProduct: ProductContentDTO = { ...product };
   for (const block of moved) Object.assign(nextProduct, Object.fromEntries(BLOCK_KEYS[block].map((key) => [key, next[key]])));
@@ -207,7 +211,7 @@ export function followDefaultVariant<V extends DefaultContentVariant & { id: str
   const out = variants.map((variant): V => {
     if (variant === def) {
       const content = { ...(variant.content ?? {}) }, sources = { ...(variant.sources ?? {}) };
-      for (const block of moved) { for (const key of BLOCK_KEYS[block]) delete content[key]; delete sources[block]; }
+      for (const block of [...moved, ...cleared]) { for (const key of BLOCK_KEYS[block]) delete content[key]; if (moved.includes(block)) delete sources[block]; }
       return { ...variant, content, sources };
     }
     const origins = resolveVariantBlocks(product, variant, lookup).origins;
@@ -220,5 +224,5 @@ export function followDefaultVariant<V extends DefaultContentVariant & { id: str
     }
     return { ...variant, content };
   });
-  return { product: nextProduct, variants: out, moved, changed, frozen };
+  return { product: nextProduct, variants: out, moved, changed, frozen, cleared };
 }

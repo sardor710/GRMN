@@ -249,12 +249,12 @@ export function followDefaultInForm(before: EditorForm, after: EditorForm): Edit
   const product = mainContent(before);
   const lookup = sourceLookup({ ...before, variants: after.variants });
   const followed = followDefaultVariant(product, after.variants.map((variant) => ({ ...variant, sources: variant.contentSources })), lookup);
-  if (!followed.moved.length) return after;
+  if (!followed.moved.length && !followed.cleared.length) return after;
   const byId = new Map(followed.variants.map((variant) => [variant.id, variant]));
   const variants = after.variants.map((variant) => {
     const next = byId.get(variant.id);
     if (!next) return variant;
-    return withBlocks(variant, { content: next.content ?? {}, sources: next.sources ?? variant.contentSources ?? {} }, variant.id === now ? [...followed.moved] : []);
+    return withBlocks(variant, { content: next.content ?? {}, sources: next.sources ?? variant.contentSources ?? {} }, variant.id === now ? [...followed.moved, ...followed.cleared] : []);
   });
   const out: EditorForm = { ...after, variants };
   if (followed.moved.includes("specs")) out.specGroups = groupsOf(followed.product);

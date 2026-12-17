@@ -54,7 +54,7 @@ export function followDefaultOnSave(input: DefaultFollowInput): DefaultFollowRes
   // Link sources inside this product only (another product's variant cannot be read here): such a link counts as main.
   const lookup = (id: string): SourceVariantContent | undefined => { const found = list.find((variant) => variant.id === id); return found ? { own: found.content, product } : undefined; };
   const followed = followDefaultVariant(product, list, lookup);
-  if (!followed.moved.length) return null;
+  if (!followed.moved.length && !followed.cleared.length) return null;
   const photos = new Map(input.product.inTheBox.flatMap((item) => (typeof item !== "string" && item.image ? [[item.label, item.image] as const] : [])));
   const moved = (block: ContentBlock) => followed.moved.includes(block);
   return {

@@ -26,3 +26,9 @@ test("deleting several unavailable SKUs drops all of their photos", () => {
   const after = removeVariants(before, new Set(["X", "Y"]));
   assert.deepEqual(dropImagesOfRemovedVariants(images, before, after, null).map((i) => i.id), ["p1"]);
 });
+
+test("turning the product into a single product (no variants left) keeps every photo", () => {
+  const images = [img("p1"), img("x1")];
+  const before = [variant("A", ["p1"], { isDefault: true }), variant("X", ["x1"])];
+  assert.equal(dropImagesOfRemovedVariants(images, before, [], null), images);
+});
