@@ -64,6 +64,8 @@ export interface Product {
   productCode?: string;
   availability?: import("../contracts/commerce").Availability;
   priceLabel?: string;
+  /** The version the card shows when it is not the product's default one (size filter): its SKU, for the card link. */
+  variantSku?: string;
   /** "KZT" = tenge; "USD" = a legacy number with no conversion rate (shown without a currency sign). */
   currency?: "KZT" | "USD";
   purchasable?: boolean;

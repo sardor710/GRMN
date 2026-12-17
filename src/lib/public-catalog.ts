@@ -27,6 +27,7 @@ export function catalogCardView(card: ProductCardDTO, currency: DisplayCurrency 
     currency: "KZT" as const, purchasable: card.availability === "available", availability: card.availability,
     family: card.family ?? "", activities: card.activities ?? [], level: card.level ?? "Unknown", caseSize: card.caseSize ?? "Unknown",
     priceSuffix: card.priceSuffix,
+    ...(card.variantSku ? { variantSku: card.variantSku } : {}),
     ...(card.colors?.length ? { colors: card.colors } : {}),
   };
 }

@@ -193,8 +193,9 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     return cardColors(row.editor_options,(option,value)=>option.id!==""&&value.id!==""&&(chosen.has(value.id)||chosen.has(stableUuid(stableUuid(productId,"option",option.id),"value",value.id))));
   }
   const priceContext=(row:Row,campaigns:readonly Campaign[]):PriceContext=>({campaigns,productId:String(row.id),categories:strings(row.category_ids)});
-  function card(row:Row,fx:ExchangeRateSnapshotDTO|null,campaigns:readonly Campaign[]):ProductCardDTO {
-    const offer=obj(row.offer),dots=colors(row);return {...(dots.length?{colors:dots}:{}),id:String(row.id),publicKey:String(row.public_key),productCode:String(row.product_code),name:String(row.name),description:String(row.description),noIndex:row.no_index===true,canonicalUrl:row.canonical_url==null?null:String(row.canonical_url),updatedAt:String(row.created_key),family:String(row.family??""),badge:row.badge==null?null:String(row.badge),priceSuffix:row.price_suffix==null?undefined:String(row.price_suffix),activities:strings(row.activity_keys),level:level.safeParse(row.level).success?row.level as ProductCardDTO["level"]:null,caseSize:size.safeParse(row.case_size).success?row.case_size as ProductCardDTO["caseSize"]:null,image:array(offer.gallery).map(media).find(Boolean)??null,price:price(offer,fx,priceContext(row,campaigns)),availability:row.availability as Availability};
+  function card(row:Row,fx:ExchangeRateSnapshotDTO|null,campaigns:readonly Campaign[],variantId?:string):ProductCardDTO {
+    // Live bug 3: a category page under a size filter shows the matching version instead of the default offer.
+    const picked=variantId?array(row.variants).map(obj).find(v=>v.id===variantId):undefined,offer=picked??obj(row.offer),dots=colors(row);return {...(dots.length?{colors:dots}:{}),id:String(row.id),publicKey:String(row.public_key),productCode:String(row.product_code),name:String(row.name),description:String(row.description),noIndex:row.no_index===true,canonicalUrl:row.canonical_url==null?null:String(row.canonical_url),updatedAt:String(row.created_key),family:String(row.family??""),badge:row.badge==null?null:String(row.badge),priceSuffix:row.price_suffix==null?undefined:String(row.price_suffix),activities:strings(row.activity_keys),level:level.safeParse(row.level).success?row.level as ProductCardDTO["level"]:null,caseSize:size.safeParse(row.case_size).success?row.case_size as ProductCardDTO["caseSize"]:null,image:array(offer.gallery).map(media).find(Boolean)??null,price:price(offer,fx,priceContext(row,campaigns)),availability:(picked?picked.availability:row.availability) as Availability,...(picked&&typeof picked.sku==="string"?{variantSku:picked.sku}:{})};
   }
   /** Active campaigns, loaded once per service call and passed down (never cached across calls: start/end show on the next request). */
   const activeCampaigns=()=>loadActiveCampaigns(pool as Pick<PoolClient,"query">);
@@ -239,9 +240,9 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
   async function localizedCards(items:ProductCardDTO[],locale:Locale):Promise<ProductCardDTO[]>{
     if(locale==="en")return items;const map=await translationsFor(items.map(i=>i.id));return items.map(i=>localizedCard(i,map.get(i.id),locale));
   }
-  async function cardsByKeys(keys:string[],market:string,displayCurrency:DisplayCurrency,loaded?:readonly Campaign[]):Promise<ProductCardDTO[]>{
+  async function cardsByKeys(keys:string[],market:string,displayCurrency:DisplayCurrency,loaded?:readonly Campaign[],variantIds?:ReadonlyMap<string,string>):Promise<ProductCardDTO[]>{
     const out:ProductCardDTO[]=[],campaigns=loaded??await activeCampaigns();
-    for(let i=0;i<keys.length;i+=100){const result=await select(queryInput({market,displayCurrency,locale:"en"}),{limit:100},keys.slice(i,i+100),campaigns);out.push(...result.rows.map(row=>card(row,result.fx,result.campaigns)));}
+    for(let i=0;i<keys.length;i+=100){const result=await select(queryInput({market,displayCurrency,locale:"en"}),{limit:100},keys.slice(i,i+100),campaigns);out.push(...result.rows.map(row=>card(row,result.fx,result.campaigns,variantIds?.get(String(row.public_key)))));}
     return out;
   }
   /**
@@ -292,7 +293,7 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     /** Taxonomy page for any category slug (any depth); null when the slug is unknown or archived. */
     async getCategoryPage(slug:string,input:Omit<CategoryPageInput,"market">&{market?:string;displayCurrency?:DisplayCurrency}={}):Promise<CategoryPageDTO|null>{
       const {displayCurrency="KZT",market="default",...rest}=input;if(!publicMarkets.includes(market))fail();
-      return loadCategoryPage(pool,slug,{...rest,market},keys=>cardsByKeys(keys,market,displayCurrency));
+      return loadCategoryPage(pool,slug,{...rest,market},(keys,variantIds)=>cardsByKeys(keys,market,displayCurrency,undefined,variantIds));
     },
     async getCategory(slug:string):Promise<CategoryDTO|null>{const found=await resolveCategory(pool,slug);return found?{name:found.name,slug:found.slug,kind:found.kind,description:found.description,path:found.path,presetFilters:found.presetFilters}:null;},
     async listCategorySlugsWithProducts(market="default"):Promise<string[]>{if(!publicMarkets.includes(market))fail();return categorySlugsWithProducts(pool,market);},

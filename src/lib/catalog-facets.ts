@@ -64,6 +64,11 @@ export interface FacetVariant {
   amountMinor: string;
   available: boolean;
   caseSize: CaseSizeBucket | null;
+  /** Variant id and SKU: the card shows (and links to) the matching version under a size filter. */
+  id?: string;
+  sku?: string;
+  /** Position of the version's size value as the admin entered it (lower = earlier); absent = unknown. */
+  entered?: number;
 }
 
 export interface FacetProduct {
@@ -87,15 +92,19 @@ const FACET_LABELS: Record<FacetKey, string> = {
   activities: "Activity", levels: "Level", caseSizes: "Case Size", series: "Series", prices: "Price", availability: "Availability",
 };
 
+/** The variant-level filters (size, price, stock) a single variant must satisfy together. */
+function variantMatches(v: FacetVariant, selection: FacetSelection): boolean {
+  return (!selection.caseSizes.length || (v.caseSize !== null && selection.caseSizes.includes(v.caseSize)))
+    && (!selection.prices.length || selection.prices.includes(priceBucket(v.amountMinor)))
+    && (!selection.inStock || v.available);
+}
+
 /** True when `product` passes every filter in `selection` (one variant must satisfy all variant-level filters). */
 export function matchesSelection(product: FacetProduct, selection: FacetSelection): boolean {
   if (selection.series.length && !product.series.some(s => selection.series.includes(s.value))) return false;
   if (selection.activities.length && !product.activities.some(a => selection.activities.includes(a))) return false;
   if (selection.levels.length && !(product.level && selection.levels.includes(product.level))) return false;
-  return product.variants.some(v =>
-    (!selection.caseSizes.length || (v.caseSize !== null && selection.caseSizes.includes(v.caseSize)))
-    && (!selection.prices.length || selection.prices.includes(priceBucket(v.amountMinor)))
-    && (!selection.inStock || v.available));
+  return product.variants.some(v => variantMatches(v, selection));
 }
 
 /** The offer a card shows: an available variant first, then the cheapest (same order as the SQL `chosen`). */
@@ -103,10 +112,22 @@ export function chosenVariant(product: FacetProduct): FacetVariant | undefined {
   return [...product.variants].sort((a, b) => Number(b.available) - Number(a.available) || (BigInt(a.amountMinor) < BigInt(b.amountMinor) ? -1 : BigInt(a.amountMinor) > BigInt(b.amountMinor) ? 1 : 0))[0];
 }
 
+/**
+ * The version a card shows (live bug 3). With a size filter active: among the versions that pass every variant
+ * filter, an available one first, then the one the admin entered first (the facts list the default first, so a tie
+ * keeps that order). With no size filter, or when nothing matches: the usual offer (`chosenVariant`).
+ */
+export function cardVariantFor(product: FacetProduct, selection: FacetSelection): FacetVariant | undefined {
+  if (!selection.caseSizes.length) return chosenVariant(product);
+  const matching = product.variants.map((v, index) => ({ v, index })).filter(({ v }) => variantMatches(v, selection));
+  matching.sort((a, b) => Number(b.v.available) - Number(a.v.available) || (a.v.entered ?? Infinity) - (b.v.entered ?? Infinity) || a.index - b.index);
+  return matching[0]?.v ?? chosenVariant(product);
+}
+
 const collator = new Intl.Collator("en", { sensitivity: "base" });
 
-export function sortProducts(products: readonly FacetProduct[], sort: CatalogSortKey): FacetProduct[] {
-  const price = (p: FacetProduct) => BigInt(chosenVariant(p)?.amountMinor ?? "0");
+export function sortProducts(products: readonly FacetProduct[], sort: CatalogSortKey, selection: FacetSelection = emptySelection()): FacetProduct[] {
+  const price = (p: FacetProduct) => BigInt(cardVariantFor(p, selection)?.amountMinor ?? "0");
   const byName = (a: FacetProduct, b: FacetProduct) => collator.compare(a.name, b.name) || a.key.localeCompare(b.key);
   const list = [...products];
   switch (sort) {
