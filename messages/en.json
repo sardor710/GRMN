@@ -591,7 +591,8 @@
         "title": "AXIS™ FLIGHT DISPLAYS",
         "copy": "Integrated flight displays for experimental and certified piston aircraft"
       }
-    }
+    },
+    "distributor": "Garmin Authorised Distributor"
   },
   "HomeFeatured": {
     "featured": "FEATURED",
@@ -803,13 +804,21 @@
     "requestNote": "Available on request. We will contact you with the price and delivery time.",
     "deliveryFixed": "Delivery: {amount}",
     "deliveryFreeFrom": "Free delivery from {amount}",
-    "preorderEta": "Pre-order · delivery in {from}–{to} weeks"
+    "preorderEta": "Pre-order · delivery in {from}–{to} weeks",
+    "variantOutOfStock": "{label} (out of stock)"
   },
   "RelatedProducts": {
     "heading": "You May Also Like"
   },
   "WearablesHero": {
-    "heading": "Most Popular Smartwatches"
+    "heading": "Most Popular Smartwatches",
+    "taglines": {
+      "fenix": "Push the limits of multisport performance.",
+      "venu": "Style and design meet health and fitness.",
+      "forerunner": "For any reason to run.",
+      "instinct": "Keep it bold, rugged and ready for adventure.",
+      "vivoactive": "Stay healthy and active every day."
+    }
   },
   "AccountPortal": {
     "genericError": "Something went wrong. Please try again.",

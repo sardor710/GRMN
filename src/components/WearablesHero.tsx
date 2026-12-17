@@ -3,8 +3,15 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { watchFamilies } from "@/lib/catalog-constants";
 
+const TAGLINE_SLUGS = ["fenix", "venu", "forerunner", "instinct", "vivoactive"];
+
 export function WearablesHero() {
   const t = useTranslations("WearablesHero");
+  // The tagline of a known series page is shown in the page language; anything else keeps its own text.
+  const tagline = (fam: (typeof watchFamilies)[number]) => {
+    const slug = fam.href?.split("/").pop() ?? "";
+    return TAGLINE_SLUGS.includes(slug) ? t(`taglines.${slug}`) : fam.tagline;
+  };
   return (
     <section className="relative w-full overflow-hidden">
       <Image
@@ -32,7 +39,7 @@ export function WearablesHero() {
                 />
               </div>
               <h3 className="g-heading mt-3 text-[22px] text-black">{fam.name}</h3>
-              <p className="mt-1 max-w-[180px] text-[14px] text-neutral-700">{fam.tagline}</p>
+              <p className="mt-1 max-w-[180px] text-[14px] text-neutral-700">{tagline(fam)}</p>
             </Link>
           ))}
         </div>

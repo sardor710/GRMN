@@ -180,7 +180,7 @@ export function HomeHeader() {
       <div className={styles.content}>
         <div className={styles.logoContainer}>
           <Link href="/" aria-label={t("Header.homeLabel")} className={styles.logo} onClick={closeMenus}>
-            <GarminDistributorLogo />
+            <GarminDistributorLogo label={t("Header.distributor")} />
           </Link>
         </div>
 

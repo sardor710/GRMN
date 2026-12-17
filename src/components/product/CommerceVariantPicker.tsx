@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ProductOptionDTO } from "@/contracts/catalog-browse";
 import type { OptionValueState } from "@/lib/variant-availability";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,7 @@ const strike = "pointer-events-none absolute inset-0 bg-[linear-gradient(to_top_
  * but are struck through, greyed and disabled (garmin.com behaviour).
  */
 export function CommerceVariantPicker({ groups, onSelect }: { groups: { option: ProductOptionDTO; values: OptionValueState[] }[]; onSelect: (optionKey: string, label: string) => void }) {
+  const t = useTranslations("ProductTop");
   return (
     <div className="mt-2">
       {groups.map(({ option, values }) => {
@@ -26,7 +28,7 @@ export function CommerceVariantPicker({ groups, onSelect }: { groups: { option: 
                 className="mt-2 w-full max-w-[360px] rounded-none border border-neutral-300 bg-white px-3 py-2 text-[14px] text-black focus:border-black focus:outline-none">
                 {values.map(value => (
                   <option key={value.label} value={value.label} disabled={!value.available && !value.selected}>
-                    {value.label}{value.available ? "" : " (out of stock)"}
+                    {value.available ? value.label : t("variantOutOfStock", { label: value.label })}
                   </option>
                 ))}
               </select>
@@ -35,7 +37,7 @@ export function CommerceVariantPicker({ groups, onSelect }: { groups: { option: 
                 {values.map(value => {
                   const meta = option.values.find(v => v.label === value.label);
                   const disabled = !value.available;
-                  const label = disabled ? `${value.label} (out of stock)` : value.label;
+                  const label = disabled ? t("variantOutOfStock", { label: value.label }) : value.label;
                   if (option.display === "swatch") {
                     return (
                       <button key={value.label} type="button" title={label} aria-label={label} aria-pressed={value.selected} disabled={disabled}
