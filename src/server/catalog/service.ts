@@ -17,6 +17,7 @@ import type { CategoryDTO, CategoryPageDTO, ProductOptionDTO } from "../../contr
 import { initialVariantId } from "../../lib/variant-availability.ts";
 import { categorySlugsWithProducts, localizedCategoryNames, loadCategoryPage, resolveCategory, type CategoryPageInput } from "./category-page.ts";
 import { compatibleAccessories, compatibleDevices, primaryCategoryPath } from "./compatibility-public.ts";
+import { normalizePartQuery, skuMatch, skuRank } from "../../lib/search/part-number.ts";
 import { sanitizeOverviewHtml } from "../../lib/import/garmin-parse.ts";
 import { variantOptionValues, type EditorOption, type OptionLabelOverlay } from "../../lib/catalog/variant-labels.ts";
 import { bestCampaign, loadActiveCampaigns, type Campaign } from "../pricing/campaigns.ts";
@@ -102,8 +103,9 @@ type KeyColumn = keyof typeof keySQL;
 // stock states and the chosen offer of the selected page are still built live by offersSQL.
 const chosenOffer = `SELECT o.amount_minor AS amount FROM catalog_variant_offers o WHERE o.product_id=p.id AND o.market=$1 ORDER BY o.available DESC NULLS LAST,o.amount_minor,o.variant_key LIMIT 1`;
 const hasOffer = `EXISTS(SELECT 1 FROM catalog_variant_offers o WHERE o.product_id=p.id AND o.market=$1)`;
-const base = (byPrice: boolean, keys: ReadonlySet<KeyColumn>) => `WITH eligible AS (
+const base = (byPrice: boolean, keys: ReadonlySet<KeyColumn>, extra = "") => `WITH eligible AS (
  SELECT p.id,p.public_key,p.name,p.description,to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_key,
+ ${extra}
  ${[...keys].map(column => `${keySQL[column]} AS ${column},`).join("\n ")}
  ${byPrice ? "summary.amount" : "NULL::bigint AS amount"}
  FROM products p
@@ -195,7 +197,11 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     const pg=parse(pages,page),[fx,campaigns]=await Promise.all([rate(q.displayCurrency),loaded??activeCampaigns()]),scope=createHash("sha256").update(JSON.stringify([q,fx?.id??null,keys??null])).digest("hex"),args:unknown[]=[q.market],where:string[]=[];
     const param=(v:unknown)=>{args.push(v);return `$${args.length}`;},keyColumns=new Set<KeyColumn>();
     if(keys)where.push(`public_key=ANY(${param(keys)}::text[])`);
-    if(q.search)where.push(`(name ILIKE ${param("%"+q.search.replace(/[\\%_]/g,m=>"\\"+m)+"%")} OR description ILIKE $${args.length})`);
+    // Live bug 4: a part number (any format, see lib/search/part-number.ts) also finds the product by the SKU of any of its live variants.
+    const part=q.search?normalizePartQuery(q.search):null,partParam=part?.usable?param(part.compact):null;
+    let rankColumn="";
+    if(partParam){const sv=skuMatch(partParam,"sv.sku");rankColumn=`COALESCE((SELECT max(${skuRank(partParam,"sv.sku")}) FROM product_variants sv WHERE sv.product_id=p.id AND sv.status<>'archived' AND ${sv}),-1) AS sku_rank,`;}
+    if(q.search)where.push(`(name ILIKE ${param("%"+q.search.replace(/[\\%_]/g,m=>"\\"+m)+"%")} OR description ILIKE $${args.length}${partParam?" OR sku_rank>=0":""})`);
     if(q.category)keyColumns.add("category_keys");if(q.activities?.length||q.activitiesAll?.length)keyColumns.add("activity_keys");if(q.level||q.levels?.length)keyColumns.add("level");if(q.caseSize||q.caseSizes?.length)keyColumns.add("case_size");
     if(q.category)where.push(`${param(key(q.category))}=ANY(category_keys)`);
     if(q.activities?.length)where.push(`activity_keys && ${param(q.activities.map(key))}::text[]`);
@@ -205,10 +211,14 @@ export function createCatalogService({pool,publicMarkets=["default"],listingLimi
     if(q.caseSize)where.push(`case_size=${param(q.caseSize)}`);
     if(q.caseSizes?.length)where.push(`case_size=ANY(${param(q.caseSizes)}::text[])`);
     const field=q.sort==="name_asc"||q.sort==="name_desc"?"name":q.sort==="newest"?"created_key":"amount",desc=q.sort==="name_desc"||q.sort==="price_desc"||q.sort==="newest",cast=field==="amount"?"::bigint":"::text";
-    if(pg.cursor){let c;try{if(!/^[A-Za-z0-9_-]+$/.test(pg.cursor))throw Error();c=JSON.parse(Buffer.from(pg.cursor,"base64url").toString("utf8"));if(c.v!==1||c.scope!==scope||!z.uuid().safeParse(c.id).success||typeof c.value!=="string"||c.value.length>1000||Object.keys(c).length!==4||(field==="amount"&&!/^(0|[1-9][0-9]*)$/.test(c.value)))throw Error();}catch{return fail();}where.push(`(${field},id) ${desc?"<":">"} (${param(c.value)}${cast},${param(c.id)}::uuid)`);}
-    const order=`${field} ${desc?"DESC":"ASC"},id ${desc?"DESC":"ASC"}`;
-    const rows=(await pool.query(`${base(field==="amount",keyColumns)}, selected AS (SELECT * FROM eligible${where.length?" WHERE "+where.join(" AND "):""} ORDER BY ${order} LIMIT ${param(pg.limit+1)}) SELECT ${pageColumns} FROM selected ${offersSQL} ORDER BY selected.${order.replace(",id",",selected.id")}`,args)).rows;
-    const more=rows.length>pg.limit,items=rows.slice(0,pg.limit),last=items.at(-1);return{rows:items,fx,campaigns,nextCursor:more?Buffer.from(JSON.stringify({v:1,scope,id:last!.id,value:String(last![field])})).toString("base64url"):null};
+    const ranked=rankColumn!=="";
+    if(pg.cursor){let c;try{if(!/^[A-Za-z0-9_-]+$/.test(pg.cursor))throw Error();c=JSON.parse(Buffer.from(pg.cursor,"base64url").toString("utf8"));if(c.v!==1||c.scope!==scope||!z.uuid().safeParse(c.id).success||typeof c.value!=="string"||c.value.length>1000||Object.keys(c).length!==(ranked?5:4)||(ranked&&!(Number.isInteger(c.rank)&&c.rank>=-1&&c.rank<=3))||(field==="amount"&&!/^(0|[1-9][0-9]*)$/.test(c.value)))throw Error();}catch{return fail();}
+      const after=`(${field},id) ${desc?"<":">"} (${param(c.value)}${cast},${param(c.id)}::uuid)`;
+      // A ranked search pages by (rank DESC, sort key, id): rows of a lower rank, or the same rank after the cursor row.
+      where.push(ranked?`(sku_rank<${param(c.rank)}::int OR (sku_rank=$${args.length}::int AND ${after}))`:after);}
+    const dir=desc?"DESC":"ASC",order=`${ranked?"sku_rank DESC,":""}${field} ${dir},id ${dir}`,outer=`${ranked?"selected.sku_rank DESC,":""}selected.${field} ${dir},selected.id ${dir}`;
+    const rows=(await pool.query(`${base(field==="amount",keyColumns,rankColumn)}, selected AS (SELECT * FROM eligible${where.length?" WHERE "+where.join(" AND "):""} ORDER BY ${order} LIMIT ${param(pg.limit+1)}) SELECT ${pageColumns}${ranked?",selected.sku_rank":""} FROM selected ${offersSQL} ORDER BY ${outer}`,args)).rows;
+    const more=rows.length>pg.limit,items=rows.slice(0,pg.limit),last=items.at(-1);return{rows:items,fx,campaigns,nextCursor:more?Buffer.from(JSON.stringify({v:1,scope,id:last!.id,value:String(last![field]),...(ranked?{rank:Number(last!.sku_rank)}:{})})).toString("base64url"):null};
   }
   // Task 24: ru/kk overlays from product_translations (blank or missing fields fall back to English).
   async function translationsFor(ids:string[]):Promise<Map<string,Record<string,unknown>>>{
