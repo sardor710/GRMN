@@ -6,8 +6,8 @@
 // carries that source's text for display). Custom wins over a link. `content` and `contentSources` are always
 // written as objects (possibly empty): omitting them on save means "keep what is stored", which could not clear a block.
 import type { LinkedBlockInfo, ProductVariant, SpecGroup } from "../../../lib/cms/types.ts";
-import { BLOCK_KEYS, CONTENT_BLOCKS, ownsBlock, type ContentBlock, type VariantContent, type VariantContentSources } from "../../../lib/catalog/variant-content.ts";
-import { cleanVariantContent, copyBlock, withCopiedBlock, withLinkedBlock, withMainBlock } from "../../../lib/cms/variant-content-edit.ts";
+import { BLOCK_KEYS, CONTENT_BLOCKS, defaultOf, followDefaultVariant, ownsBlock, type ContentBlock, type SourceVariantContent, type VariantContent, type VariantContentSources } from "../../../lib/catalog/variant-content.ts";
+import { cleanVariantContent, copyBlock, followDefaultTranslations, withCopiedBlock, withLinkedBlock, withMainBlock } from "../../../lib/cms/variant-content-edit.ts";
 import { formFromPayload, type EditorForm, type InTheBoxItem, type RawPayload } from "./editor-state.ts";
 
 export type { ContentBlock };
@@ -218,3 +218,53 @@ export function contentCounts(form: Pick<EditorForm, "specGroups" | "overviewHtm
 }
 
 export { cleanVariantContent };
+
+/** Where a link source's text comes from in the editor: a variant of this form, else the echo another variant carries for it. */
+function sourceLookup(form: Pick<EditorForm, "specGroups" | "overviewHtml" | "inTheBox" | "variants">) {
+  const product = mainContent(form);
+  return (sourceId: string): SourceVariantContent | undefined => {
+    const local = form.variants.find((variant) => variant.id === sourceId);
+    if (local) return { own: local.content ?? {}, product };
+    const own: VariantContent = {};
+    let found = false;
+    for (const variant of form.variants) for (const block of CONTENT_BLOCKS) {
+      const link = variant.linkedContent?.[block];
+      if (link?.sourceId !== sourceId || link.missing || !link.content) continue;
+      Object.assign(own, link.content);
+      found = true;
+    }
+    return found ? { own, product } : undefined;
+  };
+}
+
+/**
+ * The default model owns the default content: when the default variant changed between `before` and `after`, the new
+ * default's Specs / In the box / Overview become the main model's (a block it leaves empty keeps the old one), the
+ * variants that showed the old text keep it as their own, and the new default inherits. `after` is returned as is when
+ * the default did not change. Pure: the Variants tab runs it on every variants edit (star, delete, archive).
+ */
+export function followDefaultInForm(before: EditorForm, after: EditorForm): EditorForm {
+  const was = defaultOf(before.variants)?.id, now = defaultOf(after.variants)?.id;
+  if (!was || !now || was === now) return after;
+  const product = mainContent(before);
+  const lookup = sourceLookup({ ...before, variants: after.variants });
+  const followed = followDefaultVariant(product, after.variants.map((variant) => ({ ...variant, sources: variant.contentSources })), lookup);
+  if (!followed.moved.length) return after;
+  const byId = new Map(followed.variants.map((variant) => [variant.id, variant]));
+  const variants = after.variants.map((variant) => {
+    const next = byId.get(variant.id);
+    if (!next) return variant;
+    return withBlocks(variant, { content: next.content ?? {}, sources: next.sources ?? variant.contentSources ?? {} }, variant.id === now ? [...followed.moved] : []);
+  });
+  const out: EditorForm = { ...after, variants };
+  if (followed.moved.includes("specs")) out.specGroups = groupsOf(followed.product);
+  if (followed.moved.includes("overview")) out.overviewHtml = followed.product.overviewHtml ?? "";
+  if (followed.moved.includes("box")) {
+    // Keep a photo when the new text still lists an item of that name.
+    const photos = new Map(before.inTheBox.filter((item) => item.image).map((item) => [item.label, item.image]));
+    out.inTheBox = followed.product.inTheBox.map((label) => (photos.has(label) ? { label, image: photos.get(label) } : { label }));
+  }
+  // The ru/kk overlays follow the same move (the new default's translation replaces the product's; frozen variants keep the old one).
+  out.translations = followDefaultTranslations(after.translations, before.translations, { moved: followed.moved, changed: followed.changed, frozen: followed.frozen, defaultId: now });
+  return out;
+}
