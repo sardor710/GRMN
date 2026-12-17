@@ -500,6 +500,131 @@
    "file": "src/lib/staff-auth-recovery.ts",
    "text": "Sign-out could not be confirmed. Retry sign out and restart before continuing.",
    "reason": "Helper text for logs and tests; the login page picks login.recover.signedOut / notSignedOut by the outcome"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "New",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Fresh incoming orders pending initial verification",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Processing",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "In warehouse pick, packaging, and QA inspection",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Shipped",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Dispatched to carrier with tracking number active",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Delivered",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Successfully signed and received by customer",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Canceled",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Voided prior to dispatch or order cancellation requested",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Returned",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Package returned to warehouse and refunded/restocked",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Order Placed & Verified",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Order received by Garmin system and payment verified.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Processing & Packaging",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Items picked, inspected, and packed at Regional Fulfillment Center.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Shipped & In Transit",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Dispatched via . Tracking:",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Out for Final Delivery",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Courier assigned and en route to the designated delivery address.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Package Delivered",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Package safely delivered and signed for by recipient.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate column id",
+   "reason": "Schema issue text; footer-helpers firstProblem maps 'Duplicate ...' to footer problem.duplicateId and the 'required' / 'must start with' kinds to their own messages (other zod default messages still reach the sentence in English, see findings)"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate item id",
+   "reason": "Schema issue text; footer-helpers firstProblem maps 'Duplicate ...' to footer problem.duplicateId and the 'required' / 'must start with' kinds to their own messages (other zod default messages still reach the sentence in English, see findings)"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate item id",
+   "reason": "Schema issue text; footer-helpers firstProblem maps 'Duplicate ...' to footer problem.duplicateId and the 'required' / 'must start with' kinds to their own messages (other zod default messages still reach the sentence in English, see findings)"
   }
  ]
 }

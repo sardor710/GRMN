@@ -317,7 +317,8 @@
       "hasOrders": "has orders or checkout history; archive it instead",
       "needsPrice": "needs a default variant with a price first",
       "notFound": "no longer exists",
-      "fallback": "could not be updated"
+      "fallback": "could not be updated",
+      "staleSelection": "changed elsewhere; open its page to refresh it, then try again"
     }
   },
   "statusMenu": {

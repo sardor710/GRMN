@@ -21,6 +21,7 @@ const ADMIN_ROOTS = [
   "src/hooks/useAdminCollection.ts", "src/hooks/useCatalogList.ts",
   // admin-facing client libraries that live outside the admin directories
   "src/lib/admin-collection.ts", "src/lib/admin-seo-actions.ts", "src/lib/dashboard-access.ts", "src/lib/staff-auth-recovery.ts", "src/lib/seo",
+  "src/lib/footer", "src/lib/cms/order-filters.ts", "src/lib/cms/order-lifecycle.ts",
 ];
 
 const ATTRS = new Set(["placeholder", "aria-label", "aria-description", "aria-placeholder", "aria-roledescription", "title", "alt", "label", "description", "heading", "subtitle", "caption"]);
