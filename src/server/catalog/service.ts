@@ -68,7 +68,12 @@ function overviewForStorefront(html:string):string{
   const clean=sanitizeOverviewHtml(html);if(overviewCache.size>=200)overviewCache.delete(overviewCache.keys().next().value as string);overviewCache.set(hash,clean);return clean;
 }
 function media(value:unknown):MediaDTO|null {const v=obj(value),url=publicImage(v.url);return url?{url,alt:typeof v.alt==="string"?v.alt:"",width:typeof v.width==="number"?v.width:null,height:typeof v.height==="number"?v.height:null}:null;}
-export const imageSQL = `SELECT jsonb_build_object('url',COALESCE(m.source_path,m.storage_key),'alt',COALESCE(pm.alt_text,m.alt_text,''),'width',m.width,'height',m.height) AS image FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR (pm.variant_id IS NULL AND NOT EXISTS(SELECT 1 FROM product_media own WHERE own.product_id=p.id AND own.variant_id IS NOT NULL AND own.media_id=pm.media_id))) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id`;
+export const imageSQL = `SELECT jsonb_build_object('url',COALESCE(m.source_path,m.storage_key),'alt',COALESCE(pm.alt_text,m.alt_text,''),'width',m.width,'height',m.height) AS image FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=p.id AND (pm.variant_id=v.id OR (pm.variant_id IS NULL AND NOT EXISTS(SELECT 1 FROM product_media mine JOIN media_assets mm ON mm.id=mine.media_id WHERE mine.product_id=p.id AND mine.variant_id=v.id AND mm.status='ready' AND mm.visibility='public' AND mm.kind='image') AND NOT EXISTS(SELECT 1 FROM product_media own WHERE own.product_id=p.id AND own.variant_id IS NOT NULL AND own.media_id=pm.media_id))) AND m.status='ready' AND m.visibility='public' AND m.kind='image' ORDER BY (pm.variant_id IS NOT NULL) DESC,pm.is_primary DESC,pm.position,pm.id`;
+// Owner 2026-12-17 (live bug 8), gallery semantics, same for the default variant and ?variant=<sku>:
+//  - a variant with photos of its own (product_media.variant_id = v.id, ready public images) shows ONLY those, in admin
+//    order (primary first, then position); the shared product-level photos are not appended;
+//  - a variant with none shows the shared product-level photos (variant_id NULL), minus any photo another variant owns;
+//  - otherwise (no rows at all) the caller falls back to the legacy single image.
 // beta5 merge: the catalog writer also links the default photo at product level (admin thumbnail). A product-level
 // photo that a variant owns belongs to that variant's gallery only, so it is not appended to the other colours.
 // All eligible variants, classification and media are read in one bounded SQL operation.
