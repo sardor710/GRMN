@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { reviews, type Review } from "./data";
 
 const GAP = 30;
@@ -43,6 +44,7 @@ function shuffle(list: Review[]): Review[] {
 }
 
 export function CommentsCarousel() {
+  const t = useTranslations("WhyGarmin");
   const [width, setWidth] = useState(1200);
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<Review[]>(reviews);
@@ -89,13 +91,16 @@ export function CommentsCarousel() {
                 style={{ width: slideW, marginRight: GAP }}
               >
                 <figure>
-                  <img src={`/minisite/why-garmin/images/${item.img}`} alt={item.feature} />
+                  <img src={`/minisite/why-garmin/images/${item.img}`} alt={t(`reviews.${item.id}.feature`)} />
                 </figure>
                 <div className="text-con">
-                  <h4>My favorite features - {item.feature}</h4>
-                  <p>{item.comments}</p>
+                  <h4>{t("carousel.favorite", { feature: t(`reviews.${item.id}.feature`) })}</h4>
+                  <p>{t(`reviews.${item.id}.comments`)}</p>
                   <small>
-                    {item.name}, using {item.device}
+                    {t("carousel.using", {
+                      reviewer: t("carousel.reviewer", { age: item.age, role: t(`reviews.${item.id}.role`) }),
+                      device: item.device,
+                    })}
                   </small>
                 </div>
               </div>

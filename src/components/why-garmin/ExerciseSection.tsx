@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { LearnMore } from "./LearnMore";
 import { ScrollVideo } from "./ScrollVideo";
 import { ContentSlider } from "./ContentSlider";
@@ -7,6 +8,7 @@ const B = "/minisite/why-garmin";
 
 /** #exercise — Get Into Sports feature grid. */
 export function ExerciseSection() {
+  const t = useTranslations("WhyGarmin");
   return (
     <section id="exercise">
       <div className="wrapper">
@@ -16,11 +18,11 @@ export function ExerciseSection() {
             <ScrollVideo id="video-sports" src={`${B}/video/exercise-sports.mp4`} />
           </div>
           <div className="text-con">
-            <h2>No Matter How You Move, Garmin Moves with You</h2>
+            <h2>{t("sections.sports.title")}</h2>
             <LearnMore
               name="No Matter How You Move, Garmin Moves with You"
-              title="No Matter How You Move, Garmin Moves with You"
-              body="With various built-in outdoor and indoor sports apps, including walking, running, cycling and pool swimming, it tracks every way you move."
+              title={t("sections.sports.title")}
+              body={t("sections.sports.body")}
             />
           </div>
         </div>
@@ -45,12 +47,12 @@ export function ExerciseSection() {
               ]}
             />
             <div className="text-con">
-              <h3>Move and Rest, Let Garmin Plan for You</h3>
+              <h3>{t("sections.dailyWorkout.title")}</h3>
               <LearnMore
                 name="Move and Rest, Let Garmin Plan for You"
-                title="Move and Rest, Let Garmin Plan for You"
-                body="Garmin Coach provides you with free professional training programs for your 5k, 10k or half-marathon pace and training plans tailored to your goals. After each run, the system adjusts its training suggestions based on your performance, recovery status and upcoming events in your Garmin Connect Calendar."
-                note="* This feature is only supported by certain watches."
+                title={t("sections.dailyWorkout.title")}
+                body={t("sections.dailyWorkout.body")}
+                note={t("learnMore.certainWatches")}
                 disclaimer={<Disclaimer kind="see-more" />}
               />
             </div>
@@ -66,12 +68,12 @@ export function ExerciseSection() {
                     { content: <img className="screen" src={`${B}/images/screen-training-effect.png`} alt="" /> },
                   ]}
                 />
-                <h3>Grasp Your Training Effectiveness</h3>
+                <h3>{t("sections.training.title")}</h3>
                 <LearnMore
                   name="Grasp Your Training Effectiveness"
-                  title="Grasp Your Training Effectiveness"
-                  body="With a more powerful analytical tool, the watch determines if you're training productively, peaking or overreaching. These analyses are based on your performance metrics such as your recent activities and HRV status."
-                  note="* This feature is only supported by certain watches."
+                  title={t("sections.training.title")}
+                  body={t("sections.training.body")}
+                  note={t("learnMore.certainWatches")}
                   disclaimer={<Disclaimer kind="see-more" />}
                 />
               </div>
@@ -83,11 +85,11 @@ export function ExerciseSection() {
                 <div className="video-con">
                   <ScrollVideo id="video-gps" src={`${B}/video/exercise-gps.mp4`} />
                 </div>
-                <h3>Flex Your Activity Tracks</h3>
+                <h3>{t("sections.gps.title")}</h3>
                 <LearnMore
                   name="Flex Your Activity Tracks"
-                  title="Flex Your Activity Tracks"
-                  body="With precise positioning capabilities, the watch offers significantly improved positioning speed and accuracy even in challenging environments such as high mountains or urban areas with tall buildings."
+                  title={t("sections.gps.title")}
+                  body={t("sections.gps.body")}
                 />
               </div>
             </div>
@@ -104,12 +106,12 @@ export function ExerciseSection() {
                 </div>
               </div>
               <div className="text-con">
-                <h3>No More Running Out of Battery</h3>
+                <h3>{t("sections.battery.title")}</h3>
                 <LearnMore
                   name="No More Running Out of Battery"
-                  title="No More Running Out of Battery"
-                  body="With solar charging in 3 hours of direct sunlight (50,000 lux) per day, you can extend your battery life in smartwatch mode."
-                  note="* This feature is only supported by certain watches."
+                  title={t("sections.battery.title")}
+                  body={t("sections.battery.body")}
+                  note={t("learnMore.certainWatches")}
                   disclaimer={<Disclaimer kind="find-watch" />}
                 />
               </div>
@@ -122,11 +124,11 @@ export function ExerciseSection() {
                 style={{ backgroundImage: `url('${B}/images/exercise-waterproof.jpg')` }}
               />
               <div className="text-con">
-                <h3>Works Perfectly Under Water</h3>
+                <h3>{t("sections.waterproof.title")}</h3>
                 <LearnMore
                   name="Works Perfectly Under Water"
-                  title="Works Perfectly Under Water"
-                  body="Traditional buttons allow you to operate your watch with buttons when you're under water, dealing with sweat on the display or wearing gloves."
+                  title={t("sections.waterproof.title")}
+                  body={t("sections.waterproof.body")}
                 />
               </div>
             </div>
@@ -138,12 +140,12 @@ export function ExerciseSection() {
               <ScrollVideo id="video-flashlight" src={`${B}/video/exercise-flashlight.mp4`} />
             </div>
             <div className="text-con">
-              <h3>Move in the Dark</h3>
+              <h3>{t("sections.flashlight.title")}</h3>
               <LearnMore
                 name="Move in the Dark"
-                title="Move in the Dark"
-                body="The built-in LED flashlight features variable light intensities and a red or green safety light, allowing you to train in the dark with awareness and providing convenient illumination when you need it. Strobe mode can even match your cadence."
-                note="* This feature is only supported by certain watches."
+                title={t("sections.flashlight.title")}
+                body={t("sections.flashlight.body")}
+                note={t("learnMore.certainWatches")}
                 disclaimer={<Disclaimer kind="find-watch" />}
               />
             </div>

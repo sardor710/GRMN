@@ -1514,5 +1514,373 @@
     "footnote": "1. Garmin Pay is available on compatible devices with participating banks and payment networks. Contactless payment availability may vary by region.",
     "minisiteTitle": "Garmin Pay | Garmin Singapore",
     "minisiteDescription": "Your Garmin device is already an important part of your everyday life, but with the Garmin Pay contactless payment solution, you’ll have more uses for it than ever before. It’s the faster, safer, convenient way to pay."
+  },
+  "WhyGarmin": {
+    "meta": {
+      "title": "Why Garmin Watches? | Garmin Singapore",
+      "description": "Based on feedbacks we collected from 513 users, Garmin watches allow you to tune in to your health 24/7, develop exercise habits and pay for transits or purchases to make your life easier!"
+    },
+    "hero": {
+      "why": "Why Garmin Watches?",
+      "experiences": "Experiences from <count>0</count> Users"
+    },
+    "feedbackNote": "* Each model has a slightly different way of displaying information. The above watch face is for demonstration only.",
+    "chooseAll": "Choose from All Watches",
+    "recommend": "Recommend A Watch For Me",
+    "nav": {
+      "title": "Why Garmin Watches?",
+      "buyNow": "Buy Now",
+      "health": "Manage Health",
+      "exercise": "Get Into Sports",
+      "life": "Lifestyle Convenience"
+    },
+    "disclaimer": {
+      "seeMore": "This feature is only supported by certain watches. <link>Click here</link> to see more options",
+      "findWatch": "This feature is only supported by certain watches. <link>Click here</link> to find your watch"
+    },
+    "learnMore": {
+      "link": "Learn More",
+      "close": "Close",
+      "certainWatches": "* This feature is only supported by certain watches."
+    },
+    "carousel": {
+      "favorite": "My favorite features - {feature}",
+      "reviewer": "{age}-year-old {role}",
+      "using": "{reviewer}, using {device}"
+    },
+    "sections": {
+      "sports": {
+        "title": "No Matter How You Move, Garmin Moves with You",
+        "body": "With various built-in outdoor and indoor sports apps, including walking, running, cycling and pool swimming, it tracks every way you move."
+      },
+      "dailyWorkout": {
+        "title": "Move and Rest, Let Garmin Plan for You",
+        "body": "Garmin Coach provides you with free professional training programs for your 5k, 10k or half-marathon pace and training plans tailored to your goals. After each run, the system adjusts its training suggestions based on your performance, recovery status and upcoming events in your Garmin Connect Calendar."
+      },
+      "training": {
+        "title": "Grasp Your Training Effectiveness",
+        "body": "With a more powerful analytical tool, the watch determines if you're training productively, peaking or overreaching. These analyses are based on your performance metrics such as your recent activities and HRV status."
+      },
+      "gps": {
+        "title": "Flex Your Activity Tracks",
+        "body": "With precise positioning capabilities, the watch offers significantly improved positioning speed and accuracy even in challenging environments such as high mountains or urban areas with tall buildings."
+      },
+      "battery": {
+        "title": "No More Running Out of Battery",
+        "body": "With solar charging in 3 hours of direct sunlight (50,000 lux) per day, you can extend your battery life in smartwatch mode."
+      },
+      "waterproof": {
+        "title": "Works Perfectly Under Water",
+        "body": "Traditional buttons allow you to operate your watch with buttons when you're under water, dealing with sweat on the display or wearing gloves."
+      },
+      "flashlight": {
+        "title": "Move in the Dark",
+        "body": "The built-in LED flashlight features variable light intensities and a red or green safety light, allowing you to train in the dark with awareness and providing convenient illumination when you need it. Strobe mode can even match your cadence."
+      },
+      "news": {
+        "title": "Garmin watches helps you understand your body condition at all times",
+        "body": "It only takes 2 minutes to measure key health data (including heart rate, pulse ox, respiration rate and stress level) and generate a report.",
+        "note": "* All models can measure heart rate, respiration rate and stress level. Only some models support Health Snapshot."
+      },
+      "sleep": {
+        "title": "Analyze Your Sleep to Make It Better",
+        "body": "By analyzing your HRV, respiration rate, heartbeats, physical movement and sleep duration, the watch detects your sleep quality during each stage of sleep (light, deep, REM and awake). Complex algorithms also factor in your physiological values during the day and your training data to derive a sleep score with insights."
+      },
+      "stress": {
+        "title": "Don't Let Your Stress Go Off the Chart",
+        "body": "Stress data are calculated using your HRV. Stress level ranges from 0 to 100, with 0-25 suggesting rest, 26-50 representing low stress, 51-75 indicating medium stress and 76-100 showing high stress. It helps you understand your daily stress trends and make necessary adjustments."
+      },
+      "bodyBattery": {
+        "title": "Avoid Getting Strained",
+        "body": "The Body Battery feature works by continuously analyzing combinations of your heart rate, HRV and physical movement and describing how these factors impact your body energy. It allows you to check your energy level at any time to know when your body is charged up and ready for activity or strained and needing a restful sleep."
+      },
+      "hydration": {
+        "title": "Don't Forget to Stay Hydrated",
+        "body": "Your Garmin watch will set a default daily hydration goal based on your gender. This goal is derived from the recommendations of several credible health organizations, including the U.S. National Academy of Sciences. You can log your daily water intake directly on your watch to get into the habit of drinking enough liquid every day."
+      },
+      "garminPay": {
+        "title": "Leave Your Credit Cards Home, Garmin Got You Covered",
+        "body": "Garmin Pay supports contactless payment with your transit card and Visa/Master Card, allowing you to make purchases without your wallet."
+      },
+      "music": {
+        "title": "Enjoy Music Without Your Phone",
+        "body": "You can download songs and playlists to your watch from your computer or a third-party platform for phone-free listening. (requires Bluetooth earphones)"
+      },
+      "notifications": {
+        "title": "Never Miss Any Important Information",
+        "body": "Get e-mails, texts and alerts directly on your watch when it's paired with your compatible iPhone or Android smartphone."
+      },
+      "clock": {
+        "title": "Bedfellow-Friendly Alarm",
+        "body": "You can set your alarm to vibration to avoid waking up the person sleeping next to you."
+      }
+    },
+    "reviews": {
+      "r01": {
+        "feature": "Race Predictor",
+        "role": "Firefighter",
+        "comments": "Race performance indicator. Keeps me motivated to keep training as the watch predicts better performance."
+      },
+      "r02": {
+        "feature": "Vo2 Max",
+        "role": "Managing Director",
+        "comments": "VO2 Max long term trend is the indicator I keep the closest eye on. Movement is a very accurate reflection of general health without variability from infections or injuries."
+      },
+      "r03": {
+        "feature": "Morning Report, Sleep Monitoring",
+        "role": "Retail Supervisor",
+        "comments": "I love the morning and evening report and sleep tracking feature. It tells me if I should or should not go for intensive workout."
+      },
+      "r04": {
+        "feature": "HRV Status",
+        "role": "Public Servant",
+        "comments": "Really impressed with Garmin’s HRV status. It picked up a drop below my normal levels even before I was diagnosed with shingles. Since then, I’ve been paying close attention to HRV daily—it’s become one of the most valuable metrics for me. This feature genuinely makes a difference."
+      },
+      "r05": {
+        "feature": "WhatsApp, Music",
+        "role": "Civil Servant",
+        "comments": "I can send txt via my watch directly using WhatsApp and I don’t have to bring my handphone when I’m out for a jog/run, I can easily listen to music frm my watch."
+      },
+      "r06": {
+        "feature": "Activity Tracking, Health Monitoring",
+        "role": "Retiree",
+        "comments": "Swim, run, bike app for all my trainings 4-5days/wk. Monitor my HRV, sleep score, body batt, hr everyday."
+      },
+      "r07": {
+        "feature": "HRV Status, Sleep Score, Daily Suggested Workouts",
+        "role": "It",
+        "comments": "HRV, Sleep Score, Training Recommendations based on current health or recovery parameters. I usually use it for run, tennis, gym and sleep tracking"
+      },
+      "r08": {
+        "feature": "Activity Tracking",
+        "role": "Software Engineer",
+        "comments": "Accurate pacing, able to match real time tracking."
+      },
+      "r09": {
+        "feature": "Step Counter",
+        "role": "Banker",
+        "comments": "Daily steps count to ensure I have been active throughout the day."
+      },
+      "r10": {
+        "feature": "Morning Report",
+        "role": "Banker",
+        "comments": "Morning data summary is crucial to see how was my sleep and ready to conquer the day."
+      },
+      "r11": {
+        "feature": "Calories Burned",
+        "role": "Banker",
+        "comments": "Closing off the day by ensuring that my calories burnt is within/more what I have consumed."
+      },
+      "r12": {
+        "feature": "Training Status",
+        "role": "Senior Structural Engineer",
+        "comments": "I love how it gave me output data after my run. I train by heart rate using HRM600 connected to my watch so it gaves me realtime and more accurate data."
+      },
+      "r13": {
+        "feature": "Activity Tracking",
+        "role": "Technologist",
+        "comments": "Running, general gym activities, any other sport activities. Love the alarm system that only vibrate. Map and direction prior outdoor activity."
+      },
+      "r14": {
+        "feature": "Activity Tracking",
+        "role": "Teacher",
+        "comments": "Reliable and accurate GPS with heart rate monitoring for running."
+      },
+      "r15": {
+        "feature": "Step Counter, Calories Burned",
+        "role": "Seafarer",
+        "comments": "I like the GPS and tracking my steps and calorie burn everyday."
+      },
+      "r16": {
+        "feature": "HRV Status",
+        "role": "Programmer",
+        "comments": "I had multiple instances where i saw my HRV dip and i knew i was having an illness."
+      },
+      "r17": {
+        "feature": "Garmin Coach",
+        "role": "Programmer",
+        "comments": "The Garmin Coach feature made me going from a 50mins 5km to now a sub 25min 5km and even a sub 2hrs 21km"
+      },
+      "r18": {
+        "feature": "Activity Tracking",
+        "role": "Medical Technologist",
+        "comments": "Alerts while I'm on my usual run really helps on prompting me on my pace or my heart rate zone."
+      },
+      "r19": {
+        "feature": "Sleep Score, Sleep Coach",
+        "role": "Businesswoman",
+        "comments": "I need my sleep and OC about it so seeing my score and sleep patterns, sleep debt, really helps me esp now that I am dealing with perimenopause. Sleep is top priority."
+      },
+      "r20": {
+        "feature": "Training Readiness, Recovery Time, Health Monitoring",
+        "role": "Google Analytics Specialist",
+        "comments": "As a triathlete, having all comprehensive health metrics at my fingertips is incredibly useful for my training. Whether it’s monitoring my Training Readiness, HRV status, recovery time, or sleep quality, this watch ensures I'm pushing hard when it counts and resting exactly when I need to. It’s essentially a coach on my wrist."
+      },
+      "r21": {
+        "feature": "Daily Suggested Workout, Recovery Time",
+        "role": "Customer Experience Specialist",
+        "comments": "It helps me structure my runs for race training, especially for building endurance and pacing for long-distance events like half marathons. I also rely on the heart rate and recovery insights to balance running with strength training and avoid overtraining."
+      },
+      "r22": {
+        "feature": "Pacepro Pacing Strategies",
+        "role": "Engineer",
+        "comments": "I really really love Pace Pro, very useful during races if I am targeting a time finish. i setup the race route and enter the time goal and on race day it helps with pacing myself. Very simple and useful feature."
+      },
+      "r23": {
+        "feature": "Golf Features",
+        "role": "Manager",
+        "comments": "The Golf App is perfect for obtaining distance and overview while playing golf."
+      },
+      "r24": {
+        "feature": "Message",
+        "role": "Housewife",
+        "comments": "Health monitor,GPS.,,Messages I can read and reply,,,I can personalise my Watch Face .,,Love it"
+      },
+      "r25": {
+        "feature": "Voice Note",
+        "role": "Creative Manager",
+        "comments": "What I love the most with my Garmin Fenix 8 is its ability to record voice or audio. I have used this feature a lot especially when a bright idea pops in my head and I can't quickly jot them down in my notes. I just press record and it stores my voice that I can play back anytime. Very convenient indeed."
+      },
+      "r26": {
+        "feature": "LED Flashlight",
+        "role": "Physiotherapist",
+        "comments": "I have to say its the built in LED, when i bought the watch i didnt even thought that i will use it much. After owning this watch, its so handy, especially during camping or multiday hikes, i dont need to carry any lights, and its so bright it can light up my way.."
+      },
+      "r27": {
+        "feature": "Body Battery, Training Readiness",
+        "role": "Procurement & Contracts Specialist",
+        "comments": "I check my Body Battery and Training Readiness every day. It helps me figure out if I have enough energy for a tough, high-cadence workout or if I need to take it easy."
+      },
+      "r28": {
+        "feature": "Activity Tracking",
+        "role": "CEO",
+        "comments": "I immediately fell in love with the physical buttons. Simple, reliable, and easy to use even when I’m exhausted or sweating."
+      },
+      "r29": {
+        "feature": "Vo2 Max",
+        "role": "CEO",
+        "comments": "The VO2 max feature showed me my fitness improving over time. It made progress visible, even when I didn’t feel it."
+      },
+      "r30": {
+        "feature": "Morning Report",
+        "role": "CEO",
+        "comments": "The morning report became my daily check-in, giving me a sense of readiness and motivation before I even stepped out the door."
+      },
+      "r31": {
+        "feature": "Garmin Coach",
+        "role": "CEO",
+        "comments": "the training coach felt like having a personal guide that structured, patient, and always pushing me just enough."
+      },
+      "r32": {
+        "feature": "Garmin Coach",
+        "role": "General Manager And Business Owner",
+        "comments": "Use it to train for a few of my races."
+      },
+      "r33": {
+        "feature": "Activity Tracking, Health Monitoring",
+        "role": "Manager",
+        "comments": "Running tracking, sleep tracking, morning and evening reports. I run 4-5 days a week, so these trackings definitely help to tell if my body is ready for such runs."
+      },
+      "r34": {
+        "feature": "Heart Rate Monitoring",
+        "role": "Student",
+        "comments": "I love how the watch can show different heart rate readings at the same exact moment across the screen. You get one on the main interface, another on the little MIP display area, and even a simplified one at the bottom. It really keeps things exciting trying to decide whether I’m at 70 bpm or 100 bpm. Not many devices can deliver that kind of real-time variety."
+      },
+      "r35": {
+        "feature": "Activity Tracking",
+        "role": "Project Manager",
+        "comments": "I love the HR Training Zone. My HR zone is tracked during workouts along with the suggested workout of the day."
+      },
+      "r36": {
+        "feature": "Training Effect",
+        "role": "Engineering Section Manager",
+        "comments": "Training effect and load analysis. It helps to assess my training intensity and plan for the next."
+      },
+      "r37": {
+        "feature": "LED Flashlight",
+        "role": "Director",
+        "comments": "Built in LED light, super convenient at night when without light access"
+      },
+      "r38": {
+        "feature": "HRV Status",
+        "role": "Medical Support",
+        "comments": "Active working daily but didnt know I have not rested well until hrv gave me some hint of my body condition."
+      },
+      "r39": {
+        "feature": "Morning Report",
+        "role": "Engineer",
+        "comments": "Morning Report (Daily Summary) When I wake up, I get a quick overview of sleep, recovery, and readiness. It’s like a “daily status check” before I start my day"
+      },
+      "r40": {
+        "feature": "Battery Life",
+        "role": "Private Employee",
+        "comments": "Light, battery lasting for 6 days at least."
+      },
+      "r41": {
+        "feature": "Garmin Coach",
+        "role": "Junior Loan Processor",
+        "comments": "I like using Garmin coach , it helps you to follow training for running (5k,10k, 21k and full marathon. Accurate GPS"
+      },
+      "r42": {
+        "feature": "Battery Life",
+        "role": "Programme Manager",
+        "comments": "While Garmin watches are feature and function packed, the most important feature for me, and the one that made me move away from other brands, was the battery life. I absolutely needed a watch where battery life was measured in weeks rather than hours. A smart watch without power (or requires a power management playbook) is like a supercar without fuel."
+      },
+      "r43": {
+        "feature": "Workout Creation",
+        "role": "Digital Marketing Specialist",
+        "comments": "Creating my own workouts and following them without the phone nearby."
+      },
+      "r44": {
+        "feature": "Course View",
+        "role": "Contractor",
+        "comments": "easy to use, easy to read distance when i want to take a shot."
+      },
+      "r45": {
+        "feature": "Heart Rate Monitoring",
+        "role": "Executive",
+        "comments": "HR during rides. I don't need an HRM strap."
+      },
+      "r46": {
+        "feature": "Vo2 Max",
+        "role": "Government Servant",
+        "comments": "VO2 Max and GPS is extremely accurate, especially for city runs, trail runs, and long-distance training."
+      },
+      "r47": {
+        "feature": "Step Counter",
+        "role": "IT Manager",
+        "comments": "Step count is the most used feature for myself, I am currently on 2244 days of streak for 10k step daily."
+      },
+      "r48": {
+        "feature": "Activity Tracking",
+        "role": "Sales & Marketing Director",
+        "comments": "Using my Garmin smartwatch really helps me during training season and especially on actual races/fun runs. It helps guide me with my pacing to achieve my goal time, and the heart rate monitoring is super helpful too."
+      },
+      "r49": {
+        "feature": "Activity Tracking",
+        "role": "Electrical Engineer",
+        "comments": "GPS Accuracy — Tracks your pace, distance, route, and elevation with reliable precision during every run."
+      },
+      "r50": {
+        "feature": "Sleep Score, HRV Status",
+        "role": "Head of HR",
+        "comments": "Sleeping statistics, sleep score, HRV, etc. It' literally helped to cut down alcohol significantly."
+      },
+      "r51": {
+        "feature": "Morning Report",
+        "role": "Writer",
+        "comments": "Notifications; calendar summary in the morning report - basically everything in the morning report. :)"
+      },
+      "r52": {
+        "feature": "Body Battery",
+        "role": "Engineer",
+        "comments": "Body battery, gives me an pretty good guage of my overall recovery and ability to train. It also correlates to periods when I am unwell so can be used as an indicator."
+      },
+      "r53": {
+        "feature": "Women’s Health Tracking",
+        "role": "Enlisted Personnel",
+        "comments": "24/7 Wellness Tracking specifically tailored for Women."
+      }
+    }
   }
 }

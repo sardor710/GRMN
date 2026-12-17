@@ -8,16 +8,18 @@ import { StickyNav } from "@/components/why-garmin/StickyNav";
 import { HealthSection } from "@/components/why-garmin/HealthSection";
 import { ExerciseSection } from "@/components/why-garmin/ExerciseSection";
 import { LifeSection } from "@/components/why-garmin/LifeSection";
+import { getTranslations } from "next-intl/server";
+import { ScopedMessages } from "@/i18n/ScopedMessages";
 import { initPageLocale } from "@/i18n/page-locale";
 import { ROUTE_LOCALES, localizedSeo } from "@/i18n/seo";
 import { localizeHref } from "@/i18n/routing";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/minisite/why-garmin">): Promise<Metadata> {
   const locale = await initPageLocale(params);
+  const t = await getTranslations({ locale, namespace: "WhyGarmin" });
   return {
-    title: "Why Garmin Watches? | Garmin Singapore",
-    description:
-      "Based on feedbacks we collected from 513 users, Garmin watches allow you to tune in to your health 24/7, develop exercise habits and pay for transits or purchases to make your life easier!",
+    title: t("meta.title"),
+    description: t("meta.description"),
     ...localizedSeo({ path: "/minisite/why-garmin", locale, indexedLocales: ROUTE_LOCALES["minisite:why-garmin"] }),
   };
 }
@@ -26,7 +28,9 @@ const BUY_NOW = "/c/wearables-smartwatches";
 
 export default async function WhyGarminPage({ params }: PageProps<"/[lang]/minisite/why-garmin">) {
   const locale = await initPageLocale(params);
+  const t = await getTranslations({ locale, namespace: "WhyGarmin" });
   return (
+    <ScopedMessages namespaces={["WhyGarmin"]}>
     <div className="flex min-h-screen flex-col bg-white">
       <SiteHeader />
 
@@ -37,10 +41,7 @@ export default async function WhyGarminPage({ params }: PageProps<"/[lang]/minis
         <section id="feedback-form">
           <div className="wrapper">
             <div className="container">
-              <small>
-                * Each model has a slightly different way of displaying information. The
-                above watch face is for demonstration only.
-              </small>
+              <small>{t("feedbackNote")}</small>
             </div>
           </div>
         </section>
@@ -56,10 +57,10 @@ export default async function WhyGarminPage({ params }: PageProps<"/[lang]/minis
               className="btn-black-border btn-size-default uppercase"
               href={localizeHref(BUY_NOW, locale)}
             >
-              Choose from All Watches
+              {t("chooseAll")}
             </a>
             <a className="btn-black-fill btn-size-default uppercase" href={localizeHref(BUY_NOW, locale)}>
-              Recommend A Watch For Me
+              {t("recommend")}
             </a>
           </div>
         </section>
@@ -67,5 +68,6 @@ export default async function WhyGarminPage({ params }: PageProps<"/[lang]/minis
 
       <SiteFooter />
     </div>
+    </ScopedMessages>
   );
 }
