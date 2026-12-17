@@ -1181,7 +1181,6 @@
     "empty": "No category yet. Tick every category page the product should appear on; the starred one drives breadcrumbs.",
     "selected": "Selected categories",
     "primary": "Primary",
-    "group": "group",
     "makePrimaryFor": "Make {name} primary",
     "makePrimary": "Make primary",
     "remove": "Remove {name}",
@@ -1189,10 +1188,17 @@
     "search": "Search categories",
     "loading": "Loading categories",
     "section": {
-      "catalog": "Catalog categories",
-      "accessory": "Accessory categories",
-      "group": "Groups (QuickFit sizes, watch series)"
+      "menu": "Menu",
+      "accessories": "Accessories",
+      "series": "Series",
+      "other": "Not in the menu"
     },
+    "products": "Products",
+    "noHeading": "(no heading)",
+    "moreCategories": "More categories",
+    "hidden": "hidden",
+    "missing": "Not in the category list",
+    "matches": "{count, plural, one {# match} other {# matches}}",
     "count": "{count} selected"
   },
   "serial": {
