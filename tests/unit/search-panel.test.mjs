@@ -325,3 +325,35 @@ test("staging S3: dropdown prices use the card's formatter for the same locale (
     assert.equal(price, money.formatKzt({ minor: hit.amountMinor }, locale), "same string as Price/ProductCard");
   }
 });
+
+// Item 5 (repeat search): the results view keeps its text in state seeded once from the server prop, so a header search
+// that only changes ?q= must re-seed it. `syncQueryWithUrl` decides when.
+test("syncQueryWithUrl: a header search (?q= changes to a text the box does not hold) replaces the box text, in every locale", () => {
+  for (const locale of ["en", "ru", "kk"]) {
+    const href = localizeHref(helpers.searchPageHref("fenix"), locale);
+    const q = new URL(href, "https://x.test").searchParams.get("q");
+    const next = helpers.syncQueryWithUrl({ seenUrl: "03014", query: "03014", touched: true }, helpers.readUrlQuery(q));
+    assert.deepEqual(next, { seenUrl: "fenix", query: "fenix", touched: false }, locale);
+  }
+  const cyr = helpers.syncQueryWithUrl({ seenUrl: "fenix", query: "fenix", touched: false }, helpers.readUrlQuery("фенікс 8"));
+  assert.deepEqual(cyr, { seenUrl: "фенікс 8", query: "фенікс 8", touched: false });
+});
+
+test("syncQueryWithUrl: the page's own ?q= update (replaceState after typing) and an unchanged URL keep the typed text", () => {
+  const typing = { seenUrl: "fen", query: "fenix 8", touched: true };
+  assert.equal(helpers.syncQueryWithUrl(typing, "fen"), typing);
+  assert.deepEqual(helpers.syncQueryWithUrl(typing, "fenix 8"), { seenUrl: "fenix 8", query: "fenix 8", touched: true });
+  // a trailing space the user typed is not a different query
+  assert.deepEqual(helpers.syncQueryWithUrl({ seenUrl: "fen", query: "fenix ", touched: true }, "fenix"), { seenUrl: "fenix", query: "fenix ", touched: true });
+});
+
+test("syncQueryWithUrl: searching again for the term the page started with still resets the box", () => {
+  // started on ?q=orig, user typed abc (URL became abc), header search for orig
+  assert.deepEqual(helpers.syncQueryWithUrl({ seenUrl: "abc", query: "abc", touched: true }, "orig"), { seenUrl: "orig", query: "orig", touched: false });
+});
+
+test("readUrlQuery: missing, blank, over-long and odd input", () => {
+  assert.equal(helpers.readUrlQuery(null), "");
+  assert.equal(helpers.readUrlQuery("  03014 "), "03014");
+  assert.equal(helpers.readUrlQuery("x".repeat(300)).length, 100);
+});

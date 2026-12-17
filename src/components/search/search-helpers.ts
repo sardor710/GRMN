@@ -22,6 +22,33 @@ export function searchPageHref(query: string): string {
   return `/search?q=${encodeURIComponent(query)}`;
 }
 
+/** The longest query the results page works with (same cap as the server page and the box). */
+export const MAX_QUERY_CHARS = 100;
+
+/** `?q=` as the server page reads it: capped and trimmed; a missing value is the empty query. */
+export function readUrlQuery(value: string | null | undefined): string {
+  return (value ?? "").slice(0, MAX_QUERY_CHARS).trim();
+}
+
+/** What the results view keeps in step with the address: the `?q=` last seen, the box text, and whether the user typed. */
+export interface QuerySync {
+  seenUrl: string;
+  query: string;
+  touched: boolean;
+}
+
+/**
+ * The results view seeds its box once from the server prop, so a header search (same page, new `?q=`) must re-seed it.
+ * Called with the current `?q=` on every render: an unchanged address keeps the state (same object); a changed address
+ * that only echoes the box (the page's own replaceState after typing) just records it; any other change is a new search
+ * from outside, so the box takes the address and shows the server answer again (touched off).
+ */
+export function syncQueryWithUrl(state: QuerySync, urlQuery: string): QuerySync {
+  if (urlQuery === state.seenUrl) return state;
+  if (urlQuery === state.query.trim()) return { ...state, seenUrl: urlQuery };
+  return { seenUrl: urlQuery, query: urlQuery, touched: false };
+}
+
 /** A small least-recently-used map whose entries expire (a Map keeps insertion order; reads move the key to the end). */
 export class LruCache<V> {
   private readonly entries = new Map<string, { value: V; at: number }>();
