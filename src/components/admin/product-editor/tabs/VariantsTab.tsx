@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ProductImage, ProductOption } from "@/lib/cms/types";
 import { VariantsStep } from "../VariantsStep";
 import type { VariantsUpdater } from "../VariantsTable";
+import { dropImagesOfRemovedVariants } from "../variants-state";
 import { defaultImageSrc } from "../editor-state";
 import { followDefaultInForm } from "../variant-content-state";
 import type { ProductEditorState } from "../useProductEditorState";
@@ -21,7 +22,11 @@ export function VariantsTab({ editor, skuConflicts, focusSku, locale, onLocale }
   const base = useMemo(() => ({ sku: form.sku, price: form.price ?? 0, stock: form.stock }), [form.sku, form.price, form.stock]);
   const onOptions = useCallback((options: ProductOption[]) => update({ options }), [update]);
   // A new default variant makes its Specs, In the box and Overview the main model's (owner 2026-12-17).
-  const onVariants = useCallback((updater: VariantsUpdater) => update((previous) => followDefaultInForm(previous, { ...previous, variants: updater(previous.variants) })), [update]);
+  // Deleted SKUs take their photos with them (item 7): the save would otherwise keep those photos as product photos.
+  const onVariants = useCallback((updater: VariantsUpdater) => update((previous) => {
+    const variants = updater(previous.variants);
+    return followDefaultInForm(previous, { ...previous, variants, images: dropImagesOfRemovedVariants(previous.images, previous.variants, variants, previous.defaultImageId) });
+  }), [update]);
   // Photos uploaded from a variant's photo panel: added to the product gallery and to that variant in one update
   // (functional, so uploads that finish together never overwrite each other).
   const onAddImages = useCallback((images: ProductImage[], assignToVariantId: string) => {
