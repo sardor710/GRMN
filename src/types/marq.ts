@@ -1,9 +1,10 @@
 // Content types for the MARQ (Gen 2) minisite
-export type MarqEdition = "Damascus Steel Edition" | "Carbon Edition" | "Titanium Edition";
+// Edition code; the visible name is the message `Marq.editions.<code>`.
+export type MarqEdition = "damascus" | "carbon" | "titanium";
 
 // Slide in the auto-advancing lifestyle carousel (section 5)
 export interface MarqLifestyleSlide {
-  edition: string; // e.g. "TITANIUM EDITION"
+  edition: MarqEdition;
   model: string; // e.g. "CAPTAIN"
   accent: "red" | "green" | "gold" | "yellow" | "blue" | "cyan";
   href: string;
@@ -14,8 +15,7 @@ export interface MarqLifestyleSlide {
 
 // One of the three material feature panels (section 9)
 export interface MarqMaterialPanel {
-  title: string; // "DAMASCUS STEEL EDITION"
-  body: string;
+  key: MarqEdition; // copy lives in `Marq.materials.<key>`
   background: string; // material-bg-*.jpg
   watch: string; // material-watch-*.png
   imageSide: "left" | "right"; // which side the watch sits on
@@ -23,7 +23,7 @@ export interface MarqMaterialPanel {
 
 // A card in the final product carousel (section 13)
 export interface MarqProductCard {
-  edition: string; // "DAMASCUS STEEL EDITION"
+  edition: MarqEdition;
   model: string; // "ADVENTURER"
   accent: "red" | "green" | "gold" | "yellow" | "blue" | "cyan"; // underline color by edition
   image: string; // marq-spec-*.png

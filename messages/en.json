@@ -1882,5 +1882,368 @@
         "comments": "24/7 Wellness Tracking specifically tailored for Women."
       }
     }
+  },
+  "Marq": {
+    "meta": {
+      "title": "MARQ (Gen 2) COLLECTION | Garmin",
+      "description": "Seven luxury modern tool watches. The second generation of the MARQ Collection — Fused Carbon Fiber, Damascus Steel and Grade-5 Titanium. Where luxury and performance collide."
+    },
+    "subNav": {
+      "title": "MARQ (Gen 2)",
+      "introduction": "Introduction",
+      "legacy": "Legacy",
+      "buyNow": "Buy Now"
+    },
+    "hero": {
+      "altTitle": "MARQ Collection — The Second Generation",
+      "altTitleFull": "MARQ Collection — The Second Generation. Fused Carbon Fiber | Damascus Steel | Grade-5 Titanium",
+      "altLineup": "MARQ Collection watch lineup"
+    },
+    "learnMore": "Learn More",
+    "new": "New",
+    "editions": {
+      "damascus": "Damascus Steel Edition",
+      "carbon": "Carbon Edition",
+      "titanium": "Titanium Edition"
+    },
+    "models": {
+      "adventurer": "Adventurer"
+    },
+    "intro": {
+      "heading": "The Quest for Excellence Has Broken New Ground",
+      "body": "Seven luxury modern tool watches designed as an expression of your ambition and passions in life. Inspired by more than 30 years of relentless innovation and refined for a second generation, this collection is where luxury and performance collide."
+    },
+    "carousel": {
+      "previous": "Previous",
+      "next": "Next",
+      "previousSlide": "Previous slide",
+      "nextSlide": "Next slide",
+      "pause": "Pause carousel",
+      "play": "Play carousel",
+      "goToSlide": "Go to slide {number} - {model}",
+      "watchAlt": "MARQ {model}"
+    },
+    "quality": {
+      "heading": "Quality",
+      "body": "Our reputation for durability, precision and reliability is built on the exploits of countless pilots, sailors, explorers and athletes who have trusted our products in the most challenging places on earth. We repay their confidence with strict procedures, processes and testing in development and manufacturing. The MARQ collection is made by Garmin engineers with total control over the creation and assembly of each and every watch. The process for creating these superior watches is unique, using optical bonding and alignment, water pressure testing, and thermal, shock and abrasion trials. The result is a demanding material design, taking the known Garmin reputation for quality to the next level and beyond."
+    },
+    "design": {
+      "heading": "Design",
+      "body": "To deliver the ultimate smartwatch craftsmanship, we traveled the world in search for the best material possible. Crafted using the most advanced technology, MARQ has elegantly married style and performance with a modern reinterpretation of Damascus steel, Fused Carbon Fiber, and Grade-5 titanium - attaining a new level of refined excellence. Every watch is designed with excruciating attention to detail and packed with smart features - a luxury collection that belongs with exquisiteness.",
+      "alt": "MARQ watch design detail"
+    },
+    "video": {
+      "title": "Extraordinary Craftsmanship",
+      "subtitle": "Tried and tested - The recreation of medieval brilliance",
+      "watchNow": "Watch Now"
+    },
+    "materials": {
+      "damascus": {
+        "title": "Damascus Steel Edition",
+        "body": "Using an intricately complex method, two pieces of steel forged through repeated hammering, twisting and heating to present the age-old craftmanship - 50 processes over six months - to recreate this thousand-year-old mastery"
+      },
+      "carbon": {
+        "title": "Carbon Edition Series",
+        "body": "Machined from 130 layers of Fused Carbon Fiber; lightweight, tough and meticulously made; 67.8% lighter than Grade-5 Titanium"
+      },
+      "titanium": {
+        "title": "Titanium Edition Series",
+        "body": "A Grade-5 Titanium build makes the watch heat, corrosion and scratch-resistant; 2.5 times harder than Grade-2 Titanium"
+      }
+    },
+    "callouts": {
+      "sapphire": {
+        "title": "DOMED SAPPHIRE CRYSTAL LENS",
+        "subtitle": "Premium Scratch Resistance"
+      },
+      "amoled": {
+        "title": "AMOLED",
+        "subtitle": "Stunning display"
+      }
+    },
+    "bands": {
+      "nylon": "Jacquard-weave nylon",
+      "hybrid": "Leather/FKM rubber hybrid strap",
+      "titanium": "Titanium bracelet",
+      "heading": "Create Your Signature Look",
+      "body": "Personalize your MARQ modern tool watch to fit your style and ambition with premium accessory straps and bracelets. Each is made from the highest-quality materials for durability and comfort, including Italian vacchetta and leathers, brushed titanium, jacquard-weave nylon and performance silicone rubber. And each offers QuickFit connections, so you can change your look in seconds, with no tools required. Finally, you have a timepiece as individual as you are — and just as uncompromising."
+    },
+    "legacy": {
+      "heading": "Our Legacy",
+      "body": "The MARQ Collection is designed for those who aspire to the lifestyles we have redefined over decades of innovation. For them, we present these magnificent modern tool watches — our tribute to their rightful rewards.",
+      "alt": "MARQ premium watch and Garmin presentation box"
+    },
+    "productCarousel": {
+      "cardAlt": "MARQ {model} — {edition}"
+    },
+    "signup": {
+      "heading": "Sign up for News",
+      "placeholder": "john@example.com",
+      "submit": "Submit",
+      "note": "Get product news and promotions based on your preferences and registered devices.",
+      "privacy": "Learn about email privacy."
+    }
+  },
+  "Fenix8": {
+    "meta": {
+      "title": "fēnix 8 Series the ultimate smartwatch | Garmin",
+      "description": "fēnix 8 series - the ultimate smartwatch - the top choice for mountain climbing, trail running, skiing and other outdoor adventures. With either AMOLED or solar displays, torchlight, spectacular battery life, speaker and microphones and enhanced training features."
+    },
+    "hero": {
+      "line1": "Don't accept your limits.",
+      "line2": "Break barriers!",
+      "line3": "No matter how tough the challenge or how ambitious the goals.",
+      "line4": "Train thoroughly, plan ahead and stay prepared with fēnix 8.",
+      "line5": "Push yourself to new heights, unleash the potential.",
+      "line6": "With fēnix 8, you are not just ready—you are limitless.",
+      "title": "Be Limitless"
+    },
+    "spec": {
+      "heading": "Spec",
+      "buyNow": "Buy Now",
+      "imageAlt": "{size} {color}",
+      "colors": {
+        "gold": "gold",
+        "black": "black",
+        "white": "white",
+        "orange": "orange",
+        "blackRed": "black/red"
+      },
+      "remark1": "* Solar charging, assuming all-day wear with 3 hours per day outside in 50,000 lux conditions",
+      "remark2": "** Solar charging, assuming use in 50,000 lux conditions",
+      "remark3": "*** Each color varies depending on the country of sale, please check the official website for more details."
+    },
+    "sections": {
+      "pd-nav": {
+        "0": "FĒNIX 8 Series",
+        "1": "BUY AMOLED",
+        "2": "BUY SOLAR",
+        "3": "Introduction",
+        "4": "Voice",
+        "5": "Training",
+        "6": "Outdoor",
+        "7": "Multisports",
+        "8": "Health",
+        "9": "Spec",
+        "10": "SOLAR"
+      },
+      "device": {
+        "0": "FĒNIX 8 AMOLED",
+        "1": "Features a bright and vibrant AMOLED screen while maintaining a robust battery life up to 29 days in Smartwatch mode mode!",
+        "2": "Smartwatch mode",
+        "3": "days",
+        "4": "GPS Only mode",
+        "5": "hours",
+        "6": "FĒNIX 8 SOLAR",
+        "7": "Garmin Solar Power Technology Evolution!",
+        "8": "Features Garmin Gen 3 Power Sapphire Solar lens for 50% more solar power, extends battery life by 30% for up to 48*days of performance!",
+        "9": "Smartwatch mode",
+        "10": "days",
+        "11": "GPS Only mode",
+        "12": "hours"
+      },
+      "overview": {
+        "0": "Don't blindly accept your limits.",
+        "1": "With fēnix 8, you can be limitless.",
+        "2": "Upgraded voice control",
+        "3": "Sport - Specific",
+        "4": "Training Plan",
+        "5": "Integration",
+        "6": "Ultra-prepared, race-ready！",
+        "7": "Dive Activity / 100+ Sports Modes",
+        "8": "ECG App",
+        "9": "Health Monitoring"
+      },
+      "design": {
+        "0": "Design & Materials",
+        "1": "Elegantly crafted with a titanium alloy bezel and sapphire glass, featuring a dual-tone metallic contrast that seamlessly blends different materials.Perfectly suited for both business and adventure.",
+        "2": "DUAL MICROPHONES",
+        "3": "Built-in dual microphones – by analyzing the similarity and differences in received signals, our algorithm effectively removes environmental background noise, capturing crystal clear and detailed audio.",
+        "4": "Speaker",
+        "5": "SENSOR GUARD",
+        "6": "Enhance the protection of the watch's internal sensors to strengthen water resistance.",
+        "7": "Dive Watch-Grade Inductive Button",
+        "8": "Water pressure-resistant and leak-proof design. Unibody construction with precise tactile feedback."
+      },
+      "voice": {
+        "0": "Speak to it!",
+        "1": "Voice Command｜Phone Assistant｜Voice Notes",
+        "2": "Voice Command",
+        "3": "Phone-free voice commands for you to easily activate running records, set alarms for the next morning, or turn on the flashlight, making your experience seamless and convenient",
+        "4": "Phone Assistant",
+        "5": "Supports multiple communication apps! Enjoy the convenience of making and receiving phone calls directly from your watch. Use the voice assistant to send text messages and manage daily tasks effortlessly.",
+        "6": "VOICE NOTES",
+        "7": "Record your outdoor passion with your voice"
+      },
+      "training": {
+        "0": "Be Prepared to Unshackle Limits",
+        "1": "Integrates with Firstbeat Analytics, a world-renowned physiological data analytics team, to provide you with more detailed performance insights through sports science and physiological data! Garmin Coach creates specialized workouts tailored to your goals, helping you plan ahead and be fully prepared!",
+        "2": "Sport-Specific Strength Workouts",
+        "3": "Sport-specific strength workouts target specific muscle groups for different sports.Help train the corresponding muscles progressively. (On Garmin Connect, select the sport you want to train for and the specific workouts will be sent to your watch. )",
+        "4": "Strength Training Plans",
+        "5": "Comprehensive weight and body weight training plans.Whether it's weight training or body weight training, you can always find the training plans you need on Garmin Connect."
+      },
+      "outdoor": {
+        "0": "Make your plans ahead of changes",
+        "1": "Anticipate and simulate every detail of the competition. Once on the field, simply follow your instincts, conquer effortlessly, and enjoy every thrilling moment",
+        "2": "Up Ahead",
+        "3": "Plan your route with details like aid stations, rest stops, checkpoint distances, and estimated finish time—right at your fingertips",
+        "4": "SAVE LOCATION",
+        "5": "Easily mark location along the route! The saved location will appear directly on the map for easy reference and better navigation.",
+        "6": "Climb Pro",
+        "7": "Climb information at a glance! View current and upcoming climbs in real time.",
+        "8": "Pace Pro",
+        "9": "Plan your pace strategically with Pace Pro to achieve your goal for the race!"
+      },
+      "flashlight": {
+        "0": "Even Brighter LED Flashlight",
+        "1": "Utilizing every inch of available space, super bright LED module now in all models.Supports red and white light with multiple flash modes and SOS signals, enhancing safety and convenience in low-light conditions."
+      },
+      "sports": {
+        "0": "Discover the Depths of Adventure",
+        "1": "New Recreational",
+        "2": "Diving Mode Supports",
+        "3": "Depths up to",
+        "4": "精彩可期",
+        "5": "Explore More Widely with",
+        "6": "Sports Modes",
+        "7": "Outdoor Pros",
+        "8": "Diving, Trail Running, Mountaineering, Surfing, Skiing, Rock Climbing, Archery",
+        "9": "Team Spirit",
+        "10": "Baseball, Basketball, Football (Soccer), Squash",
+        "11": "Extreme Sports",
+        "12": "BMX, Water Skiing, Obstacle Running",
+        "13": "Urban Fitness",
+        "14": "HIIT, Pilates, Yoga, Boxing"
+      },
+      "map": {
+        "0": "Explore the World with Global Dynamic Navigation",
+        "1": "Dynamic Round Trip",
+        "2": "Explore Freely, Return Safely.Select your distance and explore freely.Your watch will provide dynamic navigation according to your current route.Put the finish point of your training at the starting point",
+        "3": "A Rich Collection of Free Maps",
+        "4": "Select the map layers you need with one touch, including contours, Segments, Spot Soundings and more.Built-in golf courses x ski resorts maps plus free Topo maps via download.",
+        "5": "Multi-Band GNSS",
+        "6": "Supports multiple satellite positioning systems (GPS, GLONASS and Galileo).Supports multi-band (L1 and L5 frequencies), greatly improving positioning speed and accuracy"
+      },
+      "share": {
+        "0": "TOGETHER,",
+        "1": "EXPLORE MORE！",
+        "2": "Great teammates create the best scenery. Our new team features ensure every outing is safer and more enjoyable. Join us and enhance your adventures with the support of the Garmin community.",
+        "3": "Garmin Share",
+        "4": "Share your activity routes, important location information and training plans in real time",
+        "5": "Quickly share your private routes with your friends without the need to pair with your phone first."
+      },
+      "message-app": {
+        "0": "Garmin Messenger app",
+        "1": "Easily connect with your friends: Share your training results, activity routes and current location information.",
+        "2": "Learn More"
+      },
+      "health": {
+        "0": "Manage Health,",
+        "1": "24/7 Big-Data Analysis",
+        "2": "Tracks key health metrics such as heart rate, blood oxygen, stress, sleep, calories, and Body Battery.",
+        "3": "*Supports exclusive women's health features, such as menstrual cycle and pregnancy tracking.",
+        "4": "Garmin ECG App",
+        "5": "In just 30 seconds, you can record your heart rate and check for signs of atrial fibrillation (AFib) or normal sinus rhythm.",
+        "6": "Learn More",
+        "7": "Sleep Tracking",
+        "8": "Sleep monitoring technology analyzes heart rate, HRV, blood oxygen, respiration and activity level data. Every night, you go through different sleep stages that alternate in cyclic waves: light sleep, deep sleep and REM (Rapid Eye Movement) sleep.",
+        "9": "Learn More",
+        "10": "＃KeyToTheSummit",
+        "11": "All-Day Blood Oxygen Sensing",
+        "12": "Monitoring your blood oxygen fluctuations day and night is a key to evaluating your readiness for high-altitude challenges. Check your fitness status in real time to be better prepared for your alpine adventures.",
+        "13": "Learn More",
+        "14": "# UnlockYourPotential",
+        "15": "Analyzing your heart rate variability (HRV)",
+        "16": "HRV is a key index for professional athletes, who can rely on HRV to avoid over-training or injuries and be reminded to relax during heightened stress, allowing them to reach their fullest potential.",
+        "17": "Learn More",
+        "18": "BODY BATTERY",
+        "19": "Body Battery energy monitoring makes the combined influences of physical activity, stress, rest and the restorative power of sleep visible in a powerful way.",
+        "20": "Learn More"
+      },
+      "smartlife": {
+        "0": "Smart Tech Makes the Outdoors",
+        "1": "More Accessible Than Ever",
+        "2": "Garmin Pay",
+        "3": "Contactless Cards / Mobile Payments",
+        "4": "Smart notifications",
+        "5": "Connected with important messages from your phone in real-time.",
+        "6": "Jet Lag Adviser",
+        "7": "Get advice on light exposure, sleep and exercise.",
+        "8": "(Requires Garmin Connect)",
+        "9": "Find my phone",
+        "10": "Automatically Locating a Phone Lost During a GPS Activity",
+        "11": "Incident Detection",
+        "12": "Assistance Alerts",
+        "13": "Take Your Favorite Music on the Go",
+        "14": "Youtube premium / spotify"
+      },
+      "bands": {
+        "0": "Elevate your look with interchangeable watch straps to complement your suit and seasonal styles",
+        "1": "The QuickFit band can be quickly removed without the need for tools; it comes in leather, titanium, nylon weave, and silicone, so it can be freely and easily matched with your individual style."
+      },
+      "spec": {
+        "0": "Solar Charging",
+        "1": "Sunlight-visible, transflective memory-in-pixel (MIP)",
+        "2": "Display resolution",
+        "3": "1.4” (454 x 454 Pixels)",
+        "4": "1.3” (416 x 416 Pixels)",
+        "5": "1.4” (280 x 280 Pixels)",
+        "6": "1.3”(260 x 260 Pixels)",
+        "7": "Physical size",
+        "8": "Weight",
+        "9": "92g（case only 64g）",
+        "10": "73g（case only 52g）",
+        "11": "stainless steel 66g（case only 50g）",
+        "12": "titanium 60g（case only 44g）",
+        "13": "95g（case only 67g）",
+        "14": "80g（case only 57g）",
+        "15": "Quickfit watch band compatible",
+        "16": "Lens material",
+        "17": "Sapphire Crystal",
+        "18": "Sapphire Crystal",
+        "19": "Bezel material",
+        "20": "Titanium / stainless steel",
+        "21": "Titanium",
+        "22": "Water rating",
+        "23": "Memory",
+        "24": "Leakproof inductive buttons",
+        "25": "Dual microphone & Speaker",
+        "26": "Dynamic round trip",
+        "27": "Quick map layer selection",
+        "28": "Garmin share",
+        "29": "Messenger APP",
+        "30": "Rec dive",
+        "31": "ABC Sensors",
+        "32": "Built in led flashlight",
+        "33": "Multisports",
+        "34": "Garmin ECG",
+        "35": "Heart Rate Variability",
+        "36": "Pulse Ox",
+        "37": "Sleep Score and insights",
+        "38": "Smart notifications",
+        "39": "Garmin Pay",
+        "40": "Battery life",
+        "41": "Smartwatch mode：29days",
+        "42": "GPS Only mode：84hours",
+        "43": "Expedition GPS mode：31days",
+        "44": "最大電量模式：31days",
+        "45": "Smartwatch mode：16days",
+        "46": "GPS Only mode：47hours",
+        "47": "Expedition GPS mode：17days",
+        "48": "最大電量模式：17days",
+        "49": "Smartwatch mode：10days",
+        "50": "GPS Only mode：28hours",
+        "51": "Expedition GPS mode：10days",
+        "52": "最大電量模式：10days",
+        "53": "Smartwatch mode：48days",
+        "54": "GPS Only mode：149hours",
+        "55": "Expedition GPS mode：118days",
+        "56": "最大電量模式：134days",
+        "57": "Smartwatch mode：28days",
+        "58": "GPS Only mode：92hours",
+        "59": "Expedition GPS mode：58days"
+      }
+    }
   }
 }
