@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2 (M2 merged `e02486e`; M4b running in `grmn-w2-m4bp`) | 16/40 | 2026-12-17 | Review and merge M4b, then wave 3 (M4a ‖ M5) |
+| Executing | 2-3 (M2 `e02486e` and M4a `09e3575` merged; M4b running in `grmn-w2-m4bp`) | 20/40 | 2026-12-17 | Review and merge M4b, then M5 and M6 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -151,10 +151,14 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
 - [ ] 4b.6 `npm run test:unit`, `npm run test:legacy`, `npm run typecheck`. Manual: fēnix 8 in the editor, edit specs for AMOLED and Solar separately, change the default, see the default content follow.
 
 ### M4a — Option order and per-version photos (wave 3, owner: `superpowers:systematic-debugging`)
-- [ ] 4a.1 Reproduce fēnix 9 (51 before 43 and 47). Find where option values are ordered: `option_values.position` vs label sort in `src/lib/catalog/variant-selection.ts`, `variant-labels.ts` and `src/server/catalog/service.ts:242`. Write the root cause into the plan.
-- [ ] 4a.2 Failing test `tests/unit/option-value-order.test.mjs`: "values render in `position` order: [43, 47, 51] for entered order 43, 47, 51 and [black, white, yellow] for that entry order". Fix in the module found in 4a.1.
-- [ ] 4a.3 Reproduce `010-04763-11` (2 admin photos, extra orange and other SKU photos). Check the gallery query in `service.ts:242` and the fallback `pm.variant_id IS NULL` in `catalog-read.ts:248`. Failing test `tests/unit/variant-gallery.test.mjs`: "a variant with its own media shows only that media, in order; a variant with none shows the product-level photos only (never another variant's)". Fix the query and the `ProductTop.tsx` gallery source.
-- [ ] 4a.4 `npm run test:unit`, `npm run typecheck`. Manual: product page for `010-04763-11` shows exactly 2 photos; fēnix 9 option order matches admin.
+- [x] 4a.1 Reproduce fēnix 9 (51 before 43 and 47). Find where option values are ordered: `option_values.position` vs label sort in `src/lib/catalog/variant-selection.ts`, `variant-labels.ts` and `src/server/catalog/service.ts:242`. Write the root cause into the plan.
+  - Evidence: option order: commerce-variant-model.js built values in first-appearance order across variants (default variant first, so 51 first); gallery: service.ts imageSQL returned the variant's own rows plus every shared (variant_id NULL) row
+- [x] 4a.2 Failing test `tests/unit/option-value-order.test.mjs`: "values render in `position` order: [43, 47, 51] for entered order 43, 47, 51 and [black, white, yellow] for that entry order". Fix in the module found in 4a.1.
+  - Evidence: tests/unit/option-value-order.test.mjs (red: ['51','47','43']) and tests/integration/variant-gallery.test.mjs (red: leaked shared photos)
+- [x] 4a.3 Reproduce `010-04763-11` (2 admin photos, extra orange and other SKU photos). Check the gallery query in `service.ts:242` and the fallback `pm.variant_id IS NULL` in `catalog-read.ts:248`. Failing test `tests/unit/variant-gallery.test.mjs`: "a variant with its own media shows only that media, in order; a variant with none shows the product-level photos only (never another variant's)". Fix the query and the `ProductTop.tsx` gallery source.
+  - Evidence: c0f696f option values follow admin order; 383c595 a variant shows only its own photos, else the shared photos not owned by another variant; merged as 09e3575
+- [x] 4a.4 `npm run test:unit`, `npm run typecheck`. Manual: product page for `010-04763-11` shows exactly 2 photos; fēnix 9 option order matches admin.
+  - Evidence: merged: unit 1163 pass 0 fail; integration (gallery, catalog-read, part-number, catalog-variants) 49/49; agent also ran catalog-media, offers, availability, cms-product-write, variant-sync, preview-render all green. Browser checks on fenix 9 and 010-04763-11 due in M8
 
 ### M5 — Preview follows the version (wave 3, owner: `superpowers:systematic-debugging`)
 - [ ] 5.1 Failing test `tests/unit/preview-variant-content.test.mjs`: "`previewContentFor(product, variantId)` returns that version's overview, specs and box, falling back to `resolveDefaultContent` for empty fields". Expect FAIL.
