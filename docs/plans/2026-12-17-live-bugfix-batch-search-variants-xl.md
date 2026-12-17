@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 6 (all modules merged into `live-bugfix-batch` at `9ba7bd6`; M8 partly done) | 36/40 | 2026-12-17 | Read the code review; record the Result; owner runs the browser checks and frees disk for `npm run build` |
+| Done – partial | 6 (code complete; Opus audit done) | 37/40 | 2026-12-17 | Owner tests the branch in a browser (8.2, 7.5), then decides on merging |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -245,6 +245,7 @@ Compared every requirement in sections 1-2 with the code (not the agents' report
 - **Item 7, "not on the Variants page" was only true in EN.** RU/KZ kept inline content fields on the Variants tab because the Specs/Overview/In the box pages translated only the main text. New `TranslationScope.tsx` puts the version switcher on those pages in RU/KZ: a version's own block is translated there; a version showing the main or a linked text says where. The Variants tab now only links, in every language. Test `tests/unit/translation-scope.test.mjs` 3/3. `40d790d`.
 - **Item 5, review finding 2 (typing raced the page's own `?q=` update).** `typeQuery` / `syncQueryWithUrl` remember texts typed since the address last matched the box. Tests in `tests/unit/search-panel.test.mjs` 27/27. `25a8087`.
 - **Typecheck:** the "60 pre-existing errors" were missing Next-generated route types; with them (`.next/types` from a build) `tsc --noEmit` reports 0 errors.
+Verification after the audit: full `npm run test:integration` 966/967; the one failure was M4b's control assertion that pinned the old behaviour (a deleted version's photo becomes a product photo), updated to the new rule; that file and variant-sync re-run 13/13. Unit 1221 pass 0 fail; legacy 369/369; tsc 0 errors; lint 0 errors; check:boundaries passed; both English scans 0 hits; admin i18n check 0 findings; Docker production build compiled in 78 s, 204/204 pages.
 Kept as is (checked, low risk or owner decision): finding 4 (RU/KK show a translated generic line for an unmapped validation error), finding 6 (tabs open during the deploy get one paging error), item 3 plain listing (unused path), gallery without fallback and address stored as typed (owner decisions).
 
 ## Result
