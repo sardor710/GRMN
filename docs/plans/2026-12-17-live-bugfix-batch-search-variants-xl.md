@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2-4 (M2, M4a, M6 merged; M4b running in `grmn-w2-m4bp`) | 23/40 | 2026-12-17 | Review and merge M4b, then M5, then M7 and M8 |
+| Executing | 2-5 (M2, M4a, M6 merged; M4b and M7-storefront running) | 24/40 | 2026-12-17 | Review and merge M4b, then M5; then merge M7-storefront and run the admin sweep; then M8 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -211,6 +211,8 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 - 2026-12-17: wave 1 re-done on the production base as commit `afbc41c` (branch `live-bugfix-batch`): production already showed the delivery fee read-only, so M1 only added the write path (new shipping policy version) and an editable field; M3 ported as is. Verified there: unit suite 1144 pass, 0 fail; settings and admin-list integration 28/28. Production's admin UI is translated (`messages/admin/{en,ru,kk}/*.json`), so admin strings must be translated too and M7 covers them. Wave 2 redo: worktrees `grmn-w2-m2p` (branch `w2-m2-prod`) and `grmn-w2-m4bp` (branch `w2-m4b-prod`), both from `afbc41c`. The old-line branches `wave2-m2-search` and `wave2-m4b-content` are reference only.
 
 - 2026-12-17: M4a started early, in parallel with M4b (its only dependency, M2, is merged and the write scopes are disjoint; still at most 2 units at a time). Worktree `grmn-w3-m4a`, branch `w3-m4a-prod`, based on `a586d5f`. M5 still waits for M4b.
+
+- 2026-12-17: M7 split in two: the STOREFRONT sweep started now (worktree `grmn-w5-m7`, branch `w5-m7-prod`, base `9ce2ce1`; it only touches `messages/{en,ru,kk}.json` and customer-facing components, no overlap with M4b), the ADMIN sweep runs after M4b and M5 are merged. M7 also adds two lasting guard tests (messages parity, no hard-coded English).
 
 ## Result
 Delivered: · Checks run: · Gaps: · Follow-ups:
