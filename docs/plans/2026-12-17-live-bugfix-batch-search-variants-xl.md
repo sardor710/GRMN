@@ -231,6 +231,14 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 
 - 2026-12-17: M7 split in two: the STOREFRONT sweep started now (worktree `grmn-w5-m7`, branch `w5-m7-prod`, base `9ce2ce1`; it only touches `messages/{en,ru,kk}.json` and customer-facing components, no overlap with M4b), the ADMIN sweep runs after M4b and M5 are merged. M7 also adds two lasting guard tests (messages parity, no hard-coded English).
 
+## Owner decisions (2026-12-17, after delivery)
+- Gallery: no default-image fallback; a version with its own photos shows only those (as built).
+- Address city/region: saved as the customer typed/picked it (current behaviour, no change).
+- Garmin Pay / Why Garmin minisite titles end in "| Garmin" (done, `7dae9f7`).
+- Delivery: keep `live-bugfix-batch` separate for testing; merge later on the owner's word.
+- Disk: owner allowed deleting old caches/history. Deleted temp session folders untouched 48h+ (~12 GB), Docker build cache (16.6 GB), npm cache; kept running sessions' folders, `/home/nick/GRMN/.next` (a Next server runs from it) and old Docker images (production rollback). Disk 100% -> 89%.
+- Build: `npm run build` cannot run inside the worktree (Turbopack refuses the out-of-tree node_modules link); built instead with `docker build --target builder` (as production does): compiled in 80 s, 204/204 pages, exit 0; test image removed.
+
 ## Result
 **Status: Done – partial** (code complete and merged on `live-bugfix-batch`; browser checks and `npm run build` not done).
 
@@ -238,7 +246,7 @@ Delivered (items 1,2,3,4,5,11,7,8,9): editable delivery fee (new sealed policy v
 
 Checks run on `live-bugfix-batch`: full `npm run test:integration` 965/965 (before the admin merge and the review fixes); unit 1216 pass 0 fail; legacy 369/369; check:boundaries passed; lint 0 errors; tsc 60 errors before and after; both English scans 0 hits; key integration files re-run after review fixes (fee 6/6, part-number 13/13). Independent code review: no blockers.
 
-Gaps: no browser (fēnix 8 preview, fēnix 9 order, 010-04763-11 photos, /ru /kk pages and search); `npm run build` not run (disk); full integration not re-run after the last two commits; Kazakh/legal text unreviewed by a native speaker.
+Gaps: no browser (fēnix 8 preview, fēnix 9 order, 010-04763-11 photos, /ru /kk pages and search); full integration not re-run after the last two commits; Kazakh/legal text unreviewed by a native speaker.
 
 Open review follow-ups (should-fix, not done): (2) header-search re-seed can reset text typed during a one-commit lag after a pause; (4) ru/kk show a generic line for an unmapped INVALID_INPUT instead of the server text; (5) AddressForm now stores city/region in the page language for ru/kk orders (decide: keep stored value in English); (6) old paging cursors from open tabs fail once after deploy; (7) photo dropping works only in the product editor (import/bulk delete still promote photos); gallery with only one photo per colour shows one image.
 
