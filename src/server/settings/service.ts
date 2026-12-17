@@ -27,6 +27,8 @@ const updateInput = z.strictObject({
   supportPhone: z.union([z.string().regex(/^\+[1-9]\d{6,14}$/), z.literal("")]).optional(),
   usdDisplayEnabled: z.boolean().optional(),
   freeShippingThresholdMinor: z.union([z.string().regex(/^(0|[1-9]\d{0,14})$/), z.null()]).optional(),
+  // Owner 2026-12-17: the delivery fee itself (KZT minor units). Policies are sealed once active, so a change records a new policy version.
+  deliveryFeeMinor: z.string().regex(/^(0|[1-9]\d{0,14})$/).optional(),
   maintenanceMode: z.boolean().optional(),
   seoTitle: text(200).optional(),
   seoDescription: text(500).optional(),
@@ -136,6 +138,31 @@ export function createSettingsService({ pool, authorize }: Options) {
     "INSERT INTO audit_events(id,actor_user_id,action,target_type,target_id,dedupe_key,redacted_changes) VALUES($1,$2,$3,'settings',$6,$4,$5)",
     [randomUUID(), actor, action, `settings:${randomUUID()}`, JSON.stringify(changes), SETTINGS_TARGET]);
 
+  /**
+   * The policy to activate so the delivery fee is `fee`: the same policy when it already is, otherwise a new version copying
+   * every zone and band, with the fee set on the bands the Settings screen shows as "the delivery fee" (active Kazakhstan zone,
+   * KZT, from a zero subtotal, no weight floor). A sealed policy is never edited in place.
+   */
+  async function withDeliveryFee(client: PoolClient, editorId: string, policyId: string | null, fee: string): Promise<string> {
+    if (!policyId) return fail("INVALID_SETTINGS", 409, "Set up a shipping policy before choosing a delivery fee");
+    const shown = `sz.active AND sz.countries ? 'KZ' AND sr.currency='KZT' AND sr.minimum_subtotal_minor=0 AND sr.minimum_weight_grams=0`;
+    const bands = (await client.query<{ amount: string }>(
+      `SELECT DISTINCT sr.amount_minor::text AS amount FROM shipping_rates sr JOIN shipping_zones sz ON sz.id=sr.zone_id WHERE sr.policy_id=$1 AND ${shown}`, [policyId])).rows;
+    if (!bands.length) return fail("INVALID_SETTINGS", 409, "This shipping policy has no delivery band for Kazakhstan");
+    if (bands.length === 1 && bands[0].amount === fee) return policyId;
+    await client.query("LOCK TABLE shipping_policy_versions IN SHARE ROW EXCLUSIVE MODE");
+    const id = randomUUID();
+    await client.query(
+      "INSERT INTO shipping_policy_versions(id,version,editor_user_id,metadata) SELECT $1,(SELECT COALESCE(max(version),0)+1 FROM shipping_policy_versions),$2,metadata FROM shipping_policy_versions WHERE id=$3",
+      [id, editorId, policyId]);
+    await client.query(
+      `INSERT INTO shipping_rates(id,policy_id,zone_id,key,currency,amount_minor,minimum_subtotal_minor,maximum_subtotal_minor,minimum_weight_grams,maximum_weight_grams)
+       SELECT gen_random_uuid(),$1,sr.zone_id,sr.key,sr.currency,CASE WHEN ${shown} THEN $2::bigint ELSE sr.amount_minor END,sr.minimum_subtotal_minor,sr.maximum_subtotal_minor,sr.minimum_weight_grams,sr.maximum_weight_grams
+       FROM shipping_rates sr JOIN shipping_zones sz ON sz.id=sr.zone_id WHERE sr.policy_id=$3`,
+      [id, fee, policyId]);
+    return id;
+  }
+
   return {
     async get(headers: Headers): Promise<SettingsDTO> {
       await authorize(headers, "settings:write");
@@ -158,6 +185,9 @@ export function createSettingsService({ pool, authorize }: Options) {
         if (command.activeShippingPolicyId && !(await client.query("SELECT 1 FROM shipping_rates WHERE policy_id=$1 LIMIT 1", [command.activeShippingPolicyId])).rowCount)
           fail("INVALID_SETTINGS", 409, "This shipping policy has no rate bands");
         const value = <T,>(next: T | undefined, old: T) => next === undefined ? old : next;
+        const shippingPolicyId = command.deliveryFeeMinor === undefined
+          ? value(command.activeShippingPolicyId, current.active_shipping_policy_id)
+          : await withDeliveryFee(client, principal.userId, value(command.activeShippingPolicyId, current.active_shipping_policy_id), command.deliveryFeeMinor);
         const blank = (next: string | undefined, old: string | null) => next === undefined ? old : next === "" ? null : next;
         await client.query(
           `UPDATE store_settings SET version=version+1,store_name=$1,contact_email=$2,support_phone=$3,usd_display_enabled=$4,free_shipping_threshold_minor=$5,maintenance_mode=$6,
@@ -167,7 +197,7 @@ export function createSettingsService({ pool, authorize }: Options) {
           [value(command.storeName, current.store_name), blank(command.contactEmail, current.contact_email), blank(command.supportPhone, current.support_phone), usd,
             command.freeShippingThresholdMinor === undefined ? current.free_shipping_threshold : command.freeShippingThresholdMinor, value(command.maintenanceMode, current.maintenance_mode),
             blank(command.seoTitle, current.seo_title), blank(command.seoDescription, current.seo_description),
-            value(command.activeTaxConfigurationId, current.active_tax_configuration_id), value(command.activeShippingPolicyId, current.active_shipping_policy_id),
+            value(command.activeTaxConfigurationId, current.active_tax_configuration_id), shippingPolicyId,
             blank(command.manualPaymentInstructions, current.manual_payment_instructions), value(command.manualPaymentHoldHours, current.manual_payment_hold_hours),
             value(command.paymentMode, current.payment_mode), analytics === undefined ? null : JSON.stringify(analytics),
             command.pickupLocation === undefined ? null : JSON.stringify(command.pickupLocation)]);

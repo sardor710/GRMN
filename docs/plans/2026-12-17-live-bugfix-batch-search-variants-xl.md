@@ -1,0 +1,200 @@
+# Live bug batch (delivery fee, i18n, case size, search, variant content, admin list) — XL Plan
+
+> Managed by `/vibe`. This file is the single spec and progress tracker. Execute with `superpowers:executing-plans`. Update the markers and Progress block on every state change.
+
+## Progress
+| Status | Wave | Done | Last updated | Next action |
+|---|---|---|---|---|
+| Executing | 1 being ported to production base, then wave 2 redone (M2 ‖ M4b) | 9/40 (wave 1 counts again once verified on the new base) | 2026-12-17 | Wave 2 agents running in worktrees `/home/nick/worktrees/grmn-w2-m2` (branch wave2-m2-search) and `grmn-w2-m4b` (branch wave2-m4b-content); lead reviews and merges both, then starts wave 3 |
+
+Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
+Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
+
+## 1. Requirement
+- **Goal:** Fix the nine reported bugs on the live GRMN site, polished and verified. Each version (variant) of a product shows its own data everywhere, and a customer or staff member finds the right model with any common part-number format.
+- **Deliverables** (the owner's original number is 11 for deliverable 6; the owner's 6 and 10 don't exist, they were skipped):
+  1. **Delivery fee setting.** Admin settings gets a delivery amount next to the minimum order amount. Checkout and cart use it.
+  2. **RU/KK translation sweep.** Every customer-facing string is translated into Russian and Kazakh, including the delivery address inputs and the pages that are English-only today. A key-parity check between `messages/en.json`, `ru.json` and `kk.json` runs before and after.
+  3. **Case size on product cards.** A product with 2–3 case-size versions appears under every matching size filter. When a size filter is active, the card shows the matching version (photo, price, link). *Proposal, to confirm at plan approval.*
+  4. **Part-number search.** `010-03014-02`, `0100301402`, `03014-02`, `03014`, the last five digits, and spacing or dash variants all find the right products, so `03014` returns all four. Matching ignores dashes and spaces and accepts a full number, a prefix, the middle five digits or a suffix. Results rank exact matches first. No query should throw a syntax error (all text escaped or parameterised). Applies to storefront search and the admin lookup.
+  5. **Repeat search.** Searching again from the header on the results page updates the box text and the results immediately, with no F5. This holds in RU and KK.
+  6. **Admin preview follows the version.** In the product editor preview, switching to another version updates every tab (overview, specs, in the box), not only photo and SKU.
+  7. **Variant content pages.** Overview, specs and in-the-box are edited per version on their own pages, with a version selector on each page. This replaces the editing currently done on the variants page. Changing the default version makes the default overview, specs and box follow that version's content. Importing from garmin.com stores content per version, and photos of deleted or unavailable SKU variants are removed.
+  8. **Order and photos.** Option values show in the order they were entered (the fēnix 9 size 51 before 43 and 47 bug). On the product page a version shows only the photos picked for it in admin, not the product's whole photo bank. `010-04763-11` should show its 2 photos and nothing else.
+  9. **Admin All SKUs list.** The paging is stable in both directions: each of the 721 SKUs appears exactly once going forward and backward, including after status changes. After a search is cleared, the list returns to page 1.
+- **Constraints:**
+  - Next.js 16 with breaking changes: read `node_modules/next/dist/docs/` before writing code (AGENTS.md).
+  - TypeScript strict, no `any`. Tailwind, no inline styles. Named exports.
+  - 3 locales: en, ru, kk. Every new string goes into all three files.
+  - Additive DB migrations only (the next number follows `drizzle/0035`).
+  - About 108 dirty or staged files from earlier work are not ours. Never touch them. Each task states its own write scope.
+  - Don't commit unless asked.
+- **Non-goals:** a redesign; new features beyond the nine items; changes to checkout payment logic; the skipped items 6 and 10.
+- **Assumptions:**
+  - Delivery fee is a single flat amount in KZT (the existing money format). Free-delivery thresholds are out of scope unless asked.
+  - Item 3 uses the "card shows the matching version" proposal.
+  - Item 7 keeps existing per-version content data and the `0035_variant-content-sources` migration. It only moves the editing UI and the default-follow rule.
+- **Open questions:** (both resolved in section 4)
+  - Q1 (plan stage): where the minimum order setting lives today. The first grep found no obvious settings table, so M1 starts by locating it.
+  - Q2 (plan stage): what exactly happens to the old editing blocks on the variants page in item 7 (removed, or a link to the new pages).
+
+## 2. Acceptance
+| ID | Criterion (verifiable) | Mode (auto/manual) | Check |
+|---|---|---|---|
+| A1 | Delivery fee saved in admin settings and applied in cart and checkout totals | auto + manual | unit test on totals; manual: change fee, see cart |
+| A2 | `en`, `ru` and `kk` message files have identical keys, and no customer-facing page shows English text in ru or kk | auto + manual | `node src/i18n/messages-check.js`; manual walk of checkout address form and each info page in ru and kk |
+| A3 | Product with Small and Large versions shows under both size filters with the matching version's photo and price | auto + manual | facet unit test; manual on a real multi-size product |
+| A4 | `010-03014-02`, `0100301402`, `03014-02`, `03014`, last 5 digits return the right SKUs (`03014` returns 4 products). Inputs containing quotes, `%`, `_`, `\` or unbalanced characters return results or empty with no error | auto | unit tests on the normaliser, plus a query test per format |
+| A5 | From a results page, searching a new term in the header updates the box and results with no reload, in en, ru and kk | manual + auto | route test or browser check in each locale |
+| A6 | In the editor preview, switching AMOLED → Solar 010-02906-21 → MicroLED 010-03380-01 changes overview, specs and box | manual + auto | component test on the preview state; browser check on fēnix 8 |
+| A7 | Specs, in-the-box and overview each have a per-version page. Changing the default version changes the default content. A garmin import drops deleted SKUs' photos | auto + manual | unit tests on the default-follow rule and the import; manual import dry run |
+| A8 | Option values appear in entered order. `010-04763-11` shows exactly its 2 admin-picked photos | auto + manual | unit test on ordering and gallery selection; manual check on the product page |
+| A9 | Walking page 15 → 1 and 1 → 15 yields 721 distinct SKUs each way, including after status edits and a cleared search | auto | test over a seeded list that mutates updated_at; compare the ID sets both directions |
+| A10 | The whole project passes its checks | auto | `npm run check` (lint + typecheck + build) |
+
+Manual spot checks: ru and kk walk-through of the cart, checkout and search; the fēnix 8 preview; fēnix 9 option order; product `010-04763-11`; admin All SKUs paging.
+
+## 3. Anti-drift
+- **Primary objective:** each of the nine behaviours is correct for users and staff on the real data (721 SKUs, fēnix 8/9, `010-04763-11`).
+- **Proxy signals (not success by themselves):** `npm run check` green; unit tests green on synthetic data; message files having the same keys while hard-coded English remains in components.
+- **Intended scope:** the nine deliverables above, nothing else. The owner's numbers map to this plan as: 1→1, 2→2, 3→3, 4→4, 5→5, 11→6, 7→7, 8→8, 9→9.
+- **Completion target:** full delivery of all nine items.
+
+## 4. Modules and skill map
+Findings that shaped this plan (verified in code on 2026-12-17):
+- The "minimum order" the owner means is the existing **Free shipping from (KZT)** field (`StoreSettingsScreen.tsx:94`, `freeShippingThresholdMinor`). The delivery fee itself lives in `shipping_rates.amount_minor` under a versioned shipping policy and is picked in `src/server/pricing/quote.ts:~150`. No settings field edits it today. This resolves Q1.
+- Storefront search matches only `name`/`description` (`src/server/catalog/service.ts:170`, `category-page.ts:98`). The admin SKU search is a `%term%` substring (`catalog-read.ts:184`).
+- Admin list order is `ORDER BY p.updated_at DESC, p.id DESC` (`catalog-read.ts:231`), and a status change moves a row. This is the root cause of item 9.
+- Variant thumbnails and galleries fall back to product-level media (`pm.variant_id IS NULL`, `catalog-read.ts:248`). This is a candidate root cause for item 8's extra photos, to be confirmed in M4a.
+- Tests: `node --test` files in `tests/unit/*.test.mjs` (run with `npm run test:unit`) and `tests/integration/*.test.mjs` (`npm run test:integration`, needs the DB).
+
+| Module | Outcome | Skill / agent (role) | Write scope | Depends on |
+|---|---|---|---|---|
+| M1 | Delivery fee setting (item 1) | `backend-architect` (owner), `superpowers:test-driven-development` (support) | `src/app/admin/settings/`, settings server handler found by grep `freeShippingThresholdMinor`, `src/server/pricing/`, `tests/integration/delivery-fee-setting.test.mjs` | – |
+| M3 | Stable admin All SKUs paging (item 9) | `superpowers:systematic-debugging` (owner), `database-optimizer` (support) | `src/server/cms/catalog-read.ts` (list query + cursor only), `src/app/admin/products/_components/CatalogScreen.tsx`, `tests/unit/admin-sku-paging.test.mjs` | – |
+| M2 | Part-number search and repeat-search fix (items 4, 5) | `search-relevance-engineer` (owner), `superpowers:test-driven-development` (support) | `src/lib/search/` (new), `src/server/catalog/service.ts` (search clause), `src/server/catalog/category-page.ts`, `src/server/cms/catalog-read.ts` (search clause only), `src/components/home/HomeHeader.tsx`, `src/components/CatalogueGrid.tsx` search input handling, search results page | M3 |
+| M4b | Per-version overview / specs / in-the-box editing, default-follow, import cleanup (item 7) | `frontend-developer` (owner), `ux-architect` (support), `superpowers:test-driven-development` | `src/components/admin/product-editor/` (all except `ProductPreviewModal.tsx`, `shared.ts`), `src/lib/import/`, `src/lib/catalog/variant-content.ts`, `src/server/cms/catalog-write.ts`, `tests/unit/variant-content-*.test.mjs` | – |
+| M4a | Option order and per-version photos on the product page (item 8) | `superpowers:systematic-debugging` (owner) | `src/server/catalog/service.ts` (variant gallery and option order), `src/lib/catalog/variant-selection.ts`, `src/components/ProductTop.tsx`, `src/components/product/`, `src/server/cms/catalog-read.ts` (gallery fallback only) | M2 |
+| M5 | Preview tabs follow the selected version (item 6) | `superpowers:systematic-debugging` (owner) | `src/components/admin/product-editor/ProductPreviewModal.tsx`, `shared.ts`, `ProductMobilePreview.tsx`, `tests/unit/preview-variant-content.test.mjs` | M4b |
+| M6 | Case-size filter shows every matching version (item 3) | `frontend-developer` (owner) | `src/lib/catalog-facets.ts`, `src/lib/public-catalog.ts`, `src/components/CatalogueGrid.tsx`, `src/components/ProductCard.tsx`, `tests/unit/case-size-cards.test.mjs` | M2 |
+| M7 | RU/KK translation sweep (item 2) | `i18n-engineer` (owner) | `messages/en.json`, `messages/ru.json`, `messages/kk.json`, `src/components/**` hard-coded strings, `src/app/[lang]/**` pages | M1–M6 |
+| M8 | Verification and sign-off | `evidence-collector` + `reality-checker` (verifiers), `superpowers:verification-before-completion`, `code-reviewer` | none (reports only) | M7 |
+
+Gaps (no fitting skill): none. Browser checks (A5, A6, A8) use the `run` skill plus `evidence-collector`.
+
+Waves (at most 2 parallel units, disjoint write scopes; parallel agents use their own worktrees and the lead merges at the end of the wave):
+- Wave 1: M1 ‖ M3
+- Wave 2: M2 ‖ M4b
+- Wave 3: M4a ‖ M5
+- Wave 4: M6
+- Wave 5: M7 (runs last, because every earlier module adds strings)
+- Wave 6: M8
+
+Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the keys they need to all three files, appended inside their own namespace, and the lead resolves any merge conflict at wave end.
+
+## 5. Tasks
+**Spec:** sections 1–3 of this file. **Goal:** nine live bugs fixed, verified on real data. **Tech:** Next.js 16 (read `node_modules/next/dist/docs/` first), Postgres via `pg`, drizzle migrations, `node --test`.
+
+**Global constraints:** TypeScript strict, no `any`; Tailwind only; named exports; every new customer-facing string in `en`, `ru` and `kk`; migrations additive only (next number `0036`); never touch the ~108 dirty files that are not ours; each task stages only its own paths.
+
+**Review Focus** (inputs the spec implies; the owning task has the test):
+1. Search text `%`, `_`, `\`, `'`, `"`, `(`, or a lone `-` returns a result or an empty list and never a 500. M2.
+2. A 1–3 character query (`03`) falls back to name search and doesn't match every SKU. M2.
+3. A product with a single case size, or none (`caseSize: null`), still appears in the unfiltered list exactly once. M6.
+4. A variant with no photos of its own shows a clearly chosen fallback, not another variant's photos. M4a.
+5. Changing the default variant on a product whose other variants have empty content doesn't blank the product page. M4b.
+
+### M1 — Delivery fee setting (wave 1, owner: `backend-architect`)
+- [x] 1.1 Find the settings read/write handler (`grep -rn freeShippingThresholdMinor src`) and read how `shipping_policy_versions` and `shipping_rates` are created. Record in the plan whether a policy version is immutable (then a save creates a new version and repoints `settings.shipping_id`).
+  - Evidence: policies are sealed once active (guard triggers in drizzle/0004), so a fee change inserts a new version; `src/server/settings/service.ts`
+- [x] 1.2 Failing test `tests/integration/delivery-fee-setting.test.mjs`: "saving deliveryFeeMinor=150000 makes a quote below the free threshold carry shipping 150000, and a quote at or above the threshold carry 0". Run `npm run test:integration -- tests/integration/delivery-fee-setting.test.mjs`; expect FAIL.
+  - Evidence: `tests/integration/delivery-fee-setting.test.mjs` failed first (deliveryFeeMinor undefined, unknown field)
+- [x] 1.3 Add `deliveryFeeMinor: string | null` to the settings DTO, validation (non-negative KZT with two decimals, same message style as the threshold) and the write path from 1.1. No schema change if rates can be updated; otherwise a new additive migration `drizzle/0036_*.sql`.
+  - Evidence: `deliveryFeeMinor` in DTO/validation; `withDeliveryFee()` copies bands into a new policy version; no migration needed; 5/5 integration pass on temporary Postgres
+- [x] 1.4 In `StoreSettingsScreen.tsx` add the field "Delivery fee (KZT)" next to "Free shipping from (KZT)" and a helper line: "Customers pay this fee below the free-shipping amount." Test passes; `npm run typecheck`.
+  - Evidence: `StoreSettingsScreen.tsx` field + helper; `npx tsc --noEmit` clean, eslint clean; `npm run test:unit` 827 pass 0 fail
+- [x] 1.5 Check that `CartView.tsx` and `CheckoutPanel.tsx` show the quote's shipping line. Add the label keys to all three message files if missing. Manual: change the fee, see the cart update.
+  - Evidence: `CheckoutPanel.tsx:264` renders `current.shipping` from the quote; no new keys needed. Browser check still due in M8
+
+### M3 — Admin All SKUs paging (wave 1, owner: `superpowers:systematic-debugging`)
+- [x] 3.1 Reproduce: read the cursor code around `catalog-read.ts:174-231` and `CatalogScreen.tsx` (page state, `list.pageNumber`) and write down how "back to page 1" is computed. Hypothesis: keyset on `updated_at` plus a stack of cursors that goes stale after a status edit, and the page number doesn't reset when search is cleared.
+  - Evidence: root cause: SKU list keyset used products.updated_at (moves on status edit) + stale client paging state when scope returns to an earlier value
+- [x] 3.2 Failing test `tests/unit/admin-sku-paging.test.mjs`: "walking forward then backward over 721 seeded SKUs yields the same 721 distinct ids each way, with a status edit between pages". Expect FAIL.
+  - Evidence: `tests/unit/admin-sku-paging.test.mjs` failed first (14 pages not 15; stale page kept)
+- [x] 3.3 Fix the variant list (`variantSearch` branch) to order by a key edits can't change (`v.created_at, v.id`, or `v.sku, v.id`) and make the cursor carry that key. Keep the product list's order. In `CatalogScreen.tsx` reset the cursor stack and page number whenever search, status or any filter changes (including cleared search).
+  - Evidence: `listSkus` now ordered by `v.sku COLLATE "C", v.id`; `src/lib/admin/catalog-paging.ts` + `useCatalogList.ts` reset paging on scope change
+- [x] 3.4 Run the test (PASS) and `npm run test:integration`. Manual: edit statuses on page 15, go to page 1, count distinct SKUs.
+  - Evidence: 3/3 unit pass; `cms-admin-list` + `catalog-read` integration 25/25 on real Postgres; typecheck and lint clean
+
+### M2 — Part-number search and repeat search (wave 2, owner: `search-relevance-engineer`)
+- [ ] 2.1 Failing unit test `tests/unit/part-number-search.test.mjs` for `normalizePartQuery(input: string): { digits: string; compact: string; usable: boolean }` in `src/lib/search/part-number.ts`: `"010-03014-02"`, `"0100301402"`, `" 010 03014 02 "`, `"03014-02"`, `"03014"` all give a `compact` of 10, 10, 10, 7, 5 characters with dashes/spaces removed and lower-cased. `"03"` gives `usable: false`. `"%_\\'\")("` gives `compact: ""`, `usable: false`.
+- [ ] 2.2 Implement it (strip everything that is not `[a-z0-9]`, `usable` when `compact.length >= 4`).
+- [ ] 2.3 Failing SQL-level test `tests/integration/part-number-search.test.mjs`: with SKUs `010-03014-02` and three others sharing `03014`, each of the queries from 2.1 returns the right set (`03014` returns 4 products, `0100301402` returns 1 and ranks first for `010-03014-02`). Also run each of `%`, `_`, `\`, `'` and expect 200 and no error.
+- [ ] 2.4 Add `skuMatch(column, paramIndex)` in `src/lib/search/part-number.ts` producing `position($n in regexp_replace(lower(sku),'[^a-z0-9]','','g')) > 0` plus a rank expression: exact (3), prefix (2), middle block (1), other (0). Use it in `src/server/catalog/service.ts:170` and `category-page.ts:98` (OR with the existing name/description match, which now needs the product's variant SKUs joined) and in the admin variant search `catalog-read.ts:184`. All text goes in as bound parameters (no LIKE, no escaping needed). Sort matching results by rank first when a search is active.
+- [ ] 2.5 Debug item 5 (`superpowers:systematic-debugging`): reproduce on the results page in `ru` and `kk` first, then find why the box keeps the old term and the grid goes empty. Likely candidates: the header input state (`HomeHeader.tsx:90`) not synced to the URL, and `CatalogueGrid` holding the previous page's `cursor` or `search` param, or a locale-less href. Write the root cause into the plan before the fix.
+- [ ] 2.6 Fix it: derive the input value from `useSearchParams()` with a `key` on the search param; navigate with `useLocalizeHref` and drop `cursor` when the term changes. Add a unit test for the href builder `buildSearchHref(locale, term)` (`ru`, `kk`, `en`; an empty term; a term needing encoding).
+- [ ] 2.7 `npm run test:unit`, `npm run test:integration`, `npm run typecheck`. Manual: search `03014`, then `fenix` from the results page in each locale, with no F5.
+
+### M4b — Per-version content pages (wave 2, owner: `frontend-developer`)
+- [ ] 4b.1 Map today's data flow: read `variant-content-state.ts`, `VariantContentEditor.tsx`, `BlockScope.tsx`, `ImportContentDialog.tsx`, `VariantsStep.tsx`, `src/lib/catalog/variant-content.ts` and `drizzle/0035_variant-content-sources.sql`. Write into the plan which fields hold per-version overview, specs and box, and where the default's content is read.
+- [ ] 4b.2 Failing test `tests/unit/variant-content-default-follow.test.mjs`: "when the default variant changes from A to B, `resolveDefaultContent(product)` returns B's overview, specs and in-the-box, and falls back to the product-level content only for empty fields of B". Expect FAIL.
+- [ ] 4b.3 Implement `resolveDefaultContent` in `src/lib/catalog/variant-content.ts` and call it where the default variant is switched (editor state and `catalog-write.ts`).
+- [ ] 4b.4 Move the editing: the Overview, Specs and In the box pages each get a version selector (reuse `VariantSwitcher.tsx` and `BlockScope.tsx`) and edit that version's content. Remove, or replace with links to those pages, the content blocks currently on `VariantsStep.tsx` (Q2: replace with links).
+- [ ] 4b.5 Garmin import (`src/lib/import/garmin-variant-content.ts`): failing test in `tests/garmin-import.test.mjs` "importing with SKU X marked unavailable removes X's variant media and per-version content". Implement; the import writes each version's overview, specs and box separately.
+- [ ] 4b.6 `npm run test:unit`, `npm run test:legacy`, `npm run typecheck`. Manual: fēnix 8 in the editor, edit specs for AMOLED and Solar separately, change the default, see the default content follow.
+
+### M4a — Option order and per-version photos (wave 3, owner: `superpowers:systematic-debugging`)
+- [ ] 4a.1 Reproduce fēnix 9 (51 before 43 and 47). Find where option values are ordered: `option_values.position` vs label sort in `src/lib/catalog/variant-selection.ts`, `variant-labels.ts` and `src/server/catalog/service.ts:242`. Write the root cause into the plan.
+- [ ] 4a.2 Failing test `tests/unit/option-value-order.test.mjs`: "values render in `position` order: [43, 47, 51] for entered order 43, 47, 51 and [black, white, yellow] for that entry order". Fix in the module found in 4a.1.
+- [ ] 4a.3 Reproduce `010-04763-11` (2 admin photos, extra orange and other SKU photos). Check the gallery query in `service.ts:242` and the fallback `pm.variant_id IS NULL` in `catalog-read.ts:248`. Failing test `tests/unit/variant-gallery.test.mjs`: "a variant with its own media shows only that media, in order; a variant with none shows the product-level photos only (never another variant's)". Fix the query and the `ProductTop.tsx` gallery source.
+- [ ] 4a.4 `npm run test:unit`, `npm run typecheck`. Manual: product page for `010-04763-11` shows exactly 2 photos; fēnix 9 option order matches admin.
+
+### M5 — Preview follows the version (wave 3, owner: `superpowers:systematic-debugging`)
+- [ ] 5.1 Failing test `tests/unit/preview-variant-content.test.mjs`: "`previewContentFor(product, variantId)` returns that version's overview, specs and box, falling back to `resolveDefaultContent` for empty fields". Expect FAIL.
+- [ ] 5.2 Implement `previewContentFor` in `shared.ts` (uses M4b's `resolveDefaultContent`). In `ProductPreviewModal.tsx` (tabs near line 129, variant resolved at line 205) feed the overview, specs and box tabs from the selected `variant`, and mirror this in `ProductMobilePreview.tsx`.
+- [ ] 5.3 `npm run test:unit`, `npm run typecheck`. Manual: fēnix 8, AMOLED → Solar 010-02906-21 → MicroLED 010-03380-01, every tab changes.
+
+### M6 — Case size on cards (wave 4, owner: `frontend-developer`)
+- [ ] 6.1 Failing test `tests/unit/case-size-cards.test.mjs`: "a product with Small and Large variants is returned once under `caseSizes=[Small]`, once under `[Large]` and once with no filter; under `[Large]` its card variant is the Large one (photo, price, href with the variant param); a product with `caseSize: null` appears only in the unfiltered list".
+- [ ] 6.2 In `catalog-facets.ts` add `cardVariantFor(product, selection): Variant` (the first matching variant in entered order, else the default) and use it in `public-catalog.ts` and `ProductCard.tsx`.
+- [ ] 6.3 `npm run test:unit`, `npm run typecheck`. Manual: a real multi-size watch under each size filter.
+
+### M7 — RU/KK translation sweep (wave 5, owner: `i18n-engineer`)
+- [ ] 7.1 Baseline: `node -e "import('./src/i18n/messages-check.js')"` (see the export in that file) or the existing `tests/i18n-admin-input.test.mjs`, to record missing and extra keys between `en`, `ru` and `kk`. Save the list in `docs/research/i18n-gaps-2026-12-17.md`.
+- [ ] 7.2 Find hard-coded English in customer-facing code: JSX text, `placeholder=`, `aria-label=`, `alt=` and `label=` in `src/components/address/AddressForm.tsx`, `CheckoutPanel.tsx`, `CartView.tsx`, `AccountDashboard.tsx`, `src/app/[lang]/**` pages (info, blog, account, select-a-location, garmin-pay, newsletter) and error pages. List each in the same file.
+- [ ] 7.3 Move each string to `useTranslations`/`getTranslations` with a key in all three files; translate RU and KK (KK uses Kazakh Cyrillic; keep brand names and SKUs as they are). Include the delivery address box labels, placeholders and validation messages.
+- [ ] 7.4 Failing-then-passing check: a unit test `tests/unit/messages-parity.test.mjs` asserting identical key sets across the three files and no empty values. Run it and `npm run lint`.
+- [ ] 7.5 Manual walk in `/ru` and `/kk`: cart, checkout address form, account, footer pages, search, 404. Record any remaining English with its URL; fix or log it.
+
+### M8 — Verification (wave 6, verifiers)
+- [ ] 8.1 Run `npm run check`, `npm run test` and `npm run check:boundaries`, and record the output summary here.
+- [ ] 8.2 `evidence-collector`: run the manual spot checks from section 2 with screenshots stored in `docs/design-references/`. `reality-checker`: assess each of A1–A10 against the evidence.
+- [ ] 8.3 `code-reviewer` over the diff of our paths only (never the dirty files that aren't ours).
+
+## 6. Verification
+- `npm run typecheck`, `npm run lint`, `npm run build` (that is `npm run check`)
+- `npm run test:unit`, `npm run test:legacy`, `npm run test:integration`, `npm run check:boundaries`
+- The manual spot checks from section 2, with evidence for each (A1–A10)
+
+## 7. Rollback
+Changes are additive: new files under `src/lib/search/`, one optional migration `0036`, and edits in the listed scopes. If a wave fails, revert only the files in that module's write scope (`git checkout -- <paths>` per path, never the whole tree). The dirty files that aren't ours stay untouched. A migration is dropped by a follow-up down-migration, not by editing an applied one.
+
+## Blockers
+| Task | Reason | Question / needed | Since |
+|---|---|---|---|
+| – | (Resolved 2026-12-17: earlier work committed as `36c6951`; wave 2 runs in worktrees.) | – | – |
+| ALL (base branch) | Production runs commit `dfbd459` (branch `category-picker-sync-live`, containers `grmn:dfbd459`). Our branch `draft-preview-links` (`36c6951`) is 317 commits behind it and 38 ahead. Production has the smart search (`src/components/search/*`, `SearchResultsView.tsx`, `src/lib/search/engine.ts`) that items 4 and 5 are about, which our branch lacks. Our branch has the unreleased variant-content-sources work (migration 0035), which production lacks. Wave 1 (M1, M3) and M2's SQL search were built on our branch. | Owner decision: which branch the remaining work is based on. Recommended: production line (new branch from `dfbd459`), port M1 and M3, redo M2 and M4b there. | 2026-12-17 |
+
+## Revisions
+- 2026-12-17: requirements approved by the owner. Plan drafted, awaiting plan approval.
+- 2026-12-17: plan approved; execution started.
+- 2026-12-17: owner approved committing the earlier work first and using worktrees for wave 2. Checkpoint commit `36c6951` on `draft-preview-links`. Worktrees are created by the lead from that commit (the harness's own worktree option started from an old commit).
+- 2026-12-17: wave 1 ran in the main checkout, not in worktrees. The agent worktrees were based on an old commit (`b79852f`) that lacks the settings, pricing and admin code, and most in-scope files in later waves have uncommitted work. M1 was done by the lead, M3 by an agent in a copy and applied as a patch. Behaviour change in M3: the admin All SKUs list is now sorted by SKU (it was most-recently-edited product first), because that is the only order status edits can't change.
+
+- 2026-12-17: REVISION (owner approved): all remaining work is based on production commit `dfbd459` (branch `category-picker-sync-live`), on a new branch `live-bugfix-batch` in worktree `/home/nick/worktrees/grmn-live-batch`. Wave 1 (M1, M3) is ported from `draft-preview-links` and re-verified there. M2 is redone against the live smart search (`src/lib/search/engine.ts`, `src/components/search/*`); only the `part-number.ts` normaliser and the category-page/admin SQL carry over from `wave2-m2-search`. M4b is redone against production's editor (migration 0035 and the variant-content-sources work are NOT in production, so the plan must not assume them). M3/M1/M2/M4b branches on the old line are kept as reference only.
+
+## Result
+Delivered: · Checks run: · Gaps: · Follow-ups:
+
+## Handoff
+Requirements are approved and the plan is drafted but not yet approved, so execution hasn't started. Next action: get plan approval, then start wave 1 (M1 ‖ M3) in two worktrees and merge at the end of the wave. Q2 resolved as "replace with links"; Q1 resolved (the minimum order is the free-shipping threshold; the delivery fee is `shipping_rates`). About 108 dirty files in the repo aren't ours, so stage only the paths listed per module.

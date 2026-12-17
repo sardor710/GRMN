@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { pagingFor, type CatalogPaging } from "@/lib/admin/catalog-paging";
 import type { CatalogListQuery, ListPage, ProductListRow, SkuRow } from "@/contracts/admin-catalog";
 
 // Paged admin catalog lists (M2 API, PostgreSQL only): "products" = grouped view, "skus" = one row per
@@ -20,8 +21,10 @@ export async function fetchCatalogPage<V extends CatalogView>(fetcher: typeof fe
 export function useCatalogList<V extends CatalogView>(view: V, filters: Omit<CatalogListQuery, "cursor"> = {}, options: { enabled?: boolean } = {}) {
   const enabled = options.enabled ?? true;
   const scope = JSON.stringify([view, filters]);
-  const [paging, setPaging] = useState<{ scope: string; cursor?: string; history: (string | undefined)[] }>({ scope, history: [] });
-  const cursor = paging.scope === scope ? paging.cursor : undefined, history = paging.scope === scope ? paging.history : [];
+  const [stored, setPaging] = useState<CatalogPaging>({ scope, history: [] });
+  const paging = pagingFor(stored, scope);
+  if (paging !== stored) setPaging(paging); // scope changed: drop the old cursor stack so returning to an earlier scope starts at page 1
+  const { cursor, history } = paging;
   const [revision, setRevision] = useState(0);
   const key = JSON.stringify([scope, cursor, revision]);
   const [result, setResult] = useState<{ key: string; page: ListPage<Row<V>> | null; error: string | null }>();

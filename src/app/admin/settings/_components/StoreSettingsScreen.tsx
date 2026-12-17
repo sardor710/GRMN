@@ -40,7 +40,8 @@ async function json<T>(response: Response): Promise<T> {
 }
 const toMinor = (value: string) => { const match = /^(\d{1,13})(?:\.(\d{1,2}))?$/.exec(value.trim()); return match ? String(BigInt(match[1]) * BigInt(100) + BigInt((match[2] ?? "").padEnd(2, "0"))) : null; };
 
-const deliveryForm = (s: Settings) => ({ free: s.freeShippingThresholdMinor !== null, amount: s.freeShippingThresholdMinor === null ? "" : (BigInt(s.freeShippingThresholdMinor) % BigInt(100) === BigInt(0) ? String(BigInt(s.freeShippingThresholdMinor) / BigInt(100)) : (Number(s.freeShippingThresholdMinor) / 100).toFixed(2)) });
+const minorToInput = (minor: string | null) => minor === null ? "" : (BigInt(minor) % BigInt(100) === BigInt(0) ? String(BigInt(minor) / BigInt(100)) : (Number(minor) / 100).toFixed(2));
+const deliveryForm = (s: Settings) => ({ free: s.freeShippingThresholdMinor !== null, amount: s.freeShippingThresholdMinor === null ? "" : (BigInt(s.freeShippingThresholdMinor) % BigInt(100) === BigInt(0) ? String(BigInt(s.freeShippingThresholdMinor) / BigInt(100)) : (Number(s.freeShippingThresholdMinor) / 100).toFixed(2)) , fee: minorToInput(s.deliveryFeeMinor ?? null) });
 
 export default function StoreSettingsScreen() {
   const t = useTranslations("settings");
@@ -49,7 +50,7 @@ export default function StoreSettingsScreen() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [form, setForm] = useState({ storeName: "", contactEmail: "", supportPhone: "", seoTitle: "", seoDescription: "", usd: false, maintenance: true });
   const [rate, setRate] = useState("");
-  const [delivery, setDelivery] = useState({ free: false, amount: "" });
+  const [delivery, setDelivery] = useState({ free: false, amount: "", fee: "" });
   const [manual, setManual] = useState({ instructions: "", holdHours: "48" });
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +99,12 @@ export default function StoreSettingsScreen() {
     if (!settings) return;
     const threshold = delivery.free ? toMinor(delivery.amount.replace(/[\s\u00a0]/g, "")) : null;
     if (delivery.free && threshold === null) { setMessage({ kind: "error", text: t("delivery.minimumInvalid") }); return; }
-    await send("PUT", { expectedVersion: settings.version, freeShippingThresholdMinor: threshold }, threshold === null ? t("delivery.turnedOff") : t("delivery.saved"), true);
+    // The fee is sent only when it changed (blank = leave it): saving it records a new shipping policy version on the server.
+    const fee = delivery.fee.trim() === "" ? null : toMinor(delivery.fee.replace(/[\s\u00a0]/g, ""));
+    if (delivery.fee.trim() !== "" && fee === null) { setMessage({ kind: "error", text: t("delivery.feeInvalid") }); return; }
+    const feeChanged = fee !== null && fee !== (settings.deliveryFeeMinor ?? null);
+    await send("PUT", { expectedVersion: settings.version, freeShippingThresholdMinor: threshold, ...(feeChanged ? { deliveryFeeMinor: fee } : {}) },
+      feeChanged ? t("delivery.feeSaved") : threshold === null ? t("delivery.turnedOff") : t("delivery.saved"), true);
   }
   const field = (label: string, key: "storeName" | "contactEmail" | "supportPhone" | "seoTitle" | "seoDescription", placeholder = "") => (
     <label className="block text-sm"><span className="block font-bold">{label}</span>
@@ -121,6 +127,9 @@ export default function StoreSettingsScreen() {
         <h2 id="settings-delivery-heading" className="font-sans mb-3 border-b border-garmin-rule pb-2.5 text-sm font-medium tracking-[0.64px] text-black">{t("delivery.title")}</h2>
         {/* The fee reads "1 500,00 ₸" in every admin language (the smoke test reads it in English). */}
         <p className="text-sm">{t("delivery.fee")} <span className="font-bold">{settings.deliveryFeeMinor != null ? formatKzt({ minor: settings.deliveryFeeMinor }, "ru-RU") : t("delivery.feeNotSet")}</span></p>
+        <label className="block max-w-xs text-sm"><span className="block font-bold">{t("delivery.feeLabel")}</span>
+          <input name="deliveryFee" inputMode="decimal" className="mt-1 w-full h-10 border border-garmin-control bg-white px-3 text-sm text-black focus:border-black focus:outline-none" value={delivery.fee} placeholder="1500" disabled={busy || settings.deliveryFeeMinor == null}
+            onChange={event => { const fee = event.target.value; setDelivery(current => ({ ...current, fee })); }} /></label>
         <label className="g-checkbox-label font-bold">
           <input className="g-checkbox" type="checkbox" name="freeDelivery" checked={delivery.free} disabled={busy} onChange={event => { const free = event.target.checked; setDelivery(current => ({ ...current, free })); }} />
           {t("delivery.freeFrom")}

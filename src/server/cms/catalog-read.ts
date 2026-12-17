@@ -271,20 +271,20 @@ const skuRow = (row: SkuDbRow): SkuRow => ({
 /** SKU view: one row per non-archived variant across all products, same filters. */
 export async function listSkus(client: Query, raw: unknown): Promise<ListPage<SkuRow>> {
   const list = await parseList(client, "admin:catalog-skus", raw, true), { filters } = list;
-  const after = decodeCursor(list.cursor, list.binding, z.object({ u: stamp, id: z.uuid(), sku: z.string().min(1).max(200) }).strict());
+  // Keyset on (sku, id): immutable by status/content edits. products.updated_at is NOT usable here, an edit moves the row.
+  const after = decodeCursor(list.cursor, list.binding, z.object({ sku: z.string().min(1).max(200), id: z.uuid() }).strict());
   const where = ["v.status<>'archived'", ...filters.sql];
   if (filters.stockState) where.push(stockCondition(filters.stockState, "COALESCE(b.on_hand-b.reserved,0)"));
   const countWhere = [...where], countValues = [...filters.values];
   if (after) {
-    const u = filters.param(after.u), id = filters.param(after.id), sku = filters.param(after.sku);
-    where.push(`((p.updated_at,p.id)<(${u}::timestamptz,${id}::uuid) OR (p.updated_at=${u}::timestamptz AND p.id=${id}::uuid AND v.sku COLLATE "C">${sku}))`);
+    where.push(`(v.sku COLLATE "C",v.id)>(${filters.param(after.sku)}::text COLLATE "C",${filters.param(after.id)}::uuid)`);
   }
-  const rows = (await client.query<SkuDbRow & { product_id: string }>(`${skuSelect.replace("SELECT v.id,", "SELECT v.id,p.id AS product_id,")} WHERE ${where.join(" AND ")} ORDER BY p.updated_at DESC,p.id DESC,v.sku COLLATE "C" LIMIT ${filters.param(list.limit + 1)}`, filters.values)).rows;
+  const rows = (await client.query<SkuDbRow & { product_id: string }>(`${skuSelect.replace("SELECT v.id,", "SELECT v.id,p.id AS product_id,")} WHERE ${where.join(" AND ")} ORDER BY v.sku COLLATE "C",v.id LIMIT ${filters.param(list.limit + 1)}`, filters.values)).rows;
   const more = rows.length > list.limit, page = rows.slice(0, list.limit);
   const countSQL = `SELECT count(*) AS n FROM product_variants v JOIN products p ON p.id=v.product_id${filters.stockState ? " LEFT JOIN LATERAL (SELECT sum(ib.on_hand)::int AS on_hand,sum(ib.reserved)::int AS reserved FROM inventory_balances ib JOIN stock_locations sl ON sl.id=ib.location_id AND sl.archived_at IS NULL WHERE ib.variant_id=v.id) b ON true" : ""} WHERE ${countWhere.join(" AND ")}`;
   const total = Number((await client.query<{ n: string }>(countSQL, countValues)).rows[0].n);
   const last = page.at(-1);
-  return { items: page.map(skuRow), nextCursor: more && last ? encodeCursor(list.binding, { u: last.updated, id: last.product_id, sku: last.sku }) : null, total, limit: list.limit };
+  return { items: page.map(skuRow), nextCursor: more && last ? encodeCursor(list.binding, { sku: last.sku, id: last.id }) : null, total, limit: list.limit };
 }
 
 /** Expand a grouped row: that product's non-archived variants. */
