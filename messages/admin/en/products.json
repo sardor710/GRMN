@@ -549,7 +549,7 @@
     "texts": {
       "title": "Variant texts",
       "descEn": "Each variant's name (cart, orders). Its Specs, Overview and In the box are edited on their own pages: open a variant and use the links.",
-      "descTranslate": "Translate each variant's name and the texts of the blocks it owns. Empty fields show the English text in grey.",
+      "descTranslate": "Each variant's name (cart, orders). Its Specs, Overview and In the box are translated on their own pages: open a variant and use the links.",
       "untitled": "Untitled variant",
       "notTranslated": "Not fully translated",
       "noVariants": "This product has no variants. Switch to EN to add them.",
@@ -1342,7 +1342,9 @@
     "readOnlyLinked": "Linked — follows its source (read only)",
     "readOnlySame": "Same as main model (read only)",
     "editAsCustom": "Edit as custom",
-    "noText": "There is no {block} text to show yet."
+    "noText": "There is no {block} text to show yet.",
+    "translateMain": "This version uses the main model's {block}: translate it by choosing the main model above. To give this version its own text, switch to EN and choose “Make custom”.",
+    "translateLinked": "This version shows {block} linked from another SKU. Translate it on that SKU's page."
   },
   "importDialog": {
     "subtitle": "{main, select, true {Into the main model.} other {Into {name}.}} Copy makes the text custom; Link makes it follow the source.",

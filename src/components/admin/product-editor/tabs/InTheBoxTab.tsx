@@ -7,6 +7,8 @@ import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { EditorDialog } from "../EditorDialog";
 import { BlockScope } from "../BlockScope";
+import { TranslationScope } from "../TranslationScope";
+import { NO_PRODUCT_CONTENT, VariantContentEditor } from "../VariantContentEditor";
 import { Section } from "../Field";
 import { inputClass } from "../shared";
 import { uploadImageFile } from "../upload";
@@ -62,7 +64,11 @@ export function InTheBoxTab({ editor, locale, onLocale }: { editor: ProductEdito
           }}
         </BlockScope>
       ) : (
-        <BoxSection locale={locale} items={form.inTheBox} photos productImages={productImages} get={main.get} set={main.set} restructure={mainRestructure} />
+        <TranslationScope editor={editor} block="box">
+          {(variant) => variant
+            ? <VariantContentEditor variant={variant} product={NO_PRODUCT_CONTENT} translation={{ locale, get: main.get, set: main.set }} blocks={["box"]} onChange={() => undefined} />
+            : <BoxSection locale={locale} items={form.inTheBox} photos productImages={productImages} get={main.get} set={main.set} restructure={mainRestructure} />}
+        </TranslationScope>
       )}
     </div>
   );

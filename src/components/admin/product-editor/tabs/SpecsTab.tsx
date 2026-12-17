@@ -7,6 +7,8 @@ import type { SpecGroup } from "@/lib/cms/types";
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { BlockScope } from "../BlockScope";
+import { TranslationScope } from "../TranslationScope";
+import { NO_PRODUCT_CONTENT, VariantContentEditor } from "../VariantContentEditor";
 import { Section } from "../Field";
 import { SpecPasteDialog } from "../SpecPasteDialog";
 import { inputClass, smallInputClass } from "../shared";
@@ -64,7 +66,11 @@ export function SpecsTab({ editor, locale, onLocale }: { editor: ProductEditorSt
           }}
         </BlockScope>
       ) : (
-        <SpecsSection locale={locale} groups={form.specGroups} get={main.get} set={main.set} patch={mainPatch} onPaste={mainPaste} />
+        <TranslationScope editor={editor} block="specs">
+          {(variant) => variant
+            ? <VariantContentEditor variant={variant} product={NO_PRODUCT_CONTENT} translation={{ locale, get: main.get, set: main.set }} blocks={["specs"]} onChange={() => undefined} />
+            : <SpecsSection locale={locale} groups={form.specGroups} get={main.get} set={main.set} patch={mainPatch} onPaste={mainPaste} />}
+        </TranslationScope>
       )}
     </div>
   );

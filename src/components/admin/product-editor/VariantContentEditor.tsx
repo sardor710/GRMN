@@ -18,6 +18,9 @@ import type { LocalizedValue, OverlayPath } from "./localized-field";
 // Task 2.1). Each block is "Same as product" (no key in variant.content) or "Own" (key present, even
 // when empty). Own deep-copies the product's current block; Same as product removes the keys.
 
+/** Translation mode never reads the main model's blocks: the pages that only translate pass this. */
+export const NO_PRODUCT_CONTENT: ProductContentDTO = { specs: [], specGroups: [], overviewHtml: "", inTheBox: [] };
+
 const BLOCKS: { id: ContentBlock }[] = [{ id: "specs" }, { id: "overview" }, { id: "box" }];
 const BLOCK_FIELD = { specs: "fields.specs", overview: "fields.overview", box: "fields.inTheBox" } as const;
 
@@ -46,6 +49,8 @@ interface VariantContentEditorProps {
   onChange: (content: VariantContent | undefined, removed?: (keyof VariantContent)[]) => void;
   /** When set, the variant's own blocks are shown for translation: texts only, no Own/Same switch, no rows added or removed. */
   translation?: VariantContentTranslation;
+  /** Only these blocks (the Specs / In the box pages show their own block); default all three. */
+  blocks?: ContentBlock[];
 }
 
 const inputClass = "h-8 w-full min-w-0 border border-border bg-white px-2.5 text-xs text-black placeholder:text-neutral-400 focus:border-black focus:outline-none rounded-none";
@@ -66,14 +71,14 @@ function LocalizedInput({ translation, path, label, className = "", multiline = 
 }
 
 /** The variant's own blocks in RU/KZ: the same rows as English, texts only. */
-function VariantContentTranslationView({ variant, translation }: { variant: ProductVariant; translation: VariantContentTranslation }) {
+function VariantContentTranslationView({ variant, translation, blocks }: { variant: ProductVariant; translation: VariantContentTranslation; blocks?: ContentBlock[] }) {
   const t = useTranslations("products");
   const blockLabel = useBlockLabel();
   const content = variant.content ?? {};
   const prefix = ["variants", variant.id, "content"];
   return (
     <div className="space-y-3" data-variant-content={variant.id} data-variant-locale={translation.locale}>
-      {BLOCKS.map((block) => {
+      {BLOCKS.filter((block) => !blocks || blocks.includes(block.id)).map((block) => {
         const own = ownsBlock(content, block.id);
         return (
           <section key={block.id} data-block={block.id} className="border border-border bg-white p-3 space-y-2">
@@ -115,8 +120,8 @@ function VariantContentTranslationView({ variant, translation }: { variant: Prod
   );
 }
 
-export function VariantContentEditor({ variant, product, onChange, translation }: VariantContentEditorProps) {
-  if (translation) return <VariantContentTranslationView variant={variant} translation={translation} />;
+export function VariantContentEditor({ variant, product, onChange, translation, blocks }: VariantContentEditorProps) {
+  if (translation) return <VariantContentTranslationView variant={variant} translation={translation} blocks={blocks} />;
   return <VariantContentEnglish variant={variant} product={product} onChange={onChange} />;
 }
 

@@ -7,6 +7,7 @@ import { useAdminFormat } from "@/lib/admin/format";
 import { Button } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 import { BlockScope } from "../BlockScope";
+import { TranslationScope } from "../TranslationScope";
 import { Section } from "../Field";
 import { inputClass } from "../shared";
 import { editVariantBlock } from "../variant-content-state";
@@ -56,15 +57,23 @@ export function OverviewTab({ editor, onPreview, locale, onLocale }: { editor: P
       }
     >
       {translated ? (
-        // RU / KZ: the language overlay of the main model (variants only carry English text).
-        <OverviewBody
-          key={locale}
-          locale={locale}
-          value={field.value}
-          fallback={field.fallback}
-          missing={field.missing}
-          onChange={(html) => set(["overviewHtml"], html)}
-        />
+        // RU / KZ: the language overlay of the main model, or of the selected version's own overview.
+        <TranslationScope editor={editor} block="overview">
+          {(variant) => {
+            const path = variant ? ["variants", variant.id, "content", "overviewHtml"] : ["overviewHtml"];
+            const own = get(path);
+            return (
+              <OverviewBody
+                key={`${locale}:${variant?.id ?? "main"}`}
+                locale={locale}
+                value={own.value}
+                fallback={own.fallback}
+                missing={own.missing}
+                onChange={(html) => set(path, html)}
+              />
+            );
+          }}
+        </TranslationScope>
       ) : (
         <BlockScope editor={editor} block="overview">
           {(scope) => (
