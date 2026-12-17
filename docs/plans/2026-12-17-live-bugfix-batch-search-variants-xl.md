@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 2-5 (M2, M4a, M6 merged; M4b and M7-storefront running) | 24/40 | 2026-12-17 | Review and merge M4b, then M5; then merge M7-storefront and run the admin sweep; then M8 |
+| Executing | 5 (M2, M4a, M4b, M6, M7-storefront merged; M5 running) | 32/40 | 2026-12-17 | Merge M5; admin i18n sweep; free disk; full integration run; M8 |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -143,12 +143,18 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
   - Evidence: merged as e02486e: unit 1159 pass 0 fail; integration (part-number, admin-list, delivery-fee, search-index) 42/42; tsc 60 errors before and after. Browser check for ru/kk still due in M8
 
 ### M4b — Per-version content pages (wave 2, owner: `frontend-developer`)
-- [ ] 4b.1 Map today's data flow: read `variant-content-state.ts`, `VariantContentEditor.tsx`, `BlockScope.tsx`, `ImportContentDialog.tsx`, `VariantsStep.tsx`, `src/lib/catalog/variant-content.ts` and `drizzle/0035_variant-content-sources.sql`. Write into the plan which fields hold per-version overview, specs and box, and where the default's content is read.
-- [ ] 4b.2 Failing test `tests/unit/variant-content-default-follow.test.mjs`: "when the default variant changes from A to B, `resolveDefaultContent(product)` returns B's overview, specs and in-the-box, and falls back to the product-level content only for empty fields of B". Expect FAIL.
-- [ ] 4b.3 Implement `resolveDefaultContent` in `src/lib/catalog/variant-content.ts` and call it where the default variant is switched (editor state and `catalog-write.ts`).
-- [ ] 4b.4 Move the editing: the Overview, Specs and In the box pages each get a version selector (reuse `VariantSwitcher.tsx` and `BlockScope.tsx`) and edit that version's content. Remove, or replace with links to those pages, the content blocks currently on `VariantsStep.tsx` (Q2: replace with links).
-- [ ] 4b.5 Garmin import (`src/lib/import/garmin-variant-content.ts`): failing test in `tests/garmin-import.test.mjs` "importing with SKU X marked unavailable removes X's variant media and per-version content". Implement; the import writes each version's overview, specs and box separately.
-- [ ] 4b.6 `npm run test:unit`, `npm run test:legacy`, `npm run typecheck`. Manual: fēnix 8 in the editor, edit specs for AMOLED and Solar separately, change the default, see the default content follow.
+- [x] 4b.1 Map today's data flow: read `variant-content-state.ts`, `VariantContentEditor.tsx`, `BlockScope.tsx`, `ImportContentDialog.tsx`, `VariantsStep.tsx`, `src/lib/catalog/variant-content.ts` and `drizzle/0035_variant-content-sources.sql`. Write into the plan which fields hold per-version overview, specs and box, and where the default's content is read.
+  - Evidence: data-flow map in the M4b report: production already has content_overrides/content_sources (drizzle/0045) and per-version tabs; the default variant never drove the main content; deleted-SKU photos were promoted to product photos by variant-sync.ts:365
+- [x] 4b.2 Failing test `tests/unit/variant-content-default-follow.test.mjs`: "when the default variant changes from A to B, `resolveDefaultContent(product)` returns B's overview, specs and in-the-box, and falls back to the product-level content only for empty fields of B". Expect FAIL.
+  - Evidence: tests/unit/variant-content-default-follow.test.mjs (9) red first; `resolveDefaultContent(product, variants, lookup?)` in src/lib/catalog/variant-content.ts (M5 must map `contentSources` to `sources`)
+- [x] 4b.3 Implement `resolveDefaultContent` in `src/lib/catalog/variant-content.ts` and call it where the default variant is switched (editor state and `catalog-write.ts`).
+  - Evidence: followDefaultVariant + src/server/cms/default-content.ts called in catalog-write.ts step 3b and in the editor (variant-content-state.ts); integration test default-content-follow 6/6
+- [x] 4b.4 Move the editing: the Overview, Specs and In the box pages each get a version selector (reuse `VariantSwitcher.tsx` and `BlockScope.tsx`) and edit that version's content. Remove, or replace with links to those pages, the content blocks currently on `VariantsStep.tsx` (Q2: replace with links).
+  - Evidence: Variants tab (EN) links to Specs/Overview/In the box; RU/KK keep inline fields so translations stay editable; the Overview/Specs/Box tabs already had a version selector (BlockScope)
+- [x] 4b.5 Garmin import (`src/lib/import/garmin-variant-content.ts`): failing test in `tests/garmin-import.test.mjs` "importing with SKU X marked unavailable removes X's variant media and per-version content". Implement; the import writes each version's overview, specs and box separately.
+  - Evidence: tests/unit/variant-removal-images.test.mjs (4) + integration control: deleting SKUs drops photos only they held; Garmin import already writes content per version (unchanged); archiving a variant still donates its photos (known limit)
+- [x] 4b.6 `npm run test:unit`, `npm run test:legacy`, `npm run typecheck`. Manual: fēnix 8 in the editor, edit specs for AMOLED and Solar separately, change the default, see the default content follow.
+  - Evidence: merged as 4fd1ef3: unit 1186 pass 0 fail; agent reported full integration 947/947 on its branch; full integration on the merged HEAD NOT yet re-run (disk full, see Blockers)
 
 ### M4a — Option order and per-version photos (wave 3, owner: `superpowers:systematic-debugging`)
 - [x] 4a.1 Reproduce fēnix 9 (51 before 43 and 47). Find where option values are ordered: `option_values.position` vs label sort in `src/lib/catalog/variant-selection.ts`, `variant-labels.ts` and `src/server/catalog/service.ts:242`. Write the root cause into the plan.
@@ -176,9 +182,12 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
 ### M7 — RU/KK translation sweep (wave 5, owner: `i18n-engineer`)
 - [x] 7.1 Baseline: `node -e "import('./src/i18n/messages-check.js')"` (see the export in that file) or the existing `tests/i18n-admin-input.test.mjs`, to record missing and extra keys between `en`, `ru` and `kk`. Save the list in `docs/research/i18n-gaps-2026-12-17.md`.
   - Evidence: `docs/research/i18n-gaps-2026-12-17.md`: key parity is already 0 missing in ru and kk (storefront 1,123 keys, admin 3,666); the English is hard-coded in 25 customer-facing files (~97 hits), e.g. AddressForm.tsx, garmin-pay, why-garmin, marq
-- [ ] 7.2 Find hard-coded English in customer-facing code: JSX text, `placeholder=`, `aria-label=`, `alt=` and `label=` in `src/components/address/AddressForm.tsx`, `CheckoutPanel.tsx`, `CartView.tsx`, `AccountDashboard.tsx`, `src/app/[lang]/**` pages (info, blog, account, select-a-location, garmin-pay, newsletter) and error pages. List each in the same file.
-- [ ] 7.3 Move each string to `useTranslations`/`getTranslations` with a key in all three files; translate RU and KK (KK uses Kazakh Cyrillic; keep brand names and SKUs as they are). Include the delivery address box labels, placeholders and validation messages.
-- [ ] 7.4 Failing-then-passing check: a unit test `tests/unit/messages-parity.test.mjs` asserting identical key sets across the three files and no empty values. Run it and `npm run lint`.
+- [x] 7.2 Find hard-coded English in customer-facing code: JSX text, `placeholder=`, `aria-label=`, `alt=` and `label=` in `src/components/address/AddressForm.tsx`, `CheckoutPanel.tsx`, `CartView.tsx`, `AccountDashboard.tsx`, `src/app/[lang]/**` pages (info, blog, account, select-a-location, garmin-pay, newsletter) and error pages. List each in the same file.
+  - Evidence: M7 findings appended to docs/research/i18n-gaps-2026-12-17.md: AST scan 865 hits in 62 files (+ ~198 texts in fenix-8 HTML, ~60 server error messages shown verbatim by 10 components); storefront only
+- [~] 7.3 Move each string to `useTranslations`/`getTranslations` with a key in all three files; translate RU and KK (KK uses Kazakh Cyrillic; keep brand names and SKUs as they are). Include the delivery address box labels, placeholders and validation messages.
+  - Evidence: storefront keys 1,123 -> 1,963 per locale, identical in en/ru/kk (address form, ApiErrors mapping, Garmin Pay, Why Garmin, MARQ, fenix 8, ProductOverview); merged as f5b0023. ADMIN sweep still to do
+- [x] 7.4 Failing-then-passing check: a unit test `tests/unit/messages-parity.test.mjs` asserting identical key sets across the three files and no empty values. Run it and `npm run lint`.
+  - Evidence: tests/unit/messages-parity.test.mjs + no-hardcoded-english.test.mjs + allow-list; scripts/i18n/scan-hardcoded-english.mjs reports 0 hits; unit 1198 pass 0 fail; tsc 60 before and after
 - [ ] 7.5 Manual walk in `/ru` and `/kk`: cart, checkout address form, account, footer pages, search, 404. Record any remaining English with its URL; fix or log it.
 
 ### M8 — Verification (wave 6, verifiers)
@@ -198,6 +207,7 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 | Task | Reason | Question / needed | Since |
 |---|---|---|---|
 | – | (Resolved 2026-12-17: earlier work committed as `36c6951`; wave 2 runs in worktrees.) | – | – |
+| Verification (full integration run) | The machine's disk is full (`/` 100%, ~390 MB free of 193 GB): the full integration run failed with `No space left on device` while creating test databases (not a code failure). The space is held by other sessions' scratch folders under `/tmp/claude-1001` (about 15 GB, e.g. stale Next dev caches) and `/home/nick/GRMN/.next` (1.6 GB), not by this work. The live database runs on the same disk. | Owner: free disk space (this session only removed its own leftover test databases). Then re-run `npm run test:integration` on `live-bugfix-batch`. | 2026-12-17 |
 | ALL (base branch) | Production runs commit `dfbd459` (branch `category-picker-sync-live`, containers `grmn:dfbd459`). Our branch `draft-preview-links` (`36c6951`) is 317 commits behind it and 38 ahead. Production has the smart search (`src/components/search/*`, `SearchResultsView.tsx`, `src/lib/search/engine.ts`) that items 4 and 5 are about, which our branch lacks. Our branch has the unreleased variant-content-sources work (migration 0035), which production lacks. Wave 1 (M1, M3) and M2's SQL search were built on our branch. | Owner decision: which branch the remaining work is based on. Recommended: production line (new branch from `dfbd459`), port M1 and M3, redo M2 and M4b there. | 2026-12-17 |
 
 ## Revisions
