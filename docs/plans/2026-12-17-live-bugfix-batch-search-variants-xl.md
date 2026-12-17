@@ -174,7 +174,8 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
   - Evidence: unit 1173 pass 0 fail; integration (case-size-cards, categories, gallery, read, part-number) 48/48; tsc 60 before and after. Browser check on a real multi-size watch due in M8
 
 ### M7 — RU/KK translation sweep (wave 5, owner: `i18n-engineer`)
-- [ ] 7.1 Baseline: `node -e "import('./src/i18n/messages-check.js')"` (see the export in that file) or the existing `tests/i18n-admin-input.test.mjs`, to record missing and extra keys between `en`, `ru` and `kk`. Save the list in `docs/research/i18n-gaps-2026-12-17.md`.
+- [x] 7.1 Baseline: `node -e "import('./src/i18n/messages-check.js')"` (see the export in that file) or the existing `tests/i18n-admin-input.test.mjs`, to record missing and extra keys between `en`, `ru` and `kk`. Save the list in `docs/research/i18n-gaps-2026-12-17.md`.
+  - Evidence: `docs/research/i18n-gaps-2026-12-17.md`: key parity is already 0 missing in ru and kk (storefront 1,123 keys, admin 3,666); the English is hard-coded in 25 customer-facing files (~97 hits), e.g. AddressForm.tsx, garmin-pay, why-garmin, marq
 - [ ] 7.2 Find hard-coded English in customer-facing code: JSX text, `placeholder=`, `aria-label=`, `alt=` and `label=` in `src/components/address/AddressForm.tsx`, `CheckoutPanel.tsx`, `CartView.tsx`, `AccountDashboard.tsx`, `src/app/[lang]/**` pages (info, blog, account, select-a-location, garmin-pay, newsletter) and error pages. List each in the same file.
 - [ ] 7.3 Move each string to `useTranslations`/`getTranslations` with a key in all three files; translate RU and KK (KK uses Kazakh Cyrillic; keep brand names and SKUs as they are). Include the delivery address box labels, placeholders and validation messages.
 - [ ] 7.4 Failing-then-passing check: a unit test `tests/unit/messages-parity.test.mjs` asserting identical key sets across the three files and no empty values. Run it and `npm run lint`.
