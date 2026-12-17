@@ -1,0 +1,1500 @@
+{
+ "comment": "Technical, brand or non-customer English that the hard-coded-English scan may skip. Match is by file + exact text, so new English in these files still fails. Every entry needs a reason.",
+ "entries": [
+  {
+   "file": "src/app/[lang]/c/[...slug]/page.tsx",
+   "text": "Garmin",
+   "reason": "Brand name used as a title fallback"
+  },
+  {
+   "file": "src/app/[lang]/layout.tsx",
+   "text": "Garmin",
+   "reason": "Brand name used as a title fallback"
+  },
+  {
+   "file": "src/app/[lang]/preview/[token]/page.tsx",
+   "text": "Preview",
+   "reason": "Noindex draft preview page title (staff review link)"
+  },
+  {
+   "file": "src/components/CheckoutPanel.tsx",
+   "text": "Delivery",
+   "reason": "Default title of an address saved from checkout (a stored address label, not UI text)"
+  },
+  {
+   "file": "src/components/address/address-sync.ts",
+   "text": "Geocoder",
+   "reason": "Internal Error text caught inside the address form (the customer sees AddressForm.notice.*)"
+  },
+  {
+   "file": "src/components/address/yandex-maps.ts",
+   "text": "Maps load only in the browser",
+   "reason": "Internal Error text caught inside the address form (the customer sees AddressForm.notice.*)"
+  },
+  {
+   "file": "src/components/address/yandex-maps.ts",
+   "text": "Maps key is not configured",
+   "reason": "Internal Error text caught inside the address form (the customer sees AddressForm.notice.*)"
+  },
+  {
+   "file": "src/components/address/yandex-maps.ts",
+   "text": "Maps failed to load",
+   "reason": "Internal Error text caught inside the address form (the customer sees AddressForm.notice.*)"
+  },
+  {
+   "file": "src/components/address/yandex-maps.ts",
+   "text": "Maps load timed out",
+   "reason": "Internal Error text caught inside the address form (the customer sees AddressForm.notice.*)"
+  },
+  {
+   "file": "src/components/address/yandex-maps.ts",
+   "text": "Maps API missing",
+   "reason": "Internal Error text caught inside the address form (the customer sees AddressForm.notice.*)"
+  },
+  {
+   "file": "src/components/fenix-8/Fenix8Client.tsx",
+   "text": "FĒNIX 8 AMOLED",
+   "reason": "Product name (FĒNIX 8 AMOLED / Solar)"
+  },
+  {
+   "file": "src/components/fenix-8/Fenix8Client.tsx",
+   "text": "FĒNIX 8 Solar",
+   "reason": "Product name (FĒNIX 8 AMOLED / Solar)"
+  },
+  {
+   "file": "src/components/home/footer-icons.tsx",
+   "text": "Garmin on Facebook",
+   "reason": "Unused social icon file (not imported anywhere); kept English"
+  },
+  {
+   "file": "src/components/home/footer-icons.tsx",
+   "text": "Garmin on Twitter",
+   "reason": "Unused social icon file (not imported anywhere); kept English"
+  },
+  {
+   "file": "src/components/home/footer-icons.tsx",
+   "text": "Garmin on YouTube",
+   "reason": "Unused social icon file (not imported anywhere); kept English"
+  },
+  {
+   "file": "src/components/home/footer-icons.tsx",
+   "text": "Garmin on Pinterest",
+   "reason": "Unused social icon file (not imported anywhere); kept English"
+  },
+  {
+   "file": "src/components/home/footer-icons.tsx",
+   "text": "Garmin on Instagram",
+   "reason": "Unused social icon file (not imported anywhere); kept English"
+  },
+  {
+   "file": "src/components/legal/PaymentLogos.tsx",
+   "text": "Mastercard",
+   "reason": "Brand name"
+  },
+  {
+   "file": "src/components/marq/Marq2Hero.tsx",
+   "text": "@keyframes cloudDrift { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }",
+   "reason": "CSS keyframes inside a style element, not text"
+  },
+  {
+   "file": "src/components/product/ProductVariantContext.tsx",
+   "text": "useProductVariant must be used inside ProductVariantProvider",
+   "reason": "Developer error thrown when a hook is used outside its provider"
+  },
+  {
+   "file": "src/hooks/useAdminCollection.ts",
+   "text": "Data is unavailable",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/hooks/useCatalogList.ts",
+   "text": "Data is unavailable",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/account-addresses.ts",
+   "text": "Maximum of shipping addresses allowed.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/account-addresses.ts",
+   "text": "Address",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/admin-seo-actions.ts",
+   "text": "SEO metadata could not be saved (",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/admin-seo-actions.ts",
+   "text": "SEO save was not acknowledged",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Enter your email to place the order.",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Invalid phone number",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Invalid sign-up details",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Invalid profile details",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Invalid or unknown fields",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Invalid authentication input",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Auth input is too large",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Input is too large",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "We deliver only within Kazakhstan; the country must be KZ",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Unknown region of Kazakhstan",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Choose a region of Kazakhstan",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Send both map coordinates or neither",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "The map pin must be inside Kazakhstan",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Unknown map precision",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Birthday must be a date (YYYY-MM-DD)",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Birthday is not a real date",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Birthday cannot be in the future",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/api-error.ts",
+   "text": "Birthday must be 10 to 120 years ago",
+   "reason": "English server messages the error mapper matches on (never shown as is outside English)"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Automotive",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Aviation",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Fitness",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Fish & Hunt",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Marine",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Outdoor Recreation",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Health & News",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog-constants.ts",
+   "text": "Saved by Garmin",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Automotive",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Aviation",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Fitness",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Fish & Hunt",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Marine",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Outdoor Recreation",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Health & News",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Saved by Garmin",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "What is Outdoor Maps+? And why you should use it for hiking",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "How Garmin can help you train for a triathlon",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Garmin smartwatch features for women",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "How to increase situational awareness on the water",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "inReach device leads couple back to their abandoned sailboat",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Yes, Garmin smartwatches work with your phone",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "What does your boat need?",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Garmin Health glimpse: Biometrics and mental well-being",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "How Garmin simplifies life for truck drivers",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Which Garmin smartwatch is right for me?",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Chasing the outdoors with Sidney Smith",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/blog.ts",
+   "text": "Which Garmin running smartwatch is right for me?",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/cart.tsx",
+   "text": "useCart must be used within CartProvider",
+   "reason": "Developer error thrown when a hook is used outside its provider"
+  },
+  {
+   "file": "src/lib/catalog-constants.ts",
+   "text": "Push the limits of multisport performance.",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-constants.ts",
+   "text": "Style and design meet health and fitness.",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-constants.ts",
+   "text": "For any reason to run.",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-constants.ts",
+   "text": "Keep it bold, rugged and ready for adventure.",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-constants.ts",
+   "text": "Stay healthy and active every day.",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Youth",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Small (35 to 43 mm)",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Medium (44 to 49 mm)",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Large (≥ 50 mm)",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Under 100,000 KZT",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "100,000 – 250,000 KZT",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "250,000 – 500,000 KZT",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "500,000 – 750,000 KZT",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "750,000 KZT and above",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "In stock",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Featured Products",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "A to Z",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Z to A",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Price: Low to High",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Price: High to Low",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Apps",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Service Plans",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Bands",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Dive Bands",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "MARQ Straps & Bracelets",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Cables & Chargers",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Cycling Accessories",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Heart Rate Monitors",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "Sensors",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/catalog-facets.ts",
+   "text": "View All",
+   "reason": "English source labels; the catalogue UI renders them through CatalogueGrid.* / filterLabelKey message keys"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Shop",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "All Smartwatches",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Compare Smartwatches",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Health & Fitness Tracking",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Design Your Own Watch",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Watches for Women",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "MARQ Luxury Watch Collection",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "fēnix 8 Series",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Why Garmin Watches?",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Activities & Features",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Running",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Multisport & Triathlete",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Adventure",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Swimming",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Garmin Pay",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Golf",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "SPORTS & FITNESS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Running Smartwatches",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Cycling",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Fitness Tracking",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Indoor Training",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "OUTDOOR RECREATION",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Handhelds & Wearables",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Satellite Communicators",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Hunting & Fishing",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Dog Tracking & Training",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "GPS Sport Watches",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "AUTO & HOME",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Dash Cams",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Powersport Navigators",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "RV & Truck Navigators",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Home Audio",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Car GPS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Chartplotters",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Fishfinders",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Trolling Motors",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Autopilots",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Marine Radios",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Flight Displays",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Portables & Wearables",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "ADS-B",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Audio Panels",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "AXIS™ FLIGHT DISPLAYS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "The center of your panel",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "LEARN MORE",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "AXIS Flight Displays",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "FORERUNNER® 70 & 170",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Running smartwatches with everything you need to get started",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Forerunner 70 and 170",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "GARMIN CATALYST™ R1",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Racing radar for high-performance drivers and track enthusiasts",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Garmin Catalyst R1",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "VENU® 4",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "A healthier lifestyle is just a smartwatch away",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Venu 4",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "LIVESCOPE™ 2 HD",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "See fish and lures in real time like never before",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "LiveScope 2 HD",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "FĒNIX® 8",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Be limitless with the ultimate smartwatch",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Fenix 8",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Next-generation flight displays for experimental and Class I/II certified aircraft with optional built-in IFR GPS/NAV/COMM and audio panel.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "SAVE ON SELECT MARINE CHARTS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Standard or premium mapping products for your chartplotter",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "SAVE ON VÍVOFIT® JR. 3",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Kids fitness tracker with up to 1 year of battery life.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "SAVE ON TREAD® 2",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Rugged 6-inch powersport GPS navigator.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "SAVE ON XERO A1i® BOW SIGHTS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Auto-ranging digital bow sight with dual-color LED pins, Laser Locate™ and more customization",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "GPS running smartwatches with essential training and recovery features, plus optional music.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "LIVESCOPE™ 2 AND 2 HD",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "High-clarity live sonar with increased coverage and no black box.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Racing radar for high-performance drivers and track enthusiasts.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "GARMIN SIGNAL™",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Premium VHF marine radios with AIS and remote station with a sleek 3.5\" color touchscreen display.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "JL AUDIO PRIMACY™",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "Luxury, fully active speakers with clean and simple install in any room.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "FORERUNNER® — RUNNING SMARTWATCHES FOR ANY LEVEL",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "FĒNIX® 8 — THE ULTIMATE SMARTWATCH",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "SMARTWATCHES FOR KIDS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "MONITOR PATIENTS WITH GARMIN HEALTH",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/content.ts",
+   "text": "STORIES: HOW WE CONNECT PEOPLE TO THEIR PASSIONS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/dashboard-access.ts",
+   "text": "Some dashboard data is restricted for your account. Open the sections available in the navigation.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/dashboard-access.ts",
+   "text": "Dashboard data is currently unavailable. Retry when access is restored.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/dashboard-access.ts",
+   "text": "Dashboard data is currently unavailable.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/dashboard-access.ts",
+   "text": "Full-store reporting is unavailable for a partial collection. Open the individual sections.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate column id",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate item id",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "HOLIDAY GIFT GUIDE",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Where \"best gift ever\" begins",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "FĒNIX® 9",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Play harder with the ultimate smartwatch. Watch the launch video.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "CIRQA™ SMART BAND",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Track all day. Look later. No subscription required.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "DESCENT™ X10",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Essential dive computer for your underwater world",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "FORERUNNER® 70 & 170",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Running smartwatches with everything you need to get started",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "VENU® 4",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "A healthier lifestyle is just a smartwatch away",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Where “best gift ever” begins",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Premium multisport GPS smartwatches with options that include inReach® connectivity.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Screenless health and fitness tracker. No subscription required.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Descent™ X10",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Essential dive computer with large, easy-to-read text.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Advanced health and fitness GPS smartwatches with bright, colorful displays, a built-in flashlight, and wellness and smart features.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "BOUNCE™ 2",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Kids smartwatches with messaging and location tracking features.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "GPS running smartwatches with essential training and recovery features, plus optional music.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "APPROACH® J1",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "The first smartwatch designed specifically for junior golfers with its bright, colorful display and features to learn and improve.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "SAVE ON VÍVOACTIVE® 5",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Health and fitness GPS smartwatch with an AMOLED display, essential wellness tracking and smart features.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "SAVE ON TACX® NEO 2T SMART TRAINER",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "Premium direct-drive bike trainer with +/- 1% accuracy and performance metrics.",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "FORERUNNER® — RUNNING SMARTWATCHES FOR ANY LEVEL",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "FĒNIX® 9 — THE ULTIMATE SMARTWATCH",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "SMARTWATCHES FOR KIDS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "MONITOR PATIENTS WITH GARMIN HEALTH",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "LEARN MORE",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "STORIES: HOW WE CONNECT PEOPLE TO THEIR PASSIONS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "AUTO & HOME",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "SPORTS & FITNESS",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/homepage-content.ts",
+   "text": "OUTDOOR RECREATION",
+   "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Activity",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Level",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Case Size",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Premium chest strap transmitter with running dynamics, dual transmission (ANT+ & BLE) and tool-free battery door.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Transmits real-time heart rate data over ANT+ connectivity and BLUETOOTH Low Energy technology.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Monitor your pedaling cadence and wheel speed as you ride with easy-to-install wireless sensors.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Stay stylish and sport-ready with this 22 mm silicone band for compatible Garmin watches.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "INCLUDED SIZE",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Interchangeable 26 mm silicone band for 51 mm fēnix models. Quick snap on and off mechanism.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Complete 2 tasks with 1 cable: connect to USB to recharge your device and transfer data.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Compact satellite communicator with two-way messaging and interactive SOS capabilities.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "SAFETY ESSENTIAL",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "fēnix® 8 – 47 mm, AMOLED",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Sapphire, Titanium with Spark Orange/Graphite Silicone Band",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Outdoor Recreation",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Adventure Watches",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Spark Orange/Graphite",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Left profile",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Right profile",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "BE LIMITLESS",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "For serious athletes and adventurers who want to push beyond their limits, this premium multisport GPS smartwatch is built to perform — with advanced strength training, a bright AMOLED display and up to 16 days of battery life.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "RUGGED BY DESIGN",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Built to endure, this premium design is dive-rated and features leakproof buttons, a metal sensor guard cover and a bright 1.4\" AMOLED display with options for a scratch-resistant sapphire lens.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "BUILT-IN SPEAKER AND MICROPHONE",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Make and take phone calls from your watch when it's paired to your smartphone. Plus, control watch functions with off-grid voice commands, even without a connection.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "BUILT-IN LED FLASHLIGHT",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Light your way in the dark with a variable-intensity LED flashlight — with a strobe mode that flashes to your running cadence for improved visibility.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Display type",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Display size",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Display resolution",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Battery life (smartwatch mode)",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Battery type",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Charging method",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Water rating",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Physical size",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Weight",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Lens material",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Bezel material",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Case material",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Strap material",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "QuickFit® watch band compatible",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Family",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Case size",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Activities",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Smartwatches",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/products.ts",
+   "text": "Products",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Push the limits of multisport performance.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Style and design meet health and fitness.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "For any reason to run.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Keep it bold, rugged and ready for adventure.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Stay healthy and active every day.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Premium multisport GPS smartwatches with options that include inReach® technology for connectivity on the go.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Advanced health and fitness GPS smartwatches with bright, colorful displays, a built-in flashlight, and wellness and smart features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Premium GPS running and triathlon smartwatch with an AMOLED display, built-in LED flashlight and enhanced navigation plus advanced training and recovery features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Sleek, lightweight GPS smartwatch with a bright 2-inch AMOLED display and advanced health and fitness features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Advanced GPS running and triathlon smartwatches with AMOLED displays plus training and recovery features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "GPS running smartwatches with essential training and recovery features, plus optional music.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Rugged GPS smartwatches with dedicated tactical features and solar charging or AMOLED displays.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Health and fitness GPS smartwatch with a bright, colorful display and essential fitness, wellness and smart features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Hybrid outdoor GPS smartwatches with options for solar charging or AMOLED displays.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Premium tactical GPS smartwatches with solar charging or AMOLED displays.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Ultraperformance smartwatch with GPS plus advanced training metrics and maps.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Small fashion smartwatch with essential wellness and smart features plus optional GPS.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Kids smartwatch with calling, messaging and location tracking features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Junior golf watch with built-in GPS, a bright, colorful display and essential features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Luxury GPS tool watches with AMOLED displays, premium materials and multisport capabilities.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Hybrid smartwatches with hidden displays, essential wellness tracking and smart features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/public-products.ts",
+   "text": "Premium golf smartwatch with GPS, an AMOLED display and advanced wellness and on-course features.",
+   "reason": "Seed/fallback catalogue and blog data: customer text comes from CMS records with per-locale translations; labels go through message keys"
+  },
+  {
+   "file": "src/lib/staff-auth-recovery.ts",
+   "text": "Sign-out was not acknowledged",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/staff-auth-recovery.ts",
+   "text": "The browser session and pending sign-in have been cancelled. Sign in again using your authenticator or a different backup code.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  },
+  {
+   "file": "src/lib/staff-auth-recovery.ts",
+   "text": "Sign-out could not be confirmed. Retry sign out and restart before continuing.",
+   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
+  }
+ ]
+}
