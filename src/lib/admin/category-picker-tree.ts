@@ -41,7 +41,7 @@ export function buildCategoryPickerTree(tree: CategoryTree, taxonomy: readonly T
     const known = byKey.get(category.key);
     return place({
       key: category.key, name: known?.name ?? category.name.en, kind: known?.kind ?? "catalog",
-      hidden: category.state === "hidden", productCount: counts.get(category.key) ?? 0,
+      hidden: category.state === "hidden" || link.hidden, productCount: counts.get(category.key) ?? 0,
     });
   };
 
