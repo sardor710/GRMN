@@ -14,9 +14,9 @@ import { GarminImportDialog } from "./GarminImportDialog";
 import { EditorDialog } from "./EditorDialog";
 import { ProductMobilePreview } from "./ProductMobilePreview";
 import { ShareLinkButton } from "@/components/admin/preview/ShareLinkButton";
-import { ProductPreviewModal } from "./ProductPreviewModal";
+import { ProductPreviewModal, type PreviewProduct } from "./ProductPreviewModal";
 import { useProductEditorState, type EditorTab } from "./useProductEditorState";
-import { activeTarget, contentCounts, groupsOf, shownContent } from "./variant-content-state";
+import { activeTarget, contentCounts } from "./variant-content-state";
 import { compatibilityCount, fineAccessoryLinks } from "./compatibility-state";
 import { CompatibilityTab } from "./tabs/CompatibilityTab";
 import { GeneralTab } from "./tabs/GeneralTab";
@@ -129,7 +129,6 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
 
   const target = activeTarget(form, editor.contentTarget);
   const { rows, box } = contentCounts(form, target);
-  const shown = shownContent(form, target);
   const tabs: { id: EditorTab; label: string; count?: number; gap?: boolean }[] = [
     { id: "general", label: t("tabs.general") },
     { id: "media", label: t("tabs.media"), count: form.images.length },
@@ -336,11 +335,14 @@ export function ProductEditor({ productKey, initialTab = "general", focusSku = n
           defaultImageId: form.defaultImageId,
           options: form.options,
           variants: form.variants,
-          // The preview follows the variant chosen in the Overview / Specs / In the box tabs.
-          overviewHtml: shown.overviewHtml,
-          specGroups: target ? groupsOf(shown) : form.specGroups,
-          inTheBox: target ? shown.inTheBox.map((label) => ({ label })) : form.inTheBox,
+          // The MODEL's main blocks and the translation overlays: the preview resolves the selected version's own,
+          // linked or main blocks itself (previewContentFor), so every tab follows the version picked inside the preview.
+          overviewHtml: form.overviewHtml,
+          specGroups: form.specGroups,
+          inTheBox: form.inTheBox,
+          translations: form.translations as PreviewProduct["translations"],
         }}
+        initialLocale={contentLocale}
       />
     </div>
   );
