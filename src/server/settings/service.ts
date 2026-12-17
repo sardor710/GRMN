@@ -149,7 +149,9 @@ export function createSettingsService({ pool, authorize }: Options) {
     const bands = (await client.query<{ amount: string }>(
       `SELECT DISTINCT sr.amount_minor::text AS amount FROM shipping_rates sr JOIN shipping_zones sz ON sz.id=sr.zone_id WHERE sr.policy_id=$1 AND ${shown}`, [policyId])).rows;
     if (!bands.length) return fail("INVALID_SETTINGS", 409, "This shipping policy has no delivery band for Kazakhstan");
-    if (bands.length === 1 && bands[0].amount === fee) return policyId;
+    // Several different fees (express vs standard, one per zone) cannot be one number: refuse instead of flattening them all.
+    if (bands.length > 1) return fail("INVALID_SETTINGS", 409, "This shipping policy has several different delivery fees; edit them in the shipping policy, not here");
+    if (bands[0].amount === fee) return policyId;
     await client.query("LOCK TABLE shipping_policy_versions IN SHARE ROW EXCLUSIVE MODE");
     const id = randomUUID();
     await client.query(

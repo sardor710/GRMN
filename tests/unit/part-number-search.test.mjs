@@ -28,7 +28,8 @@ test("letters are kept lower-case, digits are separated, long input is capped at
   assert.equal(out.compact, "a12b3");
   assert.equal(out.digits, "123");
   assert.equal(normalizePartQuery("1".repeat(500)).compact.length, 200);
-  assert.equal(normalizePartQuery("часы fēnix").usable, true);
+  assert.equal(normalizePartQuery("часы fēnix").usable, false); // words, not a part number
+  assert.equal(normalizePartQuery("fenix8").usable, true);
 });
 
 test("the SQL fragments use only the bound parameter", () => {
@@ -39,4 +40,12 @@ test("the SQL fragments use only the bound parameter", () => {
   assert.match(rank, /THEN 2/);
   assert.match(rank, /THEN 1/);
   assert.match(rank, /ELSE 0/);
+});
+
+test("spaced words are not a part number; a spaced run of digits is", () => {
+  assert.equal(normalizePartQuery("43 47").usable, false);
+  assert.equal(normalizePartQuery("fenix 8").usable, false);
+  assert.equal(normalizePartQuery("010 03014").usable, true);
+  assert.equal(normalizePartQuery("03 014").usable, true);
+  assert.equal(normalizePartQuery("03014").usable, true);
 });

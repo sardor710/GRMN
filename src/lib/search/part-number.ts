@@ -6,6 +6,7 @@
 
 export const MAX_SEARCH_LENGTH = 200;
 const MIN_COMPACT_LENGTH = 4;
+const MIN_SPACED_LENGTH = 5;
 
 export interface PartQuery {
   /** Only the digits of the query. */
@@ -18,7 +19,10 @@ export interface PartQuery {
 
 export function normalizePartQuery(input: string): PartQuery {
   const compact = String(input ?? "").slice(0, MAX_SEARCH_LENGTH).toLowerCase().replace(/[^a-z0-9]/g, "");
-  return { digits: compact.replace(/[^0-9]/g, ""), compact, usable: compact.length >= MIN_COMPACT_LENGTH };
+  // "43 47" and "fenix 8" are words, not part numbers: input with spaces counts only when it is digits and dashes ("03 014").
+  const spaced = /\s/.test(String(input ?? "").trim());
+  const usable = compact.length >= MIN_COMPACT_LENGTH && (!spaced || (/^[0-9\s-]+$/.test(String(input ?? "").slice(0, MAX_SEARCH_LENGTH).trim()) && compact.length >= MIN_SPACED_LENGTH));
+  return { digits: compact.replace(/[^0-9]/g, ""), compact, usable };
 }
 
 const squash = (column: string) => `regexp_replace(lower(${column}),'[^a-z0-9]','','g')`;

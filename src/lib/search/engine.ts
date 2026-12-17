@@ -290,6 +290,8 @@ interface SkuHit {
   rank: number;
 }
 
+const MIN_SPACED_SKU_QUERY = 5;
+
 /**
  * Variants whose compact SKU contains the compact query, best one per product (highest rank, then available, then
  * cheaper, then first). Only for queries with a digit; the scan is a plain substring test over the in-memory list.
@@ -392,7 +394,8 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
 
   // SKU or product code typed exactly.
   const typed = compact(text);
-  const skuHits = skuMatches(index, typed);
+  // Words with spaces ("43 47") are a product search; only a long digit run with spaces ("010 03014") counts as a part number.
+  const skuHits = /\s/u.test(text) && (typed.length < MIN_SPACED_SKU_QUERY || !/^[0-9\s-]+$/u.test(text)) ? new Map<number, SkuHit>() : skuMatches(index, typed);
   const codeHit = typed.length >= 4 ? index.codes.get(typed) : undefined;
 
   const scored: { p: number; score: number; sku: string | null; variant: number; name: string; wordsOnlyAccessory: boolean }[] = [];

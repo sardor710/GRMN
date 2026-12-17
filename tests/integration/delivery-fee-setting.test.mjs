@@ -91,3 +91,18 @@ test("a policy without a Kazakhstan delivery band cannot take a fee",async()=>{
   const current=await settings.get(admin);
   await rejectsWith(settings.update(admin,{expectedVersion:current.version,deliveryFeeMinor:"100"}),409,"INVALID_SETTINGS");
 });
+
+test("several different Kazakhstan delivery fees are refused, not flattened to one amount",async()=>{
+  const policy=randomUUID(),n=++serial;
+  await q("INSERT INTO shipping_policy_versions(id,version) VALUES($1,$2)",[policy,await nextVersion()]);
+  for(const [key,amount] of [["standard",150000],["express",300000]]){
+    const zone=randomUUID();
+    await q("INSERT INTO shipping_zones(id,key,name,countries,active) VALUES($1,$2,'Zone','[\"KZ\"]'::jsonb,true)",[zone,`zone-multi-${n}-${key}`]);
+    await q("INSERT INTO shipping_rates(id,policy_id,zone_id,key,amount_minor) VALUES($1,$2,$3,$4,$5)",[randomUUID(),policy,zone,key,amount]);
+  }
+  await q("UPDATE store_settings SET active_shipping_policy_id=$1,version=version+1 WHERE id=1",[policy]);
+  const current=await settings.get(admin);
+  await rejectsWith(settings.update(admin,{expectedVersion:current.version,deliveryFeeMinor:"160000"}),409,"INVALID_SETTINGS");
+  assert.deepEqual((await bands(policy)).map(b=>b.amount).sort(),["150000","300000"]);
+  assert.equal((await settings.get(admin)).activeShippingPolicyId,policy);
+});
