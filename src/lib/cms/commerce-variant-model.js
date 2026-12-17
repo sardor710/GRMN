@@ -4,6 +4,15 @@
 const slug = (s) =>
   String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
 
+/** `items` in the order `known` lists them (by `keyOf`); items `known` lacks keep their own order after those. Stable. */
+const inOrder = (items, known, keyOf) => {
+  const rank = (item) => {
+    const index = known.findIndex((k) => keyOf(item) === k);
+    return index < 0 ? known.length : index;
+  };
+  return items.map((item, index) => ({ item, index })).sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index).map((x) => x.item);
+};
+
 const isColorName = (name) => /colou?r/i.test(name);
 
 /**
@@ -17,6 +26,11 @@ export function commerceVariantModel(detail) {
   const names = [];
   for (const v of source) for (const name of Object.keys(v.options || {})) if (!names.includes(name)) names.push(name);
   if (!names.length) return undefined;
+  // Owner 2026-12-17: options and their values show in the order the admin wrote them (`option_values.position`,
+  // delivered as `detail.options`), not in the order the variants list them (default variant first, then by id).
+  const definitions = Array.isArray(detail?.options) ? detail.options : [];
+  const definitionOf = (key) => definitions.find((d) => d.key === key || d.name === key);
+  if (definitions.length) names.splice(0, names.length, ...inOrder(names, definitions.map((d) => d.key), (key) => definitionOf(key)?.key));
   // PostgreSQL variants key options by their stable key; optionNames gives the display name.
   const display = (key) => detail?.optionNames?.[key] || key;
 
@@ -28,7 +42,8 @@ export function commerceVariantModel(detail) {
       const label = v.options?.[name];
       if (label && !labels.includes(label)) labels.push(label);
     }
-    const values = labels.map((label) => {
+    const stored = definitionOf(name)?.values?.map((v) => v.label) ?? [];
+    const values = (stored.length ? inOrder(labels, stored, (label) => label) : labels).map((label) => {
       // garmin.com shows each color as a photo of the watch in that color.
       const owner = source.find((v) => v.options?.[name] === label && v.gallery?.length);
       const value = { id: `${optionId}-${slug(label)}`, key: label, label };
