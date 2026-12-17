@@ -239,6 +239,14 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 - Disk: owner allowed deleting old caches/history. Deleted temp session folders untouched 48h+ (~12 GB), Docker build cache (16.6 GB), npm cache; kept running sessions' folders, `/home/nick/GRMN/.next` (a Next server runs from it) and old Docker images (production rollback). Disk 100% -> 89%.
 - Build: `npm run build` cannot run inside the worktree (Turbopack refuses the out-of-tree node_modules link); built instead with `docker build --target builder` (as production does): compiled in 80 s, 204/204 pages, exit 0; test image removed.
 
+## Opus audit (2026-12-17, owner asked for an Opus check of the whole plan)
+Compared every requirement in sections 1-2 with the code (not the agents' reports). Gaps found and fixed:
+- **Item 7, photos of deleted versions (4b.5 was marked done but only the editor's Variants tab dropped them).** The admin bin delete (`deleteVariant` -> `writeProduct`) and any save still listing the photo turned it into a product photo. Fixed in `syncMedia` (`src/server/catalog/variant-sync.ts`): a photo whose stored links were all to versions now deleted or archived is not handed to the product; product photos, the default image and photos shared with a remaining version stay. Test `tests/integration/variant-sync.test.mjs` (failed first, 7/7 after). `cfcb565`.
+- **Item 7, "not on the Variants page" was only true in EN.** RU/KZ kept inline content fields on the Variants tab because the Specs/Overview/In the box pages translated only the main text. New `TranslationScope.tsx` puts the version switcher on those pages in RU/KZ: a version's own block is translated there; a version showing the main or a linked text says where. The Variants tab now only links, in every language. Test `tests/unit/translation-scope.test.mjs` 3/3. `40d790d`.
+- **Item 5, review finding 2 (typing raced the page's own `?q=` update).** `typeQuery` / `syncQueryWithUrl` remember texts typed since the address last matched the box. Tests in `tests/unit/search-panel.test.mjs` 27/27. `25a8087`.
+- **Typecheck:** the "60 pre-existing errors" were missing Next-generated route types; with them (`.next/types` from a build) `tsc --noEmit` reports 0 errors.
+Kept as is (checked, low risk or owner decision): finding 4 (RU/KK show a translated generic line for an unmapped validation error), finding 6 (tabs open during the deploy get one paging error), item 3 plain listing (unused path), gallery without fallback and address stored as typed (owner decisions).
+
 ## Result
 **Status: Done – partial** (code complete and merged on `live-bugfix-batch`; browser checks and `npm run build` not done).
 
