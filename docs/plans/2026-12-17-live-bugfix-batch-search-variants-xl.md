@@ -232,7 +232,15 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 - 2026-12-17: M7 split in two: the STOREFRONT sweep started now (worktree `grmn-w5-m7`, branch `w5-m7-prod`, base `9ce2ce1`; it only touches `messages/{en,ru,kk}.json` and customer-facing components, no overlap with M4b), the ADMIN sweep runs after M4b and M5 are merged. M7 also adds two lasting guard tests (messages parity, no hard-coded English).
 
 ## Result
-Delivered: · Checks run: · Gaps: · Follow-ups:
+**Status: Done – partial** (code complete and merged on `live-bugfix-batch`; browser checks and `npm run build` not done).
+
+Delivered (items 1,2,3,4,5,11,7,8,9): editable delivery fee (new sealed policy version; refuses when the Kazakhstan bands differ); RU/KK sweep (storefront 1,123 -> 1,963 keys, server errors mapped, admin client errors coded, two guard tests); case-size cards per matching version; part-number search (010-03014-02, 0100301402, 03014-02, 03014, last 5 digits) with spaced words excluded; header search re-seed; admin preview tabs follow the selected version; default variant owns default content and removed variants drop their own photos; option values in admin order; per-variant gallery; All SKUs keyset paging by (sku, id).
+
+Checks run on `live-bugfix-batch`: full `npm run test:integration` 965/965 (before the admin merge and the review fixes); unit 1216 pass 0 fail; legacy 369/369; check:boundaries passed; lint 0 errors; tsc 60 errors before and after; both English scans 0 hits; key integration files re-run after review fixes (fee 6/6, part-number 13/13). Independent code review: no blockers.
+
+Gaps: no browser (fēnix 8 preview, fēnix 9 order, 010-04763-11 photos, /ru /kk pages and search); `npm run build` not run (disk); full integration not re-run after the last two commits; Kazakh/legal text unreviewed by a native speaker.
+
+Open review follow-ups (should-fix, not done): (2) header-search re-seed can reset text typed during a one-commit lag after a pause; (4) ru/kk show a generic line for an unmapped INVALID_INPUT instead of the server text; (5) AddressForm now stores city/region in the page language for ru/kk orders (decide: keep stored value in English); (6) old paging cursors from open tabs fail once after deploy; (7) photo dropping works only in the product editor (import/bulk delete still promote photos); gallery with only one photo per colour shows one image.
 
 ## Handoff
-Requirements are approved and the plan is drafted but not yet approved, so execution hasn't started. Next action: get plan approval, then start wave 1 (M1 ‖ M3) in two worktrees and merge at the end of the wave. Q2 resolved as "replace with links"; Q1 resolved (the minimum order is the free-shipping threshold; the delivery fee is `shipping_rates`). About 108 dirty files in the repo aren't ours, so stage only the paths listed per module.
+Branch `live-bugfix-batch` (worktree `/home/nick/worktrees/grmn-live-batch`, head after `fef252d`), based on production `dfbd459`; nothing pushed or deployed; no migration added. Next: owner frees disk, runs `npm run build` and the manual browser list (fēnix 8 preview, fēnix 9 option order, 010-04763-11 gallery, /ru /kk address form and search, multi-size watch under size filters), decides items 5 and the gallery fallback, then choose how to deliver (PR/merge to production line). Old reference branches `wave2-*`, `draft-preview-links` must not be merged.
