@@ -193,6 +193,8 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 
 - 2026-12-17: REVISION (owner approved): all remaining work is based on production commit `dfbd459` (branch `category-picker-sync-live`), on a new branch `live-bugfix-batch` in worktree `/home/nick/worktrees/grmn-live-batch`. Wave 1 (M1, M3) is ported from `draft-preview-links` and re-verified there. M2 is redone against the live smart search (`src/lib/search/engine.ts`, `src/components/search/*`); only the `part-number.ts` normaliser and the category-page/admin SQL carry over from `wave2-m2-search`. M4b is redone against production's editor (migration 0035 and the variant-content-sources work are NOT in production, so the plan must not assume them). M3/M1/M2/M4b branches on the old line are kept as reference only.
 
+- 2026-12-17: wave 1 re-done on the production base as commit `afbc41c` (branch `live-bugfix-batch`): production already showed the delivery fee read-only, so M1 only added the write path (new shipping policy version) and an editable field; M3 ported as is. Verified there: unit suite 1144 pass, 0 fail; settings and admin-list integration 28/28. Production's admin UI is translated (`messages/admin/{en,ru,kk}/*.json`), so admin strings must be translated too and M7 covers them. Wave 2 redo: worktrees `grmn-w2-m2p` (branch `w2-m2-prod`) and `grmn-w2-m4bp` (branch `w2-m4b-prod`), both from `afbc41c`. The old-line branches `wave2-m2-search` and `wave2-m4b-content` are reference only.
+
 ## Result
 Delivered: · Checks run: · Gaps: · Follow-ups:
 
