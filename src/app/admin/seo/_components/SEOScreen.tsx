@@ -35,6 +35,7 @@ import { getOverlayString, setOverlayValue } from "@/lib/cms/translation-edit";
 /** The quick editor translates only the SEO pair; the RU/KK dot counts those two fields. */
 const SEO_FIELDS = ["seoTitle", "seoDescription"] as const;
 import { Button } from "@/components/admin/ui";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 /** Code samples on the sitemap / robots / structured-data tabs: technical text, shown as is in every admin language. */
 const SITEMAP_SAMPLE = `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -95,6 +96,7 @@ const blogPath = (slug: string) => `/blog/${slug}`;
 
 export default function AdminSEOPage({permissions}: {permissions: readonly string[]}) {
   const t = useTranslations("seo");
+  const errorText = useAdminErrorText();
   const tc = useTranslations("common");
   const format = useAdminFormat();
   const productPage=useAdminCollection<CMSProduct>("products");
@@ -179,7 +181,7 @@ export default function AdminSEOPage({permissions}: {permissions: readonly strin
       setEditingItem(null);
       await fetchData();
       setSuccessToast(t("toast.saved"));
-    }catch(failure){setSeoSaveError(failure instanceof Error?failure.message:t("errors.saveFailed"));}
+    }catch(failure){setSeoSaveError(errorText(failure, t("errors.saveFailed")));}
   };
 
   const scoreBadgeColor =

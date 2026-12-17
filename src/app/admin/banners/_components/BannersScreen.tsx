@@ -21,9 +21,11 @@ import { translationStatus } from "@/lib/cms/translation-input";
 import { getOverlayString, setOverlayValue } from "@/lib/cms/translation-edit";
 import { BANNER_SPEC } from "@/i18n/translate-record";
 import { Button, Select } from "@/components/admin/ui";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 export default function AdminBannersPage() {
   const t = useTranslations("banners");
+  const errorText = useAdminErrorText();
   const tc = useTranslations("common");
   const collection = useAdminCollection<Banner>("banners");
   const {items:banners, loading} = collection;
@@ -91,7 +93,7 @@ export default function AdminBannersPage() {
       const item=banners.find(item=>item.id===id); if(!item) return;
       await archiveAdminRecord(fetch,"banners",item);
       fetchBanners();
-    } catch(error) { collection.setError(error instanceof Error ? error.message : t("changeFailed")); }
+    } catch(error) { collection.setError(errorText(error, t("changeFailed"))); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,7 +112,7 @@ export default function AdminBannersPage() {
       setIsModalOpen(false);
       fetchBanners();
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("changeFailed");
+      const message = errorText(err, t("changeFailed"));
       const badLocale = /^translations\.(ru|kk)\b/.exec(message)?.[1] as "ru" | "kk" | undefined;
       if (badLocale) { setContentLocale(badLocale); setSaveError(message); return; }
       collection.setError(message);

@@ -15,6 +15,7 @@ import { editVariantBlock } from "../variant-content-state";
 import type { ProductEditorState } from "../useProductEditorState";
 import { moveOverlayRow, removeOverlayRow, type ContentLocale, type LocalizedValue, type OverlayPath, type ProductTranslations } from "../localized-field";
 import { TranslationBar, missingClass, useLocalizedFields, type LocaleProps } from "../TranslationBar";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 const move = <T,>(list: T[], from: number, to: number): T[] => {
   if (to < 0 || to >= list.length) return list;
@@ -163,6 +164,7 @@ function BoxSection({ locale, items, photos, productImages, get, set, restructur
 
 function ItemPhotoDialog({ open, item, images, onClose, onChoose }: { open: boolean; item?: InTheBoxItem; images: string[]; onClose: () => void; onChoose: (src: string | undefined) => void }) {
   const tr = useTranslations("products");
+  const errorText = useAdminErrorText();
   const tc = useTranslations("common");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -172,7 +174,7 @@ function ItemPhotoDialog({ open, item, images, onClose, onChoose }: { open: bool
     setBusy(true);
     setError("");
     try { onChoose(await uploadImageFile(file)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : tr("blocks.uploadFailed")); }
+    catch (reason) { setError(errorText(reason, tr("blocks.uploadFailed"))); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
   return (

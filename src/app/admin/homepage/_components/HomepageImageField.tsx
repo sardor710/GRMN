@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Upload, ImageOff } from "lucide-react";
 import { Button } from "@/components/admin/ui";
 import { ACCEPTED_IMAGE_TYPES, uploadImageFile } from "@/components/admin/product-editor/upload";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 const ASPECT = { banner: "aspect-12/5", square: "aspect-square", tile: "aspect-3/2", promo: "aspect-8/7" } as const;
 
@@ -21,6 +22,7 @@ interface HomepageImageFieldProps {
 /** Owner 2026-11-23: homepage images are uploaded from the PC; a pasted link stays available. */
 export function HomepageImageField({ label, value, onChange, target, aspect }: HomepageImageFieldProps) {
   const t = useTranslations("homepage.image");
+  const errorText = useAdminErrorText();
   const input = useRef<HTMLInputElement>(null);
   const linkId = useId();
   const [uploading, setUploading] = useState(false);
@@ -42,7 +44,7 @@ export function HomepageImageField({ label, value, onChange, target, aspect }: H
       const src = await uploadImageFile(file, "homepage");
       if (alive.current) onChange(src);
     } catch (err) {
-      if (alive.current) setError(err instanceof Error ? err.message : t("uploadFailed"));
+      if (alive.current) setError(errorText(err, t("uploadFailed")));
     } finally {
       if (alive.current) setUploading(false);
       if (input.current) input.current.value = "";

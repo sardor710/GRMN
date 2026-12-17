@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 import { readDashboardCollection } from "@/lib/dashboard-access";
 
 import { useState, useEffect, useCallback, useMemo, type ReactNode } from "react";
@@ -60,6 +61,7 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
 
 export default function AdminDashboardPage() {
   const t = useTranslations("dashboard");
+  const errorText = useAdminErrorText();
   const fmt = useAdminFormat();
   const day = dayMonth(fmt.locale);
   const fulfillmentLabel = (code: string) => t.has(`fulfillment.${code}`) ? t(`fulfillment.${code}`) : code.replace(/_/g, " ");
@@ -116,12 +118,12 @@ export default function AdminDashboardPage() {
       });
     } catch (err) {
       setData(null);
-      setUnavailable(err instanceof Error && err.message ? err.message : t("legacy.unavailableText"));
+      setUnavailable(err instanceof Error && err.message ? errorText(err) : t("legacy.unavailableText"));
     } finally {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, [t]);
+  }, [t, errorText]);
 
   useEffect(() => {
     loadDashboard();

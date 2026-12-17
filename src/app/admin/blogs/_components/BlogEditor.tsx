@@ -21,6 +21,7 @@ import {
   blankBlogForm, blogToForm, formToPayload, problemFromServerMessage, validateBlogForm, withTranslations,
   type BlogForm, type BlogStatusValue, type BlogTab,
 } from "./blog-form";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 const TABS: BlogTab[] = ["general", "body", "seo"];
 const REQUIRED_OVERLAY_FIELDS = ["title", "content"] as const;
@@ -38,6 +39,7 @@ interface BlogEditorProps {
 /** Full-screen blog editor (plan M3): General / Body / SEO, EN-RU-KZ, private link, mobile preview, dirty guard. */
 export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorProps) {
   const t = useTranslations("blog");
+  const errorText = useAdminErrorText();
   const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<BlogForm>(() => (blog ? blogToForm(blog) : blankBlogForm()));
@@ -119,7 +121,7 @@ export function BlogEditor({ blog, categories, onClose, onSaved }: BlogEditorPro
       setSavedCount((count) => count + 1);
       onSaved();
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : t("shell.saveFailed");
+      const message = errorText(failure, t("shell.saveFailed"));
       setError(message);
       const where = problemFromServerMessage(message);
       if (where) jumpTo(where.tab, undefined, where.locale);

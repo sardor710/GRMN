@@ -102,16 +102,6 @@
    "reason": "Developer error thrown when a hook is used outside its provider"
   },
   {
-   "file": "src/hooks/useAdminCollection.ts",
-   "text": "Data is unavailable",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
-   "file": "src/hooks/useCatalogList.ts",
-   "text": "Data is unavailable",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
    "file": "src/lib/account-addresses.ts",
    "text": "Maximum of shipping addresses allowed.",
    "reason": "Admin-only or developer-facing message, never shown to storefront customers"
@@ -119,16 +109,6 @@
   {
    "file": "src/lib/account-addresses.ts",
    "text": "Address",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
-   "file": "src/lib/admin-seo-actions.ts",
-   "text": "SEO metadata could not be saved (",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
-   "file": "src/lib/admin-seo-actions.ts",
-   "text": "SEO save was not acknowledged",
    "reason": "Admin-only or developer-facing message, never shown to storefront customers"
   },
   {
@@ -930,26 +910,6 @@
    "file": "src/lib/content.ts",
    "text": "STORIES: HOW WE CONNECT PEOPLE TO THEIR PASSIONS",
    "reason": "Static fallback/seed content: the storefront renders the CMS record (localizeHomepage / translations) or message keys instead"
-  },
-  {
-   "file": "src/lib/dashboard-access.ts",
-   "text": "Some dashboard data is restricted for your account. Open the sections available in the navigation.",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
-   "file": "src/lib/dashboard-access.ts",
-   "text": "Dashboard data is currently unavailable. Retry when access is restored.",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
-   "file": "src/lib/dashboard-access.ts",
-   "text": "Dashboard data is currently unavailable.",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
-  },
-  {
-   "file": "src/lib/dashboard-access.ts",
-   "text": "Full-store reporting is unavailable for a partial collection. Open the individual sections.",
-   "reason": "Admin-only or developer-facing message, never shown to storefront customers"
   },
   {
    "file": "src/lib/footer/schema.ts",

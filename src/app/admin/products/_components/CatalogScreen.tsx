@@ -18,6 +18,7 @@ import { useAdminFormat, type AdminFormat } from "@/lib/admin/format";
 import { cn } from "@/lib/utils";
 import { StockFileDialog } from "./StockFileDialog";
 import { StockFileButtons } from "./StockFileButtons";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 // Products admin (plan M3.4): Grouped (one row per product, variants on demand) or All SKUs (one row per
 // variant) over the slim, keyset-paged admin catalog API; filters; SKU quick-edit drawer; full editor sheet.
@@ -37,6 +38,7 @@ type EditorTarget = { key: string | null; tab?: EditorTab; focusSku?: string };
 
 export default function CatalogScreen() {
   const t = useTranslations("products.catalog");
+  const errorText = useAdminErrorText();
   const tf = useTranslations("products.fields");
   const tStatus = useTranslations("common.status");
   const fmt = useAdminFormat();
@@ -84,7 +86,7 @@ export default function CatalogScreen() {
       const body = (await response.json()) as { variants?: SkuRow[] };
       setExpanded((previous) => ({ ...previous, [productId]: { status: "ready", rows: body.variants ?? [] } }));
     } catch (error) {
-      setExpanded((previous) => ({ ...previous, [productId]: { status: "error", message: error instanceof Error ? error.message : t("variantsFailed") } }));
+      setExpanded((previous) => ({ ...previous, [productId]: { status: "error", message: errorText(error, t("variantsFailed")) } }));
     }
   };
   const toggleExpand = async (row: ProductListRow) => {
@@ -105,7 +107,7 @@ export default function CatalogScreen() {
   const archiveRow = async (row: ProductListRow) => {
     setActionError("");
     try { await archiveAdminRecord(fetch, "products", { id: row.id, version: row.version }); reloadAll(); }
-    catch (error) { setActionError(error instanceof Error ? error.message : t("archiveFailed")); }
+    catch (error) { setActionError(errorText(error, t("archiveFailed"))); }
   };
   const archive = async (row: ProductListRow) => {
     if (!window.confirm(t("confirmArchive", { name: row.name }))) return;
@@ -120,6 +122,8 @@ export default function CatalogScreen() {
     reloadAll();
     return true;
   };
+  // A refusal without a server message (code UNKNOWN) carries the client's English default: show the translated line.
+  const deleteErrorText = (error: unknown) => error instanceof AdminDeleteError && error.code === "UNKNOWN" ? t("deleteFailed") : errorText(error, t("deleteFailed"));
   const deleteProduct = async (row: ProductListRow) => {
     if (!window.confirm(t("confirmDelete", { name: row.name }))) return;
     setActionError("");
@@ -130,14 +134,14 @@ export default function CatalogScreen() {
         if (window.confirm(t("confirmArchiveInstead", { message: error.message, name: row.name }))) await archiveRow(row);
         return;
       }
-      setActionError(error instanceof Error ? error.message : t("deleteFailed"));
+      setActionError(deleteErrorText(error));
     }
   };
   const deleteSku = async (row: SkuRow) => {
     if (!window.confirm(t("confirmDeleteSku", { sku: row.sku }))) return;
     setActionError("");
     try { await deleteCatalogVariant(fetch, { variantId: row.variantId, productVersion: row.productVersion }); await refreshProductRows(row.productId); }
-    catch (error) { if (!staleDelete(error)) setActionError(error instanceof Error ? error.message : t("deleteFailed")); }
+    catch (error) { if (!staleDelete(error)) setActionError(deleteErrorText(error)); }
   };
 
   const onDrawerSaved = (variant: SkuRow) => {

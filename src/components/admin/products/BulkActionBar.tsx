@@ -26,6 +26,7 @@ const REASONS = {
   versionConflict: "changed elsewhere; reload and try again", // i18n-ignore: translated by key in BulkResultMessage
   hasOrders: "has orders or checkout history; archive it instead", // i18n-ignore
   needsPrice: "needs a default variant with a price first", // i18n-ignore
+  staleSelection: "changed elsewhere; open its page to refresh it, then try again", // i18n-ignore
   notFound: "no longer exists", // i18n-ignore
   fallback: "could not be updated", // i18n-ignore
 } as const;
@@ -36,6 +37,7 @@ export function bulkReason(action: BulkProductAction, code: string, message: str
   if (code === "VERSION_CONFLICT") return REASONS.versionConflict;
   if (code === "CONFLICT" && action === "delete") return REASONS.hasOrders;
   if (code === "CONFLICT") return REASONS.needsPrice;
+  if (code === "STALE_SELECTION") return REASONS.staleSelection;
   if (code === "NOT_FOUND") return REASONS.notFound;
   return message || REASONS.fallback;
 }

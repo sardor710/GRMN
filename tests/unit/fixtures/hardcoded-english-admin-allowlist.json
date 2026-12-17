@@ -1,0 +1,630 @@
+{
+ "comment": "Admin pass of the hard-coded-English scan (node scripts/i18n/scan-hardcoded-english.mjs --admin). English that staff never read as such: it sits next to a code or key the screen translates, or it is a brand, technical or data sample. Match is by file + exact text, so new English in these files still fails. Every entry needs a reason.",
+ "entries": [
+  {
+   "file": "src/app/admin/access/_components/access-api.ts",
+   "text": "Request failed ( )",
+   "reason": "Fallback when the server sent no message; access-i18n.ts reads 'Request failed (N)' and shows access.errors.requestFailed"
+  },
+  {
+   "file": "src/app/admin/blogs/_components/blog-form.ts",
+   "text": "Add a title.",
+   "reason": "English text next to a `code`; the blog editor shows blog.validation.<code> in the admin language (tests and logs keep the English)"
+  },
+  {
+   "file": "src/app/admin/blogs/_components/blog-form.ts",
+   "text": "The URL may use letters, digits, - and _ only (up to 200 characters).",
+   "reason": "English text next to a `code`; the blog editor shows blog.validation.<code> in the admin language (tests and logs keep the English)"
+  },
+  {
+   "file": "src/app/admin/blogs/_components/blog-form.ts",
+   "text": "Add a short excerpt for cards and social previews.",
+   "reason": "English text next to a `code`; the blog editor shows blog.validation.<code> in the admin language (tests and logs keep the English)"
+  },
+  {
+   "file": "src/app/admin/blogs/_components/blog-form.ts",
+   "text": "The excerpt is longer than characters.",
+   "reason": "English text next to a `code`; the blog editor shows blog.validation.<code> in the admin language (tests and logs keep the English)"
+  },
+  {
+   "file": "src/app/admin/blogs/_components/blog-form.ts",
+   "text": "Write the article body.",
+   "reason": "English text next to a `code`; the blog editor shows blog.validation.<code> in the admin language (tests and logs keep the English)"
+  },
+  {
+   "file": "src/app/admin/homepage/_components/HomepageScreen.tsx",
+   "text": "Failed to load homepage configuration",
+   "reason": "Thrown and caught in the same function: only logged to the console; staff see homepage.notify.loadFailed"
+  },
+  {
+   "file": "src/app/admin/products/_components/ProductsScreen.tsx",
+   "text": "changed elsewhere; open its page to refresh it, then try again",
+   "reason": "Row result with code STALE_SELECTION; bulkReason(action, code, message) shows the admin-language reason by code"
+  },
+  {
+   "file": "src/components/admin/SEOEditor.tsx",
+   "text": "Garmin",
+   "reason": "Brand name in the Google preview sample"
+  },
+  {
+   "file": "src/components/admin/blog-editor/BlogBodyEditor.tsx",
+   "text": "No file to upload.",
+   "reason": "Rich-text upload adapter guard (no file chosen); the editor never calls it without a file"
+  },
+  {
+   "file": "src/components/admin/catalog/taxonomy-cache.ts",
+   "text": "Categories need the PostgreSQL catalog.",
+   "reason": "TaxonomyLoadError carries a code; useTaxonomy and useCategoryTree show the admin-language line by code"
+  },
+  {
+   "file": "src/components/admin/catalog/taxonomy-cache.ts",
+   "text": "Categories could not be loaded (HTTP ).",
+   "reason": "TaxonomyLoadError carries a code; useTaxonomy and useCategoryTree show the admin-language line by code"
+  },
+  {
+   "file": "src/components/admin/catalog/taxonomy-cache.ts",
+   "text": "Invalid category response",
+   "reason": "TaxonomyLoadError carries a code; useTaxonomy and useCategoryTree show the admin-language line by code"
+  },
+  {
+   "file": "src/components/admin/preview/preview-link-client.ts",
+   "text": "The preview link request could not reach the server. Check your connection and try again.",
+   "reason": "PreviewLinkError carries a code; PreviewLinkPanel shows preview.errors.<code> (server text only for code 'server')"
+  },
+  {
+   "file": "src/components/admin/preview/preview-link-client.ts",
+   "text": "The preview link request failed (HTTP ).",
+   "reason": "PreviewLinkError carries a code; PreviewLinkPanel shows preview.errors.<code> (server text only for code 'server')"
+  },
+  {
+   "file": "src/components/admin/preview/preview-link-client.ts",
+   "text": "The server did not return a preview link.",
+   "reason": "PreviewLinkError carries a code; PreviewLinkPanel shows preview.errors.<code> (server text only for code 'server')"
+  },
+  {
+   "file": "src/components/admin/product-editor/OverviewEditor.tsx",
+   "text": "No file to upload.",
+   "reason": "Rich-text upload adapter guard (no file chosen); the editor never calls it without a file"
+  },
+  {
+   "file": "src/components/admin/product-editor/compatibility-state.ts",
+   "text": "– SKU ( )",
+   "reason": "Sentence template of the English default words; the Compatibility tab passes localized words (SKU is the technical term)"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Give the product a name.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "A product without variants needs a SKU.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "A product without variants needs a price.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "The product code is 1 to 12 digits.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Every variant needs a SKU.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Mark exactly one category as primary.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Every in-the-box item needs a name (or delete the empty row).",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Stock changed while you were editing (an order or a restock). Nothing was saved. Reload to see the current stock, then enter your change again.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "These SKUs already belong to another product: . Change them and save again.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "A SKU already belongs to another product.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Choose another code (General tab) and save again.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Someone else saved this product after you opened it. Nothing was saved. Reload to get their version, then redo your change.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Check the form:",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Some fields are not valid.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Your admin session expired. Sign in again in another tab, then save.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Your role cannot change products or stock.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "This product no longer exists.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Network error: the product was not saved. Check the connection and try again.",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/editor-state.ts",
+   "text": "Save failed (HTTP ).",
+   "reason": "English `message` next to a `code`; ProductEditor shows products.editor.formError.<code> and saveError.<code>; server text only passes through as {server}"
+  },
+  {
+   "file": "src/components/admin/product-editor/tabs/CompatibilityTabDialogs.tsx",
+   "text": "Your admin session expired. Sign in again.",
+   "reason": "CatalogLoadError carries a code; compat.dialogs.* shows the admin-language line"
+  },
+  {
+   "file": "src/components/admin/product-editor/tabs/CompatibilityTabDialogs.tsx",
+   "text": "Products could not be loaded (HTTP ).",
+   "reason": "CatalogLoadError carries a code; compat.dialogs.* shows the admin-language line"
+  },
+  {
+   "file": "src/components/admin/product-editor/tabs/CompatibilityTabDialogs.tsx",
+   "text": "That product no longer exists.",
+   "reason": "CatalogLoadError carries a code; compat.dialogs.* shows the admin-language line"
+  },
+  {
+   "file": "src/components/admin/product-editor/tabs/CompatibilityTabDialogs.tsx",
+   "text": "The product could not be loaded (HTTP ).",
+   "reason": "CatalogLoadError carries a code; compat.dialogs.* shows the admin-language line"
+  },
+  {
+   "file": "src/components/admin/product-editor/tabs/CompatibilityTabRelated.tsx",
+   "text": "Products could not be loaded (HTTP ).",
+   "reason": "CatalogLoadError carries a code; compat.dialogs.* shows the admin-language line"
+  },
+  {
+   "file": "src/components/admin/product-editor/useProductEditorState.ts",
+   "text": "This product no longer exists.",
+   "reason": "LoadError carries a code; ProductEditor shows products.editor.loadError.<code>"
+  },
+  {
+   "file": "src/components/admin/product-editor/useProductEditorState.ts",
+   "text": "Your admin session expired. Sign in again.",
+   "reason": "LoadError carries a code; ProductEditor shows products.editor.loadError.<code>"
+  },
+  {
+   "file": "src/components/admin/product-editor/useProductEditorState.ts",
+   "text": "The product could not be loaded (HTTP ).",
+   "reason": "LoadError carries a code; ProductEditor shows products.editor.loadError.<code>"
+  },
+  {
+   "file": "src/components/admin/product-editor/useProductEditorState.ts",
+   "text": "The product could not be loaded.",
+   "reason": "LoadError carries a code; ProductEditor shows products.editor.loadError.<code>"
+  },
+  {
+   "file": "src/components/admin/product-editor/variants-state.ts",
+   "text": "43 mm, 47 mm, 51 mm",
+   "reason": "Example values of the one-click option presets (product data such as case sizes and colour names, not interface text)"
+  },
+  {
+   "file": "src/components/admin/product-editor/variants-state.ts",
+   "text": "Black, Slate Gray",
+   "reason": "Example values of the one-click option presets (product data such as case sizes and colour names, not interface text)"
+  },
+  {
+   "file": "src/components/admin/product-editor/variants-state.ts",
+   "text": "Solar, Sapphire",
+   "reason": "Example values of the one-click option presets (product data such as case sizes and colour names, not interface text)"
+  },
+  {
+   "file": "src/components/analytics/Analytics.tsx",
+   "text": "Google Tag Manager",
+   "reason": "Title of the hidden Google Tag Manager noscript iframe (technical, brand name)"
+  },
+  {
+   "file": "src/lib/admin/inventory-client.ts",
+   "text": "Enter a whole, non-zero quantity",
+   "reason": "Programmer guard: ReportsScreen validates the quantity first and shows dashboard.lowStock.wholeQuantity"
+  },
+  {
+   "file": "src/lib/admin/taxonomy-tree.ts",
+   "text": "Catalog categories",
+   "reason": "English section titles; CategoryFilter shows the sections.<kind> messages"
+  },
+  {
+   "file": "src/lib/admin/taxonomy-tree.ts",
+   "text": "Accessory categories",
+   "reason": "English section titles; CategoryFilter shows the sections.<kind> messages"
+  },
+  {
+   "file": "src/lib/admin/taxonomy-tree.ts",
+   "text": "Groups (QuickFit sizes, watch series)",
+   "reason": "English section titles; CategoryFilter shows the sections.<kind> messages"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Meta Title",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Product is missing a meta title.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Meta Title Length",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Title is only characters (ideal: 45–65). Too brief for search intent.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Title is characters. It may get truncated in Google search results.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Optimal length ( characters). Renders cleanly in search snippets.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Brand Presence",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Title does not include \"Garmin\" brand keyword.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Includes official Garmin brand anchor.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Meta Description",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "No meta description found. Search engines will generate an arbitrary snippet.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Description Length",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Description is characters (ideal: 120–160). Too short for rich previews.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Description is characters and will truncate on mobile search results.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Optimal length ( characters). Fits full snippet length.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Focus Keywords",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "No target focus keywords assigned to this product.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Keyword Optimization",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "None of the target focus keywords appear in the title or description.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Google Rich Snippet Schema",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Product has complete price, specs, and image for Google Product JSON-LD.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Missing complete specifications or pricing for maximal Google rich result badges.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Social Share & OpenGraph Media",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "High-resolution product image available for Facebook/Twitter share cards.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "No featured preview image. Social shares will display blank placeholders.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Article is missing an SEO title.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Title is characters (ideal: 45–65). Too short for article search queries.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Title is characters. Will truncate on Google search snippets.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Ideal title length ( characters).",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "No meta description or article excerpt defined.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Description is chars (ideal: 120–160).",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Optimal article summary ( characters).",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Content Depth",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Thin content detected ( words). High-ranking articles typically exceed 400+ words.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Substantial content depth ( words).",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "No focus search keywords assigned to this article.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "target search keywords configured for article indexing.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "E-E-A-T Author Signal",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Attributed to author \" \".",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Missing named author for Google editorial trust score.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Cover & Social Media Media",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "Cover image ready for OpenGraph and Article rich snippets.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/seo/analyzer.ts",
+   "text": "No cover image assigned to blog post.",
+   "reason": "English fallback next to labelKey/messageKey/suggestionKeys; SEOEditor shows seo.analyzer.* keys when present"
+  },
+  {
+   "file": "src/lib/staff-auth-recovery.ts",
+   "text": "Sign-out was not acknowledged",
+   "reason": "Helper text for logs and tests; the login page picks login.recover.signedOut / notSignedOut by the outcome"
+  },
+  {
+   "file": "src/lib/staff-auth-recovery.ts",
+   "text": "The browser session and pending sign-in have been cancelled. Sign in again using your authenticator or a different backup code.",
+   "reason": "Helper text for logs and tests; the login page picks login.recover.signedOut / notSignedOut by the outcome"
+  },
+  {
+   "file": "src/lib/staff-auth-recovery.ts",
+   "text": "Sign-out could not be confirmed. Retry sign out and restart before continuing.",
+   "reason": "Helper text for logs and tests; the login page picks login.recover.signedOut / notSignedOut by the outcome"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "New",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Fresh incoming orders pending initial verification",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Processing",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "In warehouse pick, packaging, and QA inspection",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Shipped",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Dispatched to carrier with tracking number active",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Delivered",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Successfully signed and received by customer",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Canceled",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Voided prior to dispatch or order cancellation requested",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Returned",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-filters.ts",
+   "text": "Package returned to warehouse and refunded/restocked",
+   "reason": "English column names and descriptions of the legacy order board; OrdersScreen shows statusLabel(col.id) in the admin language and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Order Placed & Verified",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Order received by Garmin system and payment verified.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Processing & Packaging",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Items picked, inspected, and packed at Regional Fulfillment Center.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Shipped & In Transit",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Dispatched via . Tracking:",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Out for Final Delivery",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Courier assigned and en route to the designated delivery address.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Package Delivered",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/cms/order-lifecycle.ts",
+   "text": "Package safely delivered and signed for by recipient.",
+   "reason": "English milestone text; OrdersScreen shows orders.milestone.<stage> and never prints the description"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate column id",
+   "reason": "Schema issue text; footer-helpers firstProblem maps 'Duplicate ...' to footer problem.duplicateId and the 'required' / 'must start with' kinds to their own messages (other zod default messages still reach the sentence in English, see findings)"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate item id",
+   "reason": "Schema issue text; footer-helpers firstProblem maps 'Duplicate ...' to footer problem.duplicateId and the 'required' / 'must start with' kinds to their own messages (other zod default messages still reach the sentence in English, see findings)"
+  },
+  {
+   "file": "src/lib/footer/schema.ts",
+   "text": "Duplicate item id",
+   "reason": "Schema issue text; footer-helpers firstProblem maps 'Duplicate ...' to footer problem.duplicateId and the 'required' / 'must start with' kinds to their own messages (other zod default messages still reach the sentence in English, see findings)"
+  }
+ ]
+}

@@ -4,11 +4,13 @@ import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { ACCEPTED_IMAGE_TYPES, uploadImageFile } from "@/components/admin/product-editor/upload";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 // Owner 2026-12-08: the blog cover is uploaded, not only typed. One picture serves as the blog-card thumbnail and
 // as the main picture at the top of the article. The path stays editable (an existing /images/… or https URL).
 export function BlogCoverField({ value, placeholder, onChange }: { value: string; placeholder: string; onChange: (src: string) => void }) {
   const t = useTranslations("blog");
+  const errorText = useAdminErrorText();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -20,7 +22,7 @@ export function BlogCoverField({ value, placeholder, onChange }: { value: string
     try {
       onChange(await uploadImageFile(file, "blog"));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : t("cover.failed"));
+      setError(errorText(failure, t("cover.failed")));
     } finally {
       setBusy(false);
     }
