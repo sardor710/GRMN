@@ -10,12 +10,18 @@ import { smallInputClass } from "./shared";
 import { alignVariantContentOverlay, getLocalizedField, windowPaths, type ContentLocale } from "./localized-field";
 import { missingClass, useLocalizedFields } from "./TranslationBar";
 import { ownedBlocks, useBlockLabel, VariantContentEditor } from "./VariantContentEditor";
-import type { ProductEditorState } from "./useProductEditorState";
+import { blockState, type ContentBlock } from "./variant-content-state";
+import type { EditorTab, ProductEditorState } from "./useProductEditorState";
+import { Button } from "@/components/admin/ui";
 
 // M4 (owner 2026-12-06): the Variants window's texts in EN / RU / KZ — each variant's name (cart, orders) and the
 // blocks it owns (Specs, Overview, In the box; VariantContentEditor). EN also switches a block between "Same as
 // product" and "Own"; RU/KZ only translate the texts of owned blocks.
-export function VariantTexts({ editor, locale }: { editor: ProductEditorState; locale: ContentLocale }) {
+// Owner 2026-12-17: in EN the blocks are edited on the Specs / Overview / In the box pages (version selector there); this
+// window only links to them. RU/KZ keep the translation fields here (those pages edit the main text of a language only).
+const BLOCK_TABS: { block: ContentBlock; tab: EditorTab }[] = [{ block: "specs", tab: "specs" }, { block: "overview", tab: "overview" }, { block: "box", tab: "box" }];
+
+export function VariantTexts({ editor, locale, onOpenTab }: { editor: ProductEditorState; locale: ContentLocale; onOpenTab?: (tab: EditorTab) => void }) {
   const t = useTranslations("products");
   const blockLabel = useBlockLabel();
   const { form, update } = editor;
@@ -68,7 +74,25 @@ export function VariantTexts({ editor, locale }: { editor: ProductEditorState; l
                       className={cn(smallInputClass, "mt-1 font-normal", missingClass(title))}
                     />
                   </label>
-                  <VariantContentEditor variant={variant} product={product} translation={translation} onChange={(content) => setContent(variant, content)} />
+                  {locale === "en" && onOpenTab ? (
+                    <div className="space-y-1.5" data-variant-content-links={variant.id}>
+                      <p className="text-[12px] font-bold text-black">{t("variants.texts.contentOnPages")}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {BLOCK_TABS.map(({ block, tab }) => {
+                          const state = blockState(variant, block).kind;
+                          const name = blockLabel(block);
+                          return (
+                            <Button key={block} size="sm" variant="outline" aria-label={t("variants.texts.openBlock", { block: name })} onClick={() => { editor.setContentTarget(variant.id); onOpenTab(tab); }}>
+                              {name}
+                              {state !== "main" && <span className="font-normal text-[#666]"> · {t(state === "custom" ? "contentScope.note.custom" : "contentScope.note.linked")}</span>}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <VariantContentEditor variant={variant} product={product} translation={translation} onChange={(content) => setContent(variant, content)} />
+                  )}
                 </div>
               </details>
             </li>

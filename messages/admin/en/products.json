@@ -547,11 +547,13 @@
     },
     "texts": {
       "title": "Variant texts",
-      "descEn": "Each variant's name (cart, orders) and the blocks it shows instead of the product's: open a variant to edit.",
+      "descEn": "Each variant's name (cart, orders). Its Specs, Overview and In the box are edited on their own pages: open a variant and use the links.",
       "descTranslate": "Translate each variant's name and the texts of the blocks it owns. Empty fields show the English text in grey.",
       "untitled": "Untitled variant",
       "notTranslated": "Not fully translated",
-      "noVariants": "This product has no variants. Switch to EN to add them."
+      "noVariants": "This product has no variants. Switch to EN to add them.",
+      "contentOnPages": "Specs, Overview and In the box of this version:",
+      "openBlock": "Edit {block} of this version"
     },
     "photoGroups": {
       "variantFallback": "Variant",

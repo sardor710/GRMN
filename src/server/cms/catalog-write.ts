@@ -11,6 +11,8 @@ import { parseProductCommand, READ_ONLY_KEYS, READ_ONLY_VARIANT_KEYS, type Produ
 import { loadEditorProduct, type EditorProduct } from "./catalog-read.ts";
 import { PRODUCT_HTML_FIELDS } from "../../lib/cms/product-input.ts";
 import { CONTENT_BLOCKS, ownsBlock, parseContentSources, parseVariantContent, type VariantContentSources } from "../../lib/catalog/variant-content.ts";
+import { followDefaultTranslations } from "../../lib/cms/variant-content-edit.ts";
+import { followDefaultOnSave, type BoxItem, type DefaultFollowResult, type StoredVariantContent } from "./default-content.ts";
 import { PRODUCT_SPEC } from "../../i18n/translate-record.ts";
 import { LOCALES, mergedTranslations, rekeyVariantTranslations, sortedJSON, variantTranslations } from "./product-translations.ts";
 
@@ -186,6 +188,30 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
   });
   if (stockChanges && old) await context.requireInventory();
 
+  // 3b. M4b (owner 2026-12-17): switching the default variant makes its Specs / In the box / Overview the product-level
+  //     blocks (the editor already sends them folded; this makes any other client, and the stored rows, follow too).
+  //     Idempotent: the editor's own result changes nothing.
+  let followed: DefaultFollowResult | null = null;
+  if (old && !isSimple && data.variants?.length) {
+    const loose = data as Record<string, unknown>;
+    const rows = (await client.query<StoredVariantContent>("SELECT id::text AS id,sku,content_overrides,content_sources FROM product_variants WHERE product_id=$1", [productId])).rows;
+    const specGroups = parseVariantContent({ specGroups: loose.specGroups ?? oldContent.specGroups }).specGroups ?? [];
+    const specs = parseVariantContent({ specs: data.specs ?? old.specs }).specs ?? [];
+    const overviewHtml = typeof loose.overviewHtml === "string" ? loose.overviewHtml : typeof oldContent.overviewHtml === "string" ? oldContent.overviewHtml : "";
+    const rawBox = data.inTheBox ?? old.in_the_box;
+    const inTheBox = (Array.isArray(rawBox) ? rawBox : []).flatMap((item): BoxItem[] => typeof item === "string" ? [item] : record(item).label && typeof record(item).label === "string" ? [{ label: record(item).label as string, ...(typeof record(item).image === "string" ? { image: record(item).image as string } : {}) }] : []);
+    followed = followDefaultOnSave({
+      storedDefaultId: current.variants.find(variant => variant.isDefault)?.id,
+      sent: variants.map(variant => ({ rowId: matchCurrent(variant)?.id, isDefault: variant.isDefault, content: variant.content, contentSources: variant.contentSources })),
+      stored: rows, omittedContent: context.omittedVariantContent ?? "keep", product: { specGroups, specs, overviewHtml, inTheBox },
+    });
+    if (followed) {
+      const result = followed;
+      loose.specGroups = result.specGroups; data.specs = result.specs; loose.overviewHtml = PRODUCT_HTML_FIELDS.overviewHtml(result.overviewHtml); data.inTheBox = result.inTheBox;
+      variants = variants.map(variant => { const rowId = matchCurrent(variant)?.id, next = rowId ? result.variants.get(rowId) : undefined; return next ? { ...variant, content: next.content, contentSources: next.contentSources } : variant; });
+    }
+  }
+
   // 4. Product row. legacy_content first takes the command's legacy-only fields (and the per-variant extras
   //    the tables have no columns for), then is rewritten from the stored result at the end of the save.
   const content: Record<string, unknown> = { ...oldContent };
@@ -305,9 +331,15 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
   // Editor variant ids → SKU: the previous document and this save's own variants (an editor that keys its overlays by
   // its local variant ids, e.g. a new product or the content editor at /admin/products/content).
   const editorVariants = [...(Array.isArray(oldContent.variants) ? oldContent.variants : []), ...sentVariantIds];
-  const storedTranslations = rekeyVariantTranslations(rawTranslations, editorVariants, storedRows);
+  let storedTranslations = rekeyVariantTranslations(rawTranslations, editorVariants, storedRows);
   // An editor that loaded the pre-merge document may still send variant overlays keyed by its own variant ids.
-  const merged = rekeyVariantTranslations(mergedTranslations(storedTranslations, sent, PRODUCT_SPEC, PRODUCT_HTML_FIELDS), editorVariants, storedRows);
+  let merged = rekeyVariantTranslations(mergedTranslations(storedTranslations, sent, PRODUCT_SPEC, PRODUCT_HTML_FIELDS), editorVariants, storedRows);
+  // M4b: the ru/kk text follows a default switch too (before variantTranslations prunes the new default's own entry).
+  if (followed) {
+    const change = { moved: followed.followed.moved, changed: followed.followed.changed, frozen: followed.followed.frozen, defaultId: followed.defaultId };
+    storedTranslations = followDefaultTranslations(storedTranslations, storedTranslations, change);
+    merged = followDefaultTranslations(merged, merged, change);
+  }
   const translations = variantTranslations(merged, storedTranslations, sent, legacy.variants);
   for (const locale of LOCALES) {
     // A locale whose stored row is already exactly this (after re-keying and pruning) is left untouched.

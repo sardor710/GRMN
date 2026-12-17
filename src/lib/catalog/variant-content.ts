@@ -137,3 +137,92 @@ export function parseVariantSeo(value: unknown): VariantSeo {
   }
   return out;
 }
+
+// ---- The default variant owns the default content (M4b, owner 2026-12-17) -------------------------------------
+/** What the default resolver needs of a variant. `sources` is the variant's content_sources. */
+export interface DefaultContentVariant { id?: string; isDefault?: boolean; content?: VariantContent; sources?: VariantContentSources }
+type SourceLookup = (variantId: string) => SourceVariantContent | undefined;
+const noSource: SourceLookup = () => undefined;
+
+const hasText = (value: string | undefined) => (value ?? "").trim().length > 0;
+/** A block with nothing to show: every spec row, line or the overview is blank. (An "own, empty" block is empty here, so it never blanks the default.) */
+export function isBlockEmpty(content: VariantContent | ProductContentDTO, block: ContentBlock): boolean {
+  if (block === "overview") return !hasText(content.overviewHtml);
+  if (block === "box") return !(content.inTheBox ?? []).some(hasText);
+  // The grouped list is what the editors write (the flat list mirrors it); a flat-only block counts by its flat rows.
+  const rows = content.specGroups?.length ? content.specGroups.flatMap((group) => group.items) : (content.specs ?? []);
+  return !rows.some((row) => hasText(row.label) || hasText(row.value));
+}
+
+/** The default variant of a list: the flagged one, else the first. */
+export const defaultOf = <V extends { isDefault?: boolean }>(variants: readonly V[]): V | undefined => variants.find((variant) => variant.isDefault) ?? variants[0];
+
+/**
+ * The content the product shows by default: the default variant's resolved blocks (own > linked > product), but a block
+ * the default leaves empty keeps the product's, so switching the default to a variant without content never blanks the page.
+ * Pure: `product` is the product-level (main) content, `variants` all of the product's variants, `lookup` finds link sources.
+ */
+export function resolveDefaultContent(product: ProductContentDTO, variants: readonly DefaultContentVariant[], lookup: SourceLookup = noSource): Required<VariantContent> {
+  const main = effectiveVariantContent(product, {});
+  const def = defaultOf(variants);
+  if (!def) return main;
+  const resolved = resolveVariantBlocks(product, def, lookup).content;
+  const out: Required<VariantContent> = { ...resolved };
+  for (const block of CONTENT_BLOCKS) if (isBlockEmpty(resolved, block)) Object.assign(out, Object.fromEntries(BLOCK_KEYS[block].map((key) => [key, main[key]])));
+  return out;
+}
+
+const blockText = (content: VariantContent | ProductContentDTO, block: ContentBlock) => JSON.stringify(BLOCK_KEYS[block].map((key) => content[key] ?? (key === "overviewHtml" ? "" : [])));
+
+export interface FollowedDefault<V> {
+  product: ProductContentDTO;
+  variants: V[];
+  /** Blocks whose text came from the default variant (its own override or link was folded into the product). */
+  moved: ContentBlock[];
+  /** The subset of `moved` whose text differs from the product's former text. */
+  changed: ContentBlock[];
+  /** Variants that inherited a changed block and got it as their own copy, so they keep showing the same text. */
+  frozen: { id: string; block: ContentBlock }[];
+  /** Blocks the default owned but left empty: the override was dropped so the default inherits the product's text (never a blank page). */
+  cleared: ContentBlock[];
+}
+
+/**
+ * Makes the default variant's content the product's: for every block the default owns or links (and that has text), the
+ * text moves into the product block and the default's override and link are dropped (it inherits the very same text).
+ * Variants that inherited the product's old text get it as their own copy first, so only the default page changes.
+ * Idempotent: applied again to its own result it changes nothing. Call it where the default is switched.
+ */
+export function followDefaultVariant<V extends DefaultContentVariant & { id: string }>(product: ProductContentDTO, variants: readonly V[], lookup: SourceLookup = noSource): FollowedDefault<V> {
+  const def = defaultOf(variants);
+  const none: FollowedDefault<V> = { product, variants: [...variants], moved: [], changed: [], frozen: [], cleared: [] };
+  if (!def) return none;
+  const resolved = resolveVariantBlocks(product, def, lookup);
+  const next = resolveDefaultContent(product, variants, lookup);
+  const moved = CONTENT_BLOCKS.filter((block) => resolved.origins[block].kind !== "main" && !isBlockEmpty(resolved.content, block));
+  // An own block with nothing in it would blank the default page (and the preview shows the product's text): inherit instead.
+  const cleared = CONTENT_BLOCKS.filter((block) => !moved.includes(block) && ownsBlock(def.content, block) && isBlockEmpty(def.content ?? {}, block));
+  if (!moved.length && !cleared.length) return none;
+  const changed = moved.filter((block) => blockText(next, block) !== blockText(product, block));
+  const nextProduct: ProductContentDTO = { ...product };
+  for (const block of moved) Object.assign(nextProduct, Object.fromEntries(BLOCK_KEYS[block].map((key) => [key, next[key]])));
+  const old = effectiveVariantContent(product, {});
+  const frozen: FollowedDefault<V>["frozen"] = [];
+  const out = variants.map((variant): V => {
+    if (variant === def) {
+      const content = { ...(variant.content ?? {}) }, sources = { ...(variant.sources ?? {}) };
+      for (const block of [...moved, ...cleared]) { for (const key of BLOCK_KEYS[block]) delete content[key]; if (moved.includes(block)) delete sources[block]; }
+      return { ...variant, content, sources };
+    }
+    const origins = resolveVariantBlocks(product, variant, lookup).origins;
+    const lost = changed.filter((block) => origins[block].kind === "main");
+    if (!lost.length) return variant;
+    const content: VariantContent = { ...(variant.content ?? {}) };
+    for (const block of lost) {
+      Object.assign(content, Object.fromEntries(BLOCK_KEYS[block].map((key) => [key, structuredClone(old[key])])));
+      frozen.push({ id: variant.id, block });
+    }
+    return { ...variant, content };
+  });
+  return { product: nextProduct, variants: out, moved, changed, frozen, cleared };
+}

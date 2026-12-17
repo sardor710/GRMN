@@ -226,6 +226,22 @@ export function removeVariants(variants: readonly ProductVariant[], ids: Readonl
 }
 
 /**
+ * Owner 2026-12-17 (item 7): the save turns every gallery photo that no live variant claims into a product-level photo, so
+ * the photos of a deleted SKU would stay on the product page. Drops the photos that only the removed variants held; photos
+ * shared with a remaining variant, product-level ones (never held by a variant) and the default image stay.
+ * Returns the same array when no variant was removed or nothing needs to go.
+ */
+export function dropImagesOfRemovedVariants<T extends { id: string }>(images: readonly T[], before: readonly ProductVariant[], after: readonly ProductVariant[], defaultImageId: string | null | undefined): T[] {
+  const kept = new Set(after.map((variant) => variant.id));
+  const removed = before.filter((variant) => !kept.has(variant.id));
+  // "Make single product" (no variants left) is a different intent: the photos become the product's.
+  if (!removed.length || !after.length) return images as T[];
+  const claimed = new Set(after.flatMap((variant) => variant.imageIds));
+  const orphaned = new Set(removed.flatMap((variant) => variant.imageIds).filter((id) => !claimed.has(id) && id !== defaultImageId));
+  return orphaned.size ? images.filter((image) => !orphaned.has(image.id)) : (images as T[]);
+}
+
+/**
  * After variants are deleted: drop option values that only the deleted variants used (the storefront picker lists
  * every value, so an orphan would be a dead choice) and options left with no values. Values that were already
  * unused before the deletion stay (e.g. one just added). Returns the same array when nothing changes.

@@ -102,3 +102,51 @@ export function cleanVariantContent(content: VariantContent): VariantContent {
   if (content.inTheBox !== undefined) out.inTheBox = content.inTheBox.map((item) => item.trim()).filter(Boolean);
   return out;
 }
+
+/**
+ * The translated side of `followDefaultVariant` (ru/kk overlays, keyed like product_translations.content): per locale,
+ * a block whose text moved into the product takes the new default's translation (or loses the product's stale one when
+ * its English text changed), and every frozen variant keeps the old product translation as its own.
+ * `previous` is the overlays before the save pruned variant entries (the new default's translation is read from it).
+ */
+export function followDefaultTranslations<T extends Record<string, unknown>>(
+  translations: T,
+  previous: Record<string, unknown>,
+  change: { moved: readonly ContentBlock[]; changed?: readonly ContentBlock[]; frozen: readonly { id: string; block: ContentBlock }[]; defaultId: string },
+): T {
+  const changed = change.changed ?? change.moved;
+  const out: Record<string, unknown> = { ...translations };
+  for (const [locale, overlayValue] of Object.entries(translations)) {
+    if (!isRecord(overlayValue)) continue;
+    const before = isRecord(previous[locale]) ? (previous[locale] as Record<string, unknown>) : overlayValue;
+    const overlay: Record<string, unknown> = { ...overlayValue };
+    const variants: Record<string, unknown> = isRecord(overlay.variants) ? { ...overlay.variants } : {};
+    // Frozen variants first: they take the product's translation as it was.
+    for (const { id, block } of change.frozen) {
+      const kept = Object.fromEntries(BLOCK_KEYS[block].filter((key) => before[key] !== undefined).map((key) => [key, before[key]]));
+      if (!Object.keys(kept).length) continue;
+      const entry = isRecord(variants[id]) ? (variants[id] as Record<string, unknown>) : {};
+      variants[id] = { ...entry, content: { ...(isRecord(entry.content) ? entry.content : {}), ...kept } };
+    }
+    const beforeVariants = isRecord(before.variants) ? (before.variants as Record<string, unknown>) : {};
+    const own = isRecord(beforeVariants[change.defaultId]) && isRecord((beforeVariants[change.defaultId] as Record<string, unknown>).content) ? ((beforeVariants[change.defaultId] as Record<string, unknown>).content as Record<string, unknown>) : {};
+    for (const block of change.moved) {
+      const translated = BLOCK_KEYS[block].filter((key) => own[key] !== undefined);
+      if (translated.length) {
+        for (const key of BLOCK_KEYS[block]) delete overlay[key];
+        for (const key of translated) overlay[key] = own[key];
+      } else if (changed.includes(block)) for (const key of BLOCK_KEYS[block]) delete overlay[key];
+    }
+    const defaultEntry = variants[change.defaultId];
+    if (isRecord(defaultEntry)) {
+      const rest = { ...(isRecord(defaultEntry.content) ? defaultEntry.content : {}) };
+      for (const block of change.moved) for (const key of BLOCK_KEYS[block]) delete rest[key];
+      const entry: Record<string, unknown> = { ...defaultEntry, content: rest };
+      if (!Object.keys(rest).length) delete entry.content;
+      if (Object.keys(entry).length) variants[change.defaultId] = entry; else delete variants[change.defaultId];
+    }
+    if (Object.keys(variants).length) overlay.variants = variants; else delete overlay.variants;
+    out[locale] = overlay;
+  }
+  return out as T;
+}
