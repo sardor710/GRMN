@@ -22,6 +22,7 @@ export interface AddressFormValue {
 /** typed = pin from the typed address; map = pin placed on the map, fields filled from it; manual = pin placed after the typed address was not found (line kept). */
 export type PinSource = "none" | "typed" | "map" | "manual";
 
+// English source of the form notices; the form renders them from `AddressForm.notice.*` / `AddressForm.pin.*` in the page locale.
 export const MESSAGES = {
   notFound: "We couldn't find this address on the map. Please place the pin on your location.",
   searchUnavailable: "Address search is unavailable right now. You can place the pin on the map yourself.",

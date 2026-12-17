@@ -6,6 +6,7 @@
 // Delivery addresses are added later in Profile.
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useApiErrorText } from "@/lib/use-api-error";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { CustomerGender } from "@/contracts/commerce";
@@ -20,6 +21,7 @@ const GENDERS: readonly CustomerGender[] = ["male", "female", "unspecified"];
 
 export function SignUpForm() {
   const t = useTranslations("AccountPortal");
+  const apiText = useApiErrorText();
   const router = useRouter();
   const client = useMemo(() => createAccountClient((url, init) => fetch(url, init)), []);
   const [values, setValues] = useState<SignUpValues>({ name: "", phone: "", code: "", email: "", gender: "", birthDate: "" });
@@ -43,7 +45,7 @@ export function SignUpForm() {
     // A different phone needs a new code.
     if (field === "phone" && challenge && cleanPhone(value) !== challenge.phone) { setChallenge(null); setWait(0); }
   };
-  const message = (reason: unknown) => reason instanceof Error && reason.message ? reason.message : t("genericError");
+  const message = (reason: unknown) => reason instanceof Error && reason.message ? apiText(reason, t("genericError")) : t("genericError");
 
   async function sendCode() {
     const phone = cleanPhone(values.phone);

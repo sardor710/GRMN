@@ -9,6 +9,7 @@ import * as translationEdit from "../../src/lib/cms/translation-edit.ts";
 import * as translateRecord from "../../src/i18n/translate-record.js";
 import * as seoCore from "../../src/i18n/seo-core.js";
 import * as money from "../../src/lib/money.ts";
+import * as apiError from "../../src/lib/api-error.ts";
 import * as statusPill from "../../src/components/admin/products/status-pill.ts";
 import * as compareItems from "../../src/lib/compare/compare-items.ts";
 import * as compareSelection from "../../src/lib/compare/selection.ts";
@@ -37,6 +38,8 @@ const adminFormatEn = {
 };
 const i18nModules = {
   "next-intl": { useTranslations: namespace => createTranslator({ locale: "en", messages: enMessages, namespace }), useLocale: () => "en" },
+  // M7: server errors in the page language (English fixtures: the server text, else the catalog line).
+  "@/lib/use-api-error": { useApiErrorText: () => (error, fallback) => apiError.apiErrorText(error, "en", (key, values) => createTranslator({ locale: "en", messages: enMessages, namespace: "ApiErrors" })(key, values), fallback ?? "The request failed. Please try again.") },
   "@/i18n/useAppLocale": { useAppLocale: () => "en" },
   "@/i18n/useLocalizeHref": { useLocalizeHref: () => href => localizeHref(href, "en") },
   "@/i18n/format": i18nFormat,

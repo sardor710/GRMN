@@ -35,17 +35,22 @@ export const COUNTRY_OPTIONS: ReadonlyArray<{ code: string; name: string }> = [
   { code: "US", name: "United States" }, { code: "GB", name: "United Kingdom" }, { code: "DE", name: "Germany" },
   { code: "FR", name: "France" }, { code: "CA", name: "Canada" }, { code: "AE", name: "United Arab Emirates" }, { code: "TR", name: "Turkey" },
 ];
-export const countryName = (code: string) => COUNTRY_OPTIONS.find(option => option.code === code)?.name ?? code;
+/** The country name in the page language (`en`, `ru` or `kk`); English when no language is given. */
+export function countryName(code: string, language?: string): string {
+  const fallback = COUNTRY_OPTIONS.find(option => option.code === code)?.name ?? code;
+  if (!language || language === "en") return fallback;
+  try { return new Intl.DisplayNames([language], { type: "region" }).of(code) ?? fallback; } catch { return fallback; }
+}
 
 export function formatKzt(money: Money | null | undefined, locale = "en-US"): string {
   return money ? formatKztAmount({ minor: money.amountMinor }, locale) : "—";
 }
 
-export function deliveryAddressLines(delivery: OrderDetailDTO["deliveryAddress"]): string[] {
+export function deliveryAddressLines(delivery: OrderDetailDTO["deliveryAddress"], language: "en" | "ru" | "kk" = "en"): string[] {
   if (!delivery) return [];
   if (delivery.kind === "legacy_unstructured") return [delivery.raw];
   const value = delivery.address;
-  return [value.recipientName, value.line1, value.line2, [value.city, kzRegionLabel(value.region), value.postalCode].filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index).join(" "), value.countryCode ? countryName(value.countryCode) : "", value.phone]
+  return [value.recipientName, value.line1, value.line2, [value.city, kzRegionLabel(value.region, language), value.postalCode].filter((part, index, parts) => Boolean(part) && parts.indexOf(part) === index).join(" "), value.countryCode ? countryName(value.countryCode, language) : "", value.phone]
     .filter((line): line is string => Boolean(line && line.trim()));
 }
 

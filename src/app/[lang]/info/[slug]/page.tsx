@@ -2,6 +2,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { isSystemSlug } from "@/lib/footer/schema";
 import { localizeHref } from "@/i18n/routing";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { decodeRouteParam } from "@/lib/route-params";
 import { cmsBackend } from "@/server/cms/source";
 import { getDatabase } from "@/server/db/client";
@@ -24,7 +25,7 @@ async function load(slug: string, locale: string): Promise<PublicInfoPage | null
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; slug: string }> }): Promise<Metadata> {
   const locale = await initPageLocale(params);
   const page = await load(decodeRouteParam((await params).slug), locale);
-  if (!page) return { title: "Page not found", robots: { index: false, follow: false } };
+  if (!page) return { title: (await getTranslations({ locale, namespace: "NotFound" }))("heading"), robots: { index: false, follow: false } };
   const title = page.seoTitle || page.title;
   const description = page.seoDescription || undefined;
   const seo = localizedSeo({ path: `/info/${page.slug}`, locale, indexedLocales: page.indexedLocales, canonicalOverride: page.canonicalUrl || undefined, noIndex: page.noIndex });

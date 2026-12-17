@@ -1,6 +1,8 @@
 /** Message namespaces that client components read. Server-only namespaces stay off the client. */
 export const CLIENT_NAMESPACES: readonly string[] = [
   "Account",
+  "ApiErrors",
+  "AddressForm",
   "AccountPortal",
   "BlogExplorer",
   "Cart",
