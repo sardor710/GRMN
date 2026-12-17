@@ -202,6 +202,8 @@ Changes are additive: new files under `src/lib/search/`, one optional migration 
 
 - 2026-12-17: wave 1 re-done on the production base as commit `afbc41c` (branch `live-bugfix-batch`): production already showed the delivery fee read-only, so M1 only added the write path (new shipping policy version) and an editable field; M3 ported as is. Verified there: unit suite 1144 pass, 0 fail; settings and admin-list integration 28/28. Production's admin UI is translated (`messages/admin/{en,ru,kk}/*.json`), so admin strings must be translated too and M7 covers them. Wave 2 redo: worktrees `grmn-w2-m2p` (branch `w2-m2-prod`) and `grmn-w2-m4bp` (branch `w2-m4b-prod`), both from `afbc41c`. The old-line branches `wave2-m2-search` and `wave2-m4b-content` are reference only.
 
+- 2026-12-17: M4a started early, in parallel with M4b (its only dependency, M2, is merged and the write scopes are disjoint; still at most 2 units at a time). Worktree `grmn-w3-m4a`, branch `w3-m4a-prod`, based on `a586d5f`. M5 still waits for M4b.
+
 ## Result
 Delivered: · Checks run: · Gaps: · Follow-ups:
 
