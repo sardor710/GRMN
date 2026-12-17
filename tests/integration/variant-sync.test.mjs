@@ -154,3 +154,20 @@ test("rejects invalid configurations before writing",async()=>{
   await assert.rejects(sync({productId:randomUUID(),...base}),e=>e.status===404);
   assert.equal(await count("SELECT count(*) AS n FROM product_variants WHERE product_id=$1",[p.id]),0);
 });
+
+test("photos only a removed version held are dropped, not turned into product photos; shared and product photos stay",async()=>{
+  const p=await product(),base=watch(p.n),stock={sourceReference:"test:variant-sync"};
+  const extra={id:"img-5",src:`/images/vs-${p.n}-5.jpg`,alt:"Lifestyle",source:"import",file:{byteSize:14,checksumSha256:sha,mimeType:"image/jpeg"}};
+  // v3 shares img-1 with v1; img-5 is a product photo no version claims.
+  const variants=base.variants.map(v=>v.id==="v3"?{...v,imageIds:["img-1"]}:v);
+  const first=await sync({productId:p.id,...base,variants,images:[...base.images,extra],stock});
+  // The editor deletes v2 (only owner of img-3) and v3 (shares img-1 with v1) but still sends every image.
+  const result=await sync({productId:p.id,...base,variants:[variants[0]],images:[...base.images,extra],stock});
+  assert.equal(result.variants.archived+result.variants.deleted,2);
+  const rows=(await q("SELECT pm.variant_id,m.source_path FROM product_media pm JOIN media_assets m ON m.id=pm.media_id WHERE pm.product_id=$1",[p.id])).rows;
+  const where=n=>rows.filter(r=>r.source_path===`/images/vs-${p.n}-${n}.jpg`).map(r=>r.variant_id);
+  assert.deepEqual(where(3),[],"the removed version's own photo is gone");
+  assert.deepEqual(where(1),[first.variantIds.v1],"a photo shared with a remaining version stays with it");
+  assert.deepEqual(where(4),[null],"the default image stays a product photo");
+  assert.deepEqual(where(5),[null],"a product photo stays a product photo");
+});

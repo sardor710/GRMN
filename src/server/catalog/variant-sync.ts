@@ -362,7 +362,15 @@ async function syncMedia(client: PoolClient, data: Input, variantPlan: { variant
   const byVariant = new Set(live.flatMap(plan => plan.variant.imageIds));
   const alt = new Map(images.map(image => [image.id, image.alt?.trim() || null]));
   const wanted: { variantId: string | null; mediaId: string; alt: string | null; position: number; primary: boolean }[] = [];
-  const productImages = images.filter(image => mediaIds.has(image.id) && (!byVariant.has(image.id) || image.id === data.defaultImageId));
+  const existing = (await client.query<{ variant_id: string | null; media_id: string; alt_text: string | null; position: number; is_primary: boolean }>("SELECT variant_id,media_id,alt_text,position,is_primary FROM product_media WHERE product_id=$1", [data.productId])).rows
+    .map(row => ({ variantId: row.variant_id, mediaId: row.media_id, alt: row.alt_text, position: row.position, primary: row.is_primary }));
+  // Live bug 7: a photo that only versions now gone (deleted or archived) held is dropped with them, not handed to the
+  // product. A photo that was already a product photo, or is the default image, stays.
+  const liveIds = new Set(live.map(plan => plan.id));
+  const ownedByGone = new Set(existing.filter(row => row.variantId !== null && !liveIds.has(row.variantId)).map(row => row.mediaId));
+  for (const row of existing) if (row.variantId === null || liveIds.has(row.variantId)) ownedByGone.delete(row.mediaId);
+  const productImages = images.filter(image => mediaIds.has(image.id) && (!byVariant.has(image.id) || image.id === data.defaultImageId)
+    && (image.id === data.defaultImageId || !ownedByGone.has(mediaIds.get(image.id)!)));
   const primary = productImages.find(image => image.id === data.defaultImageId) ?? productImages[0];
   productImages.forEach((image, position) => wanted.push({ variantId: null, mediaId: mediaIds.get(image.id)!, alt: alt.get(image.id) ?? null, position, primary: image === primary }));
   for (const plan of live) {
@@ -370,8 +378,6 @@ async function syncMedia(client: PoolClient, data: Input, variantPlan: { variant
     ids.forEach((id, position) => wanted.push({ variantId: plan.id, mediaId: mediaIds.get(id)!, alt: alt.get(id) ?? null, position, primary: position === 0 }));
   }
   const signature = (rows: { variantId: string | null; mediaId: string; alt: string | null; position: number; primary: boolean }[]) => rows.map(row => [row.variantId ?? "", row.mediaId, row.alt ?? "", row.position, row.primary].join("|")).sort().join("\n");
-  const existing = (await client.query<{ variant_id: string | null; media_id: string; alt_text: string | null; position: number; is_primary: boolean }>("SELECT variant_id,media_id,alt_text,position,is_primary FROM product_media WHERE product_id=$1", [data.productId])).rows
-    .map(row => ({ variantId: row.variant_id, mediaId: row.media_id, alt: row.alt_text, position: row.position, primary: row.is_primary }));
   result.media.linked = wanted.length;
   if (signature(existing) === signature(wanted)) return;
   result.media.changed = true;
