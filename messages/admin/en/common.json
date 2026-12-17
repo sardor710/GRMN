@@ -212,5 +212,24 @@
     "title": "Dashboard",
     "intro": "Totals from all stored orders. Amounts without a currency are shown as plain numbers. Exports are unavailable.",
     "addProduct": "Add Product"
+  },
+  "clientErrors": {
+    "recordChanged": "This record changed. Reload before saving.",
+    "dataRestricted": "The requested data is restricted or unavailable.",
+    "invalidResponse": "Invalid list response",
+    "saveFailed": "The change could not be saved. Check your permissions and input.",
+    "notAcknowledged": "The change was not acknowledged",
+    "filterInvalid": "The filter or page is no longer valid.",
+    "catalogRestricted": "The catalog is restricted or unavailable.",
+    "dataUnavailable": "Data is unavailable",
+    "dashboardRestricted": "Some dashboard data is restricted for your account. Open the sections available in the navigation.",
+    "dashboardUnavailable": "Dashboard data is currently unavailable. Retry when access is restored.",
+    "dashboardPartial": "Full-store reporting is unavailable for a partial collection. Open the individual sections.",
+    "seoSaveFailed": "SEO metadata could not be saved ({status})",
+    "seoNotAcknowledged": "SEO save was not acknowledged",
+    "uploadType": "Use a JPEG, PNG, WebP or AVIF image.",
+    "uploadSize": "The image is larger than 10 MB.",
+    "sessionExpired": "Your admin session expired. Sign in again.",
+    "uploadFailed": "Upload failed (HTTP {status})."
   }
 }

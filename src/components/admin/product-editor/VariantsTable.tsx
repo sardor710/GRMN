@@ -17,6 +17,7 @@ import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadImageFile } from "./upload
 import { VariantSellingCell } from "./VariantSellingCell";
 import type { VariantSellingApi, VariantSellingDTO } from "./useVariantSelling";
 import { almatyToday, parseEtaInput, weeksUntil } from "@/lib/preorder-eta";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 // Step 2/3 of the Variants tab (plan M6.2): a responsive variant list (a CSS grid row at ≥1024 px, a card
 // below; never a forced-width table), "ready to sell" per row, the default-variant star, a "more" panel
@@ -464,6 +465,7 @@ const UPLOAD_CONCURRENCY = 3;
 /** "Upload from PC" in a variant's photo panel: each uploaded photo joins the product gallery and this variant. */
 function VariantPhotoUpload({ variantId, name, onAddImages }: { variantId: string; name: string; onAddImages: (images: ProductImage[], assignToVariantId: string) => void }) {
   const t = useTranslations("products");
+  const errorText = useAdminErrorText();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<PendingPhoto[]>([]);
 
@@ -488,7 +490,7 @@ function VariantPhotoUpload({ variantId, name, onAddImages }: { variantId: strin
           onAddImages([{ id: newId("img"), src, alt: altFromFileName(file.name), source: "upload" }], variantId);
           setPending((list) => list.filter((item) => item.key !== key));
         } catch (error) {
-          const message = error instanceof Error ? error.message : t("variants.table.uploadFailed");
+          const message = errorText(error, t("variants.table.uploadFailed"));
           setPending((list) => list.map((item) => (item.key === key ? { ...item, error: message } : item)));
         }
       }

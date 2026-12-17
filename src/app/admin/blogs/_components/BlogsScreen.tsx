@@ -15,12 +15,14 @@ import { AdminPageControls } from "@/components/admin/AdminPageControls";
 import { archiveAdminRecord } from "@/lib/admin-collection";
 import { Button, Select, useStatusLabel } from "@/components/admin/ui";
 import { BlogEditor } from "./BlogEditor";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 /** Storefront article path: a technical value, shown as it is in every admin language. */
 const blogPath = (slug: string) => `/blog/${slug}`;
 
 export default function AdminBlogsPage() {
   const t = useTranslations("blog");
+  const errorText = useAdminErrorText();
   const statusLabel = useStatusLabel();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -36,7 +38,7 @@ export default function AdminBlogsPage() {
       const item=blogs.find(item=>item.id===id); if(!item) return;
       await archiveAdminRecord(fetch,"blogs",item);
       fetchBlogs();
-    } catch(error) { collection.setError(error instanceof Error ? error.message : t("changeFailed")); }
+    } catch(error) { collection.setError(errorText(error, t("changeFailed"))); }
   };
 
   const categoryPage=useAdminCollection<{id:string;category:string}>("blogs/categories");

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useAdminFormat, type AdminFormat } from "@/lib/admin/format";
-import { createPendingActions, createStockAdjuster } from "@/lib/admin/inventory-client";
+import { StockAdjustmentError, createPendingActions, createStockAdjuster } from "@/lib/admin/inventory-client";
 import {
   FULFILLMENT_STATUS_LABELS, ORDER_STATUS_LABELS, createRequestGate, currenciesOf, dailyRevenue, formatMinor, splitTotals, statusRows,
   type CurrencyTotal, type DayTotal, type MoneyLine,
@@ -45,8 +45,8 @@ async function json<T>(response: Response): Promise<T> {
   return body as T;
 }
 type T = ReturnType<typeof useTranslations<"dashboard">>;
-/** The text of a failure: the server's message, or "Request failed (status)" in the admin language. */
-const failureText = (t: T, reason: unknown) => reason instanceof RequestFailed && !reason.message ? t("requestFailed", { status: reason.status }) : reason instanceof Error ? reason.message : String(reason);
+/** The text of a failure: the server's message, or "Request failed (status)" in the admin language (also when a stock update got no message). */
+const failureText = (t: T, reason: unknown) => (reason instanceof RequestFailed || reason instanceof StockAdjustmentError) && !reason.message ? t("requestFailed", { status: reason.status }) : reason instanceof Error ? reason.message : String(reason);
 /** A status code in the admin language, or the code in words when the catalog does not know it. */
 const codeLabel = (t: T, group: "orderStatus" | "fulfillment" | "payment" | "exportKind" | "exportStatus", code: string) => t.has(`${group}.${code}`) ? t(`${group}.${code}`) : words(code);
 

@@ -65,6 +65,7 @@ import { translationStatus } from "@/lib/cms/translation-input";
 import { PRODUCT_SPEC } from "@/i18n/translate-record";
 import { dropVariantTranslation } from "@/lib/cms/variant-content-edit";
 import { findUnpricedForPublish, hasSellableOptions, isSellableVariantStatus, unpricedMessage } from "@/lib/cms/publish-price";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 /** RU/KK tab is "complete" once the product title and description are translated (storefront indexing rule). */
 const PRODUCT_REQUIRED_FIELDS = ["name", "description"] as const;
@@ -214,6 +215,7 @@ const BULK_LIMIT = 100;
  */
 export default function AdminProductsPage() {
   const t = useTranslations("products");
+  const errorText = useAdminErrorText();
   const tc = useTranslations("common");
   const format = useAdminFormat();
   const [search, setSearch] = useState("");
@@ -404,7 +406,7 @@ export default function AdminProductsPage() {
       setIsModalOpen(false);
       fetchProducts();
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : t("legacy.errors.deleteFailed"));
+      setSaveError(errorText(error, t("legacy.errors.deleteFailed")));
     }
   };
 

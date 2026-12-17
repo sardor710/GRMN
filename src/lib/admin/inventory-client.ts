@@ -23,7 +23,7 @@ export function createStockAdjuster(fetcher: Fetcher = (url, init) => fetch(url,
           const data = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | StockResult | null;
           if (!response.ok) {
             const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
-            throw new StockAdjustmentError(error?.message ?? `Stock update failed (${response.status})`, error?.code ?? null, response.status);
+            throw new StockAdjustmentError(error?.message ?? "", error?.code ?? null, response.status);
           }
           return data as StockResult;
         },

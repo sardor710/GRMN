@@ -57,6 +57,7 @@ import { HomepageTranslationPanel } from "@/components/admin/HomepageTranslation
 import { translationStatus } from "@/lib/cms/translation-input";
 import { HOMEPAGE_SPEC } from "@/i18n/translate-record";
 import { Button, Select, buttonClass } from "@/components/admin/ui";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 type TileSection = "promoTiles" | "storyTiles" | "categoryTiles";
 
@@ -146,6 +147,7 @@ function TextField({ label, value, onChange, placeholder, help }: { label: strin
 
 export default function AdminHomepagePage() {
   const t = useTranslations("homepage");
+  const errorText = useAdminErrorText();
   const tc = useTranslations("common");
   const [version,setVersion]=useState<number>();
   // Task 24: ru/kk translations are stored on both backends (PostgreSQL: page_version_translations).
@@ -219,7 +221,7 @@ export default function AdminHomepagePage() {
       setConfig(data.config as HomepageConfig);setVersion(data.version as number|undefined);
       showNotification("success",t("notify.saved"));
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("notify.saveFailed");
+      const msg = errorText(err, t("notify.saveFailed"));
       showNotification("error", msg);
     } finally {
       setSaving(false);
@@ -237,7 +239,7 @@ export default function AdminHomepagePage() {
       setConfig(data.config as HomepageConfig);setVersion(data.version as number|undefined);
       showNotification("success",t("notify.reset"));
     } catch (err) {
-      showNotification("error",err instanceof Error?err.message:t("notify.resetFailed"));
+      showNotification("error",errorText(err, t("notify.resetFailed")));
     } finally {
       setSaving(false);
     }

@@ -21,11 +21,13 @@ import { Button, Select, useStatusLabel } from "@/components/admin/ui";
 import { useAdminFormat } from "@/lib/admin/format";
 import { GroupsPanel } from "./GroupsPanel";
 import { ClientDetailPanel } from "./ClientDetailPanel";
+import { useAdminErrorText } from "@/lib/admin/use-admin-error-text";
 
 const STATUS_FILTERS = ["all", "vip", "active", "pending", "suspended"] as const;
 
 export default function AdminClientsPage() {
   const t = useTranslations("clients");
+  const errorText = useAdminErrorText();
   const tc = useTranslations("common");
   const statusLabel = useStatusLabel();
   const fmt = useAdminFormat();
@@ -84,7 +86,7 @@ export default function AdminClientsPage() {
       const item=clients.find(item=>item.id===id); if(!item) return;
       await archiveAdminRecord(fetch,"clients",item);
       fetchClients();
-    } catch(error) { collection.setError(error instanceof Error ? error.message : t("list.changeFailed")); }
+    } catch(error) { collection.setError(errorText(error, t("list.changeFailed"))); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -99,7 +101,7 @@ export default function AdminClientsPage() {
       setIsModalOpen(false);
       fetchClients();
     } catch (err) {
-      collection.setError(err instanceof Error ? err.message : t("list.changeFailed"));
+      collection.setError(errorText(err, t("list.changeFailed")));
     }
   };
 
