@@ -3,15 +3,17 @@ import "./garmin-pay.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { GarminPayClient } from "@/components/garmin-pay/GarminPayClient";
+import { getTranslations } from "next-intl/server";
 import { initPageLocale } from "@/i18n/page-locale";
+import { ScopedMessages } from "@/i18n/ScopedMessages";
 import { ROUTE_LOCALES, localizedSeo } from "@/i18n/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/minisite/garmin-pay">): Promise<Metadata> {
   const locale = await initPageLocale(params);
+  const t = await getTranslations({ locale, namespace: "GarminPay" });
   return {
-    title: "Garmin Pay | Garmin Singapore",
-    description:
-      "Your Garmin device is already an important part of your everyday life, but with the Garmin Pay contactless payment solution, you’ll have more uses for it than ever before. It’s the faster, safer, convenient way to pay.",
+    title: t("minisiteTitle"),
+    description: t("minisiteDescription"),
     ...localizedSeo({ path: "/minisite/garmin-pay", locale, indexedLocales: ROUTE_LOCALES["minisite:garmin-pay"] }),
   };
 }
@@ -22,7 +24,9 @@ export default async function GarminPayMinisitePage({ params }: PageProps<"/[lan
     <div className="flex min-h-screen flex-col bg-white">
       <SiteHeader />
       <main className="gp-root flex-1 bg-white">
-        <GarminPayClient />
+        <ScopedMessages namespaces={["GarminPay"]}>
+          <GarminPayClient />
+        </ScopedMessages>
       </main>
       <SiteFooter />
     </div>
