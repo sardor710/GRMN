@@ -15,6 +15,11 @@ export function productPath(code: string, sku?: string | null): string {
   return sku ? `${base}/${encodeURIComponent(sku)}` : base;
 }
 
+/** The link of a catalogue card: the variant page when the card shows one version (a size filter), else the product page. */
+export function productCardHref(product: { productCode?: string; id: string; variantSku?: string }): string {
+  return productPath(product.productCode ?? product.id, product.variantSku);
+}
+
 /** Reads `[/{locale}]/p/{key}[/{sku}]`; `locale` is the URL segment (en, ru, kz). Null for any other path. */
 export function parseProductPath(pathname: string): { locale: string | null; key: string; sku: string | null } | null {
   const match = PRODUCT_PATH.exec(pathname);

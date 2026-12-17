@@ -67,6 +67,8 @@ export interface ProductCardDTO {
   activities?: string[];
   level?: "Entry" | "Advanced" | "Premium" | "Youth" | null;
   caseSize?: "Small" | "Medium" | "Large" | null;
+  /** Category page under a size filter: SKU of the version the card shows (its photo and price); absent = the default offer. */
+  variantSku?: string;
   priceSuffix?: string;
   noIndex?: boolean;
   canonicalUrl?: string | null;
