@@ -5,7 +5,7 @@
 ## Progress
 | Status | Wave | Done | Last updated | Next action |
 |---|---|---|---|---|
-| Executing | 5-6 (M2, M4a, M4b, M5, M6, M7-storefront merged; M7-admin running; full integration run in progress) | 35/40 | 2026-12-17 | Merge M7-admin; read the full integration result; M8 verification |
+| Executing | 6 (all modules merged into `live-bugfix-batch` at `9ba7bd6`; M8 partly done) | 36/40 | 2026-12-17 | Read the code review; record the Result; owner runs the browser checks and frees disk for `npm run build` |
 
 Status values: `Draft – requirement` → `Draft – plan` → `Executing` → `Done` | `Done – partial` | `Blocked`
 Markers: `[ ]` pending · `[~]` in progress · `[x]` done (+evidence) · `[!]` blocked (+reason) · `[-]` dropped
@@ -187,16 +187,20 @@ Message files: only M7 edits `messages/*.json` in bulk. Earlier modules add the 
   - Evidence: `docs/research/i18n-gaps-2026-12-17.md`: key parity is already 0 missing in ru and kk (storefront 1,123 keys, admin 3,666); the English is hard-coded in 25 customer-facing files (~97 hits), e.g. AddressForm.tsx, garmin-pay, why-garmin, marq
 - [x] 7.2 Find hard-coded English in customer-facing code: JSX text, `placeholder=`, `aria-label=`, `alt=` and `label=` in `src/components/address/AddressForm.tsx`, `CheckoutPanel.tsx`, `CartView.tsx`, `AccountDashboard.tsx`, `src/app/[lang]/**` pages (info, blog, account, select-a-location, garmin-pay, newsletter) and error pages. List each in the same file.
   - Evidence: M7 findings appended to docs/research/i18n-gaps-2026-12-17.md: AST scan 865 hits in 62 files (+ ~198 texts in fenix-8 HTML, ~60 server error messages shown verbatim by 10 components); storefront only
-- [~] 7.3 Move each string to `useTranslations`/`getTranslations` with a key in all three files; translate RU and KK (KK uses Kazakh Cyrillic; keep brand names and SKUs as they are). Include the delivery address box labels, placeholders and validation messages.
-  - Evidence: storefront keys 1,123 -> 1,963 per locale, identical in en/ru/kk (address form, ApiErrors mapping, Garmin Pay, Why Garmin, MARQ, fenix 8, ProductOverview); merged as f5b0023. ADMIN sweep still to do
+- [x] 7.3 Move each string to `useTranslations`/`getTranslations` with a key in all three files; translate RU and KK (KK uses Kazakh Cyrillic; keep brand names and SKUs as they are). Include the delivery address box labels, placeholders and validation messages.
+  - Evidence: storefront keys 1,123 -> 1,963 per locale, identical in en/ru/kk (address form, ApiErrors mapping, Garmin Pay, Why Garmin, MARQ, fenix 8, ProductOverview); merged as f5b0023. Admin sweep merged as 9ba7bd6: admin already translated (199 files, 0 findings); added coded client errors (17 keys common.clientErrors.*), a bulk stale-selection text, `--admin` scan + admin allow-list + guard test; server-authored admin errors NOT mapped (no stable code reaches the screens), listed in the doc
 - [x] 7.4 Failing-then-passing check: a unit test `tests/unit/messages-parity.test.mjs` asserting identical key sets across the three files and no empty values. Run it and `npm run lint`.
   - Evidence: tests/unit/messages-parity.test.mjs + no-hardcoded-english.test.mjs + allow-list; scripts/i18n/scan-hardcoded-english.mjs reports 0 hits; unit 1198 pass 0 fail; tsc 60 before and after
-- [ ] 7.5 Manual walk in `/ru` and `/kk`: cart, checkout address form, account, footer pages, search, 404. Record any remaining English with its URL; fix or log it.
+- [~] 7.5 Manual walk in `/ru` and `/kk`: cart, checkout address form, account, footer pages, search, 404. Record any remaining English with its URL; fix or log it.
+  - Evidence: unit 1215 pass 0 fail; both scans 0 hits; check-admin-i18n 0 findings in 199 files; tsc 60 before and after. The manual /ru and /kk walk-through needs a browser and is NOT done
 
 ### M8 — Verification (wave 6, verifiers)
-- [ ] 8.1 Run `npm run check`, `npm run test` and `npm run check:boundaries`, and record the output summary here.
-- [ ] 8.2 `evidence-collector`: run the manual spot checks from section 2 with screenshots stored in `docs/design-references/`. `reality-checker`: assess each of A1–A10 against the evidence.
-- [ ] 8.3 `code-reviewer` over the diff of our paths only (never the dirty files that aren't ours).
+- [~] 8.1 Run `npm run check`, `npm run test` and `npm run check:boundaries`, and record the output summary here.
+  - Evidence: full `npm run test:integration` on the merged branch before the admin merge: 965/965, exit 0; after the last merge: unit 1215/0 fail, legacy 369/369, check:boundaries passed, lint 0 errors (61 warnings), tsc 60 before and after, 6 key integration files 36/36. `npm run build` NOT run: disk is full (1.6 GB free) and a build would write about 1.5 GB
+- [!] 8.2 `evidence-collector`: run the manual spot checks from section 2 with screenshots stored in `docs/design-references/`. `reality-checker`: assess each of A1–A10 against the evidence.
+  - Evidence: needs a browser (not available in this environment): the owner's manual checks in section 2 and the lists in the module reports
+- [~] 8.3 `code-reviewer` over the diff of our paths only (never the dirty files that aren't ours).
+  - Evidence: independent code-reviewer agent dispatched on `git diff dfbd459..live-bugfix-batch`; findings to be recorded here
 
 ## 6. Verification
 - `npm run typecheck`, `npm run lint`, `npm run build` (that is `npm run check`)
