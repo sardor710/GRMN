@@ -2245,5 +2245,382 @@
         "59": "Expedition GPS mode：58days"
       }
     }
+  },
+  "ProductOverview": {
+    "features": {
+      "enduranceScore": {
+        "title": "ENDURANCE SCORE",
+        "description": "Using your VO2 max, training loads and other factors, this feature helps gauge your ability to sustain prolonged effort."
+      },
+      "visualRacePredictor": {
+        "title": "VISUAL RACE PREDICTOR",
+        "description": "Get an estimate of what your pace could be for a 5K, 10K, half-marathon and marathon."
+      },
+      "coursePlanner": {
+        "title": "COURSE PLANNER",
+        "description": "Prepare for what’s to come with course planner. This feature lets you add cut-off times, notes, rest plans, checkpoints and aid stations to keep you on track throughout the race."
+      },
+      "paceproTechnology": {
+        "title": "PACEPRO™ TECHNOLOGY",
+        "description": "Plan race-day strategy with GPS-based pace guidance for a selected course or distance."
+      },
+      "climbproFeature": {
+        "title": "CLIMBPRO FEATURE",
+        "description": "See real-time information on your current and upcoming climbs on downloaded courses."
+      },
+      "gradeAdjustedPace": {
+        "title": "GRADE-ADJUSTED PACE",
+        "description": "Get your equivalent running pace at the same effort on flat ground or when ascending."
+      },
+      "trainingReadiness": {
+        "title": "TRAINING READINESS",
+        "description": "From the moment you wake up, get a readiness score based on your sleep quality2, recovery, training load and more, so you can determine if it’s a good day to go hard — or take it easy."
+      },
+      "trainingStatus": {
+        "title": "TRAINING STATUS",
+        "description": "Get insight, and know whether you’re training productively, peaking or strained."
+      },
+      "performanceMetrics": {
+        "title": "PERFORMANCE METRICS",
+        "description": "Gauge your performance with advanced training metrics such as VO2 max, training load and more."
+      },
+      "multisportAutoTransition": {
+        "title": "MULTISPORT AUTO TRANSITION",
+        "description": "This feature detects sport changes between swim, bike and run in multisport activities — so you can focus on the race and let your watch take care of recording splits."
+      },
+      "hillScore": {
+        "title": "HILL SCORE",
+        "description": "Measure your capability for running uphill, and evaluate your progress over time based on your VO2 max and training history."
+      },
+      "dailySuggestedWorkouts": {
+        "title": "DAILY SUGGESTED WORKOUTS",
+        "description": "View your entire week of daily suggested workouts, which adapt after every run or ride."
+      },
+      "recoveryTime": {
+        "title": "RECOVERY TIME",
+        "description": "Know how long you need to recover before your next high-effort workout based on your latest training."
+      },
+      "raceWidget": {
+        "title": "RACE WIDGET",
+        "description": "Prepare for your next race with training tips, personalized daily suggested workouts and more."
+      },
+      "wristBasedRunningDynamics": {
+        "title": "WRIST-BASED RUNNING DYNAMICS",
+        "description": "View crucial running metrics such as cadence, stride length, ground contact time and more."
+      },
+      "garminCoach": {
+        "title": "GARMIN COACH",
+        "description": "Reach your goals with Garmin Coach training plans for running, cycling, strength and fitness; some even adapt based on your health and fitness metrics."
+      },
+      "runningEconomy": {
+        "title": "RUNNING ECONOMY",
+        "description": "Measure your overall energy efficiency while running — using long-term running volume, stride length and step speed loss, which tells you how much you slow down when your foot hits the ground — when you pair your watch with the HRM 600 monitor (sold separately)."
+      },
+      "runningTolerance": {
+        "title": "RUNNING TOLERANCE",
+        "description": "Better understand the impact each run has on your body, and get a recommended weekly maximum mileage so you can keep training effectively without taking on too much."
+      },
+      "stepSpeedLoss": {
+        "title": "STEP SPEED LOSS",
+        "description": "Improve your running form and understand how much you slow down when your foot hits the ground — when you pair your watch with the HRM 600 monitor (sold separately)."
+      },
+      "trackYourActivities": {
+        "title": "TRACK YOUR ACTIVITIES",
+        "description": "Use preloaded activity profiles to get data and insight from your active pursuits. Even track team sport activities such as soccer, football, racquet sports and more."
+      },
+      "recreationalDiving": {
+        "title": "RECREATIONAL DIVING",
+        "description": "A 40-meter dive rating and leakproof metal buttons let you reach new depths with support for scuba and apnea dive activities."
+      },
+      "hiitWorkouts": {
+        "title": "HIIT WORKOUTS",
+        "description": "Track your HIIT workouts, including AMRAP, EMOM, Tabata or custom workouts."
+      },
+      "animatedWorkouts": {
+        "title": "ANIMATED WORKOUTS",
+        "description": "Follow animated workouts for cardio, strength, yoga and Pilates on the watch screen."
+      },
+      "backcountrySkiAndSnowboard": {
+        "title": "BACKCOUNTRY SKI AND SNOWBOARD",
+        "description": "Automatically track ascents and descents along with how much time you spend between runs."
+      },
+      "xcSkiPower": {
+        "title": "XC SKI POWER",
+        "description": "Measure exercise load when paired with an HRM-Pro™ Plus chest strap (sold separately)."
+      },
+      "surfActivity": {
+        "title": "SURF ACTIVITY",
+        "description": "Record waves surfed, maximum speed reached, distance traveled and more. Use Surfline Sessions™ technology to capture video of waves you ride in front of a Surfline® camera."
+      },
+      "mtbDynamics": {
+        "title": "MTB DYNAMICS",
+        "description": "Track the details of your ride with specialized Grit® and Flow™ measurements."
+      },
+      "ruckingActivity": {
+        "title": "RUCKING ACTIVITY",
+        "description": "A dedicated rucking activity profile allows you to enter pack weight."
+      },
+      "packWeight": {
+        "title": "PACK WEIGHT",
+        "description": "Pack weight considers extra carrying weight during running, hiking and walking activities."
+      },
+      "outdoorMaps+": {
+        "title": "OUTDOOR MAPS+",
+        "description": "Subscribe to Outdoor Maps+ for premium mapping content, such as satellite imagery and enhanced topographic maps, downloaded directly to your watch."
+      },
+      "garminTrails": {
+        "title": "GARMIN TRAILS",
+        "description": "Access thousands of trails, and send them directly to your compatible device for offline use with a subscription to Garmin Connect+ in the Garmin Connect™ app or to Outdoor Maps+ in the Garmin Explore™ app. Available in select areas. Learn more."
+      },
+      "satiqTechnology": {
+        "title": "SATIQ™ TECHNOLOGY",
+        "description": "Get superior positioning accuracy with multi-band GPS while optimizing battery life."
+      },
+      "abcSensors": {
+        "title": "ABC SENSORS",
+        "description": "Navigate your next trail with an altimeter, barometer and 3-axis electronic compass."
+      },
+      "multicontinentTopoMaps": {
+        "title": "MULTICONTINENT TOPO MAPS",
+        "description": "TopoActive maps3 from around the world keep your explorations on track. Download additional maps via Wi-Fi® connectivity."
+      },
+      "nextforkMapGuide": {
+        "title": "NEXTFORK™ MAP GUIDE",
+        "description": "Navigate with a quick glance, and see the distance to the next intersection and the trail name."
+      },
+      "upAheadFeature": {
+        "title": "UP AHEAD FEATURE",
+        "description": "Get at-a-glance awareness for selected POI checkpoints ahead — such as aid stations — during a race."
+      },
+      "coursesWithTurnByTurnDirections": {
+        "title": "COURSES WITH TURN-BY-TURN DIRECTIONS",
+        "description": "Create or find existing courses in the Garmin Connect™ smart-device app, or sync from your favorite third-party platforms and get turn-by-turn directions."
+      },
+      "skiviewMaps": {
+        "title": "SKIVIEW™ MAPS",
+        "description": "View run names and difficulty ratings for more than 2,000 preloaded ski resorts worldwide."
+      },
+      "golfCourseMaps": {
+        "title": "GOLF COURSE MAPS",
+        "description": "Get preloaded full-color CourseView maps for more than 43,000 golf courses around the world."
+      },
+      "morningReport": {
+        "title": "MORNING REPORT",
+        "description": "Get a customizable overview of your sleep, training outlook, HRV status, weather and more as soon as you wake up."
+      },
+      "eveningReport": {
+        "title": "EVENING REPORT",
+        "description": "Prepare for tomorrow before bed with a reminder of sleep need, tomorrow’s workout, weather and events."
+      },
+      "hrvStatus": {
+        "title": "HRV STATUS",
+        "description": "Gain a better understanding of your overall health, recovery and training performance while you sleep."
+      },
+      "wristBasedHeartRate": {
+        "title": "WRIST-BASED HEART RATE",
+        "description": "The watch constantly samples your heart rate2 to help you gauge how hard you work during activities."
+      },
+      "garminEcgApp": {
+        "title": "GARMIN ECG APP",
+        "description": "The ECG app4 uses sensors to record the electrical signals that control how your heart beats. It analyzes that recording to detect signs of an irregular heart rhythm called atrial fibrillation (AFib)."
+      },
+      "pulseOxSensor": {
+        "title": "PULSE OX SENSOR",
+        "description": "Track your blood oxygen saturation while you’re awake or asleep, and gain awareness of how you’re adapting to altitude5."
+      },
+      "sleepCoach": {
+        "title": "SLEEP COACH",
+        "description": "Get a sleep score and personalized coaching for how much sleep you need. Track sleep stages, and get insights to improve sleep quality2."
+      },
+      "breathingVariations": {
+        "title": "BREATHING VARIATIONS",
+        "description": "For a closer glimpse of your health, the breathing variations feature helps you understand shifts in your breathing patterns as you sleep6. These shifts could be related to environment, alcohol, or potential sleep disorders such as sleep apnea."
+      },
+      "lifestyleLogging": {
+        "title": "LIFESTYLE LOGGING",
+        "description": "Log behaviors — such as caffeine and alcohol intake — and view reports on how they impact your health in the Garmin Connect™ app."
+      },
+      "nutritionInTheGarminConnectApp": {
+        "title": "NUTRITION IN THE GARMIN CONNECT™ APP",
+        "description": "Easily track calories and macronutrients, get personalized nutrition recommendations and see reports to follow your progress toward your goals with a Garmin Connect+ plan."
+      },
+      "napDetection": {
+        "title": "NAP DETECTION",
+        "description": "Automatically track or log your naps to see how they benefit your body and to check the recommended time and duration they should be."
+      },
+      "jetLagAdviser": {
+        "title": "JET LAG ADVISER",
+        "description": "Help to minimize the effects of jet lag with guidance on light exposure, sleep schedule and exercise."
+      },
+      "healthStatus": {
+        "title": "HEALTH STATUS",
+        "description": "Look for changes in your health data that could indicate added stress to your body, so you can know when you’re trending away from your usual range."
+      },
+      "bodyBatteryEnergyMonitoring": {
+        "title": "BODY BATTERY™ ENERGY MONITORING",
+        "description": "Track your body’s energy levels to find the best times for activity and rest2."
+      },
+      "stressTracking": {
+        "title": "STRESS TRACKING",
+        "description": "See if you’re having a calm, balanced or stressful day."
+      },
+      "healthSnapshotFeature": {
+        "title": "HEALTH SNAPSHOT™ FEATURE",
+        "description": "Log a 2-minute session to record key health stats, then generate a report to share with your health care provider."
+      },
+      "respirationTracking": {
+        "title": "RESPIRATION TRACKING",
+        "description": "See how you’re breathing throughout the day and night."
+      },
+      "hydrationTracking": {
+        "title": "HYDRATION TRACKING",
+        "description": "Log your daily fluid intake as a reminder to stay hydrated."
+      },
+      "altitudeAndHeatAcclimation": {
+        "title": "ALTITUDE AND HEAT ACCLIMATION",
+        "description": "See how you’re holding up to the current elevation or heat based on your health metrics."
+      },
+      "womensHealthTracking": {
+        "title": "WOMEN’S HEALTH TRACKING",
+        "description": "Track your menstrual cycle or pregnancy, plus get exercise and nutrition education. With skin temperature tracking while you sleep, you can get improved period predictions and past ovulation estimates7."
+      },
+      "naturalCyclesCompatibility": {
+        "title": "NATURAL CYCLES° COMPATIBILITY",
+        "description": "Unlock deeper fertility insights when you sync your skin temperature data with the FDA-cleared Natural Cycles birth control app12 (Natural Cycles subscription required)."
+      },
+      "smartWakeAlarm": {
+        "title": "SMART WAKE ALARM",
+        "description": "Wake up more refreshed. Smart wake alarm can gently vibrate to wake you at the right time."
+      },
+      "mobility": {
+        "title": "MOBILITY",
+        "description": "Increase your flexibility and strength with new downloadable mobility workouts available for free in the Garmin Connect™ app and an activity profile."
+      },
+      "garminConnectApp": {
+        "title": "GARMIN CONNECT APP",
+        "description": "See your health and fitness information, connect with friends and more."
+      },
+      "garminMessengerApp": {
+        "title": "GARMIN MESSENGER™ APP",
+        "description": "Communicate via two-way text messaging8 on your wrist."
+      },
+      "smartNotifications": {
+        "title": "SMART NOTIFICATIONS",
+        "description": "Receive emails, texts and alerts on your smartwatch when paired with your iPhone® or Android™ smartphone."
+      },
+      "worksWithWhatsapp": {
+        "title": "WORKS WITH WHATSAPP",
+        "description": "Stay up to date on WhatsApp while keeping your phone in your pocket. Read, reply and react to your messages right from your watch11. The app is available in the Connect IQ Store."
+      },
+      "music": {
+        "title": "MUSIC",
+        "description": "Download songs and playlists from your Spotify, Deezer, Amazon Music or YouTube® Music accounts for phone-free listening (subscription may be required)."
+      },
+      "garminPayContactlessPayments": {
+        "title": "GARMIN PAY™ CONTACTLESS PAYMENTS",
+        "description": "Breeze through checkout lines or transit systems with participating providers."
+      },
+      "garminShare": {
+        "title": "GARMIN SHARE",
+        "description": "Use this feature to easily share saved locations, courses and workouts with friends’ compatible Garmin devices."
+      },
+      "safetyAndTrackingFeatures": {
+        "title": "SAFETY AND TRACKING FEATURES",
+        "description": "If you feel unsafe or if your watch senses that an incident occurred, your watch will send a message with your live location9."
+      },
+      "stocksTracker": {
+        "title": "STOCKS TRACKER",
+        "description": "Keep track of up to 50 of your favorite stocks10 — right from your wrist."
+      },
+      "sportsScores": {
+        "title": "SPORTS SCORES",
+        "description": "Live data, schedules and standings for 15 different sports leagues when paired to your smartphone."
+      },
+      "connectIqStore": {
+        "title": "CONNECT IQ™ STORE",
+        "description": "Add watch faces, data fields and apps from your paired smartphone."
+      },
+      "powerManager": {
+        "title": "POWER MANAGER",
+        "description": "View how various settings and sensors impact your watch’s battery life."
+      }
+    },
+    "categories": {
+      "performance": "PERFORMANCE FEATURES",
+      "activities": "ACTIVITIES AND FUNCTIONS",
+      "navigation": "FIND YOUR WAY",
+      "health": "HEALTH FEATURES",
+      "connected": "CONNECTED FEATURES"
+    },
+    "banners": {
+      "limitless": {
+        "title": "BE LIMITLESS",
+        "tagline": "FĒNIX 8"
+      },
+      "evolved": {
+        "title": "FĒNIX HAS EVOLVED",
+        "tagline": "BRIGHT AMOLED DISPLAY | DIVE-RATED | SENSOR GUARD"
+      },
+      "beyond": {
+        "title": "GO BEYOND YOUR CAPABILITIES",
+        "tagline": "TARGETED STRENGTH TRAINING | BUILT-IN SPEAKER AND MIC"
+      },
+      "pack": {
+        "title": "LEAD THE PACK",
+        "tagline": "ADVANCED TRAINING METRICS | 24/7 HEALTH AND WELLNESS"
+      },
+      "uncharted": {
+        "title": "EXPLORE UNCHARTED TERRITORY",
+        "tagline": "DYNAMIC ROUND-TRIP ROUTING | TOPO MAPS | LED FLASHLIGHT"
+      },
+      "adventuring": {
+        "title": "NEVER STOP ADVENTURING",
+        "tagline": "BATTERY LIFE FOR WEEKS"
+      }
+    },
+    "cards": {
+      "rugged": {
+        "title": "RUGGED BY DESIGN",
+        "body": "Built to endure, this premium multisport design is dive-rated and features leakproof buttons, a metal sensor guard cover and a bright 1.4\" AMOLED display with scratch-resistant sapphire crystal lens and titanium bezel options."
+      },
+      "speaker": {
+        "title": "BUILT-IN SPEAKER AND MIC",
+        "body": "Make and take phone calls from your watch when it’s paired with your smartphone. Plus, control watch features with off-grid voice commands — or use your phone's voice assistant to reply to text messages and more."
+      },
+      "flashlight": {
+        "title": "BUILT-IN LED FLASHLIGHT",
+        "body": "A truly integrated flashlight with variable light intensities and a red safety light gives you greater awareness in the dark, providing convenient illumination when you need it. Strobe mode can even match your running cadence."
+      },
+      "strength": {
+        "title": "ADVANCED STRENGTH TRAINING",
+        "body": "Elevate your body’s performance with targeted strength training plans and sport-specific workouts for athletes of all kinds — from trail runners and cyclists to surfers and skiers."
+      },
+      "knowledge": {
+        "title": "KNOWLEDGE IS POWER",
+        "body": "Start every day with a customizable morning report offering a summary of health and wellness information. Use the training readiness feature, which looks at a variety of health metrics, to maximize your workout efficiency and recovery."
+      },
+      "routing": {
+        "title": "DYNAMIC ROUND-TRIP ROUTING",
+        "body": "The dynamic round-trip routing feature lets you enter the distance you want to travel and get suggested routes that will guide you back on time. If you detour, it dynamically recalculates to keep you on schedule."
+      }
+    },
+    "footnotes": {
+      "n1": "Activity tracking accuracy.",
+      "n2": "When paired with your compatible smartphone. For safety and tracking features requirements and limitations, see Garmin.com/safety.",
+      "n3": "This is not a medical device and is not intended for use in the diagnosis or monitoring of any medical condition; see Garmin.com/ataccuracy. Pulse Ox not available in all countries.",
+      "n4": "View current supported country, payment network and issuing bank information at Garmin.com/garminpay/banks."
+    },
+    "videoAlt": "fēnix 8 in Action",
+    "playVideo": "Play fēnix 8 video",
+    "watchVideo": "Watch the Video",
+    "lineupAlt": "fēnix 8 Family Lineup",
+    "closeVideo": "Close video",
+    "videoTitle": "Garmin fēnix 8 Overview",
+    "introTitle": "BE LIMITLESS",
+    "introBody": "For serious athletes and adventurers who want to push beyond their limits, this premium multisport GPS smartwatch is built to perform — with advanced strength training features, dive capability, an internal speaker and mic for voice features, a built-in LED flashlight and more.",
+    "loveTitle": "What You'll Love",
+    "unleashTitle": "Unleash a Stronger You",
+    "unleashLead": "Packed with comprehensive tools designed for training, navigation, health and connectivity.",
+    "trademarks": "SPOTIFY and the Spotify logo are among the registered trademarks of Spotify AB. Amazon Music and all related logos are trademarks of Amazon.com, Inc. or its affiliates. Apple® and iPhone® are trademarks of Apple Inc., registered in the U.S. and other countries. Android is a trademark of Google LLC."
   }
 }
