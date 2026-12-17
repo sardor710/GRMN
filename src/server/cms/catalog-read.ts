@@ -11,6 +11,7 @@ import { readLinkedByCounts, readLinkedContent } from "./variant-sources.ts";
 import { rekeyVariantTranslations } from "./product-translations.ts";
 import { searchWordsFromStored, type SearchWords } from "../../lib/catalog/search-words.ts";
 import { readCompatibility, type AccessoryLinkInput, type CompatibleAccessoryView, type CompatibleDeviceView, type CompatibleTypeView, type DeviceLinkInput, type TypeLinkInput } from "./compatibility.ts";
+import { normalizePartQuery, skuMatch } from "../../lib/search/part-number.ts";
 
 // Admin catalog reads for the PostgreSQL CMS (M2). Lists are slim by design (owner: "products list is
 // loading so slow"): no overview, specs, galleries or full variants, one thumbnail per row, aggregates
@@ -190,9 +191,11 @@ async function parseList(client: Query, scope: string, raw: unknown, variantSear
   if (query.category) sql.push(`EXISTS (SELECT 1 FROM product_categories x WHERE x.product_id=p.id AND x.category_id=ANY(${param(await categoryIds(client, query.category))}::uuid[]))`);
   if (query.search) {
     const pattern = param(`%${query.search.replace(/[\\%_]/g, "\\$&")}%`);
+    // Live bug 4: a part number typed in any usual format (0100301402, 03014-02, 03014 ...) also finds the SKU.
+    const part = normalizePartQuery(query.search), compact = part.usable ? param(part.compact) : null;
     sql.push(variantSearch
-      ? `(v.sku ILIKE ${pattern} OR v.name ILIKE ${pattern} OR p.name ILIKE ${pattern} OR p.family ILIKE ${pattern})`
-      : `(p.name ILIKE ${pattern} OR p.family ILIKE ${pattern} OR EXISTS (SELECT 1 FROM product_variants sv WHERE sv.product_id=p.id AND sv.sku ILIKE ${pattern}))`);
+      ? `(v.sku ILIKE ${pattern} OR v.name ILIKE ${pattern} OR p.name ILIKE ${pattern} OR p.family ILIKE ${pattern}${compact ? ` OR ${skuMatch(compact, "v.sku")}` : ""})`
+      : `(p.name ILIKE ${pattern} OR p.family ILIKE ${pattern} OR EXISTS (SELECT 1 FROM product_variants sv WHERE sv.product_id=p.id AND (sv.sku ILIKE ${pattern}${compact ? ` OR ${skuMatch(compact, "sv.sku")}` : ""})))`);
   }
   const binding = JSON.stringify([scope, query.search, query.status ?? null, query.category ?? null, query.family ?? null, query.stock ?? null, query.exclude ?? null]);
   return { limit: query.limit, cursor: query.cursor, filters: { sql, values, param, stockState: query.stock }, binding };

@@ -10,6 +10,7 @@ import type { CatalogSortKey, CategoryCrumbDTO, CategoryDTO, CategoryFilterInput
 import { activityKey, caseSizeBucket, computeFacets, emptySelection, matchesSelection, parseSort, seriesValue, sortProducts, type CaseSizeBucket, type FacetProduct, type FacetSelection } from "../../lib/catalog-facets.ts";
 import { AuthFailure } from "../auth/config.ts";
 import { eligibleFrom, keySQL, stateSQL, variantsFrom } from "./service.ts";
+import { normalizePartQuery, skuMatch, skuRank } from "../../lib/search/part-number.ts";
 
 type Query = Pick<Pool, "query">;
 const fail = (): never => { throw new AuthFailure("INVALID_INPUT", 400, "Invalid catalog query or cursor"); };
@@ -86,7 +87,7 @@ interface FactRow {
   id: string; public_key: string; name: string; is_featured: boolean; created_key: string; family: string | null;
   activity_keys: string[] | null; level: string | null; case_size: string | null; series: string[] | null;
   variants: { amount: string; available: boolean; sizes: string[] }[];
-  search_match: boolean;
+  search_match: boolean; sku_rank: number;
 }
 
 /** One row per eligible published product in the category subtree, with what facets, filters and sorts need. */
@@ -111,7 +112,8 @@ const factsSQL = () => `WITH RECURSIVE
    UNION SELECT pc.product_id FROM product_categories pc JOIN menu_item m ON m.id=pc.category_id
  )
  SELECT p.id,p.public_key,p.name,p.is_featured,p.family,
-  ($3::text IS NULL OR p.name ILIKE $3 OR p.description ILIKE $3) AS search_match,
+  ($3::text IS NULL OR p.name ILIKE $3 OR p.description ILIKE $3 OR ($4::text IS NOT NULL AND EXISTS(SELECT 1 FROM product_variants sv WHERE sv.product_id=p.id AND sv.status<>'archived' AND ${skuMatch("$4", "sv.sku")}))) AS search_match,
+  CASE WHEN $4::text IS NULL THEN -1 ELSE COALESCE((SELECT max(${skuRank("$4", "sv.sku")}) FROM product_variants sv WHERE sv.product_id=p.id AND sv.status<>'archived' AND ${skuMatch("$4", "sv.sku")}),-1) END AS sku_rank,
   to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_key,
   ${keySQL.activity_keys} AS activity_keys,${keySQL.level} AS level,${keySQL.case_size} AS case_size,
   ARRAY(SELECT c.slug||'|'||c.name FROM product_categories pc JOIN categories c ON c.id=pc.category_id AND NOT c.archived AND c.slug IS NOT NULL
@@ -144,12 +146,18 @@ export function factFromRow(row: FactRow): FacetProduct {
 /** Same escaping as the product listing: the search text is matched literally (% _ and \\ are not wildcards). */
 const likePattern = (search: string) => "%" + search.replace(/[\\%_]/g, match => "\\" + match) + "%";
 
-/** The category's facts; `search` keeps only products whose name or description contains it. */
-export async function loadCategoryFacts(pool: Query, market: string, categoryId: string, search?: string): Promise<{ all: FacetProduct[]; matching: FacetProduct[] }> {
-  const text = search?.trim();
-  const rows = (await pool.query<FactRow>(factsSQL(), [market, categoryId, text ? likePattern(text) : null])).rows;
+/**
+ * The category's facts; `search` keeps only products whose name or description contains it, or (live bug 4) whose SKU
+ * contains it as a part number in any usual format. `ranks` is the SKU match rank per matching product key (3 exact,
+ * 2 prefix, 1 middle block, 0 other substring, -1 name/description only).
+ */
+export async function loadCategoryFacts(pool: Query, market: string, categoryId: string, search?: string): Promise<{ all: FacetProduct[]; matching: FacetProduct[]; ranks: Map<string, number> }> {
+  const text = search?.trim(), part = text ? normalizePartQuery(text) : null;
+  const rows = (await pool.query<FactRow>(factsSQL(), [market, categoryId, text ? likePattern(text) : null, part?.usable ? part.compact : null])).rows;
   const all = rows.map(factFromRow);
-  return { all, matching: text ? all.filter((_, index) => rows[index].search_match) : all };
+  const ranks = new Map<string, number>();
+  const matching = text ? all.filter((product, index) => { const hit = rows[index].search_match; if (hit) ranks.set(product.key, Number(rows[index].sku_rank)); return hit; }) : all;
+  return { all, matching, ranks };
 }
 
 /** Every resolvable category slug with at least one listed product (sitemap). */
@@ -177,11 +185,12 @@ export async function loadCategoryPage(
   const input = parsed.data;
   const category = await resolveCategory(pool, slug);
   if (!category) return null;
-  const { all, matching: facts } = await loadCategoryFacts(pool, input.market, category.id, input.search);
+  const { all, matching: facts, ranks } = await loadCategoryFacts(pool, input.market, category.id, input.search);
   const preset = input.explicit ? null : presetSelection(category);
   const selection = preset ?? selectionFrom(input.filters);
   const sort: CatalogSortKey = parseSort(input.sort);
-  const matches = sortProducts(facts.filter(p => matchesSelection(p, selection)), sort);
+  // A part-number search lists the best SKU match first (stable: the chosen sort still orders equal ranks).
+  const matches = sortProducts(facts.filter(p => matchesSelection(p, selection)), sort).sort((a, b) => (ranks.get(b.key) ?? -1) - (ranks.get(a.key) ?? -1));
   const pageCount = Math.max(1, Math.ceil(matches.length / input.pageSize));
   const page = Math.min(input.page, pageCount);
   const keys = matches.slice((page - 1) * input.pageSize, page * input.pageSize).map(p => p.key);

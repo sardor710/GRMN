@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ProductCard } from "@/components/ProductCard";
 import { Link } from "@/i18n/navigation";
 import type { SearchLocale, SearchResponse } from "@/contracts/search";
 import { searchHitHref, searchHitToProduct } from "@/lib/search/view";
 import { GhSearchIcon } from "../home/header-icons";
-import { createSuggestionsClient, LruCache, RESULTS_LIMIT, suggestionsUrl, type SuggestionsClient, type SuggestionsState } from "./search-helpers";
+import { createSuggestionsClient, LruCache, MAX_QUERY_CHARS, readUrlQuery, RESULTS_LIMIT, suggestionsUrl, syncQueryWithUrl, type QuerySync, type SuggestionsClient, type SuggestionsState } from "./search-helpers";
 
 /** Results update a little after the last keystroke, so a fast typist sends one request, not one per letter. */
 const LIVE_DEBOUNCE_MS = 150;
 const DID_YOU_MEAN_MAX = 4;
-const MAX_QUERY_CHARS = 100;
 
 const resultsCache = new LruCache<SearchResponse>(20);
 
@@ -75,8 +75,13 @@ function useDidYouMean(query: string, locale: SearchLocale, noHits: boolean, see
 export function SearchResultsView({ locale, initialQuery, initial, initialDidYouMean, warming }: Props) {
   const t = useTranslations("SearchPage");
   const th = useTranslations("Header");
-  const [query, setQuery] = useState(initialQuery);
-  const [touched, setTouched] = useState(false);
+  const urlQuery = readUrlQuery(useSearchParams().get("q"));
+  // The box text is seeded from the server prop only once; a header search changes ?q= without remounting this view,
+  // so every render compares the address with what was last seen and re-seeds the box (and the server answer) on a new search.
+  const [sync, setSync] = useState<QuerySync>({ seenUrl: initialQuery, query: initialQuery, touched: false });
+  const synced = syncQueryWithUrl(sync, urlQuery);
+  if (synced !== sync) setSync(synced);
+  const { query, touched } = synced;
   const inputRef = useRef<HTMLInputElement>(null);
   const live = useLiveResults(query, locale, touched);
 
@@ -102,8 +107,7 @@ export function SearchResultsView({ locale, initialQuery, initial, initialDidYou
   }, [initialQuery]);
 
   const change = (value: string) => {
-    setTouched(true);
-    setQuery(value.slice(0, MAX_QUERY_CHARS));
+    setSync({ ...synced, touched: true, query: value.slice(0, MAX_QUERY_CHARS) });
   };
 
   return (

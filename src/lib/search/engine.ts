@@ -102,6 +102,8 @@ export interface SearchIndex {
   postings: { products: number[]; masks: number[] }[];
   categories: IndexedCategory[];
   skus: Map<string, [number, number]>;
+  /** Every variant SKU, compact, for partial part-number matching (middle block = the group after the first dash). */
+  skuList: { compact: string; middle: string; p: number; vi: number }[];
   codes: Map<string, number>;
 }
 
@@ -135,6 +137,7 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
   };
   const categories = new Map<string, IndexedCategory>();
   const skus = new Map<string, [number, number]>();
+  const skuList: SearchIndex["skuList"] = [];
   const codes = new Map<string, number>();
   const locales: SearchLocale[] = ["en", "ru", "kk"];
 
@@ -161,7 +164,9 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
       } else categories.set(cat.slug, { slug: cat.slug, names: cat.names, ids: new Set(ids), accessory: doc.kind === "accessory" });
     }
     const variants = doc.variants.map((v, vi): IndexedVariant => {
-      skus.set(compact(v.sku), [p, vi]);
+      const c = compact(v.sku);
+      skus.set(c, [p, vi]);
+      skuList.push({ compact: c, middle: compact(v.sku.split(/[-\s]+/u)[1] ?? ""), p, vi });
       return { labelIds: [...new Set(v.labels.flatMap((l) => add(l, LABEL)))] };
     });
     for (const [id, mask] of masks) {
@@ -180,7 +185,7 @@ export function buildSearchIndex(docs: SearchDoc[]): SearchIndex {
     };
   });
 
-  return { products, vocab, vocabIds, vocabHasDigit, vocabInCatalog, postings, categories: [...categories.values()], skus, codes };
+  return { products, vocab, vocabIds, vocabHasDigit, vocabInCatalog, postings, categories: [...categories.values()], skus, skuList, codes };
 }
 
 function queryTokens(query: string, typing: boolean): QueryToken[] {
@@ -272,6 +277,41 @@ function steers(product: IndexedProduct, m: Map<number, number>): boolean {
   return some && !all;
 }
 
+/** Part-number match ranks: the whole number, its start, its middle block (`03014` of `010-03014-02`), any other part. */
+const SKU_EXACT = 3;
+const SKU_PREFIX = 2;
+const SKU_MIDDLE = 1;
+const SKU_PART = 0;
+/** A compact query shorter than this never looks at SKUs ("03" must not match every part number). */
+const MIN_SKU_QUERY = 4;
+
+interface SkuHit {
+  variant: number;
+  rank: number;
+}
+
+/**
+ * Variants whose compact SKU contains the compact query, best one per product (highest rank, then available, then
+ * cheaper, then first). Only for queries with a digit; the scan is a plain substring test over the in-memory list.
+ */
+function skuMatches(index: SearchIndex, typed: string): Map<number, SkuHit> {
+  const out = new Map<number, SkuHit>();
+  if (typed.length < MIN_SKU_QUERY || !DIGITS.test(typed)) return out;
+  for (const entry of index.skuList) {
+    if (!entry.compact.includes(typed)) continue;
+    const rank = entry.compact === typed ? SKU_EXACT : entry.compact.startsWith(typed) ? SKU_PREFIX : entry.middle === typed ? SKU_MIDDLE : SKU_PART;
+    const known = out.get(entry.p);
+    if (known) {
+      const a = index.products[entry.p].doc.variants[entry.vi];
+      const b = index.products[entry.p].doc.variants[known.variant];
+      const better = rank > known.rank || (rank === known.rank && ((a.available && !b.available) || (a.available === b.available && a.amountMinor < b.amountMinor)));
+      if (!better) continue;
+    }
+    out.set(entry.p, { variant: entry.vi, rank });
+  }
+  return out;
+}
+
 const empty = (query: string): SearchResponse => ({ query, hits: [], completions: [], categories: [] });
 
 export function searchIndex(index: SearchIndex, query: string, locale: SearchLocale, limit: number): SearchResponse {
@@ -352,7 +392,7 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
 
   // SKU or product code typed exactly.
   const typed = compact(text);
-  const skuHit = typed.length >= 4 ? index.skus.get(typed) : undefined;
+  const skuHits = skuMatches(index, typed);
   const codeHit = typed.length >= 4 ? index.codes.get(typed) : undefined;
 
   const scored: { p: number; score: number; sku: string | null; variant: number; name: string; wordsOnlyAccessory: boolean }[] = [];
@@ -361,7 +401,8 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
     const doc = product.doc;
     const b = best.get(p) ?? new Float64Array(n);
     const f = fields.get(p) ?? new Int32Array(n);
-    const exactSku = skuHit && skuHit[0] === p ? skuHit[1] : -1;
+    const partHit = skuHits.get(p);
+    const exactSku = partHit ? partHit.variant : -1;
     const exactCode = codeHit === p;
     // Per query token: the label keys that may pick a variant (exact or prefix only, never a typo).
     const pick: (Map<number, number> | null)[] = new Array(n).fill(null);
@@ -429,12 +470,13 @@ export function searchIndex(index: SearchIndex, query: string, locale: SearchLoc
       if ([...product.categorySlugs].some((slug) => matchedSlugs.has(slug))) score += 2;
     } else if (doc.kind === "device" && !accessoryIntent) score += 1.5;
     if (doc.variants.some((v) => v.available)) score += 0.5;
-    if (exactSku >= 0 || exactCode) score += 10;
+    if (partHit) score += 10 + partHit.rank;
+    else if (exactCode) score += 10;
     scored.push({ p, score, sku, variant, name: doc.names[locale] ?? doc.names.en, wordsOnlyAccessory: accessoryIntent && wordsOnly && doc.kind === "accessory" });
   };
   for (const p of best.keys()) consider(p);
-  if (skuHit && !best.has(skuHit[0])) consider(skuHit[0]);
-  if (codeHit !== undefined && !best.has(codeHit) && codeHit !== skuHit?.[0]) consider(codeHit);
+  for (const p of skuHits.keys()) if (!best.has(p)) consider(p);
+  if (codeHit !== undefined && !best.has(codeHit) && !skuHits.has(codeHit)) consider(codeHit);
 
   scored.sort((a, b) => b.score - a.score || Number(b.wordsOnlyAccessory) - Number(a.wordsOnlyAccessory) || a.name.localeCompare(b.name));
 
