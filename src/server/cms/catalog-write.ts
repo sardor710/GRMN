@@ -201,14 +201,14 @@ export async function writeProduct(client: PoolClient, context: WriteContext, ra
     const rawBox = data.inTheBox ?? old.in_the_box;
     const inTheBox = (Array.isArray(rawBox) ? rawBox : []).flatMap((item): BoxItem[] => typeof item === "string" ? [item] : record(item).label && typeof record(item).label === "string" ? [{ label: record(item).label as string, ...(typeof record(item).image === "string" ? { image: record(item).image as string } : {}) }] : []);
     followed = followDefaultOnSave({
-      storedDefaultSku: current.variants.find(variant => variant.isDefault)?.sku,
-      sent: variants.map(variant => ({ sku: variant.sku, isDefault: variant.isDefault, content: variant.content, contentSources: variant.contentSources })),
+      storedDefaultId: current.variants.find(variant => variant.isDefault)?.id,
+      sent: variants.map(variant => ({ rowId: matchCurrent(variant)?.id, isDefault: variant.isDefault, content: variant.content, contentSources: variant.contentSources })),
       stored: rows, omittedContent: context.omittedVariantContent ?? "keep", product: { specGroups, specs, overviewHtml, inTheBox },
     });
     if (followed) {
       const result = followed;
       loose.specGroups = result.specGroups; data.specs = result.specs; loose.overviewHtml = PRODUCT_HTML_FIELDS.overviewHtml(result.overviewHtml); data.inTheBox = result.inTheBox;
-      variants = variants.map(variant => { const next = result.variants.get(variant.sku.toLowerCase()); return next ? { ...variant, content: next.content, contentSources: next.contentSources } : variant; });
+      variants = variants.map(variant => { const rowId = matchCurrent(variant)?.id, next = rowId ? result.variants.get(rowId) : undefined; return next ? { ...variant, content: next.content, contentSources: next.contentSources } : variant; });
     }
   }
 

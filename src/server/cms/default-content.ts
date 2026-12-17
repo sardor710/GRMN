@@ -5,14 +5,15 @@
 import { followDefaultVariant, parseContentSources, parseVariantContent, type ContentBlock, type DefaultContentVariant, type FollowedDefault, type ProductContentDTO, type SourceVariantContent, type VariantContent, type VariantContentSources } from "../../lib/catalog/variant-content.ts";
 import type { ProductSpecItem, SpecGroup } from "../../lib/cms/types.ts";
 
-export interface StoredVariantContent { id: string; sku: string; content_overrides: unknown; content_sources: unknown }
+export interface StoredVariantContent { id: string; sku?: string; content_overrides: unknown; content_sources: unknown }
 /** A saved in-the-box row: plain label or label with a photo. */
 export type BoxItem = string | { label: string; image?: string | undefined };
-export interface SentVariant { sku: string; isDefault: boolean; content?: VariantContent; contentSources?: VariantContentSources }
+/** `rowId` = the stored variant row this sent variant is (matched by id, derived id or SKU like the save does); absent for a variant created by this save. */
+export interface SentVariant { rowId?: string; isDefault: boolean; content?: VariantContent; contentSources?: VariantContentSources }
 
 export interface DefaultFollowInput {
-  /** Stored default variant's SKU (before this save) and the sent one. A switch needs both and a difference. */
-  storedDefaultSku: string | undefined;
+  /** Stored default variant's row id (before this save); a switch is a different row flagged default now (a SKU rename keeps the row). */
+  storedDefaultId: string | undefined;
   sent: readonly SentVariant[];
   stored: readonly StoredVariantContent[];
   /** What a sent variant without `content` means ("inherit" resets it, "keep" leaves the stored override). */
@@ -23,7 +24,7 @@ export interface DefaultFollowInput {
 export interface DefaultFollowResult {
   followed: FollowedDefault<DefaultContentVariant & { id: string }>;
   specGroups: SpecGroup[]; specs: ProductSpecItem[]; overviewHtml: string; inTheBox: BoxItem[];
-  /** Per sent variant SKU (lower case): the content and links to save. */
+  /** Per stored row id: the content and links to save. */
   variants: Map<string, { content: VariantContent; contentSources: VariantContentSources }>;
   defaultId: string;
 }
@@ -33,16 +34,16 @@ const label = (item: BoxItem) => (typeof item === "string" ? item : item.label);
 /** Null when the default did not change or the new default adds no content. */
 export function followDefaultOnSave(input: DefaultFollowInput): DefaultFollowResult | null {
   const sentDefault = input.sent.find((variant) => variant.isDefault) ?? input.sent[0];
-  if (!sentDefault || !input.storedDefaultSku || sentDefault.sku.toLowerCase() === input.storedDefaultSku.toLowerCase()) return null;
-  const byStoredSku = new Map(input.stored.map((row) => [row.sku.toLowerCase(), row]));
+  if (!sentDefault?.rowId || !input.storedDefaultId || sentDefault.rowId === input.storedDefaultId) return null;
+  const byId = new Map(input.stored.map((row) => [row.id, row]));
   const list = input.sent.flatMap((variant) => {
-    const row = byStoredSku.get(variant.sku.toLowerCase());
+    const row = variant.rowId ? byId.get(variant.rowId) : undefined;
     if (!row) return []; // a variant created by this save has no id yet and nothing to inherit
     const content = variant.content ?? (input.omittedContent === "inherit" ? {} : parseVariantContent(row.content_overrides));
     const sources = variant.contentSources ?? parseContentSources(row.content_sources);
-    return [{ id: row.id, sku: variant.sku, isDefault: variant === sentDefault, content, sources }];
+    return [{ id: row.id, isDefault: variant === sentDefault, content, sources }];
   });
-  const defaultRow = byStoredSku.get(sentDefault.sku.toLowerCase());
+  const defaultRow = byId.get(sentDefault.rowId);
   if (!defaultRow) return null;
   const product: ProductContentDTO = {
     specs: input.product.specGroups.length ? input.product.specGroups.flatMap((group) => group.items) : [...input.product.specs],
@@ -62,7 +63,7 @@ export function followDefaultOnSave(input: DefaultFollowInput): DefaultFollowRes
     specs: moved("specs") ? followed.product.specs : [...input.product.specs],
     overviewHtml: moved("overview") ? followed.product.overviewHtml ?? "" : input.product.overviewHtml,
     inTheBox: moved("box") ? followed.product.inTheBox.map((text) => (photos.has(text) ? { label: text, image: photos.get(text) } : text)) : [...input.product.inTheBox],
-    variants: new Map(followed.variants.map((variant) => [(variant as { sku?: string }).sku?.toLowerCase() ?? "", { content: variant.content ?? {}, contentSources: variant.sources ?? {} }])),
+    variants: new Map(followed.variants.map((variant) => [variant.id, { content: variant.content ?? {}, contentSources: variant.sources ?? {} }])),
     defaultId: defaultRow.id,
   };
 }
