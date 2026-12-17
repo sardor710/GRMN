@@ -90,10 +90,26 @@ interface FactRow {
 }
 
 /** One row per eligible published product in the category subtree, with what facets, filters and sorts need. */
-const factsSQL = () => `WITH RECURSIVE tree AS (
-   SELECT id FROM categories WHERE id=$2
+const factsSQL = () => `WITH RECURSIVE
+ -- Owner 2026-12-17: a top menu item is not a category of its own (the website menu does not link it as a whole):
+ -- its page lists what its Products heading lists (the placements and everything below them, plus products filed
+ -- on the item itself) and never a product that is also filed as an accessory. Items without placements keep the
+ -- plain "category and everything below it" rule, and so does every other category.
+ menu_item AS (SELECT c.id FROM categories c WHERE c.id=$2::uuid AND c.parent_id IS NULL AND c.kind='catalog'
+   AND EXISTS (SELECT 1 FROM category_menu_placements pl WHERE pl.menu_category_id=c.id)),
+ roots AS (
+   SELECT $2::uuid AS id WHERE NOT EXISTS (SELECT 1 FROM menu_item)
+   UNION ALL SELECT pl.category_id FROM category_menu_placements pl JOIN menu_item m ON m.id=pl.menu_category_id WHERE pl.category_id<>m.id
+ ), tree AS (
+   SELECT r.id FROM roots r
    UNION ALL SELECT c.id FROM categories c JOIN tree t ON c.parent_id=t.id WHERE NOT c.archived
- ), members AS (SELECT DISTINCT pc.product_id FROM product_categories pc JOIN tree t ON t.id=pc.category_id)
+ ), accessory_tree AS (
+   SELECT id FROM categories WHERE kind='accessory' AND NOT archived
+   UNION ALL SELECT c.id FROM categories c JOIN accessory_tree a ON c.parent_id=a.id WHERE NOT c.archived
+ ), members AS (
+   SELECT pc.product_id FROM product_categories pc JOIN tree t ON t.id=pc.category_id
+   UNION SELECT pc.product_id FROM product_categories pc JOIN menu_item m ON m.id=pc.category_id
+ )
  SELECT p.id,p.public_key,p.name,p.is_featured,p.family,
   ($3::text IS NULL OR p.name ILIKE $3 OR p.description ILIKE $3) AS search_match,
   to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_key,
@@ -101,7 +117,8 @@ const factsSQL = () => `WITH RECURSIVE tree AS (
   ARRAY(SELECT c.slug||'|'||c.name FROM product_categories pc JOIN categories c ON c.id=pc.category_id AND NOT c.archived AND c.slug IS NOT NULL
         JOIN categories s ON s.id=c.parent_id AND s.key='watch-series' WHERE pc.product_id=p.id ORDER BY pc.is_primary DESC,c.position,c.name) AS series,
   offers.variants
- FROM members m JOIN products p ON p.id=m.product_id AND p.status='published'
+ FROM (SELECT DISTINCT product_id FROM members) m JOIN products p ON p.id=m.product_id AND p.status='published'
+ AND NOT (EXISTS (SELECT 1 FROM menu_item) AND EXISTS (SELECT 1 FROM product_categories x JOIN accessory_tree a ON a.id=x.category_id WHERE x.product_id=p.id))
  JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('amount',pr.amount_minor::text,'available',${stateSQL}='available',
    'sizes',COALESCE((SELECT jsonb_agg(ov.label) FROM variant_option_values vo JOIN product_options po ON po.id=vo.option_id JOIN option_values ov ON ov.id=vo.option_value_id
      WHERE vo.variant_id=v.id AND (po.key ILIKE '%size%' OR po.name ILIKE '%size%')),'[]'::jsonb)) ORDER BY v.is_default DESC,v.id) AS variants ${variantsFrom}) offers ON offers.variants IS NOT NULL`;

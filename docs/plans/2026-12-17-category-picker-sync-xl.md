@@ -125,3 +125,10 @@ Follow-ups: owner review of ru/kk wording.
 
 ## Handoff
 Plan drafted, not approved. Next: owner approves the plan; then create branch `category-picker-sync-live` from `admin-i18n-live` and run wave 1 (M1 ‖ M2) in separate worktrees. Live code line only; nothing deployed.
+
+## Follow-up 2026-12-17: top items are not categories (owner request, not deployed)
+- Picker: a top menu item is a heading without a tickbox; only the categories inside it are pickable (`CategoryPicker.tsx`).
+- Storefront: a top menu item's page (e.g. All Smartwatches) lists products from its Products heading (placements and everything below them, plus products filed on the item itself) and leaves out any product also filed under an accessory category. Items without placements, and every other category, keep the plain "category and everything below it" rule (`factsSQL` in `src/server/catalog/category-page.ts`).
+- Cause found on live: QuickFit bands were filed under `wearables-smartwatches-accessories` / `wearables-mapping`, children of Smartwatches that are not in its Products heading.
+- Effect on live data (read-only replica of the query): All Smartwatches 35 → 31 products; removed: QuickFit 20 and 22 Watch Bands, Quick Release Bands (20 mm), Descent T2 Transceiver (also filed as accessory). They stay on their own category pages.
+- Tests: `tests/integration/catalog-categories.test.mjs` (new case); unit 1137/0; catalog-categories 11/11, category-admin 15/15, catalog-read 19/19, catalog-compatibility-public 3/3; i18n 0 findings.

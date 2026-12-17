@@ -195,8 +195,16 @@ export function CategoryPicker({ value, onChange }: { value: CategoryRef[]; onCh
       const expandable = item.headings.length > 0 || item.more.length > 0;
       const inside = open ? 0 : countIn([...item.headings.flatMap((heading) => heading.nodes), ...item.more]);
       return (
-        <li key={key} role="treeitem" aria-expanded={expandable ? open : undefined} aria-selected={selected.has(key)}>
-          {checkRow(item.node, 0, { id: expandable ? key : undefined, open, inside })}
+        // The website menu does not link a top item as a whole category: it is a heading here too, with no tickbox.
+        // Only the categories inside it can be picked.
+        <li key={key} role="treeitem" aria-expanded={expandable ? open : undefined} aria-selected={false}>
+          {expandable ? groupRow(key, item.node.name, item.node.hidden, 0, open, inside) : (
+            <div className={cn("flex items-center gap-1 pr-1", DEPTH_PADDING[0])}>
+              {spacer}
+              <span className="min-w-0 truncate py-1.5 text-[12px] font-bold uppercase tracking-[0.04em] text-[#444]">{item.node.name}</span>
+              {hiddenTag(item.node.hidden)}
+            </div>
+          )}
           {open && expandable && (
             <ul role="group">
               {item.headings.map((heading) => renderHeading(heading))}

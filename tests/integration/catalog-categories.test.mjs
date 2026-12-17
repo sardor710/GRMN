@@ -37,6 +37,29 @@ test("membership: assigned products of the category and its descendants; activit
   assert.deepEqual(keysOf(await page("sports-fitness"), mine), [tri.id], "Sports & Fitness lists its own subtree (Cycling), not Running under Smartwatches");
 });
 
+test("a top menu item lists what its Products heading lists: no accessories, no unplaced child categories (owner 2026-12-17)", async () => {
+  const n = nextSerial(), run = "sports-fitness/running-smartwatches";
+  const watch = await f.catalog.saveProduct(f.admin, simpleCommand(`${n}-w`, { name: `Plain watch ${n}`, categories: [{ key: run, primary: true }] }));
+  const onItem = await f.catalog.saveProduct(f.admin, simpleCommand(`${n}-i`, { name: `Filed on the item ${n}`, categories: [{ key: "wearables-smartwatches", primary: true }] }));
+  const both = await f.catalog.saveProduct(f.admin, simpleCommand(`${n}-b`, { name: `Watch also an accessory ${n}`, categories: [{ key: run, primary: true }, { key: "bands" }] }));
+  const unplaced = await f.catalog.saveProduct(f.admin, simpleCommand(`${n}-u`, { name: `Band in a child that is not in Products ${n}`, categories: [{ key: "wearables-smartwatches-accessories", primary: true }, { key: "bands" }] }));
+  const childOnly = await f.catalog.saveProduct(f.admin, simpleCommand(`${n}-c`, { name: `Maps child only ${n}`, categories: [{ key: "wearables-mapping", primary: true }] }));
+  const mine = [watch.id, onItem.id, both.id, unplaced.id, childOnly.id];
+
+  // The test taxonomy has no menu layout yet: place the item itself and Running, as the Products heading does on the store.
+  await f.q(`INSERT INTO category_menu_placements(id,menu_category_id,category_id,position)
+    SELECT gen_random_uuid(),m.id,c.id,x.position FROM (VALUES ('wearables-smartwatches',0),('${run}',1)) AS x(key,position)
+    JOIN categories m ON m.key='wearables-smartwatches' JOIN categories c ON c.key=x.key`);
+  const all = await page("wearables-smartwatches");
+  assert.deepEqual(keysOf(all, mine).sort(), [watch.id, onItem.id].sort(), "only Products-heading products; a product also filed as an accessory is left out; unplaced child categories add nothing");
+  // The rule is for the menu item only: the Running page and the accessory page keep their own members.
+  assert.deepEqual(keysOf(await page(run), mine).sort(), [watch.id, both.id].sort(), "the Running page still lists the dual-filed product");
+  assert.ok(keysOf(await page("bands"), mine).includes(both.id) && keysOf(await page("bands"), mine).includes(unplaced.id));
+  assert.deepEqual(keysOf(await page("wearables-smartwatches-accessories"), mine), [unplaced.id], "a child page keeps listing its own products");
+  await f.q("DELETE FROM category_menu_placements WHERE menu_category_id=(SELECT id FROM categories WHERE key='wearables-smartwatches')");
+  assert.equal(keysOf(await page("wearables-smartwatches"), mine).length, 5, "an item with no placements keeps the plain subtree rule");
+});
+
 test("empty categories render (200) while unknown, archived, malformed and hidden-group slugs are null (404)", async () => {
   const empty = await page("marine/sailing");
   assert.ok(empty, "an empty catalog category resolves");
