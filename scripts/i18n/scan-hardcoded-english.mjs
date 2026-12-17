@@ -1,5 +1,5 @@
 // Finds hard-coded customer-facing English in .ts/.tsx sources (AST based). Used by
-// tests/unit/no-hardcoded-english.test.mjs and as a CLI:  node scripts/i18n/scan-hardcoded-english.mjs [--json]
+// tests/unit/no-hardcoded-english.test.mjs and as a CLI:  node scripts/i18n/scan-hardcoded-english.mjs [--admin] [--raw] [--json]
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,13 @@ const EXCLUDED_DIRS = [
   "src/lib/legal", "src/lib/rich-text", "src/lib/compare", "src/lib/overview", "src/server", "src/contracts", "src/types",
 ];
 const SCAN_ROOTS = ["src/components", "src/app/[lang]", "src/lib", "src/hooks"];
+/** M7 admin pass: staff-facing trees. Never reached by the storefront scan (those directories stay excluded there). */
+const ADMIN_ROOTS = [
+  "src/components/admin", "src/app/admin", "src/lib/admin", "src/components/traffic", "src/components/analytics", "src/components/seo",
+  "src/hooks/useAdminCollection.ts", "src/hooks/useCatalogList.ts",
+  // admin-facing client libraries that live outside the admin directories
+  "src/lib/admin-collection.ts", "src/lib/admin-seo-actions.ts", "src/lib/dashboard-access.ts", "src/lib/staff-auth-recovery.ts", "src/lib/seo",
+];
 
 const ATTRS = new Set(["placeholder", "aria-label", "aria-description", "aria-placeholder", "aria-roledescription", "title", "alt", "label", "description", "heading", "subtitle", "caption"]);
 const PROPS = new Set(["label", "title", "text", "description", "heading", "subtitle", "caption", "placeholder", "alt", "ariaLabel", "message", "error", "question", "answer", "summary", "cta", "tagline", "eyebrow", "headline", "body", "hint", "helper", "note", "badge", "buttonLabel", "linkText"]);
@@ -39,13 +46,23 @@ function isExcluded(rel) {
   return EXCLUDED_DIRS.some((dir) => rel === dir || rel.startsWith(`${dir}/`)) || /\.(test|spec)\.tsx?$/.test(rel) || rel.endsWith(".d.ts");
 }
 
-function walk(dir, out) {
+function isTestFile(rel) {
+  return /\.(test|spec)\.tsx?$/.test(rel) || rel.endsWith(".d.ts");
+}
+
+function walk(dir, out, admin = false) {
   if (!fs.existsSync(dir)) return;
+  const skip = (rel) => (admin ? isTestFile(rel) : isExcluded(rel));
+  if (fs.statSync(dir).isFile()) {
+    const rel = path.relative(ROOT, dir).split(path.sep).join("/");
+    if (/\.(ts|tsx)$/.test(rel) && !skip(rel)) out.push(rel);
+    return;
+  }
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     const rel = path.relative(ROOT, full).split(path.sep).join("/");
-    if (entry.isDirectory()) { if (!isExcluded(rel)) walk(full, out); }
-    else if (/\.(ts|tsx)$/.test(entry.name) && !isExcluded(rel)) out.push(rel);
+    if (entry.isDirectory()) { if (!skip(rel)) walk(full, out, admin); }
+    else if (/\.(ts|tsx)$/.test(entry.name) && !skip(rel)) out.push(rel);
   }
 }
 
@@ -72,15 +89,19 @@ function literalsIn(node, out = []) {
   return out;
 }
 
-export function scanSource(rel, source) {
+export function scanSource(rel, source, { admin = false } = {}) {
   const kind = rel.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true, kind);
   const hits = [];
+  const lines = source.split("\n");
   const add = (node, text, via) => {
     const clean = text.replace(/\s+/g, " ").trim();
     if (!looksLikeEnglish(clean)) return;
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-    hits.push({ file: rel, line: line + 1, text: clean, via });
+    // Admin pass: `i18n-ignore` (same line or the line above) is the marker scripts/check-admin-i18n.mjs already uses
+    // for text that is translated by code elsewhere or is technical; honour it so both guards agree.
+    const marked = admin && (/i18n-ignore/.test(lines[line] ?? "") || /i18n-ignore/.test(lines[line - 1] ?? ""));
+    hits.push(marked ? { file: rel, line: line + 1, text: clean, via, marked: true } : { file: rel, line: line + 1, text: clean, via });
   };
   const visit = (node) => {
     if (ts.isJsxText(node)) add(node, node.text, "jsx-text");
@@ -98,7 +119,8 @@ export function scanSource(rel, source) {
     } else if (ts.isCallExpression(node)) {
       const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : "";
       if (CALLS.has(callee)) for (const arg of node.arguments) for (const l of literalsIn(arg)) add(l.node, l.text, `call:${callee}`);
-    } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "Error" && node.arguments) {
+      else if (admin && callee === "Error" && ts.isIdentifier(node.expression)) for (const arg of node.arguments) for (const l of literalsIn(arg)) add(l.node, l.text, "Error");
+    } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && (node.expression.text === "Error" || (admin && /Error$/.test(node.expression.text) && node.expression.text !== "AdminClientError")) && node.arguments) {
       for (const arg of node.arguments) for (const l of literalsIn(arg)) add(l.node, l.text, "new-Error");
     } else if (ts.isReturnStatement(node) && node.expression && /generateMetadata|metadata/i.test(enclosingName(node))) {
       // handled via property assignments (title/description)
@@ -117,8 +139,8 @@ function enclosingName(node) {
   return "";
 }
 
-export function loadAllowList() {
-  const file = path.join(ROOT, "tests/unit/fixtures/hardcoded-english-allowlist.json");
+export function loadAllowList({ admin = false } = {}) {
+  const file = path.join(ROOT, admin ? "tests/unit/fixtures/hardcoded-english-admin-allowlist.json" : "tests/unit/fixtures/hardcoded-english-allowlist.json");
   if (!fs.existsSync(file)) return [];
   return JSON.parse(fs.readFileSync(file, "utf8")).entries ?? [];
 }
@@ -132,24 +154,25 @@ export function isAllowed(hit, allow) {
   });
 }
 
-export function scanRepo({ useAllowList = true } = {}) {
+/** `includeMarked`: admin pass only; also report text carrying an existing `i18n-ignore` marker (tagged `marked: true`). */
+export function scanRepo({ useAllowList = true, admin = false, includeMarked = false } = {}) {
   const files = [];
-  for (const root of SCAN_ROOTS) walk(path.join(ROOT, root), files);
-  const allow = useAllowList ? loadAllowList() : [];
+  for (const root of admin ? ADMIN_ROOTS : SCAN_ROOTS) walk(path.join(ROOT, root), files, admin);
+  const allow = useAllowList ? loadAllowList({ admin }) : [];
   const hits = [];
   for (const rel of files.sort()) {
-    for (const hit of scanSource(rel, fs.readFileSync(path.join(ROOT, rel), "utf8"))) if (!isAllowed(hit, allow)) hits.push(hit);
+    for (const hit of scanSource(rel, fs.readFileSync(path.join(ROOT, rel), "utf8"), { admin })) if ((includeMarked || !hit.marked) && !isAllowed(hit, allow)) hits.push(hit);
   }
   return hits;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const hits = scanRepo({ useAllowList: !process.argv.includes("--raw") });
+  const hits = scanRepo({ useAllowList: !process.argv.includes("--raw"), admin: process.argv.includes("--admin"), includeMarked: process.argv.includes("--raw") });
   if (process.argv.includes("--json")) console.log(JSON.stringify(hits, null, 1));
   else {
     const byFile = new Map();
     for (const h of hits) byFile.set(h.file, [...(byFile.get(h.file) ?? []), h]);
-    for (const [file, list] of byFile) { console.log(`\n${file} (${list.length})`); for (const h of list) console.log(`  L${h.line} [${h.via}] ${h.text}`); }
+    for (const [file, list] of byFile) { console.log(`\n${file} (${list.length})`); for (const h of list) console.log(`  L${h.line} [${h.via}${h.marked ? ", i18n-ignore" : ""}] ${h.text}`); }
     console.log(`\nTOTAL ${hits.length} hits in ${byFile.size} files`);
   }
 }
