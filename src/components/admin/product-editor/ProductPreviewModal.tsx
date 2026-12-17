@@ -20,6 +20,7 @@ import { EditorDialog } from "./EditorDialog";
 import { useTranslations } from "next-intl";
 import { useAdminFormat } from "@/lib/admin/format";
 import { galleryFor, secondaryButtonClass } from "./shared";
+import { previewContentFor, type PreviewContent } from "./preview-content";
 
 export interface PreviewProduct {
   name: string;
@@ -90,6 +91,11 @@ function LocalizedPreview({ product, initialLocale }: { product: PreviewProduct;
     const { inTheBox, ...rest } = product;
     return { ...localizeProduct(rest, locale), inTheBox };
   }, [product, locale]);
+  // The selected version lives here so the photo, price and every tab follow the same choice.
+  const [selections, setSelections] = useState<Record<string, string>>(() => initialSelections(product));
+  const variant = product.variants.length > 0 ? resolveVariant(product.variants, selections) : undefined;
+  // Overview, Specs and In the Box of the selected version (Custom > Linked > main), in the chosen language, from unsaved state.
+  const content = useMemo(() => previewContentFor(product, variant, locale), [product, variant, locale]);
   return (
     <div className="space-y-6">
       <div role="radiogroup" aria-label={t("preview.language")} className="inline-flex border border-border">
@@ -108,8 +114,8 @@ function LocalizedPreview({ product, initialLocale }: { product: PreviewProduct;
           </button>
         ))}
       </div>
-      <PreviewBody product={localized} />
-      <PreviewTabs product={localized} />
+      <PreviewBody product={localized} selections={selections} onSelectionsChange={setSelections} />
+      <PreviewTabs content={content} />
     </div>
   );
 }
@@ -118,12 +124,12 @@ function LocalizedPreview({ product, initialLocale }: { product: PreviewProduct;
 // (src/components/ProductTabs.tsx is reused read-only through its overview stylesheet).
 const PREVIEW_TABS = ["Overview", "Specs", "In the Box"] as const; // i18n-ignore: tab ids, labels come from preview.tabs.*
 const PREVIEW_TAB_KEY = { Overview: "overview", Specs: "specs", "In the Box": "box" } as const;
-function PreviewTabs({ product }: { product: PreviewProduct }) {
+function PreviewTabs({ content }: { content: PreviewContent }) {
   const t = useTranslations("products");
   const [tab, setTab] = useState<(typeof PREVIEW_TABS)[number]>("Overview");
-  const overview = useMemo(() => previewSafeHtml(product.overviewHtml ?? ""), [product.overviewHtml]);
-  const groups = (product.specGroups ?? []).filter((group) => group.items.some((item) => item.label || item.value));
-  const box = (product.inTheBox ?? []).filter((item) => item.label.trim());
+  const overview = useMemo(() => previewSafeHtml(content.overviewHtml), [content.overviewHtml]);
+  const groups = content.specGroups.filter((group) => group.items.some((item) => item.label || item.value));
+  const box = content.inTheBox.filter((item) => item.label.trim());
   return (
     <section className="mt-10 overflow-x-clip border-t border-neutral-200">
       <div className="flex gap-8 overflow-x-auto border-b border-neutral-200 bg-[#f2f2f2] px-4" role="tablist" aria-label={t("preview.tabsAria")}>
@@ -203,10 +209,15 @@ function initialSelections(product: PreviewProduct): Record<string, string> {
   return Object.fromEntries(product.options.filter((o) => o.values[0]).map((o) => [o.id, o.values[0].id]));
 }
 
-function PreviewBody({ product }: { product: PreviewProduct }) {
+interface PreviewBodyProps {
+  product: PreviewProduct;
+  selections: Record<string, string>;
+  onSelectionsChange: (selections: Record<string, string>) => void;
+}
+
+function PreviewBody({ product, selections, onSelectionsChange }: PreviewBodyProps) {
   const t = useTranslations("products");
   const { kzt } = useAdminFormat();
-  const [selections, setSelections] = useState<Record<string, string>>(() => initialSelections(product));
   const [activeIndex, setActiveIndex] = useState(0);
 
   const hasVariants = product.variants.length > 0;
@@ -233,7 +244,7 @@ function PreviewBody({ product }: { product: PreviewProduct }) {
       const score = (v: ProductVariant) => Object.entries(next).filter(([o, val]) => v.selections[o] === val).length;
       match = candidates.sort((a, b) => score(b) - score(a))[0];
     }
-    setSelections(match ? { ...match.selections } : next);
+    onSelectionsChange(match ? { ...match.selections } : next);
     setActiveIndex(0);
   };
 
