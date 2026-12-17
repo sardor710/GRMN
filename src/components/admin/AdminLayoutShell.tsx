@@ -11,23 +11,31 @@ interface AdminLayoutShellProps {
     email: string;
     role: string;
     avatar?: string;
+    permissions?: readonly string[];
   };
 }
 
+// Task 5b.1: white page, black Roboto text, Garmin rules; the menu is a fixed 256px rail from 1024px and a
+// folding bar above the page below that.
 export function AdminLayoutShell({ children, user }: AdminLayoutShellProps) {
   const pathname = usePathname();
   const isLoginPage = pathname === "/admin/login";
 
-  if (isLoginPage) {
-    return <div className="min-h-screen bg-[#07080a] text-white">{children}</div>;
+  // Embeds shown inside the phone preview frame render bare: no sidebar, header or padding.
+  if (pathname?.startsWith("/admin/preview/")) {
+    return <div className="min-h-screen max-w-full overflow-x-hidden bg-white font-sans text-black antialiased">{children}</div>;
   }
+  if (isLoginPage) {
+    return <div className="min-h-screen bg-white font-sans text-black antialiased">{children}</div>;
+  }
+  if (!user) return <main className="min-h-screen bg-white p-4 font-sans text-black md:p-8">{children}</main>;
 
   return (
-    <div className="min-h-screen bg-[#090a0c] text-white flex flex-col antialiased">
-      <AdminSidebar />
-      <div className="pl-64 flex flex-col flex-1 min-h-screen">
+    <div className="flex min-h-screen flex-col bg-white font-sans text-black antialiased">
+      <AdminSidebar permissions={user.permissions ?? []} superAdmin={user.role.split(", ").includes("super_admin")} />
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
         <AdminHeader user={user} />
-        <main className="flex-1 p-6 md:p-8 bg-[#090a0c] overflow-x-hidden">
+        <main className="flex-1 overflow-x-hidden px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>

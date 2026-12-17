@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 /** Sticky product sub-nav (section.p-sticky). Sticks below the site header. */
 export function MarqSubNav() {
@@ -23,7 +23,7 @@ export function MarqSubNav() {
           </Link>
           <a
             href="#collection"
-            className="g-btn g-btn--outline-light text-[12px]"
+            className="g-btn g-btn--on-image text-[12px]"
           >
             Buy Now
           </a>

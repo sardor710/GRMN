@@ -1,7 +1,10 @@
 import Image from "next/image";
-import { watchFamilies } from "@/lib/products";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { watchFamilies } from "@/lib/catalog-constants";
 
 export function WearablesHero() {
+  const t = useTranslations("WearablesHero");
   return (
     <section className="relative w-full overflow-hidden">
       <Image
@@ -14,11 +17,11 @@ export function WearablesHero() {
       />
       <div className="relative mx-auto max-w-[1280px] px-4 py-12">
         <h1 className="g-heading text-center text-[30px] text-black lg:text-[36px]">
-          Most Popular Smartwatches
+          {t("heading")}
         </h1>
         <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
           {watchFamilies.map((fam) => (
-            <a key={fam.name} href="#" className="group flex flex-col items-center text-center">
+            <Link key={fam.name} href={fam.href ?? "/c/wearables-smartwatches"} className="group flex flex-col items-center text-center">
               <div className="relative h-[200px] w-full">
                 <Image
                   src={fam.image}
@@ -30,7 +33,7 @@ export function WearablesHero() {
               </div>
               <h3 className="g-heading mt-3 text-[22px] text-black">{fam.name}</h3>
               <p className="mt-1 max-w-[180px] text-[14px] text-neutral-700">{fam.tagline}</p>
-            </a>
+            </Link>
           ))}
         </div>
       </div>

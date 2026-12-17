@@ -1,3 +1,4 @@
+import "server-only";
 import type {
   CMSData,
   AdminUser,
@@ -9,14 +10,30 @@ import type {
   Order,
   StoreSettings,
   ActivityLog,
+  HomepageConfig,
 } from "./types";
+import { generateOrderNumber, generateOrderMilestones } from "./order-lifecycle";
+import { createDefaultHomepageConfig } from "./homepage-schema";
+import { syncLegacyFields } from "./product-variants";
 import dataJson from "./data.json";
-import { initialCMSData } from "./seed";
+import type { Locale } from "../../i18n/config";
+import {
+  localizeList,
+  localizeProduct,
+  localizeBlog,
+  localizeBanner,
+  localizeHomepage,
+  localizeSettings,
+} from "../../i18n/translate-record";
 
 // In-memory cache
-let inMemoryData: CMSData = (dataJson as unknown as CMSData) || initialCMSData;
+let inMemoryData: CMSData = dataJson as unknown as CMSData;
+function assertLegacyMode():void {
+  if(process.env?.CMS_BACKEND==="postgres")throw new Error("Legacy CMS access is disabled with PostgreSQL");
+}
 
 function loadData(): CMSData {
+  assertLegacyMode();
   if (typeof window === "undefined") {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -27,17 +44,17 @@ function loadData(): CMSData {
       if (fs.existsSync(dataFilePath)) {
         const raw = fs.readFileSync(dataFilePath, "utf-8");
         inMemoryData = JSON.parse(raw);
-        return inMemoryData;
+        return structuredClone(inMemoryData);
       }
-    } catch (err) {
-      console.error("Error reading CMS data file:", err);
+    } catch {
+      throw new Error("CMS persistence is unavailable");
     }
   }
-  return inMemoryData;
+  throw new Error("CMS persistence is unavailable");
 }
 
 function saveData(data: CMSData): void {
-  inMemoryData = data;
+  assertLegacyMode();
   if (typeof window === "undefined") {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -50,10 +67,11 @@ function saveData(data: CMSData): void {
         fs.mkdirSync(dir, { recursive: true });
       }
       fs.writeFileSync(dataFilePath, JSON.stringify(data, null, 2), "utf-8");
-    } catch (err) {
-      console.error("Error saving CMS data to file:", err);
+    } catch {
+      throw new Error("CMS persistence is unavailable");
     }
   }
+  inMemoryData = structuredClone(data);
 }
 
 // ----------------- ADMINS -----------------
@@ -63,9 +81,7 @@ export function getAdmins(): AdminUser[] {
 
 export function getAdminByEmail(email: string): AdminUser | undefined {
   const normalized = email.trim().toLowerCase();
-  return loadData().admins.find(
-    (a) => a.email.toLowerCase() === normalized || (normalized === "admin" && a.email === "admin@garmin.com")
-  );
+  return loadData().admins.find((a) => a.email.toLowerCase() === normalized);
 }
 
 export function saveAdmin(admin: Partial<AdminUser> & { email: string; name: string }): AdminUser {
@@ -160,21 +176,27 @@ export function getProducts(): CMSProduct[] {
   return loadData().products;
 }
 
+// Task 5a.2: the admin price fields are tenge ("₸ KZT"), so every legacy-mode save stamps currency KZT. Only seed
+// records explicitly marked currency "USD" (scripts/mark-legacy-usd-prices.mjs) are converted on the storefront.
 export function saveProduct(product: Partial<CMSProduct> & { name: string; price: number }): CMSProduct {
   const data = loadData();
   const existingIdx = data.products.findIndex((p) => p.id === product.id);
 
   let saved: CMSProduct;
   if (existingIdx >= 0) {
-    saved = { ...data.products[existingIdx], ...product };
+    saved = syncLegacyFields({ ...data.products[existingIdx], ...product, currency: "KZT" });
     data.products[existingIdx] = saved;
   } else {
-    saved = {
+    saved = syncLegacyFields({
+      // keep every optional field the editor sends (images, options, variants, SEO…)
+      ...product,
+      currency: "KZT",
       id: product.id || `prod-${Date.now()}`,
       name: product.name,
       sku: product.sku || `GRM-${Date.now().toString().slice(-6)}`,
       price: product.price,
-      originalPrice: product.originalPrice || product.price * 1.1,
+      // No invented sale: a compare-at price exists only when the editor sends one.
+      originalPrice: product.originalPrice || undefined,
       priceSuffix: product.priceSuffix,
       description: product.description || "Premium Garmin GPS device.",
       image: product.image || "/images/products/1228429.jpg",
@@ -202,7 +224,7 @@ export function saveProduct(product: Partial<CMSProduct> & { name: string; price
       compatibleAccessories: product.compatibleAccessories || [],
       features: product.features || [],
       createdAt: new Date().toISOString(),
-    };
+    });
     data.products.unshift(saved);
   }
 
@@ -298,6 +320,7 @@ export function saveBanner(banner: Partial<Banner> & { title: string }): Banner 
       active: banner.active ?? true,
       order: banner.order ?? data.banners.length + 1,
       createdAt: new Date().toISOString(),
+      ...(banner.translations ? { translations: banner.translations } : {}),
     };
     data.banners.push(saved);
   }
@@ -345,6 +368,7 @@ export function saveBlog(blog: Partial<CMSBlog> & { title: string; content: stri
       status: blog.status || "published",
       publishedAt: blog.publishedAt || new Date().toISOString().split("T")[0],
       createdAt: new Date().toISOString(),
+      ...(blog.translations ? { translations: blog.translations } : {}),
     };
     data.blogs.unshift(saved);
   }
@@ -366,7 +390,16 @@ export function deleteBlog(id: string): boolean {
 
 // ----------------- ORDERS -----------------
 export function getOrders(): Order[] {
-  return loadData().orders;
+  const data = loadData();
+  return (data.orders || []).map((o) => {
+    if (!o.orderNumber) {
+      o.orderNumber = generateOrderNumber();
+    }
+    if (!o.milestones || o.milestones.length === 0) {
+      o.milestones = generateOrderMilestones(o);
+    }
+    return o;
+  });
 }
 
 export function saveOrder(order: Partial<Order> & { clientName: string; total: number }): Order {
@@ -376,21 +409,33 @@ export function saveOrder(order: Partial<Order> & { clientName: string; total: n
   let saved: Order;
   if (existingIdx >= 0) {
     saved = { ...data.orders[existingIdx], ...order };
+    if (!saved.milestones || saved.milestones.length === 0 || order.fulfillmentStatus !== undefined) {
+      saved.milestones = generateOrderMilestones(saved);
+    }
     data.orders[existingIdx] = saved;
   } else {
+    const generatedNum = order.orderNumber || generateOrderNumber();
     saved = {
       id: order.id || `ord-${Date.now()}`,
-      orderNumber: order.orderNumber || `GRM-${Math.floor(10000 + Math.random() * 90000)}`,
+      orderNumber: generatedNum,
       clientName: order.clientName,
       clientEmail: order.clientEmail || "customer@example.com",
+      clientPhone: order.clientPhone || "+65 8000 0000",
       total: order.total,
       itemsCount: order.itemsCount || (order.items ? order.items.length : 1),
       items: order.items || [],
       paymentStatus: order.paymentStatus || "paid",
       fulfillmentStatus: order.fulfillmentStatus || "processing",
       shippingAddress: order.shippingAddress || "12 Marina Boulevard, Singapore",
-      createdAt: new Date().toISOString(),
+      comments: order.comments || "",
+      notes: order.notes || "",
+      trackingNumber: order.trackingNumber || "",
+      carrier: order.carrier || "Garmin Express Priority",
+      estimatedDeliveryDate: order.estimatedDeliveryDate,
+      coordinates: order.coordinates || { lat: 1.280095, lng: 103.854675 },
+      createdAt: order.createdAt || new Date().toISOString(),
     };
+    saved.milestones = order.milestones || generateOrderMilestones(saved);
     data.orders.unshift(saved);
   }
 
@@ -459,4 +504,49 @@ export function getDashboardStats() {
     recentActivities: data.activities.slice(0, 8),
     recentClients: data.clients.slice(0, 4),
   };
+}
+
+// ----------------- HOMEPAGE CONFIG -----------------
+export function getHomepageConfig(): HomepageConfig {
+  const data = loadData();
+  if (!data.homepage || !Array.isArray(data.homepage.heroBanners) || !Array.isArray(data.homepage.carousels)) {
+    const defaultConfig = createDefaultHomepageConfig();
+    return defaultConfig;
+  }
+  return data.homepage;
+}
+
+export function saveHomepageConfig(config: HomepageConfig): HomepageConfig {
+  const data = loadData();
+  data.homepage = {
+    ...config,
+    updatedAt: new Date().toISOString(),
+  };
+  saveData(data);
+  logActivity("Admin", "Updated", "Homepage Layout & Content Blocks");
+  return data.homepage;
+}
+
+
+// ----------------- LOCALIZED READERS (storefront) -----------------
+// Return localized copies (the `translations` overlay applied, then stripped). The un-localized
+// getters above stay as-is for the admin and the sitemap.
+export function getProductsFor(locale: Locale): CMSProduct[] {
+  return localizeList(getProducts(), locale, localizeProduct);
+}
+
+export function getBlogsFor(locale: Locale): CMSBlog[] {
+  return localizeList(getBlogs(), locale, localizeBlog);
+}
+
+export function getBannersFor(locale: Locale): Banner[] {
+  return localizeList(getBanners(), locale, localizeBanner);
+}
+
+export function getHomepageConfigFor(locale: Locale): HomepageConfig {
+  return localizeHomepage(getHomepageConfig(), locale);
+}
+
+export function getSettingsFor(locale: Locale): StoreSettings {
+  return localizeSettings(getSettings(), locale);
 }

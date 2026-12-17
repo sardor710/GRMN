@@ -1,3 +1,5 @@
+import type { ProductImage, ProductOption, ProductVariant, SpecGroup } from "@/lib/cms/types";
+
 export interface HeroSlide {
   title: string;
   subtitle: string;
@@ -31,7 +33,8 @@ export interface HalfPod {
 }
 
 export interface CategoryTile {
-  title: string;
+  /** Message key (`CategoryGrid.tiles.*`). */
+  titleKey: string;
   image: string;
   href: string;
 }
@@ -48,28 +51,45 @@ export interface NavColumn {
 }
 
 export interface FooterColumn {
-  heading: string;
-  links: { label: string; href: string }[];
+  /** Stable id for the accordion panel (independent of the translated heading). */
+  id: string;
+  /** Message keys (`Footer.*`), resolved with `t()` where rendered. */
+  headingKey: string;
+  /** No href = shown as plain text. */
+  links: { labelKey: string; href?: string }[];
 }
 
 export interface Product {
+  /** PostgreSQL catalog: public URL key (/p/{productCode}); absent for legacy CMS products, which link by id. */
+  productCode?: string;
+  availability?: import("../contracts/commerce").Availability;
+  priceLabel?: string;
+  /** "KZT" = tenge; "USD" = a legacy number with no conversion rate (shown without a currency sign). */
+  currency?: "KZT" | "USD";
+  purchasable?: boolean;
   id: string;
   name: string;
-  price: number;
+  price: number | string;
+  /** Original (higher) price when on sale, same unit as `price` (Task 5a.2). */
+  compareAt?: number | string;
   priceSuffix?: string; // e.g. "and up"
   description: string;
   image: string;
   badge?: string;
   family: string;
   activities: string[];
-  level: "Entry" | "Advanced" | "Premium" | "Youth";
-  caseSize: "Small" | "Medium" | "Large";
+  level: "Entry" | "Advanced" | "Premium" | "Youth" | "Unknown";
+  caseSize: "Small" | "Medium" | "Large" | "Unknown";
+  /** Task C-d: colour dots (src/lib/catalog/card-colors.ts); absent when the data has no real swatches. */
+  colors?: import("../lib/catalog/card-colors").CardColor[];
 }
 
 export interface WatchFamily {
   name: string;
   tagline: string;
   image: string;
+  /** Local series page (a watch-series taxonomy group). */
+  href?: string;
 }
 
 export interface AccessoryItem {
@@ -81,14 +101,22 @@ export interface AccessoryItem {
   partNumber: string;
   description?: string;
   badge?: string;
+  /** "USD" = legacy number left unconverted (no rate). */
+  currency?: "KZT" | "USD";
 }
 
 export interface ProductDetail {
+  /** PostgreSQL catalog: public URL key (/p/{productCode}[/{sku}]); absent for legacy CMS products. */
+  productCode?: string;
+  priceLabel?: string;
+  commerce?: import("../contracts/commerce").ProductDetailDTO;
+  currency?: "KZT" | "USD";
+  purchasable?: boolean;
   id: string;
   title: string;
   subtitle: string;
   partNumber: string;
-  price: number;
+  price: number | string;
   badge?: string;
   breadcrumb: { label: string; href: string }[];
   gallery: { view: string; src: string }[];
@@ -100,7 +128,13 @@ export interface ProductDetail {
   features: { title: string; body: string; image?: string }[];
   specs: { label: string; value: string }[];
   inTheBox: string[];
-  accessories?: AccessoryItem[];
   related: string[]; // product ids
+  /** Present when the CMS product defines options/variants: drives the storefront variant pickers. */
+  variantModel?: { options: ProductOption[]; variants: ProductVariant[]; images: ProductImage[] };
+  /** Sanitized overview HTML (garmin.com import or admin edit). */
+  overviewHtml?: string;
+  specGroups?: SpecGroup[];
+  /** In-the-box items with photos (shown as tiles); `inTheBox` keeps the plain labels. */
+  inTheBoxItems?: { label: string; image?: string | null }[];
 }
 

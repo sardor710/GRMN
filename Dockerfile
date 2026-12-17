@@ -47,6 +47,16 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 
 ENV NODE_ENV=production
+# The public store origin (canonical URLs, hreflang, sitemap, JSON-LD). NEXT_PUBLIC_* values are
+# inlined at build time, so each environment's image is built with its own origin, e.g.
+#   docker build --build-arg NEXT_PUBLIC_SITE_URL=https://garmin.tigr.uz ...
+ARG NEXT_PUBLIC_SITE_URL=
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+# Yandex Maps JavaScript API key for the address map (account addresses and checkout); public by design.
+# Build with --build-arg NEXT_PUBLIC_YANDEX_MAPS_API_KEY=<key>; without it the form works without the map.
+# The HTTP geocoder key stays server-only: YANDEX_GEOCODER_API_KEY in the runtime env (deploy/compose.yml).
+ARG NEXT_PUBLIC_YANDEX_MAPS_API_KEY=
+ENV NEXT_PUBLIC_YANDEX_MAPS_API_KEY=${NEXT_PUBLIC_YANDEX_MAPS_API_KEY}
 
 # Next.js collects completely anonymous telemetry data about general usage.
 # Learn more here: https://nextjs.org/telemetry
@@ -104,6 +114,10 @@ COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 # cached responses are available immediately on startup, uncomment this line:
 # COPY --from=builder --chown=node:node /app/.next/cache ./.next/cache
 
+# The media volume (/media: CMS media, editor uploads, garmin.com import photos) must be writable by
+# the app user; a new named volume takes this ownership from the image.
+RUN mkdir -p /media/uploads && chown -R node:node /media
+
 # Switch to non-root user for security best practices
 USER node
 
@@ -112,3 +126,23 @@ EXPOSE 3000
 
 # Start Next.js standalone server
 CMD ["node", "server.js"]
+
+# ---------------------------------------------------------------------------------------------
+# Task 23: the ops image. Same dependencies and source as the build, for the outbox worker and the
+# one-off operator tools (migrations, the guarded target import, staff bootstrap, health checks).
+# It never serves HTTP. `temp/` is the private output root of the import tools (mount a volume).
+FROM node:${NODE_VERSION} AS ops
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node package.json package-lock.json tsconfig.json drizzle.config.ts ./
+COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node src ./src
+COPY --chown=node:node scripts ./scripts
+# 2026-11-22: the taxonomy loader reads menu labels (RU/KK category names) from the message files.
+COPY --chown=node:node messages ./messages
+COPY --chown=node:node public ./public
+RUN mkdir -p temp /media/uploads && chown node:node temp && chown -R node:node /media
+USER node
+CMD ["node", "--conditions=react-server", "scripts/workers/outbox-worker.mjs"]
+

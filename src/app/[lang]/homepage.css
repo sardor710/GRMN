@@ -1,0 +1,29 @@
+.garmin-home {
+  --home-display: var(--garmin-display);
+  --home-body: var(--garmin-body);
+  font-family: var(--home-body);
+  color: #000;
+  background: #fff;
+}
+
+.garmin-home h1,
+.garmin-home h2,
+.garmin-home h3,
+.garmin-home .g-heading {
+  font-family: var(--home-display);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.garmin-home p,
+.garmin-home a,
+.garmin-home button,
+.garmin-home input,
+.garmin-home span {
+  font-family: var(--home-body);
+}
+
+.garmin-home .home-display,
+.garmin-home .home-display span {
+  font-family: var(--home-display);
+}

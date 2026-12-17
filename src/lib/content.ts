@@ -185,14 +185,14 @@ export const featuredCards: FeaturedCard[] = [
   },
   {
     badge: "SALE",
-    title: "SAVE UP TO $100 ON SELECT MARINE CHARTS",
+    title: "SAVE ON SELECT MARINE CHARTS",
     description: "Standard or premium mapping products for your chartplotter",
     image: "/images/73460-FP.jpg",
     href: "#",
   },
   {
     badge: "SALE",
-    title: "SAVE $40 ON VÍVOFIT® JR. 3",
+    title: "SAVE ON VÍVOFIT® JR. 3",
     description: "Kids fitness tracker with up to 1 year of battery life.",
     image: "/images/90910-Feature-Tile.jpg",
     href: "#",
@@ -200,14 +200,14 @@ export const featuredCards: FeaturedCard[] = [
   },
   {
     badge: "SALE",
-    title: "SAVE $100 ON TREAD® 2",
+    title: "SAVE ON TREAD® 2",
     description: "Rugged 6-inch powersport GPS navigator.",
     image: "/images/65125-26-tread2.jpg",
     href: "#",
   },
   {
     badge: "SALE",
-    title: "SAVE UP TO $200 ON XERO A1i® BOW SIGHTS",
+    title: "SAVE ON XERO A1i® BOW SIGHTS",
     description:
       "Auto-ranging digital bow sight with dual-color LED pins, Laser Locate™ and more customization",
     image: "/images/23647-new-arrivals-image-9afb5a41-9113-4731-a3f3-c4fe8aaceffc.png",
@@ -289,74 +289,55 @@ export const halfPods: HalfPod[] = [
 ];
 
 export const categoryTiles: CategoryTile[] = [
-  { title: "SMARTWATCHES", image: "/images/74662-smartwatch-pod.jpg", href: "/c/wearables-smartwatches" },
-  { title: "AUTO & HOME", image: "/images/74662-automotive-pod.jpg", href: "#" },
-  { title: "SPORTS & FITNESS", image: "/images/74662-sports-and-fitness-pod.jpg", href: "#" },
-  { title: "OUTDOOR RECREATION", image: "/images/46074-outdoor_recreation.jpg", href: "#" },
-  { title: "MARINE", image: "/images/74662-marine-pod.jpg", href: "#" },
-  { title: "AVIATION", image: "/images/46074-aviation.jpg", href: "#" },
+  { titleKey: "CategoryGrid.tiles.smartwatches", image: "/images/74662-smartwatch-pod.jpg", href: "/c/wearables-smartwatches" },
+  { titleKey: "CategoryGrid.tiles.autoHome", image: "/images/74662-automotive-pod.jpg", href: "#" },
+  { titleKey: "CategoryGrid.tiles.sportsFitness", image: "/images/74662-sports-and-fitness-pod.jpg", href: "#" },
+  { titleKey: "CategoryGrid.tiles.outdoorRecreation", image: "/images/46074-outdoor_recreation.jpg", href: "#" },
+  { titleKey: "CategoryGrid.tiles.marine", image: "/images/74662-marine-pod.jpg", href: "#" },
+  { titleKey: "CategoryGrid.tiles.aviation", image: "/images/46074-aviation.jpg", href: "#" },
 ];
 
+// Owner 2026-11-25: the footer keeps only these entries. Blog opens our blog; the Platforms keep their Garmin
+// addresses; every other entry is plain text (no link to garmin.com or any other outside site).
 export const footerColumns: FooterColumn[] = [
   {
-    heading: "CUSTOMER SERVICE",
+    id: "customer-service",
+    headingKey: "Footer.columns.customerService",
     links: [
-      { label: "Support Center", href: "#" },
-      { label: "Contact Us", href: "#" },
-      { label: "Shipping, Returns & Refunds", href: "#" },
-      { label: "Order Support", href: "#" },
-      { label: "Warranty Information", href: "#" },
-      { label: "Data Management", href: "#" },
-      { label: "Deals & Promotions", href: "#" },
-      { label: "Find a Dealer", href: "#" },
+      { labelKey: "Footer.links.supportCenter" },
+      { labelKey: "Footer.links.contactUs" },
+      { labelKey: "Footer.links.shippingReturnsRefunds" },
+      { labelKey: "Footer.links.orderSupport" },
+      { labelKey: "Footer.links.warrantyInformation" },
+      { labelKey: "Footer.links.findADealer" },
     ],
   },
   {
-    heading: "COMPANY",
+    id: "company",
+    headingKey: "Footer.columns.company",
     links: [
-      { label: "About Us", href: "#" },
-      { label: "Blog", href: "/blog" },
-      { label: "Investors", href: "#" },
-      { label: "Newsroom", href: "#" },
-      { label: "Retail Store", href: "#" },
-      { label: "Corporate Sustainability", href: "#" },
-      { label: "Career Opportunities", href: "#" },
-      { label: "Early Careers", href: "#" },
+      { labelKey: "Footer.links.aboutUs" },
+      { labelKey: "Footer.links.blog", href: "/blog" },
+      { labelKey: "Footer.links.retailStore" },
     ],
   },
   {
-    heading: "PLATFORMS",
+    id: "platforms",
+    headingKey: "Footer.columns.platforms",
     links: [
-      { label: "Garmin Connect", href: "#" },
-      { label: "Garmin Express", href: "#" },
-      { label: "Connect IQ", href: "#" },
-      { label: "flyGarmin", href: "#" },
-      { label: "Garmin Explore", href: "#" },
-      { label: "Navionics Chart Installer", href: "#" },
-    ],
-  },
-  {
-    heading: "FOR BUSINESS",
-    links: [
-      { label: "Garmin Health", href: "#" },
-      { label: "Dealer Resource Center", href: "#" },
-      { label: "Developers", href: "#" },
-      { label: "inReach Professional", href: "#" },
-      { label: "Marine First Responder Solutions", href: "#" },
-      { label: "SeaStar® Information Service", href: "#" },
-      { label: "Automotive OEM", href: "#" },
-      { label: "RV OEM", href: "#" },
-      { label: "Sensors", href: "#" },
-      { label: "Ambassadors & Affiliates", href: "#" },
-      { label: "Corporate Sponsorships", href: "#" },
+      { labelKey: "Footer.links.garminConnect", href: "https://connect.garmin.com/" },
+      { labelKey: "Footer.links.garminExpress", href: "https://www.garmin.com/en-US/software/express/windows/" },
+      { labelKey: "Footer.links.connectIq", href: "https://apps.garmin.com/en-US" },
+      { labelKey: "Footer.links.garminExplore", href: "https://explore.garmin.com/" },
     ],
   },
 ];
 
+/** Not rendered since owner 2026-11-25 (garmin.com pages); kept as a source in the legacy migration inventory. */
 export const legalLinks = [
-  { label: "Site Map", href: "#" },
-  { label: "Terms of Use", href: "#" },
-  { label: "Privacy", href: "#" },
-  { label: "Security", href: "#" },
-  { label: "Digital Accessibility", href: "#" },
+  { labelKey: "Footer.legal.siteMap", href: "#" },
+  { labelKey: "Footer.legal.termsOfUse", href: "#" },
+  { labelKey: "Footer.legal.privacy", href: "#" },
+  { labelKey: "Footer.legal.security", href: "#" },
+  { labelKey: "Footer.legal.digitalAccessibility", href: "#" },
 ];

@@ -2,138 +2,108 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import type { AccessoryItem } from "@/types";
-import { useCart } from "@/lib/cart";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { productPath } from "@/lib/catalog/product-url";
+import type { CompatibleAccessoryDTO } from "@/contracts/catalog-browse";
+import { accessoriesForVariant, accessoryTabs, VIEW_ALL_TAB } from "@/lib/catalog-facets";
+import { Price } from "@/components/ui/price";
+import { useAppLocale } from "@/i18n/useAppLocale";
 
-const CATEGORIES = [
-  "All",
-  "Bands & Straps",
-  "Heart Rate & Sensors",
-  "Cables & Power",
-  "Satellite & Navigation",
-] as const;
+/** garmin.com accessory tab slugs and their `ProductAccessories.tabs.*` message keys; other groups show their own name. */
+const TAB_KEYS: Record<string, string> = {
+  apps: "apps",
+  "subscription-plans": "servicePlans",
+  bands: "bands",
+  "dive-bands": "diveBands",
+  "marq-straps-bracelets": "marqStraps",
+  "cables-chargers": "cablesChargers",
+  "sports-fitness/cycling-biking-accessories": "cycling",
+  "heart-rate-monitors": "heartRateMonitors",
+  sensors: "sensors",
+  [VIEW_ALL_TAB]: "viewAll",
+};
 
-export function ProductAccessories({ accessories = [] }: { accessories?: AccessoryItem[] }) {
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [addedId, setAddedId] = useState<string | null>(null);
-  const { add } = useCart();
+/** English names the seeded accessory groups start with (taxonomy-seed.ts / menu labels). */
+const SEED_NAMES: Record<string, string> = {
+  apps: "Apps", "subscription-plans": "Service Plans", bands: "Bands", "dive-bands": "Dive Bands", "marq-straps-bracelets": "MARQ Straps & Bracelets",
+  "cables-chargers": "Cables & Chargers", "sports-fitness/cycling-biking-accessories": "Cycling Accessories", "heart-rate-monitors": "Heart Rate Monitors", sensors: "Sensors",
+};
 
-  const filteredAccessories =
-    selectedCategory === "All"
-      ? accessories
-      : accessories.filter((acc) => acc.category === selectedCategory);
+/**
+ * garmin.com PDP "Accessories" tab for PostgreSQL products (re-checked on the fēnix 9 page, 2026-11-22): a side list of
+ * groups (Apps, Service Plans, Bands, … View All) beside a grid. Until a group is chosen the grid shows one card per
+ * group (image + name, like garmin.com); choosing a group shows its accessory cards. Only accessories that fit the
+ * currently selected variant are shown; switching variants re-filters without a request.
+ */
+export function ProductAccessories({ accessories, variantId }: { accessories: readonly CompatibleAccessoryDTO[]; variantId?: string | null }) {
+  const t = useTranslations("ProductAccessories");
+  const locale = useAppLocale();
+  const fitting = accessoriesForVariant(accessories, variantId);
+  const tabs = accessoryTabs(fitting);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const active = tabs.find(tab => tab.slug === chosen) ?? null;
+  // The page's translation of a seeded group while the category keeps its original English name; once it is renamed
+  // (or translated) in Admin ▸ Categories, the server's localized name is shown (owner 2026-11-22, rule C5).
+  const label = (tab: { slug: string; label: string }) =>
+    tab.slug === VIEW_ALL_TAB || (TAB_KEYS[tab.slug] && tab.label === SEED_NAMES[tab.slug]) ? t(`tabs.${TAB_KEYS[tab.slug]}`) : tab.label;
 
-  const handleAddToCart = (acc: AccessoryItem) => {
-    add({
-      id: acc.id,
-      name: acc.name,
-      price: acc.price,
-      image: acc.image,
-    });
-    setAddedId(acc.id);
-    setTimeout(() => setAddedId(null), 2000);
-  };
+  if (fitting.length === 0 || tabs.length === 0) {
+    return (
+      <div className="py-12 text-center">
+        <p className="text-[16px] leading-[24px] text-black">{t("noneForModel")}</p>
+        <p className="mt-1 text-[14px] leading-[21px] text-garmin-text-muted">{t("chooseAnotherModel")}</p>
+      </div>
+    );
+  }
 
+  // garmin.com card: raised shadow (two layers), 14px padding, 130px image, Oswald 20/25 name.
+  const card = "group flex flex-col items-center bg-white p-[14px] pb-6 text-center shadow-garmin-raised hover:shadow-garmin-raised-hover";
   return (
-    <div className="space-y-10">
-      {/* QuickFit Compatibility Notice */}
-      <div className="rounded border border-neutral-200 bg-neutral-50 p-6">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h3 className="text-[17px] font-bold text-black">QuickFit® Watch Band Compatibility</h3>
-            <p className="mt-1 text-[14px] text-neutral-600">
-              The fēnix® 8 series supports QuickFit bands: <strong>20 mm</strong> for 43 mm models,{" "}
-              <strong>22 mm</strong> for 47 mm models, and <strong>26 mm</strong> for 51 mm models. Swap in seconds
-              with no tools required.
-            </p>
-          </div>
-          <span className="shrink-0 self-start rounded bg-black px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wider text-white md:self-center">
-            Tool-Free Swap
-          </span>
-        </div>
-      </div>
-
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap gap-2">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`rounded-full px-4 py-2 text-[13px] font-medium tracking-wide transition-all ${
-              selectedCategory === cat
-                ? "bg-black text-white"
-                : "border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Accessories Grid */}
-      {filteredAccessories.length === 0 ? (
-        <div className="py-12 text-center text-neutral-500">No accessories found in this category.</div>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredAccessories.map((acc) => (
-            <div
-              key={acc.id}
-              className="group flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:border-black hover:shadow-md"
-            >
-              <div>
-                <div className="relative aspect-square w-full overflow-hidden rounded bg-neutral-50 p-2">
-                  <Image
-                    src={acc.image}
-                    alt={acc.name}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                    className="object-contain p-2"
-                  />
-                  {acc.badge && (
-                    <span className="absolute left-2 top-2 rounded bg-neutral-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                      {acc.badge}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-4">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    {acc.category}
-                  </span>
-                  <h4 className="mt-1 line-clamp-2 text-[15px] font-bold leading-tight text-black">
-                    {acc.name}
-                  </h4>
-                  <p className="mt-1 text-[12px] text-neutral-500">Part Number {acc.partNumber}</p>
-                  {acc.description && (
-                    <p className="mt-2 line-clamp-2 text-[13px] leading-snug text-neutral-600">
-                      {acc.description}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-6 border-t border-neutral-100 pt-4">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[18px] font-bold text-black">${acc.price.toFixed(2)}</span>
-                  <span className="text-[12px] text-neutral-500">USD</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleAddToCart(acc)}
-                  className={`mt-3 w-full rounded py-2.5 text-[13px] font-semibold uppercase tracking-wider transition-colors ${
-                    addedId === acc.id
-                      ? "bg-green-600 text-white"
-                      : "bg-black text-white hover:bg-neutral-800"
-                  }`}
-                >
-                  {addedId === acc.id ? "Added to Cart ✓" : "Add to Cart"}
-                </button>
-              </div>
-            </div>
+    <div className="flex flex-col gap-8 md:flex-row">
+      <nav aria-label={t("categoriesLabel")} className="w-full shrink-0 md:w-[286px]">
+        <ul className="flex flex-row flex-wrap gap-1 md:flex-col md:gap-0">
+          {tabs.map(tab => (
+            <li key={tab.slug}>
+              <button type="button" aria-pressed={tab.slug === active?.slug} onClick={() => setChosen(tab.slug)}
+                className={`w-full px-4 py-[9.75px] text-left text-[15px] font-medium leading-[22.5px] transition-colors md:pl-[37.5px] ${tab.slug === active?.slug ? "bg-black text-white" : "text-black hover:bg-[#f2f2f2]"}`}>
+                {label(tab)}
+              </button>
+            </li>
           ))}
-        </div>
-      )}
+        </ul>
+      </nav>
+
+      <div className="grid flex-1 grid-cols-1 content-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {active === null
+          ? tabs.filter(tab => tab.slug !== VIEW_ALL_TAB).map(tab => {
+            const image = tab.items.find(item => item.image)?.image ?? null;
+            return (
+              <button key={tab.slug} type="button" data-group-card onClick={() => setChosen(tab.slug)} className={card}>
+                <span className="relative block h-[130px] w-[130px]">
+                  {image && <Image src={image.url} alt="" fill sizes="130px" className="object-contain" />}
+                </span>
+                <span className="g-heading g-h4 mt-4 text-black group-hover:underline">{label(tab)}</span>
+              </button>
+            );
+          })
+          : active.items.map(item => {
+            const href = productPath(item.productCode, item.sku);
+            const soldOut = item.availability !== "available";
+            return (
+              <Link key={`${item.publicKey}:${item.sku ?? ""}`} href={href} className={card}>
+                <div className="relative h-[130px] w-[130px]">
+                  {item.image && <Image src={item.image.url} alt={item.image.alt || item.name} fill sizes="130px" className="object-contain" />}
+                </div>
+                <h3 className="g-heading g-h4 mt-4 line-clamp-3 text-black group-hover:underline">{item.name}</h3>
+                <div className="mt-auto pt-3 text-[14px] leading-[21px] text-black">
+                  <Price size="inline" locale={locale} amount={{ minor: item.price.selling.amountMinor }} compareAt={item.price.compareAt ? { minor: item.price.compareAt.amountMinor } : null} />
+                </div>
+                {soldOut && <p className="mt-1 text-[14px] leading-[21px] text-garmin-text-muted">{t("outOfStock")}</p>}
+              </Link>
+            );
+          })}
+      </div>
     </div>
   );
 }

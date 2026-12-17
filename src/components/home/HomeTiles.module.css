@@ -1,0 +1,240 @@
+/* Measured from www.garmin.com/en-US — see docs/research/www.garmin.com/components/HomeTiles.spec.md */
+
+/* ---------- Promo cards ---------- */
+
+.promoSection {
+  display: flex;
+  justify-content: center;
+  padding-block: 8px;
+  background: #fff;
+  color: #000;
+}
+
+.promoRow {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 1200px;
+  padding-inline: 0;
+}
+
+.promoCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  margin: 8px 16px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fff;
+  color: #000;
+  box-shadow: rgba(0, 0, 0, 0.24) 0 2px 4px 1px;
+  cursor: pointer;
+  transition: box-shadow 0.135s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.promoCard:hover {
+  box-shadow: rgba(60, 64, 67, 0.2) 0 1px 3px 1px, rgba(60, 64, 67, 0.1) 0 2px 8px 4px;
+}
+
+.promoImage {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.promoImage img {
+  display: block;
+  object-fit: cover;
+}
+
+.promoContent {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.promoTitle {
+  margin: 16px 16px 24px;
+  font-family: var(--home-display);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #000;
+}
+
+.promoActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+.promoButton,
+.tileButton {
+  display: block;
+  box-sizing: border-box;
+  padding: 8px 24px;
+  border: 1px solid;
+  font-family: var(--home-body);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 16.1px;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background 0.2s ease, border 0.2s ease, color 0.2s ease;
+}
+
+.promoButton {
+  margin: 0 16px 16px 0;
+  border-color: #000;
+  background: #fff;
+  color: #000;
+}
+
+.promoButton:hover {
+  background: #000;
+  color: #fff;
+}
+
+/* ---------- Story + category tiles ---------- */
+
+.tileGrid {
+  display: flex;
+  flex-wrap: wrap;
+  padding-inline: 8px;
+  background: #fff;
+  color: #000;
+}
+
+.storyTile,
+.categoryTile {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  height: 400px;
+  margin: 8px;
+  overflow: hidden;
+  color: #000;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.storyTile:hover,
+.categoryTile:hover {
+  color: #333;
+}
+
+.tileImage {
+  object-fit: cover;
+}
+
+.gradient {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(0deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 60%);
+}
+
+.tileContent {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding-bottom: 50px;
+}
+
+.storyContent {
+  max-width: 600px;
+}
+
+.tileTitle {
+  margin: 16px;
+  font-family: var(--home-display);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.tileTitle.categoryTitle {
+  text-transform: none;
+}
+
+.tileButton {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1;
+  border-color: #fff;
+  background: transparent;
+  color: #fff;
+}
+
+.tileButton:hover {
+  border-color: #000;
+  background: #fff;
+  color: #000;
+}
+
+.categories {
+  padding-top: 64px;
+  background: #fff;
+}
+
+.sectionHeading {
+  margin: 0 0 16px;
+  font-family: var(--home-display);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  letter-spacing: 0.8px;
+  text-align: center;
+  text-transform: uppercase;
+  color: #000;
+}
+
+@media (min-width: 480px) {
+  .promoRow {
+    padding-inline: 8px;
+  }
+
+  .promoCard {
+    width: calc(50% - 16px);
+    margin: 8px;
+  }
+}
+
+@media (min-width: 768px) {
+  .promoTitle,
+  .tileTitle,
+  .sectionHeading {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .tileGrid {
+    padding-inline: 16px;
+  }
+
+  .storyTile {
+    width: calc(50% - 16px);
+  }
+
+  .categoryTile {
+    width: calc(33.333% - 16px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .promoCard {
+    width: calc(33.333% - 16px);
+  }
+}
