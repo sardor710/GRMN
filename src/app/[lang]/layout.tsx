@@ -13,44 +13,13 @@ import { getStorefrontFooter } from "@/server/cms/footer-runtime";
 import { getPublicAnalyticsConfig } from "@/server/settings/public-analytics";
 import { Analytics } from "@/components/analytics/Analytics";
 import { LOCALES } from "@/i18n/config";
+import { CLIENT_NAMESPACES } from "@/i18n/client-namespaces";
 import { SITE_URL } from "@/i18n/seo";
 import { bodyClassName, htmlClassName, siteIcons } from "../fonts";
 import { PageViewTracker } from "@/components/traffic/PageViewTracker";
 import { CookieNotice } from "@/components/traffic/CookieNotice";
 import { APP_THEME_COLOR } from "../manifest";
 
-/** Message namespaces that client components read. Server-only namespaces stay off the client. */
-const CLIENT_NAMESPACES: readonly string[] = [
-  "Account",
-  "AccountPortal",
-  "BlogExplorer",
-  "Cart",
-  "Checkout",
-  "CatalogueGrid",
-  "Compare",
-  "CompareBar",
-  "CookieNotice",
-  "Footer",
-  "Header",
-  "HomeFeatured",
-  "HomeHero",
-  "HomeSignup",
-  "Locations",
-  "Newsletter",
-  "OrderDetails",
-  // 0039 (plan 2026-12-06 M1): the pre-order checkout page.
-  "Preorder",
-  // Plan 2026-11-27 T5.2: the campaign badge inside <Price> (client cards, product page, compare, accessories).
-  "Price",
-  "ProductAccessories",
-  "ProductBadge",
-  "ProductCard",
-  "ProductTabs",
-  "ProductTop",
-  "RequestDialog",
-  // Live search results page (search bar + results that follow the words).
-  "SearchPage",
-];
 
 /** Browser/status bar colour, matching the black header (also the manifest's theme_color). */
 export const viewport: Viewport = { themeColor: APP_THEME_COLOR };
