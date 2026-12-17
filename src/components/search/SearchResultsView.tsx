@@ -8,7 +8,7 @@ import { Link } from "@/i18n/navigation";
 import type { SearchLocale, SearchResponse } from "@/contracts/search";
 import { searchHitHref, searchHitToProduct } from "@/lib/search/view";
 import { GhSearchIcon } from "../home/header-icons";
-import { createSuggestionsClient, LruCache, MAX_QUERY_CHARS, readUrlQuery, RESULTS_LIMIT, suggestionsUrl, syncQueryWithUrl, type QuerySync, type SuggestionsClient, type SuggestionsState } from "./search-helpers";
+import { createSuggestionsClient, LruCache, readUrlQuery, RESULTS_LIMIT, suggestionsUrl, syncQueryWithUrl, typeQuery, type QuerySync, type SuggestionsClient, type SuggestionsState } from "./search-helpers";
 
 /** Results update a little after the last keystroke, so a fast typist sends one request, not one per letter. */
 const LIVE_DEBOUNCE_MS = 150;
@@ -107,7 +107,7 @@ export function SearchResultsView({ locale, initialQuery, initial, initialDidYou
   }, [initialQuery]);
 
   const change = (value: string) => {
-    setSync({ ...synced, touched: true, query: value.slice(0, MAX_QUERY_CHARS) });
+    setSync(typeQuery(synced, value));
   };
 
   return (

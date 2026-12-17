@@ -35,18 +35,32 @@ export interface QuerySync {
   seenUrl: string;
   query: string;
   touched: boolean;
+  /** Texts typed since the address last matched the box: the page's own late `?q=` updates, not new searches. */
+  pending?: string[];
 }
+
+const MAX_PENDING = 20;
 
 /**
  * The results view seeds its box once from the server prop, so a header search (same page, new `?q=`) must re-seed it.
- * Called with the current `?q=` on every render: an unchanged address keeps the state (same object); a changed address
- * that only echoes the box (the page's own replaceState after typing) just records it; any other change is a new search
- * from outside, so the box takes the address and shows the server answer again (touched off).
+ * Called with the current `?q=` on every render: an unchanged address keeps the state (same object); an address that
+ * echoes the box, or a text typed since the address last matched it (the page's own replaceState arriving after more
+ * typing), is only recorded; any other change is a new search from outside, so the box takes the address and shows the
+ * server answer again (touched off).
  */
 export function syncQueryWithUrl(state: QuerySync, urlQuery: string): QuerySync {
   if (urlQuery === state.seenUrl) return state;
-  if (urlQuery === state.query.trim()) return { ...state, seenUrl: urlQuery };
+  if (urlQuery === state.query.trim()) return { seenUrl: urlQuery, query: state.query, touched: state.touched };
+  if (state.pending?.includes(urlQuery)) return { ...state, seenUrl: urlQuery };
   return { seenUrl: urlQuery, query: urlQuery, touched: false };
+}
+
+/** The state after the user types `value` in the results box. */
+export function typeQuery(state: QuerySync, value: string): QuerySync {
+  const query = value.slice(0, MAX_QUERY_CHARS);
+  const text = query.trim();
+  const pending = (state.pending ?? []).filter((item) => item !== text);
+  return { seenUrl: state.seenUrl, query, touched: true, pending: [...pending, text].slice(-MAX_PENDING) };
 }
 
 /** A small least-recently-used map whose entries expire (a Map keeps insertion order; reads move the key to the end). */

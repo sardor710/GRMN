@@ -357,3 +357,23 @@ test("readUrlQuery: missing, blank, over-long and odd input", () => {
   assert.equal(helpers.readUrlQuery("  03014 "), "03014");
   assert.equal(helpers.readUrlQuery("x".repeat(300)).length, 100);
 });
+
+test("syncQueryWithUrl: the page's own late ?q= update after more typing keeps the typed text (review finding 2)", () => {
+  // "abc" settled and was written to the address; the user typed "d" before the new ?q=abc reached the view.
+  let state = { seenUrl: "", query: "", touched: false };
+  for (const value of ["a", "ab", "abc", "abcd"]) state = helpers.typeQuery(state, value);
+  const late = helpers.syncQueryWithUrl(state, "abc");
+  assert.equal(late.query, "abcd");
+  assert.equal(late.touched, true);
+  // once the address catches up, the remembered texts are cleared, so a later header search for "abc" is a new search
+  const caught = helpers.syncQueryWithUrl(late, "abcd");
+  assert.deepEqual(caught, { seenUrl: "abcd", query: "abcd", touched: true });
+  assert.deepEqual(helpers.syncQueryWithUrl(caught, "abc"), { seenUrl: "abc", query: "abc", touched: false });
+});
+
+test("typeQuery: caps the text and keeps the remembered list short", () => {
+  let state = { seenUrl: "", query: "", touched: false };
+  for (let i = 0; i < 50; i++) state = helpers.typeQuery(state, `q${i}`);
+  assert.equal(state.pending.length, 20);
+  assert.equal(helpers.typeQuery(state, "x".repeat(300)).query.length, 100);
+});
