@@ -7,7 +7,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import type { ProductCardDTO } from "../../contracts/commerce.ts";
 import type { CatalogSortKey, CategoryCrumbDTO, CategoryDTO, CategoryFilterInput, CategoryKindDTO, CategoryPageDTO } from "../../contracts/catalog-browse.ts";
-import { activityKey, caseSizeBucket, computeFacets, emptySelection, matchesSelection, parseSort, seriesValue, sortProducts, type CaseSizeBucket, type FacetProduct, type FacetSelection } from "../../lib/catalog-facets.ts";
+import { activityKey, cardVariantFor, caseSizeBucket, computeFacets, emptySelection, matchesSelection, parseSort, seriesValue, sortProducts, type CaseSizeBucket, type FacetProduct, type FacetSelection } from "../../lib/catalog-facets.ts";
 import { AuthFailure } from "../auth/config.ts";
 import { eligibleFrom, keySQL, stateSQL, variantsFrom } from "./service.ts";
 import { normalizePartQuery, skuMatch, skuRank } from "../../lib/search/part-number.ts";
@@ -86,7 +86,7 @@ export function presetSelection(category: Pick<CategoryDTO, "slug" | "presetFilt
 interface FactRow {
   id: string; public_key: string; name: string; is_featured: boolean; created_key: string; family: string | null;
   activity_keys: string[] | null; level: string | null; case_size: string | null; series: string[] | null;
-  variants: { amount: string; available: boolean; sizes: string[] }[];
+  variants: { id?: string; sku?: string; amount: string; available: boolean; sizes: string[]; pos?: number | null }[];
   search_match: boolean; sku_rank: number;
 }
 
@@ -121,9 +121,12 @@ const factsSQL = () => `WITH RECURSIVE
   offers.variants
  FROM (SELECT DISTINCT product_id FROM members) m JOIN products p ON p.id=m.product_id AND p.status='published'
  AND NOT (EXISTS (SELECT 1 FROM menu_item) AND EXISTS (SELECT 1 FROM product_categories x JOIN accessory_tree a ON a.id=x.category_id WHERE x.product_id=p.id))
- JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('amount',pr.amount_minor::text,'available',${stateSQL}='available',
+ JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',v.id,'sku',v.sku,'amount',pr.amount_minor::text,'available',${stateSQL}='available',
+   -- where the admin put this version's size value (option_values.position); the card of a size filter prefers the earlier one
+   'pos',(SELECT min(ov.position) FROM variant_option_values vo JOIN product_options po ON po.id=vo.option_id JOIN option_values ov ON ov.id=vo.option_value_id
+     WHERE vo.variant_id=v.id AND (po.key ILIKE '%size%' OR po.name ILIKE '%size%')),
    'sizes',COALESCE((SELECT jsonb_agg(ov.label) FROM variant_option_values vo JOIN product_options po ON po.id=vo.option_id JOIN option_values ov ON ov.id=vo.option_value_id
-     WHERE vo.variant_id=v.id AND (po.key ILIKE '%size%' OR po.name ILIKE '%size%')),'[]'::jsonb)) ORDER BY v.is_default DESC,v.id) AS variants ${variantsFrom}) offers ON offers.variants IS NOT NULL`;
+     WHERE vo.variant_id=v.id AND (po.key ILIKE '%size%' OR po.name ILIKE '%size%')),'[]'::jsonb)) ORDER BY v.is_default DESC,v.created_at,v.id) AS variants ${variantsFrom}) offers ON offers.variants IS NOT NULL`;
 
 const PRODUCT_CASE = new Set<CaseSizeBucket>(["Small", "Medium", "Large"]);
 
@@ -138,7 +141,10 @@ export function factFromRow(row: FactRow): FacetProduct {
     series, activities: row.activity_keys ?? [], level: row.level,
     variants: row.variants.map(v => {
       const bucket = v.sizes.map(caseSizeBucket).find(Boolean) ?? null;
-      return { amountMinor: v.amount, available: v.available, caseSize: youth ? "Youth" : bucket ?? productCase };
+      return {
+        amountMinor: v.amount, available: v.available, caseSize: youth ? "Youth" : bucket ?? productCase,
+        ...(v.id ? { id: v.id } : {}), ...(v.sku ? { sku: v.sku } : {}), ...(typeof v.pos === "number" ? { entered: v.pos } : {}),
+      };
     }),
   };
 }
@@ -178,7 +184,7 @@ function selectionFrom(filters: CategoryFilterInput): FacetSelection {
 
 export async function loadCategoryPage(
   pool: Query, slug: string, raw: CategoryPageInput,
-  cardsByKeys: (keys: string[]) => Promise<ProductCardDTO[]>,
+  cardsByKeys: (keys: string[], variantIds?: ReadonlyMap<string, string>) => Promise<ProductCardDTO[]>,
 ): Promise<CategoryPageDTO | null> {
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return fail();
@@ -190,11 +196,15 @@ export async function loadCategoryPage(
   const selection = preset ?? selectionFrom(input.filters);
   const sort: CatalogSortKey = parseSort(input.sort);
   // A part-number search lists the best SKU match first (stable: the chosen sort still orders equal ranks).
-  const matches = sortProducts(facts.filter(p => matchesSelection(p, selection)), sort).sort((a, b) => (ranks.get(b.key) ?? -1) - (ranks.get(a.key) ?? -1));
+  const matches = sortProducts(facts.filter(p => matchesSelection(p, selection)), sort, selection).sort((a, b) => (ranks.get(b.key) ?? -1) - (ranks.get(a.key) ?? -1));
   const pageCount = Math.max(1, Math.ceil(matches.length / input.pageSize));
   const page = Math.min(input.page, pageCount);
-  const keys = matches.slice((page - 1) * input.pageSize, page * input.pageSize).map(p => p.key);
-  const cards = new Map((keys.length ? await cardsByKeys(keys) : []).map(card => [card.publicKey, card]));
+  const pageProducts = matches.slice((page - 1) * input.pageSize, page * input.pageSize);
+  const keys = pageProducts.map(p => p.key);
+  // Under a size filter each card shows the matching version (photo, price, link); without one it keeps the default offer.
+  const variantIds = new Map<string, string>();
+  if (selection.caseSizes.length) for (const p of pageProducts) { const id = cardVariantFor(p, selection)?.id; if (id) variantIds.set(p.key, id); }
+  const cards = new Map((keys.length ? await cardsByKeys(keys, variantIds) : []).map(card => [card.publicKey, card]));
   const names = await localizedCategoryNames(pool, input.locale);
   const local = (slug: string, name: string) => names.get(slug) ?? name;
   const publicCategory: CategoryDTO = { name: local(category.slug, category.name), slug: category.slug, kind: category.kind, description: category.description, path: category.path.map(crumb => ({ ...crumb, name: local(crumb.slug, crumb.name) })), presetFilters: category.presetFilters };
